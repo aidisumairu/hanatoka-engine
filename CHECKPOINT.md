@@ -1,4 +1,4 @@
-# Checkpoint — 2026-10-19 (object definitions readable)
+# Checkpoint — 2026-10-19 (text definitions readable)
 
 Start here each session. Then [docs/design.md](docs/design.md), [TASKS.md](TASKS.md) and
 [docs/reverse-engineering.md](docs/reverse-engineering.md).
@@ -44,7 +44,7 @@ Start here each session. Then [docs/design.md](docs/design.md), [TASKS.md](TASKS
 
 ## State
 
-H0 and H1 done; H3 under way: the `.apk` archives and the object definitions are understood and readable. First code: the CMake project
+H0 and H1 done; H3 under way: the `.apk` archives and all text definitions are understood and readable. First code: the CMake project
 (presets and compiler options as Hanuka's), `hanatoka::core` (types), `hanatoka::airstrike` (`Apk`, `FileSystem`),
 `hanatoka-airstrike` (list / mount / extract / objects; was `hanatoka-apk`), 23 unit tests on synthetic data. Debug
 build without warnings, tests pass.
@@ -54,6 +54,12 @@ build without warnings, tests pass.
 Checked on all six installs: **956 objects for Gulf Thunder, as its own `game.log` reports**; 1,533 for AirStrike 3D II,
 864 for AirStrike 3D; no unknown keys. The folder walk lists an entry once per archive (the second AirStrike 3D
 install parses most object files twice, the patch archives' definitions win).
+
+**2026-10-19, later**: the level list, weapons and particle systems (`LevelList`, `WeaponTable`, `ParticleTable`), each
+from its parser in AirStrike 3D II; `EngineVersion` for the one difference found between the branches (AirStrike 3D's
+`water` has one texture, from its own level parser). `hanatoka-airstrike defs <game>` loads everything: **all six
+installs load completely** (AirStrike 3D: 24 levels, 63 weapons, 80 particle systems; AirStrike 3D II: 20 / 71 / 109;
+Gulf Thunder: 26 / 88 / 126). 29 unit tests.
 
 - Inventory pages: [docs/games/airstrike-3d.md](docs/games/airstrike-3d.md),
   [docs/games/airstrike-3d-ii.md](docs/games/airstrike-3d-ii.md),
@@ -88,12 +94,12 @@ install parses most object files twice, the patch archives' definitions win).
 
 ## Next steps
 
-1. **The other text definitions**: the weapon (`.wpn`), particle (`.ps`) and level-list (`maps\levels.txt`) parsers
-   in AirStrike 3D II (find them from their strings / callers of `SC_Open` 0x417570), on `ScriptReader`; a page section
-   and tests each, checked against all installs with `hanatoka-airstrike`.
-2. **`HMAP` levels** (the level loader 0x40d410), then `MDL!` models and TGA.
+1. **`HMAP` levels** (the level loader 0x40d410, called with the map name; `maps\*.hsc`): the header, the object type
+   table, the placed objects, the terrain; a reader with tests, checked on every level of every install.
+2. **`MDL!` models** (`R_LoadModel`) and **TGA** (the image loader), each with a page and a reader.
 3. **The `RCSL` script bytecode**: the loader (`SL_Load` 0x421f60), the instruction set, the built-in functions; a
    disassembler in `tools/` before an interpreter.
-4. Name the rest of `Sys_Init` and `G_Frame` (docs/re/airstrike-3d-ii.md, "to name").
+4. Name the rest of `Sys_Init` and `G_Frame` (docs/re/airstrike-3d-ii.md, "to name"); check AirStrike 3D's object,
+   weapon and particle parsers against the sequels' (only its level list has been compared).
 5. Before H2: the open questions in docs/design.md (how the game repos use hanatoka-engine, how Hanuka's base is
    shared, dev mode, libraries: libopenmpt for the tracker music and `.mo3`, JPEG / PNG decoders).

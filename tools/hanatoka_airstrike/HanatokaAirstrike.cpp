@@ -5,12 +5,16 @@
 *	  hanatoka-airstrike mount <game folder>                      the archives in search order, the loose files over them
 *	  hanatoka-airstrike extract <game folder> <path> <output>    one file, resolved as the game resolves it
 *	  hanatoka-airstrike objects <game folder> [name]             the object definitions as the game loads them
+*	  hanatoka-airstrike defs <game folder>                       levels, weapons, particle systems (and objects)
 *
 *	Extracted files are the game's data: keep them out of the repo (the ignored `extracted/` folder).
 */
 
 #include "airstrike/formats/FileSystem.h"
+#include "airstrike/formats/LevelList.h"
 #include "airstrike/formats/ObjectDefinitions.h"
+#include "airstrike/formats/ParticleDefinitions.h"
+#include "airstrike/formats/WeaponDefinitions.h"
 
 #include <cstdio>
 #include <fstream>
@@ -172,6 +176,58 @@ namespace
 			duplicates);
 		return 0;
 	}
+
+	int printError(const ScriptError& error)
+	{
+		printf("error: '%s' line %d: %s\n", error.mFile.c_str(), error.mLine, error.mMessage.c_str());
+		return 1;
+	}
+
+	// AirStrike 3D's executable is AirStrike3D.exe or game.exe; the sequels' names contain "II"
+	EngineVersion guessVersion(const std::filesystem::path& gameFolder)
+	{
+		std::error_code error;
+		for (const std::filesystem::directory_entry& child : std::filesystem::directory_iterator(gameFolder, error))
+		{
+			const std::string name = normalizeApkPath(child.path().filename().string());
+			if (name.ends_with(".exe") && name.find(" ii") != std::string::npos)
+				return EngineVersion::AirStrike3DII;
+		}
+		return EngineVersion::AirStrike3D;
+	}
+
+	int defs(const char* gameFolder)
+	{
+		FileSystem files;
+		if (!mountOrReport(files, gameFolder))
+			return 1;
+		const EngineVersion version = guessVersion(gameFolder);
+		printf("engine: %s\n", (version == EngineVersion::AirStrike3D) ? "AirStrike 3D" : "AirStrike 3D II");
+
+		ScriptError error;
+		std::vector<std::string> warnings;
+		std::vector<LevelDef> levels;
+		if (!loadLevelList(files, version, levels, error))
+			return printError(error);
+		printf("%zu levels:\n", levels.size());
+		for (const LevelDef& level : levels)
+			printf("  %-12s %-36s %s%s%s\n", level.mId.c_str(), level.mName.c_str(), level.mMap.c_str(),
+				level.mNight ? "  night" : "", level.mIntermission ? "  intermission" : "");
+
+		ObjectTable objects;
+		if (!loadObjects(files, objects, error, &warnings))
+			return printError(error);
+		WeaponTable weapons;
+		if (!loadWeapons(files, objects, weapons, error, &warnings))
+			return printError(error);
+		ParticleTable particles;
+		if (!loadParticles(files, particles, error))
+			return printError(error);
+		for (const std::string& warning : warnings)
+			printf("warning: %s\n", warning.c_str());
+		printf("%zu objects, %zu weapons, %zu particle systems\n", objects.size(), weapons.size(), particles.size());
+		return 0;
+	}
 }
 
 
@@ -186,5 +242,7 @@ int main(int argc, char* argv[])
 		return extract(argv[2], argv[3], argv[4]);
 	if (command == "objects" && (argc == 3 || argc == 4))
 		return objects(argv[2], (argc == 4) ? argv[3] : nullptr);
+	if (command == "defs" && argc == 3)
+		return defs(argv[2]);
 	return usage();
 }

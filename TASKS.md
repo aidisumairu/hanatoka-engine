@@ -33,7 +33,8 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
       (`Apk`, `FileSystem`), `hanatoka-airstrike` (list, mount, extract), unit tests; loose files override the paks
 - [x] The tokenizer and the object definitions (2026-10-18): docs/formats/text-definitions.md, `ScriptReader`,
       `ObjectTable`, the folder walk (`FileSystem::list`); 956 objects for Gulf Thunder as its own log reports
-- [ ] The weapons (`.wpn`), particle systems (`.ps`) and the level list (`levels.txt`): their parsers
+- [x] The weapons (`.wpn`), particle systems (`.ps`) and the level list (`levels.txt`) (2026-10-19): `WeaponTable`,
+      `ParticleTable`, `LevelList`, `EngineVersion`; all six installs load (`hanatoka-airstrike defs`)
 - [ ] `HMAP` levels, `MDL!` models, TGA, sounds, music; each with a `docs/formats/` page and a viewer in the dev mode
 - [ ] `RCSL` compiled scripts: the bytecode, a disassembler, the interpreter and the built-in functions
 

@@ -16,7 +16,8 @@ platform layer, application framework, dev mode and graphics backends where they
 [docs/design.md](docs/design.md)).
 
 Status (2026-10-18): the inventory of the three executables ([docs/engine.md](docs/engine.md)); the AirStrike archive
-reader, file lookup and object definitions with the `hanatoka-airstrike` tool.
+reader, file lookup and text definitions (objects, weapons, particle systems, the level list) with the
+`hanatoka-airstrike` tool.
 
 Building (CMake 3.28+, a C++20 compiler):
 

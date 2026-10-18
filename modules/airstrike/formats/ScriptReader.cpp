@@ -106,6 +106,24 @@ namespace hanatoka::airstrike
 		return true;
 	}
 
+	int32 ScriptReader::nextInteger(bool crossLine)
+	{
+		next(crossLine);
+		return parseInteger(mToken);
+	}
+
+	float ScriptReader::nextFloat(bool crossLine)
+	{
+		next(crossLine);
+		return parseFloat(mToken);
+	}
+
+	std::string ScriptReader::nextString(bool crossLine)
+	{
+		next(crossLine);
+		return mToken;
+	}
+
 	void ScriptReader::fail(std::string_view message) const
 	{
 		throw ScriptException { ScriptError { mFileName, mLine, std::string(message) } };
@@ -135,13 +153,18 @@ namespace hanatoka::airstrike
 		return int32(value);
 	}
 
-	float parseFloat(std::string_view token)
+	double parseDouble(std::string_view token)
 	{
 		// atof: the longest leading decimal number (sign, digits, point, exponent); from_chars does not take '+'
 		size_t start = (!token.empty() && token[0] == '+') ? 1 : 0;
 		double value = 0.0;
 		std::from_chars(token.data() + start, token.data() + token.size(), value, std::chars_format::general);
-		return float(value);
+		return value;
+	}
+
+	float parseFloat(std::string_view token)
+	{
+		return float(parseDouble(token));
 	}
 
 }

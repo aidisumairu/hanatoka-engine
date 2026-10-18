@@ -18,18 +18,6 @@ namespace hanatoka::airstrike
 		constexpr bool NEXT_LINE = true;		// the value may be on a later line
 		constexpr bool SAME_LINE = false;		// the value must follow on the same line
 
-		float readFloat(ScriptReader& reader)
-		{
-			reader.next(SAME_LINE);
-			return parseFloat(reader.token());
-		}
-
-		int32 readInteger(ScriptReader& reader)
-		{
-			reader.next(SAME_LINE);
-			return parseInteger(reader.token());
-		}
-
 		void normalize(std::array<float, 3>& v)
 		{
 			const float length = std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
@@ -170,20 +158,20 @@ namespace hanatoka::airstrike
 			}
 			else if (reader.is("light"))
 			{
-				def.mLightNumber = readInteger(reader);
+				def.mLightNumber = reader.nextInteger(SAME_LINE);
 				for (float& value : def.mLightValues)
-					value = readFloat(reader);
+					value = reader.nextFloat(SAME_LINE);
 			}
 			else if (reader.is("light_dir"))
 			{
 				def.mLightDirectional = true;
-				def.mLightNumber = readInteger(reader);
+				def.mLightNumber = reader.nextInteger(SAME_LINE);
 				for (float& value : def.mLightValues)
-					value = readFloat(reader);
+					value = reader.nextFloat(SAME_LINE);
 				for (float& value : def.mLightDirection)
-					value = readFloat(reader);
+					value = reader.nextFloat(SAME_LINE);
 				normalize(def.mLightDirection);
-				def.mLightLast = float(readInteger(reader));
+				def.mLightLast = float(reader.nextInteger(SAME_LINE));
 			}
 			else if (reader.is("sort"))
 			{
@@ -204,13 +192,13 @@ namespace hanatoka::airstrike
 			else if (reader.is("item"))
 				def.mSide = Side::Item;
 			else if (reader.is("health"))
-				def.mHealth = readInteger(reader);
+				def.mHealth = reader.nextInteger(SAME_LINE);
 			else if (reader.is("damage"))
-				def.mDamage = readInteger(reader);
+				def.mDamage = reader.nextInteger(SAME_LINE);
 			else if (reader.is("speed"))
-				def.mSpeed = readFloat(reader);
+				def.mSpeed = reader.nextFloat(SAME_LINE);
 			else if (reader.is("score"))
-				def.mScore = readInteger(reader);
+				def.mScore = reader.nextInteger(SAME_LINE);
 			else if (reader.is("flag"))
 			{
 				reader.next(NEXT_LINE);
@@ -276,32 +264,32 @@ namespace hanatoka::airstrike
 			{
 				SkidMark mark;
 				for (float& value : mark.mValues)
-					value = readFloat(reader);
+					value = reader.nextFloat(SAME_LINE);
 				reader.next(SAME_LINE);
 				mark.mTexture = reader.token();
 				def.mSkidMarks.push_back(std::move(mark));
 			}
 			else if (reader.is("scale"))
-				def.mScale = readFloat(reader);
+				def.mScale = reader.nextFloat(SAME_LINE);
 			else if (reader.is("bbox_scale"))
 			{
 				for (float& value : def.mBoundingBoxScale)
-					value = readFloat(reader);
+					value = reader.nextFloat(SAME_LINE);
 			}
 			else if (reader.is("frames"))
 			{
 				for (int32& value : def.mFrames)
-					value = readInteger(reader);
+					value = reader.nextInteger(SAME_LINE);
 			}
 			else if (reader.is("min"))
 			{
 				for (float& value : def.mMin)
-					value = readFloat(reader);
+					value = reader.nextFloat(SAME_LINE);
 			}
 			else if (reader.is("max"))
 			{
 				for (float& value : def.mMax)
-					value = readFloat(reader);
+					value = reader.nextFloat(SAME_LINE);
 			}
 			else if (reader.is("script"))
 			{

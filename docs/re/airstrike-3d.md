@@ -11,6 +11,9 @@ Our names for functions and globals, per executable build. Behaviour in our word
 | 0x41eea0 | `Settings_Load` | Reads `Settings.xml` into memory through the engine's file functions and hands it to the XML parser (0x41efd0); false on any failure |
 | 0x429fc0 | `Sys_Init` | The start-up (opens the log `astrike.log`, then the subsystems; to name in detail) |
 | 0x408ce0 | (to name) | Called once after `Sys_Init` with 0, before the loop: likely the first game state (intro / menu) |
+| 0x406340 | `G_ParseLevel` | One level-list block (0x1c0 bytes at 0x4d0b58, at most 32 records); as AirStrike 3D II's but `water` reads one texture and two numbers ([../formats/text-definitions.md](../formats/text-definitions.md)) |
+| 0x41e880 | `SC_GetToken` | The tokenizer (token buffer 0x1fa8a50) |
+| 0x41e850 | `SC_Error` | The parse error exit |
 | 0x41e0b0 | `Com_Printf` | The log: formats the message into a 4,096-byte stack buffer (`vsprintf`, no length limit), then opens `astrike.log` for appending, writes and closes it (every message) |
 | 0x412220 | `GL_Init` | Logs the OpenGL renderer, vendor, version and extension strings; classifies the vendor (lower-cased vendor string containing `3dfx` = 1, `ati` = 2, `nvidia` = 3, `matrox` = 4, `s3` = 5, else 0; kept in a global); checks hardware acceleration (0x411fc0; without it: a message, the manual's FAQ opened, software mode); reads the maximum texture size; sets the fixed-function defaults (depth test, alpha test at 0.7, culling, smooth shading, texture parameters, clear colour black) |
 

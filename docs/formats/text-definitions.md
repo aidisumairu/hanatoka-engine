@@ -2,14 +2,26 @@
 
 The object definitions (`objects\*.obj`), weapons (`weapons\*.wpn`), particle systems (`particles\*.ps`) and the level
 list (`maps\levels.txt`) are text read by one tokenizer. In the archives they are the files stored encrypted
-([apk.md](apk.md)). Code: `modules/airstrike/formats/ScriptReader.h` (tokenizer), `ObjectDefinitions.h` (objects);
-tool: `hanatoka-airstrike objects <game folder> [name]`.
+([apk.md](apk.md)). Code: `modules/airstrike/formats/ScriptReader.h` (tokenizer), `ObjectDefinitions.h`,
+`LevelList.h`, `WeaponDefinitions.h`, `ParticleDefinitions.h`; tool: `hanatoka-airstrike objects <game folder> [name]`
+and `hanatoka-airstrike defs <game folder>`.
 
 Evidence: AirStrike 3D II's `SC_Open` (0x417570), `SC_GetToken` (0x4173a0), `SC_Error` (0x417370), `G_LoadObjects`
-(0x413570), `G_ParseObject` (0x4125a0), `F_FindFirst` / `F_FindNext` (0x406780 / 0x4068e0), `G_FindObjectType`
-(0x411ba0) ([../re/airstrike-3d-ii.md](../re/airstrike-3d-ii.md)). Checked against all six installs: the counts match,
-Gulf Thunder's 956 objects as its own `game.log` reports, no unknown keys. The weapon, particle and level-list parsers
-are other functions, still to read.
+(0x413570), `G_ParseObject` (0x4125a0), `G_LoadLevelList` / `G_ParseLevel` (0x40d9f0 / 0x40d490), `G_LoadWeapons` /
+`G_ParseWeapon` (0x415570 / 0x415410), `G_LoadParticles` / `G_ParseParticleSystem` (0x40e0d0 / 0x418c50),
+`F_FindFirst` / `F_FindNext` (0x406780 / 0x4068e0), `G_FindObjectType` (0x411ba0)
+([../re/airstrike-3d-ii.md](../re/airstrike-3d-ii.md)); AirStrike 3D's level parser (0x406340 in its January build).
+Checked against all six installs: everything loads, Gulf Thunder's 956 objects as its own `game.log` reports, no
+unknown keys (2026-10-19):
+
+| Install | Levels | Objects | Weapons | Particle systems |
+|---|---|---|---|---|
+| AirStrike 3D (both installs) | 24 | 864 (1,734 in the second, patch archives) | 63 | 80 |
+| AirStrike 3D II (both installs) | 20 | 1,533 | 71 | 109 |
+| Gulf Thunder (both installs) | 26 | 956 | 88 | 126 |
+
+The level counts include the two menu background maps (`intro1`, `intro2`; note `intro1` loads `maps\intro2.hsc` and
+the other way round).
 
 ## Tokenizer
 
@@ -79,6 +91,90 @@ Defaults: everything zero or empty, except the bounding-box scale (0.7 0.7 0.7) 
 | `script` | path | no | the compiled script (`RCSL`), loaded on parse |
 
 Unknown constants after a known key (e.g. a misspelt `BLEND_` name) change nothing, silently.
+
+## Level list
+
+`maps\levels.txt`, one file (missing: "G_LoadLevelList: Couldn't open '\maps\levels.txt'", fatal). Blocks without a
+name, in play order:
+
+```
+{
+	name	"Mission 1: Tutorial"
+	id	"mission1"
+	map	"maps\level1_tutor.hsc"
+	…
+}
+```
+
+- Every value must be on its key's line; unknown keys are skipped **silently** (their values are then read as keys).
+- At most 31 levels: the original takes a record before it knows whether a level follows, so its count always ends
+  with one empty record, and 32 records is "Too many levels in level-list file.".
+- The `id` field holds 16 bytes and sits right before `name`: an id of 16 characters or more would run into the name
+  (none does).
+
+| Key | Values | Default |
+|---|---|---|
+| `id`, `name`, `map`, `music`, `textures` | text | empty |
+| `enableHelic` | integer | −1 |
+| `hmin`, `hmax` | number | 0 |
+| `sun` | 9 numbers (in the files: colour, direction, ambient colour) | 0 |
+| `water` | texture, **shine texture (the sequels only)**, 2 numbers (in the files: a height and a factor) | none |
+| `fog` | 5 numbers: colour, near, far; marks the level as fogged | none |
+| `intermission` | 6 numbers; marks the level as an intermission (the menu backgrounds) | none |
+| `night` | (none) | off |
+
+**AirStrike 3D's `water` has one texture** (`water <texture> <height> <value>`); its parser is otherwise the same.
+That is the one difference between the engine branches found so far (`EngineVersion` in the code).
+
+## Weapons
+
+Every file under `weapons` (the folder walk; none is fine), named blocks:
+
+```
+p_wpn_machinegun {
+	missile	"mgun_proj"
+	flash	"mgun_flash"
+	speed	1600
+}
+```
+
+- `missile` and `flash` name objects and are **resolved to object numbers at load** (`G_FindObjectType`: an unknown
+  name logs "ERROR: Unknown object '%s'." and gives 0), so the objects load first. `speed` is a number.
+- Every value on its key's line; unknown keys skipped silently; at most 256 weapons ("Too many weapons.").
+- The name field holds 32 bytes (a longer name would run into `flash`; none is that long).
+
+## Particle systems
+
+Every file under `particles`, named blocks; the loader first counts the files to advance the loading bar by 20 % over
+them. At most 256 ("Too many particle system descriptors."); unknown keys skipped silently. Unlike the other files,
+**most values may continue on later lines**; only `texture`'s three values, `texture_set`'s first three and `damage`'s
+four must be on the key's line.
+
+| Key | Values | Notes |
+|---|---|---|
+| `texture` | path, columns, rows | the texture is loaded on parse; its frames in a grid |
+| `texture_set` | count, columns, rows, then up to 8 paths | the paths may be on later lines; the count is kept as written |
+| `blend_mode` | `BLEND_ALPHA` 1, `BLEND_ADD` 2, `BLEND_FILTER` 3 | |
+| `coords` | `COORD_DECART` 0, `COORD_CILINDER` 1, `COORD_SPHERE` 2 | |
+| `axis` | 3 numbers | normalised; default 0 0 1 |
+| `rflag` | `RF_NOLIGHTING` 0x1, `RF_NOCULLING` 0x2, `RF_NODEPTHTEST` 0x4, `RF_NODEPTHWRITE` 0x8 | ORed |
+| `damage` | `TOUCH_ENEMIES` 0x1 / `TOUCH_PLAYER` 0x2 / `TOUCH_CIVILIAN` 0x4, amount, 2 numbers | the amount truncated to an integer |
+| `draw_mode` | `DRAW_VERT` 1, `DRAW_HORIZ` 2 | |
+| `emit_mode` | `EMIT_ONCE` 1, `EMIT_DURATION` 2 | |
+| `emit_time` | **integer** | read with atol: `0.5` is 0 |
+| `emit_rate` | integer | |
+| `life_time` | number | |
+| `init_offset`, `init_velocity` | 6 numbers | |
+| `init_size`, `init_angle` | 2 numbers | |
+| `init_frame` | 2 integers | |
+| `init_color` | 4 numbers | **each clamped to 0 … 1**; default alpha 1 |
+| `anim_mode` | `ANIM_LINEAR` 1, `ANIM_NORMAL` 2, `ANIM_LOOP` 3 | |
+| `anim_speed` | integer | |
+| `accel` | 3 numbers | |
+| `fade_mode` | `FADE_LINEAR` 1, `FADE_EXP` 2 | |
+| `fade_factor` | number | default 1 |
+| `size`, `spin` | number | |
+| `color` | 4 numbers | not clamped |
 
 ## Folder walk
 

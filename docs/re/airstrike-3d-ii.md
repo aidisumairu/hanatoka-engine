@@ -53,6 +53,13 @@ matters for checking against the original (seed it the same, or record the value
 | 0x413570 | `G_LoadObjects` | Clears the object table, walks `objects`, parses every file, logs "%4i objects parsed" |
 | 0x4125a0 | `G_ParseObject` | One `name { … }` block into the next record (0x3604 bytes each, at 0x5c32d0 + index × 0x3604, index from 1, at most 0x800); returns false at the end of the text |
 | 0x411ba0 | `G_FindObjectType` | The first record with this name (1-based), 0 and "ERROR: Unknown object '%s'." if none |
+| 0x40d9f0 | `G_LoadLevelList` | Opens `maps\levels.txt` (fatal if missing) and parses it with `G_ParseLevel` |
+| 0x40d490 | `G_ParseLevel` | One level block into the next record (0x200 bytes at 0x53f278, at most 32 records including the empty last one) |
+| 0x415570 | `G_LoadWeapons` | Walks `weapons`, parses every file with `G_ParseWeapon` |
+| 0x415410 | `G_ParseWeapon` | One weapon block (0x2c bytes at 0x20df110, at most 256); `missile` / `flash` through `G_FindObjectType` |
+| 0x40e0d0 | `G_LoadParticles` | Walks `particles` twice (counts, then parses with `G_ParseParticleSystem`), advancing the loading bar by 0.2 / file count per file (0x40adf0 redraws it) |
+| 0x418c50 | `G_ParseParticleSystem` | One particle system block (0x138 bytes at 0x20e55b0, at most 256) |
+| 0x4384b0 | `R_RegisterTexture` (to confirm) | Loads a texture by path (ECX) and returns its handle; used for particle textures |
 | 0x421f60 | `SL_Load` (to confirm) | Loads a compiled script by path, returns its handle (−1 = none); called for `script` |
 | 0x416d40 | `VectorNormalize` | Normalises a vec3 (ESI) |
 

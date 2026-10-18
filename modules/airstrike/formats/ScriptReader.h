@@ -47,6 +47,11 @@ namespace hanatoka::airstrike
 		// and false is returned at the end of the text; without it, any of them before a token is an error.
 		bool next(bool crossLine);
 
+		// next() and the token read as a number (the C runtime's atol / atof) or kept as text
+		int32 nextInteger(bool crossLine);
+		float nextFloat(bool crossLine);
+		std::string nextString(bool crossLine);
+
 		const std::string& token() const				{ return mToken; }
 		bool is(std::string_view text) const			{ return mToken == text; }
 		int getLine() const								{ return mLine; }
@@ -64,6 +69,7 @@ namespace hanatoka::airstrike
 
 	// The C runtime's atol / atof on a token, as the original reads numbers: the leading number, 0 if there is none
 	int32 parseInteger(std::string_view token);
+	double parseDouble(std::string_view token);
 	float parseFloat(std::string_view token);
 
 }
