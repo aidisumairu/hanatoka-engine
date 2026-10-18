@@ -31,8 +31,9 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
 ## H3 — Formats
 - [x] The `.apk` archive and the game's file lookup (2026-10-18): docs/formats/apk.md, `hanatoka::airstrike`
       (`Apk`, `FileSystem`), `hanatoka-apk` (list, mount, extract), unit tests; loose files override the paks
-- [ ] Archives, images / palettes / sprites, models (if 3D), levels and waves, sounds, music, text; each with a
-      `docs/formats/` page and a viewer in the dev mode
+- [ ] Text definitions (`levels.txt`, `.obj`, `.wpn`, `.ps`), `HMAP` levels, `MDL!` models, TGA, sounds, music; each
+      with a `docs/formats/` page and a viewer in the dev mode
+- [ ] `RCSL` compiled scripts: the bytecode, a disassembler, the interpreter and the built-in functions
 
 ## H4 — First playable level (the first game)
 - [ ] Main loop and timing as the original; the player's helicopter, weapons, enemies, bullets, collision, scoring

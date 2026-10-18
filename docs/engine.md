@@ -65,11 +65,28 @@ Large zero-initialised `.data` (27–30 MB) points to fixed-size static pools (m
   descending name order (Gulf Thunder's `pak4.apk` patches one texture). Details: [formats/apk.md](formats/apk.md).
 - **Paths** inside: `maps\levels.txt`, `objects.txt`, `models\…\*.mdl`, `tiles\tiles%i.tga`, `textures\<terrain>\…`
   (`texture%i.tga`, `detail.tga`), `morphmaps\`, `gfx\…`, `menu\…`, `sounds\*.wav`, music modules.
-- **Models**: `MDL!`, version 2, texture names inside (e.g. `_1.psd`), binary.
+- **Gameplay data** (from AirStrike 3D II's files, 2026-10-18; each gets a page in `formats/`):
+  - `maps\levels.txt`: the level list, commented text;
+  - `objects\*.obj` (object definitions), `weapons\*.wpn`, `particles\*.ps`: text, `name { key value … }` blocks with
+    the named constants of the list above (`blend_mode BLEND_ADD`, `script "scripts\…\x.scr"`, `missile`, `speed`);
+  - `maps\*.hsc`: the levels, binary, magic `HMAP`, version 2, starting with the names of the object types used;
+  - `scripts\*.scr` / `*.sc`: **compiled scripts**, magic `RCSL`, version 0x10, with a `CASH` section: the SL
+    language reaches the engine only as bytecode, so Hanatoka needs an interpreter for it (and the built-in functions
+    behind `SL_GetExternFunc`);
+  - sounds: PCM WAV; music: `.mo3`.
+- **Models**: `MDL!`, version 2, texture names inside (e.g. `kamaz\kamaz.tga`), binary.
 - **Images**: TGA (true colour and colour-mapped); JPEG and PNG readers in the sequels.
-- **Settings**: `config.ini` (`Fullscreen`, `ForceFullscreen`, `WaitVSync`, `JoystickDisabled`, `Joystick`,
-  `JoystickThresholdX/Y`, `PostScores`, resolution); `data\Settings.xml` (CD check, score posting, demo options,
-  intro logos, version string).
+- **Settings**: `config.ini` in the game folder, written by the game. Sections `[System]` (`ShowHints`, `ShowLogo`,
+  `FirstRun`, `UseSystemMouse`, `Camera`, `MouseControl`), `[Display]` (`VideoMode`, `ColorDepth`, `Fullscreen`,
+  `ForceFullscreen`, `WaitVSync`, `Brightness`, `RefreshRate`), `[Graphics]` (`TextureFilter`), `[Sound]`
+  (`SfxVolume`, `MusicVolume`, `Sound3D`), `[Controls]` and `[Controls2]` (ten actions: `KeyMoveForward`,
+  `KeyMoveBackward`, `KeyMoveLeft`, `KeyMoveRight`, `KeyPrimaryAttack`, `KeySwitchWeapon`, `KeyMissileAttack`,
+  `KeySwitchMissiles`, `KeyUsePowerup`, `KeySwitchPowerUp`, each two codes: a Windows virtual key and a second
+  binding, e.g. `38 243` for Up, `-1` for none), `[Debug]` (`ShowFPS`, `ShowTris`, `ShowCounters`); plus `Joystick*`
+  and `PostScores`. Hanatoka keeps its own settings in the user data folder (design.md) and may import these.
+  `data\Settings.xml`: CD check, score posting, demo options, intro logos, version string.
+- **Data releases**: the same version string can carry different data (AirStrike 3D 1.70 with and without
+  `pak3` / `pak4`; AirStrike 3D II 2.51 with two different `pak1` / `pak2`): the per-game pages list them.
 
 ## What this means for the rebuild
 
@@ -79,5 +96,8 @@ Large zero-initialised `.data` (27–30 MB) points to fixed-size static pools (m
 - Third-party code the games link (BASS, libjpeg, libpng, zlib, the MSVC CRT) is not reverse engineered: we use our
   own or open equivalents. BASS's features to match: samples with 3D positions, music modules (MOD / XM / S3M / IT
   and `.mo3`).
-- Online score posting (divogames.com), the CD check and the trial / registration code are not rebuilt: full
-  versions only (design.md).
+- Online score posting (divogames.com), the CD check and the trial / registration code (in AirStrike 3D II a
+  millisecond countdown in the frame loop) are not rebuilt: full versions only (design.md).
+- Timing: a variable time step, the frame time capped at 100 ms ([re/airstrike-3d-ii.md](re/airstrike-3d-ii.md)).
+  Randomness: the C runtime's `rand()`, seeded from the clock at start (e.g. the menu background map).
+- The scripts are bytecode: the module needs an `RCSL` interpreter, likely one of its largest pieces.

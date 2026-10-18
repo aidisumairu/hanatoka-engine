@@ -27,3 +27,11 @@ switches.
 The engine's start-up order: the file system (`pak0`–`pak4`, file counts), display mode enumeration, the main window,
 the joystick, the sound system (BASS), Direct3D (renderer, driver, multitexture), then `G_LoadObjects: 956 objects
 parsed`.
+
+## Second install (`games/OtherBuilds/AirStrike II Gulf Thunder`, 2026-10-18)
+
+Identical executable and archives (an Inno Setup uninstaller, `unins000.exe`, so a different installer); `config.ini`
+present. Its `astrike.log` is an **OpenGL** log (AirStrike 3D's log name and renderer, a GeForce 8800 GTX in 2007)
+listing Gulf Thunder's three archives, up to `G_LoadObjects: 956 objects parsed`: AirStrike 3D's executable was
+evidently run on this data once and read it. Its extension line is 3,394 bytes, still within the log's 4,096-byte
+buffer in 2007; today's drivers return far longer lists.

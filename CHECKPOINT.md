@@ -64,16 +64,29 @@ H0 and H1 done; H3 started: the `.apk` archives are understood and readable. Fir
 - The user's copies are **full versions**; all three run in **Windows Sandbox** on Windows 11 (the reference for
   checking; the games are never run on the host). `AirStrike3D.orig.exe` crashes at start there: **found**, its log
   formats the OpenGL extension string into a 4,096-byte stack buffer, which a modern driver's list overruns
-  (docs/re/airstrike-3d.md). No effect on Hanatoka; the October build stays the one run.
+  (docs/re/airstrike-3d.md). No effect on Hanatoka; the October build stays the one run. The third-party fix is
+  exactly one NOPed call (that log line), proven against the unpatched October build from the second install.
+- **Second installs** of all three games in `games/OtherBuilds/` (user, 2026-10-18): the unpatched October
+  AirStrike 3D build (`game.exe`), `config.ini` files (the settings format, docs/engine.md), and **other data
+  releases under the same version strings** (AirStrike 3D 1.70 with patch archives `pak3` / `pak4`: 30 files differ,
+  enemy AI among them; AirStrike 3D II 2.51 with different `pak1` / `pak2`: the player and end-of-level scripts).
+  Gulf Thunder's is identical. Details on the docs/games/ pages.
+- Gameplay data seen: text definitions (`.obj`, `.wpn`, `.ps`, `levels.txt`), binary levels (`HMAP` v2),
+  **compiled scripts (`RCSL` v0x10 bytecode: the module needs an interpreter)**, `MDL!` v2 models, TGA, WAV, MO3.
+- AirStrike 3D II's start-up and frame loop named (docs/re/airstrike-3d-ii.md): `Sys_Init` order, `G_Init`,
+  `G_Frame`; the loop is AirStrike 3D's (variable step, 100 ms cap) plus the trial countdown; `rand()` seeded from
+  the clock.
 - First names in the January AirStrike 3D build: [docs/re/airstrike-3d.md](docs/re/airstrike-3d.md) (`WinMain`, the
   settings loader, the start-up, the log, `GL_Init`; the frame loop is a variable time step capped at 100 ms).
 
 ## Next steps
 
-1. **AirStrike 3D II's start-up and frame loop**: WinMain, the init order (`MW_`, D3D, `S_Init`, `Joy_Init`,
-   `G_LoadObjects`), the game states, the timing (AirStrike 3D's loop: variable step capped at 100 ms; check II's).
-2. **The gameplay data formats**, from the loaders and the files (`hanatoka-apk extract <game> <path> extracted/...`;
-   `extracted/` is ignored by git): `maps\levels.txt`, `.obj` (object definitions, `G_LoadObjects`), `.wpn`, `.ps`,
-   the scripts `.scr` / `.hsc` / `.sc` (the SL language), then `MDL!` models and TGA. One `docs/formats/` page each.
-3. Before H2: the open questions in docs/design.md (how the game repos use hanatoka-engine, how Hanuka's base is
+1. **The gameplay data formats**, from the loaders and the files (`hanatoka-apk extract <game> <path> extracted/...`;
+   `extracted/` is ignored by git), each with a `docs/formats/` page and a reader in `hanatoka::airstrike` with tests:
+   the text definitions first (`levels.txt`, `.obj` via `G_LoadObjects` 0x413570, `.wpn`, `.ps`: one shared block
+   parser), then `HMAP` levels (the level loader 0x40d410), `MDL!` models, TGA.
+2. **The `RCSL` script bytecode**: the loader, the instruction set, the built-in functions (`SL_GetExternFunc`);
+   a disassembler in `tools/` before an interpreter.
+3. Name the rest of `Sys_Init` and `G_Frame` (docs/re/airstrike-3d-ii.md, "to name").
+4. Before H2: the open questions in docs/design.md (how the game repos use hanatoka-engine, how Hanuka's base is
    shared, dev mode, libraries: libopenmpt for the tracker music and `.mo3`, JPEG / PNG decoders).

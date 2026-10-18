@@ -30,8 +30,12 @@ address.
 
 Cause: `GL_Init` logs the extension string through `Com_Printf`, which formats into a 4,096-byte stack buffer. A
 current driver's compatibility-profile extension list is far longer, so the formatting overruns the buffer and the
-stack. The classic failure of 2000s OpenGL games. The October build runs, so its rebuild or the third-party fix
-avoids it (not checked how).
+stack. The classic failure of 2000s OpenGL games.
+
+**The third-party "startup fix" is exactly this, nothing else** (checked 2026-10-18 against the unpatched October
+build, `game.exe` in the second install, SHA-1 `6f39228dbb1f1f5a2b3c332fd52db11acf254d84`): one change, the 5-byte call
+at 0x41237b in the October build's `GL_Init` (the `Com_Printf("  extensions : %s\n", …)` call) replaced by NOPs. The
+October build is therefore otherwise original, and both unpatched builds crash the same way on a modern driver.
 
 For Hanatoka: no effect (our renderer doesn't log or parse the extension string into fixed buffers). For running
 this build in the sandbox: it would need a driver that reports a short extension list (e.g. the sandbox without its

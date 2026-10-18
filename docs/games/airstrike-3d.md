@@ -55,3 +55,18 @@ No DirectX, no CD audio, no copy protection beyond an optional CD check that `Se
 The oldest branch of the engine: OpenGL instead of Direct3D 8, no libjpeg / libpng / zlib, fewer object flags
 (no `FL_ONWATER_FLAT` / `FL_ONWATER_NORMAL`, no `TOUCH_CIVILIAN`), fewer model loader checks, no registry use, no
 story intro (comic pages); the executable doesn't name `objects.txt` (its object files are found another way). Details in engine.md.
+
+## Second install (`games/OtherBuilds/AirStrike 3D`, 2026-10-18)
+
+| | |
+|---|---|
+| Version | v1.70 (`Settings.xml`: "Copyright 2003-2007 DivoGames"; CD label `AS3DRU`) |
+| Executables | `AirStrike3D.exe` = the January 2007 build (SHA-1 `14b627c6…`, as `AirStrike3D.orig.exe`); **`game.exe` = the unpatched October 2007 build** (708,608 bytes, SHA-1 `6f39228dbb1f1f5a2b3c332fd52db11acf254d84`): the third-party fix's starting point, which shows the fix is one NOPed call ([../re/airstrike-3d.md](../re/airstrike-3d.md)) |
+| Data | `pak0`–`pak2` identical to the first install; plus **`pak3.apk`** (369 entries, SHA-1 `4e196bbad8c24737cad89b13f9a78560d3eb6b89`: all object definitions and scripts again) and **`pak4.apk`** (1 entry, `objects\futuristic.obj`, SHA-1 `d8652c67440fbd35f4bae8f17035d04afff22d54`); 11 loose files |
+| Settings | `config.ini` present (the settings format: [../engine.md](../engine.md)) |
+
+The game as resolved (loose files over `pak4` over `pak3` …) differs from the first install in 30 files: the enemy
+helicopters' AI (`scripts\helics\*\bot1.scr`), the enemy weapon definitions, the hint pickups (`i_help_*.scr`), a few
+item scripts, `models\banner\banner.mdl` and `Settings.xml`. So **two data releases share the version string 1.70**;
+which is newer is not known yet (the second one's extra paks look like a patch). Version identification lists each
+data set.

@@ -5,6 +5,28 @@ for the rules. Gulf Thunder's executable is the same build; its addresses differ
 
 ## v2.51 (`AirStrike3D II.exe`, SHA-1 `2a079c4a07b0265cf4e4823d937fe17cde9eb8dd`)
 
+### Start-up and frame loop
+
+| Address | Our name | What it does |
+|---|---|---|
+| 0x405ca0 | `WinMain` | As AirStrike 3D's: working directory, command line, settings (0x41e000), `Sys_Init`, `G_Init(0)`, then the frame loop |
+| 0x405a80 | `Sys_Init` | In order: 0x405930 (to name), **`srand(timeGetTime() & 0xFFFF)`**, 0x417330, 0x4069e0 (to name), truncates `game.log`, `F_Init`, 0x402ab0 (to name), `MW_Init`, `S_Init`, 0x405800 (a flag; to name), `R_Init`, clears a 0x46000-byte table, 0x4196a0 (to name), `timeBeginPeriod(1)` |
+| 0x415a80 | `MW_Init` | The main window ("Initializing main window"); calls `Joy_Init` |
+| 0x416540 | `Joy_Init` | The joystick through WinMM |
+| 0x4225a0 | `S_Init` | The sound system (BASS) |
+| 0x42f9d0 | `R_Init` | Direct3D 8 ("Direct3D Initializing") |
+| 0x410eb0 | `G_Init` | Picks the menu background map, `intro1` or `intro2`, by `rand() & 1`; a loading sequence (0x410bf0, 0x42b1f0 … 0x42b2c0); `G_LoadObjects`; looks up the object types `score_num` and `wavegun_hit` (0x411ba0, `G_FindObjectType`); loads the background map (0x40d410); then the main menu (0x410530), or 0x410cd0 when called with true |
+| 0x413570 | `G_LoadObjects` | Parses the object definitions ("%4i objects parsed") |
+| 0x410fd0 | `G_Frame` | Per frame, while the game runs: an alternative mode first if a flag is set (0x410850); when paused, the frame's time is taken back off both clocks; then the updates in order (0x430e50, 0x414e90, 0x40e7e0, 0x413c50 unless two flags are set, 0x40cdc0, 0x414850), each entity of a linked list (0x419cd0, not when paused), then 0x40ac80, 0x40b1c0, 0x40aa40, 0x430a20, 0x42b3c0, 0x431110 (to name: likely camera, render, HUD, menu) |
+
+The frame loop in `WinMain` is AirStrike 3D's: the time since the last frame from `timeGetTime`, **capped at 100 ms**,
+in seconds added to two clocks, then four calls: 0x415c20 (window messages / input), `G_Frame`, 0x416a80 (input),
+0x422790 (sound). One addition: the **trial timer**: when the trial flag is set, a millisecond countdown runs, and
+every 60 seconds 0x405880 is called with the seconds left. Not rebuilt (full versions only).
+
+`rand()` is the C runtime's, seeded from the clock at start: game logic that uses it differs between runs, which
+matters for checking against the original (seed it the same, or record the values).
+
 ### File system ([../formats/apk.md](../formats/apk.md))
 
 | Address | Our name | What it does |

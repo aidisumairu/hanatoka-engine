@@ -49,3 +49,10 @@ this settings"). The same executable serves trial and full; this copy is the **f
 the data hashes above are full-version hashes. Hanatoka supports full versions only (user, 2026-10-18). How the
 executable decides between trial and full (likely the registry key), and whether a trial copy's data differs, is
 found in the reverse engineering; it matters only if a trial's data is identical to the full version's.
+
+## Second install (`games/OtherBuilds/AirStrike II`, 2026-10-18)
+
+The same executable and `pak0.apk`; **`pak1.apk` (SHA-1 `b06f1a75d1c5770ed31d2b2051cbd8d55e2db3d5`) and `pak2.apk`
+(`fc92914ba8b3e15a7a5c04436b9dc21576a505ba`) differ**. Resolved, 7 files differ: the six player scripts
+(`scripts\player\player1..6\player*.scr`, ~250 bytes smaller) and the end-of-level script `scripts\eol.scr` (larger).
+Another data release under v2.51; `config.ini` present.
