@@ -20,7 +20,10 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
       AirStrike 3D the unmodified January 2007 build
 
 ## H2 — Engine skeleton
-- [ ] CMake project, Hanuka's base shared (as decided): window, input, audio output, pacing, settings, dev mode
+- [ ] CMake project, Hanuka's base shared (as decided): window, input, audio output, pacing, settings, dev mode;
+      the OpenGL and Vulkan backends; the core / `modules/airstrike/` split; windowed and borderless fullscreen,
+      32-bit colour
+- [ ] The game repos (`hanatoka-airstrike3d`, `-ii`, `-gulf-thunder`) set up on the engine; per-game docs move there
 - [ ] First start: pick the game folder, identify the version by SHA-1, remember it
 - [ ] `tools/`: the archive reader, listing the player's files
 
@@ -39,7 +42,9 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
 - [ ] All levels, bosses, menus, saves; the second and third game on the shared engine
 
 ## H6 — Enhancements (each an option, off by default)
-- [ ] Widescreen, the display's resolution, higher frame rates, gamepads and rebinding, modern display handling
+- [ ] Widescreen without a stretched UI (the 3D view widens; HUD, menus and full-screen images keep their
+      proportions), the display's resolution, higher frame rates, gamepads and rebinding
 
 ## H7 — Platforms and releases
-- [ ] Windows package, then Linux and Android; the player points the engine at their installed copy
+- [ ] Windows package, then Linux and Android (each game repo packages its game); the player points it at their
+      installed copy

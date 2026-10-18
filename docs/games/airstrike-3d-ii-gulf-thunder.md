@@ -7,7 +7,8 @@ DivoGames, 2005–2007 (v2.71): a stand-alone sequel to AirStrike 3D II on the s
 
 | | |
 |---|---|
-| Version | v2.71 (`data/Settings.xml`: "Copyright 2003-2007 DivoGames") |
+| Version | v2.71 (`data/Settings.xml`: "Copyright 2003-2007 DivoGames"), full version (the executable has trial texts as AirStrike 3D II's) |
+| Runs | Yes, in Windows Sandbox on Windows 11 (user, 2026-10-18) |
 | Executable | `AirStrike3D II - Gulf.exe`, 655,360 bytes, SHA-1 `d503799a2f68570229d90510bca62cb29d452ad2`, PE timestamp 2007-05-15 (5 minutes before AirStrike 3D II's) |
 | Data | `data/pak0.apk` (35.8 MB, 1142 files, SHA-1 `5d753a380ffbc4c813d95bf7b60f66b824b67008`), `pak1.apk` (2.5 MB, 733, `e592d9dfc46d24646964da9ce6e24cfe0261298d`), `pak2.apk` (5.1 MB, 45, `7ef33bd80560802bac33c7cf51e2dc9bf65b7db2`), `pak4.apk` (67 KB, 1 file: a patch pak, `35ae7ec9218f73b6b0ac7b7d9516ccd437294e58`) |
 | Loose data | 1,193 files in the same folders as AirStrike 3D II (601 `.mdl`, 541 `.tga`); 746 of II's loose paths are absent here, 280 are new |

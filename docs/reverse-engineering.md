@@ -18,7 +18,8 @@ How the games' executables are reverse engineered, and what may and may not end 
 - **Ghidra** (with the ghidra-mcp bridge used for Hanuka): one project per executable version, outside the repo
   (e.g. `E:\RE\hanatoka\<title>\`). x86 32-bit PE, the Windows type libraries loaded, the analysis with the
   "Windows x86 PE" options; MSVC RTTI recovery if the games are C++.
-- **The original running**: Windows 10/11 if it starts there, else an XP virtual machine; a debugger (x64dbg's 32-bit
+- **The original running**: in Windows Sandbox on Windows 11 (the AirStrike games run there; they are not run on the
+  host), else an XP virtual machine; a debugger (x64dbg's 32-bit
   build) for watching values and confirming behaviour.
 - **File samples**: the player's own installation; tools in `tools/` read them in place.
 

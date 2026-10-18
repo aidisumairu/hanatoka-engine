@@ -7,7 +7,9 @@ for reverse engineering work, [docs/reverse-engineering.md](docs/reverse-enginee
 
 Keep CHECKPOINT.md and TASKS.md up to date when pausing or finishing a block of work.
 
-Hanatoka is a native engine for Windows XP-era PC games (first: three helicopter shoot 'em ups sharing one engine),
+Hanatoka is a native engine for Windows XP-era PC games (first: DivoGames' three AirStrike 3D helicopter shoot 'em
+ups, which share one engine; this repo is the engine core and the AirStrike engine module, each game has its own
+repo `hanatoka-airstrike3d*`),
 rebuilt from reverse engineering their executables. It is a sibling of **hanuka-engine** (`E:\Code\hanuka-engine`,
 Sega console games): its platform layer, app framework, dev mode and GPU backends are the model and may be shared; its
 console-specific parts (translators, VM, hardware models) don't apply here. Don't confuse the two repos.

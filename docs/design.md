@@ -9,7 +9,12 @@
 | Rebuild way | **Reimplementation** (user, 2026-10-18, following the recommendation after the H1 inventory): small C programs, data-driven with a scripting language, fixed-function OpenGL 1.x / Direct3D 8, BASS; our own C++ engine written from the reverse engineering |
 | First playable | **AirStrike 3D II first** (user, 2026-10-18): the richest build; Gulf Thunder is the same executable with other data, AirStrike 3D (the older OpenGL branch) follows |
 | Versions supported | **Full versions only** (user, 2026-10-18): supported versions listed by the SHA-1 of their data files (the executable isn't needed at run time, and players' executables may be patched); no trial / registration logic in the engine, nothing that unlocks a demo |
-| Reference executable | **AirStrike 3D: the unmodified January 2007 build** (`AirStrike3D.orig.exe`, user, 2026-10-18), not the October 2007 build with the third-party startup fix |
+| Reference executable | **AirStrike 3D: the unmodified January 2007 build** (`AirStrike3D.orig.exe`, user, 2026-10-18), not the October 2007 build with the third-party startup fix. It crashes at start in Windows Sandbox (user, 2026-10-18), so the **running** reference is the October build (the agreed fallback); the January build stays the clean one for reading. The crash: the log's 4,096-byte buffer overrun by a modern driver's OpenGL extension string ([re/airstrike-3d.md](re/airstrike-3d.md)) |
+| Repos | **hanatoka-engine is the engine core, each game has its own repo** (user, 2026-10-18), so other games can follow: the core is game-agnostic; the AirStrike engine (what the three games share) is a **module in hanatoka-engine** next to the core (user, 2026-10-18); the game repos are **hanatoka-airstrike3d**, **hanatoka-airstrike3d-ii** and **hanatoka-airstrike3d-gulf-thunder** (user, 2026-10-18): per-game version lists, differences, enhancements and packaging, on the engine |
+| Graphics backends | **OpenGL and Vulkan** (user, 2026-10-18) |
+| Platforms | **Windows, Linux and Android** (user, 2026-10-18) |
+| Display | **Windowed and borderless fullscreen only, 32-bit colour only** (user, 2026-10-18): no exclusive fullscreen and no display mode changes (the originals' resolution, refresh rate, `ForceFullscreen` and colour depth choices are not rebuilt); on Android the game always fills the screen |
+| Widescreen | **An enhancement that doesn't stretch the UI** (user, 2026-10-18): the 3D view widens to the window's aspect (the same vertical view, more to the sides), while the HUD, menus and full-screen images keep their original proportions (proposal: HUD elements anchored to their screen edges, menus and full-screen images centred at 4:3). Off by default like every enhancement |
 | Separate engine | **Hanatoka is its own engine, not part of Hanuka** (user, 2026-10-18, following the recommendation): Hanuka's core is translating console CPU code onto a frame-based hardware model, which doesn't fit compiled x86 Windows programs; what fits is shared (below) |
 | Method | **Reverse engineering the games' executables** (user, 2026-10-18): the engine's behaviour, the game logic, the file formats and the Windows / DirectX use come from the executables (Ghidra) |
 | Assets | **Loaded from the player's own game folder** (user, 2026-10-18): the engine reads the original files where the game installed them; nothing of a game ships, no conversion step that writes game data elsewhere |
@@ -18,11 +23,15 @@
 
 ## Goals
 
-- Run the three games natively on Windows, Linux and Android (to confirm: the same platform set as Hanuka) from the
-  player's installed copy, without the original executable, Windows APIs or DirectX at run time.
+- Run the games natively on Windows, Linux and Android from the player's installed copy, without the original
+  executable, Windows APIs or DirectX at run time.
+- A game-agnostic core that further games can use: each game (or family of games on one original engine) adds its
+  engine module here and its own game repo.
 - Behave as the originals: game logic, timing, difficulty, scoring, saves; differences are bugs unless they are an
   enhancement behind an option.
-- Enhancements behind options, off by default (as Hanuka's Options > Enhancements): widescreen, rendering at the
+- Display in a window or borderless fullscreen, always 32-bit colour (decisions table).
+- Enhancements behind options, off by default (as Hanuka's Options > Enhancements): widescreen without a stretched
+  UI (decisions table; to check per game: a wider view can show enemies earlier than at 4:3), rendering at the
   display's resolution, higher frame rates (frame interpolation or a decoupled renderer), gamepad support and
   rebinding, modern window / fullscreen handling, save data in the user data folder.
 - One engine for the three games: the shared engine once, each game's differences as data or game modules.
@@ -46,26 +55,33 @@ Decided after the inventory (2026-10-18): **reimplementation** (decisions table;
 
 ## Architecture (proposal)
 
+Three layers: the game-agnostic core, engine modules (one per original engine), game repos.
+
 ```
-hanatoka-engine/
-  source/hanatoka/
+hanatoka-engine/               this repo
+  source/hanatoka/             the core, game-agnostic
     core/        (from Hanuka) logging, settings, files, hashing, serialization
     platform/    (from Hanuka) SDL3 window, presentation, input, audio output, frame pacing, user data paths
     app/         (from Hanuka) application framework: first start (find the game folder), settings, menus, pause menu,
-                 Options > Enhancements, packaging
+                 Options > Enhancements
     dev/         (from Hanuka) dev mode with Dear ImGui: overlay, log, time control, viewers for the game's state
-    gpu/         the renderer the games draw with: 2D sprites and tiles and/or 3D meshes as the games need (from the
-                 inventory), on OpenGL / Vulkan / software as Hanuka's backends
-    audio/       mixer, the games' sound formats (WAV, ADPCM, ...), music (CD audio replaced by files, MIDI, tracker
-                 modules, MP3 / Ogg) as the games use them
-    formats/     readers for the games' files (archives, images, models, levels, scripts), each documented in docs/formats/
-    game/        the shared engine of the three games: main loop, objects, collision, weapons, enemies, levels, HUD,
-                 menus, saves
-  titles/<game>/ per-game data and differences (supported versions by data-file SHA-1, which files, quirks);
-                 not `games/`, which the .gitignore keeps for local copies of the games
-  tools/         our own offline tools (ROM-free equivalents: format inspectors, a checker against the original)
+    gpu/         the renderer interface and its OpenGL and Vulkan backends (3D meshes, sprites, the fixed-function
+                 features the games used: blending, fog, environment maps, multitexture)
+    audio/       mixer, 3D positioned samples, music players (tracker modules for the AirStrike games)
+  modules/airstrike/           the AirStrike engine (DivoGames), shared by the three games
+    formats/     `.apk` archives, MDL models, TGA / JPEG / PNG, levels, object definitions; docs/formats/
+    script/      the scripting language (SL) and its built-in functions
+    game/        main loop, objects, collision, weapons, enemies, levels, HUD, menus, saves
+  tools/         our own offline tools (format inspectors, a checker against the original)
   docs/
+
+hanatoka-airstrike3d/, hanatoka-airstrike3d-ii/, hanatoka-airstrike3d-gulf-thunder/   one repo per game
+  the game's supported versions (data-file SHA-1s), its differences and quirks, its enhancements, its app (name,
+  icon, packaging for Windows, Linux and Android), its docs; uses hanatoka-engine (how: an open question)
 ```
+
+The `games/` folder of this repo is ignored by git and holds local copies of the games for the reverse engineering;
+it is not part of the layout.
 
 **Sharing with Hanuka** (open: how): Hanuka's `core`, `platform`, `app` and `dev` are game-agnostic and are what
 Hanatoka needs. Options: (a) extract them into a shared library repo both engines use; (b) Hanatoka uses
@@ -76,7 +92,8 @@ change to Hanuka), (a) when both evolve them.
 
 1. The player picks the game's installation folder (file dialog or drag and drop; remembered in the settings).
 2. The engine identifies the version by the SHA-1 of key data files (the `.apk` archives) against the game's list of
-   supported versions (the only game-derived values this repo carries, as Hanuka's ROM checksums).
+   supported versions (kept in the game's repo: the only game-derived values the repos carry, as Hanuka's ROM
+   checksums).
 3. Assets are read from that folder whenever needed; nothing is copied or converted into our folders. Save data,
    settings and logs go to the user data folder (as Hanuka: `%APPDATA%\HanatokaEngine\<game>`, portable mode with a
    `user` folder).
@@ -86,16 +103,18 @@ change to Hanuka), (a) when both evolve them.
 
 ## Checking against the original
 
-The reference is the original game running on Windows (or an XP virtual machine): recordings of input and of the
+The reference is the original game running in **Windows Sandbox** on Windows 11, where all three run (user,
+2026-10-18; the games are never run on the host itself), or an XP virtual machine if needed: recordings of input and of the
 game's state (score, positions, RNG) from the original, compared with Hanatoka's run, as Hanuka checks against its
 oracle. How the original's state is captured (a debugger script, a memory reader) is decided with the first game.
 
 ## Open questions
 
-- Full versus trial copies: whether the AirStrike trial builds differ from the full ones in their data or only in the
-  executable / registry (if only the latter, data hashes can't tell them apart; see the "Versions supported"
-  decision). Whether aidisumairu's copies are full versions.
-- Platforms: the same as Hanuka (Windows, Linux, Android; no macOS)?
+- Full versus trial copies: aidisumairu's three copies are full versions (2026-10-18), so their data hashes are the
+  supported list. Open: whether a trial copy's data is identical (then data hashes can't tell them apart, and the
+  engine needs another sign of a full version; see the "Versions supported" decision). The reverse engineering of
+  the trial check in AirStrike 3D II answers it.
+- How the game repos use hanatoka-engine: a git submodule, CMake FetchContent, or an installed package.
 - Sharing Hanuka's base: submodule, extracted library or copy.
 - Dev mode in every build, off by default (as Hanuka)?
 - Third-party libraries: as Hanuka (SDL3, Dear ImGui, the Vulkan SDK), plus decoders the games' formats need, each a

@@ -7,6 +7,10 @@ and Android and adds game-specific enhancements (widescreen, higher resolutions,
 player points the engine at their own installed copy of the game: every asset is loaded from that folder, and nothing
 of the original game is in this repo or in a release.
 
+This repo is the engine core (game-agnostic) plus one engine module per original engine (first: the AirStrike
+engine); each game has its own repo (`hanatoka-airstrike3d`, `hanatoka-airstrike3d-ii`,
+`hanatoka-airstrike3d-gulf-thunder`). Graphics run on OpenGL and Vulkan.
+
 Hanatoka is a sibling of [Hanuka Engine](../hanuka-engine) (Sega console games): a separate engine that reuses Hanuka's
 platform layer, application framework, dev mode and graphics backends where they fit (decision in
 [docs/design.md](docs/design.md)).
