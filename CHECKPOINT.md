@@ -1,4 +1,4 @@
-# Checkpoint — 2026-10-19 (definitions, maps, models, textures, terrain, scripts, entities)
+# Checkpoint — 2026-10-19 (definitions, maps, models, textures, terrain, scripts, entities, the script interpreter)
 
 Start here each session. Then [docs/design.md](docs/design.md), [TASKS.md](TASKS.md) and
 [docs/reverse-engineering.md](docs/reverse-engineering.md).
@@ -41,6 +41,13 @@ Start here each session. Then [docs/design.md](docs/design.md), [TASKS.md](TASKS
 - **Display: windowed and borderless fullscreen only, 32-bit colour only** (no exclusive fullscreen, no mode changes).
 - **Widescreen enhancement that doesn't stretch the UI**: the 3D view widens, the HUD / menus / full-screen images
   keep their original proportions (proposal: HUD anchored to the edges, menus and images centred at 4:3).
+- **Sharing with Hanuka: a copy that drifts** (user, 2026-10-19, option (c)): Hanuka's `core`, `platform`, `app`
+  and `dev` are copied in when needed and evolve here on their own.
+- **No full / trial check** (user, 2026-10-19): a trial copy whose data is identical to the full version's runs as the
+  full game (abandonware).
+- **Game repos use hanatoka-engine as a git submodule**; **dev mode in every build, off by default**; **all the
+  proposed third-party libraries allowed** (SDL3, Dear ImGui, Vulkan SDK, libopenmpt, stb_image or libjpeg / libpng,
+  zlib) (user, 2026-10-19).
 
 ## State
 
@@ -117,6 +124,16 @@ over when all lives < 0). **AirStrike 3D: the same entity code with packed struc
 bytes lower, script field numbers the same; no effect timer). Correction: 0x419cd0 in `G_Frame` is the particle
 systems. Scratch tools (outside the repo): `.text` sweep listings of both builds, `fields.py`, `rd.py`, `fstart.py`.
 
+**2026-10-19, the script interpreter** (user: the thin first-level slice, the recommendation): level 1 (mission1,
+`level1_tutor.hsc`) reaches 465 objects, 155 scripts and **66 of the 101 built-ins** (a scratch closure survey), so the
+slice is built in steps. First step done: `ScriptMachine` (`modules/airstrike/script/`): a memory of 4-byte cells at
+32-bit addresses for everything scripts reach (entity blocks, slots, engine variables; a 64 KB null guard), every
+opcode, script functions, latent `wait` and the timer, the events (handlers save s0 … s15), engine variables per
+player, the faults the original quits on (`ScriptFault`); the maths / vector / axis built-ins exactly as the
+originals' (`defineMathBuiltins`, the C runtime's `rand()`); details in docs/formats/rcsl.md. `hanatoka-airstrike vm`
+runs every script's events on stub engine built-ins: all installs run clean except where a stub's 0 is used as an
+entity. 60 unit tests. Open: the sequels' FPU precision (`CreateDevice`'s flags).
+
 - Inventory pages: [docs/games/airstrike-3d.md](docs/games/airstrike-3d.md),
   [docs/games/airstrike-3d-ii.md](docs/games/airstrike-3d-ii.md),
   [docs/games/airstrike-3d-ii-gulf-thunder.md](docs/games/airstrike-3d-ii-gulf-thunder.md); side by side and the
@@ -151,11 +168,12 @@ systems. Scratch tools (outside the repo): `.text` sweep listings of both builds
 
 ## Next steps
 
-1. **Code the entities** in `modules/airstrike/` (from docs/game/entities.md): the pool and record (both branches'
-   layouts only matter where raw addresses leak into scripts: the script block's cell numbers, which are the same),
-   `G_InitObject`, the map-object spawner, the states and activation zone, the think order, attachments, damage, and
-   the screen-space touch (needs a projection: the camera record 0x20df0a8 is still to read); tests on synthetic
-   definitions and maps.
+1. **The slice's next steps** (towards running level 1 headless): the entity pool and record in
+   `modules/airstrike/game/` with their script blocks in the machine's memory (the script field numbers from
+   docs/game/entities.md), `G_InitObject`, the map-object spawner, the states and activation zone, the think order,
+   attachments, damage; the engine variables (players, level, camera); then the engine built-ins level 1 uses (66 in
+   all, 15 of them done), simplest first; a headless runner and a test over the first frames (entity counts,
+   positions). Touch needs the screen projection (the camera record 0x20df0a8).
 2. **The built-in functions**, grouped (maths, entity, movement, combat, world, player, game), each documented from its
    code; then the interpreter (`modules/airstrike/script/`), tested on the listings' behaviour.
 3. **The draw code** (models and terrain): which texture a skinless object uses, how `R_ModelNormalAxes` (0x411520)
@@ -164,5 +182,4 @@ systems. Scratch tools (outside the repo): `.text` sweep listings of both builds
    3D's water, the `water` value. With it: the 14 32-bit TGAs with 0 alpha bits in AirStrike 3D II.
 4. Name the rest of `Sys_Init` and `G_Frame` (docs/re/airstrike-3d-ii.md, "to name"); check AirStrike 3D's object,
    weapon and particle parsers against the sequels' (its level list, models, textures and terrain are compared).
-5. Before H2: the open questions in docs/design.md (how the game repos use hanatoka-engine, how Hanuka's base is
-   shared, dev mode, libraries: libopenmpt for the tracker music and `.mo3`; no image decoder needed for the data).
+5. H2 can start whenever: the design's open questions are all answered (2026-10-19).

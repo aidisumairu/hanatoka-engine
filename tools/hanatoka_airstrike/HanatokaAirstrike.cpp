@@ -14,6 +14,8 @@
 *	                                                              and sunlight as TGA files
 *	  hanatoka-airstrike script <game folder> <path>              a compiled script (RCSL) as a listing
 *	  hanatoka-airstrike scripts <game folder>                    every script, checked; the ones objects and maps name
+*	  hanatoka-airstrike vm <game folder>                         every script's events run on stub engine built-ins:
+*	                                                              what the virtual machine trips over
 *
 *	Extracted files are the game's data: keep them out of the repo (the ignored `extracted/` folder).
 */
@@ -26,7 +28,9 @@
 #include "airstrike/formats/ParticleDefinitions.h"
 #include "airstrike/formats/Texture.h"
 #include "airstrike/formats/WeaponDefinitions.h"
+#include "airstrike/script/ScriptBuiltins.h"
 #include "airstrike/script/ScriptDisassembler.h"
+#include "airstrike/script/ScriptMachine.h"
 #include "airstrike/world/Terrain.h"
 
 #include <algorithm>
@@ -722,6 +726,74 @@ namespace
 		}
 		return (failures == 0) ? 0 : 1;
 	}
+
+	// Every script's events (main three frames) on stub engine built-ins (done at once, returning 0) and stand-in
+	// entities: what the virtual machine itself trips over
+	int vm(const char* gameFolder)
+	{
+		FileSystem files;
+		if (!mountOrReport(files, gameFolder))
+			return 1;
+		std::vector<std::string> paths = allFiles(files, ".scr");
+		for (const std::string& path : allFiles(files, ".sc"))
+			paths.push_back(path);
+		static constexpr std::string_view MACHINE_VARIABLES[] = { "self", "other", "cb_msg", "cb_parm1", "cb_parm2", "frametime" };
+		static constexpr std::string_view ENTITY_VARIABLES[] = { "player", "player1", "player2", "camera" };
+		std::map<std::string, size_t> faults;
+		size_t ran = 0;
+		size_t clean = 0;
+		for (const std::string& path : paths)
+		{
+			ScriptFile file;
+			std::string error;
+			if (!loadScript(files, path, file, error))
+				continue;
+			ScriptMachine machine;							// one per script: a fault leaves nothing behind
+			ScriptMemory& memory = machine.memory();
+			const uint32 self = memory.allocate(128);
+			const uint32 other = memory.allocate(128);
+			memory.at(self) = self;
+			memory.at(other) = other;
+			for (const ScriptName& name : scriptFunctions())
+				machine.defineFunction(name.mName, [](ScriptMachine& m) { m.setReturn(0.0f); m.setDone(true); });
+			defineMathBuiltins(machine);
+			for (const ScriptName& name : scriptVariables())
+			{
+				if (std::ranges::find(MACHINE_VARIABLES, name.mName) != std::end(MACHINE_VARIABLES))
+					continue;
+				const uint32 cells = memory.allocate(2);
+				if (std::ranges::find(ENTITY_VARIABLES, name.mName) != std::end(ENTITY_VARIABLES))
+					memory.at(cells) = memory.at(cells + 4) = other;
+				machine.defineVariable(name.mName, cells, cells + 4);
+			}
+			machine.setFrameTime(1.0f / 60.0f);
+			++ran;
+			try
+			{
+				ScriptThread thread = machine.createThread(machine.loadScript(std::move(file), path));
+				machine.run(thread, ScriptEvent::Spawn, self, 0);
+				for (int frame = 0; frame < 3; ++frame)
+					machine.run(thread, ScriptEvent::Main, self, 0);
+				machine.run(thread, ScriptEvent::Damage, self, 0);
+				memory.at(machine.otherCell()) = other;
+				machine.run(thread, ScriptEvent::Touch, self, 0);
+				machine.run(thread, ScriptEvent::Callback, self, 0);
+				++clean;
+			}
+			catch (const ScriptFault& fault)
+			{
+				std::string kind = fault.what();
+				if (const size_t colon = kind.find("': "); colon != std::string::npos)
+					kind = kind.substr(colon + 3);
+				if (++faults[kind] <= 3)
+					printf("fault: %s: %s\n", path.c_str(), kind.c_str());
+			}
+		}
+		printf("%zu scripts run, %zu without a fault; %zu kinds of fault\n", ran, clean, faults.size());
+		for (const auto& [kind, count] : faults)
+			printf("  %5zu  %s\n", count, kind.c_str());
+		return 0;
+	}
 }
 
 
@@ -748,6 +820,8 @@ int main(int argc, char* argv[])
 		return script(argv[2], argv[3]);
 	if (command == "scripts" && argc == 3)
 		return scripts(argv[2]);
+	if (command == "vm" && argc == 3)
+		return vm(argv[2]);
 	if (command == "terrain" && argc >= 3 && argc <= 5)
 		return terrain(argv[2], (argc >= 4) ? argv[3] : nullptr, (argc == 5) ? argv[4] : nullptr);
 	return usage();

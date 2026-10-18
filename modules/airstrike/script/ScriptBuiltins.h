@@ -15,6 +15,8 @@
 namespace hanatoka::airstrike
 {
 
+	class ScriptMachine;
+
 	struct ScriptName
 	{
 		std::string_view mName;
@@ -26,5 +28,8 @@ namespace hanatoka::airstrike
 
 	bool isScriptFunction(std::string_view name, EngineVersion version);
 	bool isScriptVariable(std::string_view name, EngineVersion version);
+
+	// The built-ins that need nothing of the world: maths, vectors, axes, sleep, SetFlag / ClearFlag
+	void defineMathBuiltins(ScriptMachine& vm);
 
 }

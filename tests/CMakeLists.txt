@@ -13,6 +13,7 @@ add_executable(hanatoka_tests
 	airstrike/ModelTests.cpp
 	airstrike/ObjectDefinitionsTests.cpp
 	airstrike/ScriptFileTests.cpp
+	airstrike/ScriptMachineTests.cpp
 	airstrike/ScriptReaderTests.cpp
 	airstrike/TerrainTests.cpp
 	airstrike/TestArchive.cpp

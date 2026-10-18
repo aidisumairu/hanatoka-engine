@@ -8,8 +8,8 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
       license (aidisumairu), `.gitignore` keeping game files and reverse engineering outputs out
 - [x] The three games (2026-10-18): AirStrike 3D (v1.70), AirStrike 3D II (v2.51), AirStrike 3D II: Gulf Thunder
       (v2.71), DivoGames; local copies in `games/` (ignored by git)
-- [ ] Open questions in design.md answered as their tasks start (platforms, sharing Hanuka's base, dev mode,
-      libraries)
+- [x] Open questions in design.md answered (2026-10-19: copy of Hanuka's base, git submodules, dev mode in every build,
+      the libraries, no full / trial check)
 
 ## H1 — Inventory (per game, then compared)
 - [x] Executable facts: size, sections, compiler / runtime, C or C++, packer / copy protection, imports (DirectX
@@ -21,7 +21,7 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
 
 ## H2 — Engine skeleton
 - [ ] CMake project (started 2026-10-18: presets, compiler options as Hanuka's, core / modules / tools / tests),
-      Hanuka's base shared (as decided): window, input, audio output, pacing, settings, dev mode;
+      Hanuka's base copied in (a copy that drifts, 2026-10-19): window, input, audio output, pacing, settings, dev mode;
       the OpenGL and Vulkan backends; the core / `modules/airstrike/` split; windowed and borderless fullscreen,
       32-bit colour
 - [ ] The game repos (`hanatoka-airstrike3d`, `-ii`, `-gulf-thunder`) set up on the engine; per-game docs move there
@@ -46,7 +46,9 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
 - [x] `RCSL` compiled scripts: the file, the instruction set, threads and events, a disassembler (2026-10-19):
       docs/formats/rcsl.md, `ScriptFile`, `disassembleScript`, `checkScript`; every script of every install reads and
       checks clean (`hanatoka-airstrike script` / `scripts`)
-- [ ] The script interpreter and the 101 built-in functions (with the entity system they act on)
+- [x] The script interpreter (2026-10-19): `ScriptMachine`, its memory, every opcode, events, latent calls; the maths built-ins;
+      `hanatoka-airstrike vm` runs every script on stub built-ins
+- [ ] The engine built-ins (71 left; level 1 needs 51 of them) with the entity system they act on
 - [ ] The entity system: reverse engineered (2026-10-19, docs/game/entities.md: record, spawn, states, think, screen-space
       touch, damage, paths, players; AirStrike 3D's packed layout), the code next
 

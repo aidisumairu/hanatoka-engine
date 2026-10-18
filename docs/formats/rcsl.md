@@ -3,8 +3,9 @@
 The entities' behaviour (`scripts\…\*.scr`, named by an object definition's `script` or a map object's script): the
 engine's own scripting language, SL, compiled to bytecode. Only the bytecode ships. One format and one virtual machine
 in both engine branches (version 0x10 everywhere; AirStrike 3D's `SL_Execute` is the same code as AirStrike 3D II's).
-Code: `modules/airstrike/script/` (`ScriptFile`, `ScriptDisassembler`, `ScriptBuiltins`); tools:
-`hanatoka-airstrike script <game folder> <path>` (a listing) and `scripts <game folder>` (every script checked).
+Code: `modules/airstrike/script/` (`ScriptFile`, `ScriptDisassembler`, `ScriptBuiltins`, the interpreter
+`ScriptMachine`, the maths built-ins); tools: `hanatoka-airstrike script <game folder> <path>` (a listing), `scripts
+<game folder>` (every script checked) and `vm <game folder>` (every script's events run on stub engine built-ins).
 
 Evidence: AirStrike 3D II's `SL_Load` (0x421f60), `SL_CreateThread` (0x421db0), `SL_Precache` (0x421ed0),
 `SL_Execute` (0x41eb10), `SL_RunEntity` (0x41f130) and the event callers; AirStrike 3D's `SL_Execute` (0x419be0)
@@ -122,3 +123,59 @@ entity's script block (entity + 0x84 in AirStrike 3D II); `index(self, n)` reach
 `CameraQuake`, `StartSound`), the player (`G_AddPowerUp`, `G_AddMissiles`, `G_SetUpgrade`, …), the game
 (`EndLevel`, `GameOver`, `RespawnPlayer`, `ShowTutorialHint`). Their behaviour is the next step (with the
 interpreter).
+
+## Details of the machine (2026-10-19)
+
+From `SL_Execute` (0x41eb10), `SL_RunEntity` (0x41f130) and `SL_CreateThread` (0x421db0), as the interpreter
+(`ScriptMachine`) does them:
+
+- Operands are resolved before the opcode runs; an immediate is copied to a temporary, so writing to it is lost.
+  Engine variables are resolved with the player of `self` (entity +0x80) read when a run starts.
+- `push` stores, then counts: the overflow error comes when the count reaches 512 (511 cells usable).
+- A `call` to a built-in the engine lacks does nothing, and b still gets the global return value (whatever was there).
+- A script function call (`call` / `wait` with a ≥ 0) runs a nested `SL_Execute` from instruction a (its own 10,000
+  steps); the caller's instruction pointer is put back afterwards.
+- `wait`: the done flag is cleared, the callee runs; not done and the timer at 0: the thread waits for done forever
+  (a NaN timer too); otherwise the timer counts down by the frame time and the wait ends at ≤ 0. When it ends, the
+  instruction pointer moves on but the run still ends there (the next statement runs next frame).
+- The step limit counts executed instructions; the 10,000th that doesn't end the run is followed by the error.
+- `SL_RunEntity` copies 16 slots whatever the script's slot count (Hanatoka gives every thread at least 16).
+- Scripts touch only their slots, entity blocks and engine variables; a null entity plus a field offset (a `create`
+  that failed, an empty `other`) crashes the original. Hanatoka's memory keeps 64 KB below the first cell so these
+  fault too.
+- Before a built-in call, if s0 == s1 == 1.0 then s0 = s1: no effect.
+
+Over every install (`vm`, 2026-10-19), with the engine built-ins stubbed (done at once, returning 0): 611 of 631
+scripts of AirStrike 3D II, 642 of 665 of Gulf Thunder and 337 of 339 of AirStrike 3D run their events without a
+fault; every fault is a stub's 0 used as an entity (e.g. `create`'s result indexed at field 14).
+
+**Open: the FPU precision.** Direct3D 8 switches the x87 to 24-bit precision unless the device is created with
+`D3DCREATE_FPU_PRESERVE`; with it the sequels compute every float operation in single precision (what the
+interpreter assumes), without it at 53 bits (AirStrike 3D's OpenGL build). The `CreateDevice` call is still to find
+in `R_Init`. It only changes results in the last bit of multi-step built-ins.
+
+## The maths built-ins
+
+AirStrike 3D II 0x41f290 … 0x41f7b0 (vectors and axes are addresses of 3 or 9 cells; angles in degrees):
+
+| Built-in | Result |
+|---|---|
+| `random()`, `crandom()` | rand() / 32767; (rand() / 32767 − 0.5) × 2. `rand()` is the C runtime's (×214013 + 2531011, bits 16 … 30), seeded with `timeGetTime() & 0xFFFF` |
+| `sin`, `cos`, `tan(a)` | of a × π / 180 |
+| `atan(a)`, `atan2(y, x)` | in degrees |
+| `abs`, `floor`, `fmod(a, b)`, `copysign(a, b)` | as the C functions |
+| `floor2(a, b)` | a − fmod(a, b) |
+| `min(a, b)` | b if b ≤ a or unordered, else a |
+| `max(a, b)` | a if b < a, else b |
+| `lerp(t, a, b)` | (b − a) × t + a |
+| `vec_copy(from, to)`, `vec_add(a, b, out)`, `vec_sub(a, b, out)` | |
+| `vec_ma(a, s, b, out)` | out = a + b × s |
+| `vec_length(v)`, `vec_norm(v)` | the length; `vec_norm` normalises in place unless 0 and returns the old length |
+| `vec_scale(v, s)`, `vec_setlen(v, l)` | in place; `vec_setlen` leaves a zero vector alone |
+| `vec_toyaw(v)` | atan2(y, x) in 0 … 360, − 90; **x = 0 gives −90 whatever y is** |
+| `vec_toangles(v, out)` | (−pitch, 0, yaw − 90), yaw and pitch in 0 … 360; straight up or down: pitch 90 / 270, yaw 0 |
+| `ClearAxis(axis)` | identity |
+| `AnglesToAxis(angles, axis)` | from (x, y, z) = (r, p, y): (cy·cp, sy·cp, sp), (sp·sr·cy − sy·cr, cy·cr + sy·sp·sr, −sr·cp), (−sr·sy − cy·sp·cr, cy·sr − sy·sp·cr, cp·cr) |
+| `sleep()` | clears the done flag: `timer t; wait sleep` waits t seconds |
+| `SetFlag(a, b)`, `ClearFlag(a, b)` | int(a) \| int(b), int(a) & ~int(b); they change nothing |
+

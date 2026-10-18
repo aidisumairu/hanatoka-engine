@@ -18,6 +18,11 @@
 | Separate engine | **Hanatoka is its own engine, not part of Hanuka** (user, 2026-10-18, following the recommendation): Hanuka's core is translating console CPU code onto a frame-based hardware model, which doesn't fit compiled x86 Windows programs; what fits is shared (below) |
 | Method | **Reverse engineering the games' executables** (user, 2026-10-18): the engine's behaviour, the game logic, the file formats and the Windows / DirectX use come from the executables (Ghidra) |
 | Assets | **Loaded from the player's own game folder** (user, 2026-10-18): the engine reads the original files where the game installed them; nothing of a game ships, no conversion step that writes game data elsewhere |
+| Sharing with Hanuka | **A copy that drifts** (user, 2026-10-19, option (c)): Hanuka's game-agnostic `core`, `platform`, `app` and `dev` are copied into Hanatoka and evolve here on their own; no submodule, no shared library, no change to Hanuka |
+| Trial data | **No full / trial check** (user, 2026-10-19): if a trial copy's data turns out identical to the full version's, it runs as the full game (the games are abandonware); the data hashes stay the supported list |
+| Game repos | **Use hanatoka-engine as a git submodule** (user, 2026-10-19) |
+| Dev mode | **In every build, off by default** (user, 2026-10-19) |
+| Libraries | **All the proposed third-party libraries are allowed** (user, 2026-10-19): SDL3, Dear ImGui, the Vulkan SDK (as Hanuka), libopenmpt (tracker music and `.mo3`), stb_image or libjpeg / libpng, zlib |
 | Name | **hanatoka-engine** (user, 2026-10-18) |
 | License | MIT, by aidisumairu (as Hanuka) |
 
@@ -77,16 +82,14 @@ hanatoka-engine/               this repo
 
 hanatoka-airstrike3d/, hanatoka-airstrike3d-ii/, hanatoka-airstrike3d-gulf-thunder/   one repo per game
   the game's supported versions (data-file SHA-1s), its differences and quirks, its enhancements, its app (name,
-  icon, packaging for Windows, Linux and Android), its docs; uses hanatoka-engine (how: an open question)
+  icon, packaging for Windows, Linux and Android), its docs; uses hanatoka-engine as a git submodule
 ```
 
 The `games/` folder of this repo is ignored by git and holds local copies of the games for the reverse engineering;
 it is not part of the layout.
 
-**Sharing with Hanuka** (open: how): Hanuka's `core`, `platform`, `app` and `dev` are game-agnostic and are what
-Hanatoka needs. Options: (a) extract them into a shared library repo both engines use; (b) Hanatoka uses
-hanuka-engine as a submodule and links only those libraries; (c) a copy that drifts. Recommendation: (b) first (no
-change to Hanuka), (a) when both evolve them.
+**Sharing with Hanuka** (decided 2026-10-19: a copy that drifts, decisions table): Hanuka's `core`, `platform`, `app`
+and `dev` are copied in when Hanatoka needs them and are Hanatoka's own from then on.
 
 ## First start (bring your own game)
 
@@ -110,16 +113,4 @@ oracle. How the original's state is captured (a debugger script, a memory reader
 
 ## Open questions
 
-- Full versus trial copies: aidisumairu's three copies are full versions (2026-10-18), so their data hashes are the
-  supported list. Open: whether a trial copy's data is identical (then data hashes can't tell them apart, and the
-  engine needs another sign of a full version; see the "Versions supported" decision). The reverse engineering of
-  the trial check in AirStrike 3D II answers it.
-- How the game repos use hanatoka-engine: a git submodule, CMake FetchContent, or an installed package.
-- Sharing Hanuka's base: submodule, extracted library or copy.
-- Dev mode in every build, off by default (as Hanuka)?
-- Third-party libraries: as Hanuka (SDL3, Dear ImGui, the Vulkan SDK), plus decoders the games' formats need, each a
-  user decision. From the inventory: tracker music (MOD / XM / S3M / IT and BASS's `.mo3`; libopenmpt plays all of
-  them), JPEG and PNG for the sequels (stb_image or libjpeg / libpng), zlib if the archives turn out compressed.
-  Found since (2026-10-19): the archives aren't compressed and the data has no JPEG or PNG (every texture is TGA, read
-  by our own reader), so no image decoder is needed for the shipped data; the sequels' loader would accept a `.jpg`
-  dropped into the folder (a mod), which a decoder would cover.
+None open (2026-10-19): the last ones are answered in the decisions table.
