@@ -39,6 +39,23 @@ matters for checking against the original (seed it the same, or record the value
 | 0x406440 | `F_Locate` | For BASS: fills a record with the file to open, the offset and the size of a game file (paks first, else the loose path with offset and size 0) |
 | 0x406600 | `F_Read` | Reads from a handle (count in EAX, handle in EBX): loose files straight; pak entries clamped to the entry's size and decrypted with `F_Xor` at the current position if flagged |
 
+| 0x406780 | `F_FindFirst` | Starts a folder walk (folder argument, extension in ECX, a state record): archive entries whose path starts with the folder, in pak and directory order; if none, `FindFirstFile("data\<folder>\*.<ext>")` |
+| 0x4068e0 | `F_FindNext` | The next match: the rest of the archives (no deduplication), or `FindNextFile` |
+| 0x406690 | `F_Size` | The size of an open handle's file (used by `SC_Open`) |
+
+### Text definitions ([../formats/text-definitions.md](../formats/text-definitions.md))
+
+| Address | Our name | What it does |
+|---|---|---|
+| 0x417570 | `SC_Open` | Pushes a reader state (at most 8: path 1,024 bytes, text pointer, line number), reads the whole file through `F_FOpen` / `F_Read` |
+| 0x4173a0 | `SC_GetToken` | The tokenizer; BL = may continue on a later line; the token in a 64-byte buffer (0x20e2480) |
+| 0x417370 | `SC_Error` | Prints `'%s' Error (line %i): %s` (message in EAX) to the console and calls `exit(-1)` |
+| 0x413570 | `G_LoadObjects` | Clears the object table, walks `objects`, parses every file, logs "%4i objects parsed" |
+| 0x4125a0 | `G_ParseObject` | One `name { … }` block into the next record (0x3604 bytes each, at 0x5c32d0 + index × 0x3604, index from 1, at most 0x800); returns false at the end of the text |
+| 0x411ba0 | `G_FindObjectType` | The first record with this name (1-based), 0 and "ERROR: Unknown object '%s'." if none |
+| 0x421f60 | `SL_Load` (to confirm) | Loads a compiled script by path, returns its handle (−1 = none); called for `script` |
+| 0x416d40 | `VectorNormalize` | Normalises a vec3 (ESI) |
+
 ### Globals
 
 | Address | Our name | What it is |

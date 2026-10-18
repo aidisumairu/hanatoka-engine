@@ -26,13 +26,15 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
       32-bit colour
 - [ ] The game repos (`hanatoka-airstrike3d`, `-ii`, `-gulf-thunder`) set up on the engine; per-game docs move there
 - [ ] First start: pick the game folder, identify the version by SHA-1, remember it
-- [x] `tools/`: the archive reader, listing the player's files (hanatoka-apk, 2026-10-18)
+- [x] `tools/`: the archive reader, listing the player's files (hanatoka-airstrike, 2026-10-18)
 
 ## H3 — Formats
 - [x] The `.apk` archive and the game's file lookup (2026-10-18): docs/formats/apk.md, `hanatoka::airstrike`
-      (`Apk`, `FileSystem`), `hanatoka-apk` (list, mount, extract), unit tests; loose files override the paks
-- [ ] Text definitions (`levels.txt`, `.obj`, `.wpn`, `.ps`), `HMAP` levels, `MDL!` models, TGA, sounds, music; each
-      with a `docs/formats/` page and a viewer in the dev mode
+      (`Apk`, `FileSystem`), `hanatoka-airstrike` (list, mount, extract), unit tests; loose files override the paks
+- [x] The tokenizer and the object definitions (2026-10-18): docs/formats/text-definitions.md, `ScriptReader`,
+      `ObjectTable`, the folder walk (`FileSystem::list`); 956 objects for Gulf Thunder as its own log reports
+- [ ] The weapons (`.wpn`), particle systems (`.ps`) and the level list (`levels.txt`): their parsers
+- [ ] `HMAP` levels, `MDL!` models, TGA, sounds, music; each with a `docs/formats/` page and a viewer in the dev mode
 - [ ] `RCSL` compiled scripts: the bytecode, a disassembler, the interpreter and the built-in functions
 
 ## H4 — First playable level (the first game)

@@ -1,4 +1,4 @@
-# Checkpoint — 2026-10-18 (archives readable)
+# Checkpoint — 2026-10-19 (object definitions readable)
 
 Start here each session. Then [docs/design.md](docs/design.md), [TASKS.md](TASKS.md) and
 [docs/reverse-engineering.md](docs/reverse-engineering.md).
@@ -44,9 +44,16 @@ Start here each session. Then [docs/design.md](docs/design.md), [TASKS.md](TASKS
 
 ## State
 
-H0 and H1 done; H3 started: the `.apk` archives are understood and readable. First code: the CMake project
+H0 and H1 done; H3 under way: the `.apk` archives and the object definitions are understood and readable. First code: the CMake project
 (presets and compiler options as Hanuka's), `hanatoka::core` (types), `hanatoka::airstrike` (`Apk`, `FileSystem`),
-`hanatoka-apk` (list / mount / extract), 8 unit tests on synthetic archives. Debug build without warnings, tests pass.
+`hanatoka-airstrike` (list / mount / extract / objects; was `hanatoka-apk`), 23 unit tests on synthetic data. Debug
+build without warnings, tests pass.
+
+**2026-10-19**: the text tokenizer and the object definitions (`ScriptReader`, `ObjectTable`, the game's folder walk
+`FileSystem::list`), every rule from AirStrike 3D II's code ([docs/formats/text-definitions.md](docs/formats/text-definitions.md)).
+Checked on all six installs: **956 objects for Gulf Thunder, as its own `game.log` reports**; 1,533 for AirStrike 3D II,
+864 for AirStrike 3D; no unknown keys. The folder walk lists an entry once per archive (the second AirStrike 3D
+install parses most object files twice, the patch archives' definitions win).
 
 - Inventory pages: [docs/games/airstrike-3d.md](docs/games/airstrike-3d.md),
   [docs/games/airstrike-3d-ii.md](docs/games/airstrike-3d-ii.md),
@@ -81,12 +88,12 @@ H0 and H1 done; H3 started: the `.apk` archives are understood and readable. Fir
 
 ## Next steps
 
-1. **The gameplay data formats**, from the loaders and the files (`hanatoka-apk extract <game> <path> extracted/...`;
-   `extracted/` is ignored by git), each with a `docs/formats/` page and a reader in `hanatoka::airstrike` with tests:
-   the text definitions first (`levels.txt`, `.obj` via `G_LoadObjects` 0x413570, `.wpn`, `.ps`: one shared block
-   parser), then `HMAP` levels (the level loader 0x40d410), `MDL!` models, TGA.
-2. **The `RCSL` script bytecode**: the loader, the instruction set, the built-in functions (`SL_GetExternFunc`);
-   a disassembler in `tools/` before an interpreter.
-3. Name the rest of `Sys_Init` and `G_Frame` (docs/re/airstrike-3d-ii.md, "to name").
-4. Before H2: the open questions in docs/design.md (how the game repos use hanatoka-engine, how Hanuka's base is
+1. **The other text definitions**: the weapon (`.wpn`), particle (`.ps`) and level-list (`maps\levels.txt`) parsers
+   in AirStrike 3D II (find them from their strings / callers of `SC_Open` 0x417570), on `ScriptReader`; a page section
+   and tests each, checked against all installs with `hanatoka-airstrike`.
+2. **`HMAP` levels** (the level loader 0x40d410), then `MDL!` models and TGA.
+3. **The `RCSL` script bytecode**: the loader (`SL_Load` 0x421f60), the instruction set, the built-in functions; a
+   disassembler in `tools/` before an interpreter.
+4. Name the rest of `Sys_Init` and `G_Frame` (docs/re/airstrike-3d-ii.md, "to name").
+5. Before H2: the open questions in docs/design.md (how the game repos use hanatoka-engine, how Hanuka's base is
    shared, dev mode, libraries: libopenmpt for the tracker music and `.mo3`, JPEG / PNG decoders).

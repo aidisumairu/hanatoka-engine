@@ -8,6 +8,8 @@ add_executable(hanatoka_tests
 	framework/TestMain.cpp
 	airstrike/ApkTests.cpp
 	airstrike/FileSystemTests.cpp
+	airstrike/ObjectDefinitionsTests.cpp
+	airstrike/ScriptReaderTests.cpp
 	airstrike/TestArchive.cpp
 	airstrike/TestArchive.h)
 hanatoka_target_options(hanatoka_tests)

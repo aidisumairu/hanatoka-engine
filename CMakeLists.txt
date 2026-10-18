@@ -12,7 +12,7 @@ project(HanatokaEngine
 	LANGUAGES C CXX)
 
 option(HANATOKA_BUILD_TESTS "Build the unit tests" ${PROJECT_IS_TOP_LEVEL})
-option(HANATOKA_BUILD_TOOLS "Build the offline tools (tools/: hanatoka-apk, ...)" ${PROJECT_IS_TOP_LEVEL})
+option(HANATOKA_BUILD_TOOLS "Build the offline tools (tools/: hanatoka-airstrike, ...)" ${PROJECT_IS_TOP_LEVEL})
 option(HANATOKA_WARNINGS_AS_ERRORS "Treat compiler warnings in Hanatoka's own targets as errors" OFF)
 
 # MSVC: the static C / C++ runtime (packages run without the Visual C++ Redistributable)

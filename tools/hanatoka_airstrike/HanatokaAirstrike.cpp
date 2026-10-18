@@ -1,17 +1,20 @@
 /*
-*	hanatoka-apk: the AirStrike `.apk` archives and the game's file lookup, for the reverse engineering.
+*	hanatoka-airstrike: the AirStrike engine's files, for the reverse engineering.
 *
-*	  hanatoka-apk list <archive.apk>                       the entries of one archive
-*	  hanatoka-apk mount <game folder>                      the archives in search order, the loose files that override them
-*	  hanatoka-apk extract <game folder> <path> <output>    one file, resolved as the game resolves it
+*	  hanatoka-airstrike list <archive.apk>                       the entries of one archive
+*	  hanatoka-airstrike mount <game folder>                      the archives in search order, the loose files over them
+*	  hanatoka-airstrike extract <game folder> <path> <output>    one file, resolved as the game resolves it
+*	  hanatoka-airstrike objects <game folder> [name]             the object definitions as the game loads them
 *
 *	Extracted files are the game's data: keep them out of the repo (the ignored `extracted/` folder).
 */
 
 #include "airstrike/formats/FileSystem.h"
+#include "airstrike/formats/ObjectDefinitions.h"
 
 #include <cstdio>
 #include <fstream>
+#include <map>
 #include <set>
 #include <string>
 #include <string_view>
@@ -23,10 +26,19 @@ namespace
 {
 	int usage()
 	{
-		printf("hanatoka-apk list <archive.apk>\n"
-			"hanatoka-apk mount <game folder>\n"
-			"hanatoka-apk extract <game folder> <path> <output file>\n");
+		printf("hanatoka-airstrike list <archive.apk>\n"
+			"hanatoka-airstrike mount <game folder>\n"
+			"hanatoka-airstrike extract <game folder> <path> <output file>\n"
+			"hanatoka-airstrike objects <game folder> [name]\n");
 		return 2;
+	}
+
+	bool mountOrReport(FileSystem& files, const char* gameFolder)
+	{
+		const bool mounted = files.mount(gameFolder);
+		for (const std::string& error : files.getErrors())
+			printf("error: %s\n", error.c_str());
+		return mounted;
 	}
 
 	int list(const char* path)
@@ -50,10 +62,7 @@ namespace
 	int mount(const char* gameFolder)
 	{
 		FileSystem files;
-		const bool mounted = files.mount(gameFolder);
-		for (const std::string& error : files.getErrors())
-			printf("error: %s\n", error.c_str());
-		if (!mounted)
+		if (!mountOrReport(files, gameFolder))
 			return 1;
 
 		printf("archives in search order:\n");
@@ -87,12 +96,8 @@ namespace
 	int extract(const char* gameFolder, const char* path, const char* output)
 	{
 		FileSystem files;
-		if (!files.mount(gameFolder))
-		{
-			for (const std::string& error : files.getErrors())
-				printf("error: %s\n", error.c_str());
+		if (!mountOrReport(files, gameFolder))
 			return 1;
-		}
 		const FileSystem::Location location = files.locate(path);
 		const std::optional<std::vector<uint8>> data = files.read(path);
 		if (!data)
@@ -110,6 +115,63 @@ namespace
 			? "a loose file" : location.mArchive->getPath().filename().string().c_str());
 		return 0;
 	}
+
+	void printObject(int index, const ObjectDef& def)
+	{
+		printf("#%d %s\n  type %d  model '%s'  skin '%s'  script '%s'\n", index, def.mName.c_str(), int(def.mType),
+			def.mModel.c_str(), def.mSkin.c_str(), def.mScript.c_str());
+		printf("  side %d  health %d  damage %d  speed %g  score %d  flags %#x  touch %#x  render %#x\n", int(def.mSide),
+			def.mHealth, def.mDamage, def.mSpeed, def.mScore, def.mFlags, def.mTouch, def.mRenderFlags);
+		printf("  blend %d  envmode %d  shadow %d  sort %d  scale %g  bbox %g %g %g\n", int(def.mBlend), int(def.mEnvMode),
+			int(def.mShadow), int(def.mSort), def.mScale, def.mBoundingBoxScale[0], def.mBoundingBoxScale[1],
+			def.mBoundingBoxScale[2]);
+		for (const Attachment& attachment : def.mAttachments)
+		{
+			printf("  attach %s at %s%s%s%s%s\n", attachment.mObject.c_str(), attachment.mTag.c_str(),
+				attachment.mAbsolute ? " abs" : "", attachment.mNightOnly ? " night" : "",
+				attachment.mId.empty() ? "" : " id ", attachment.mId.c_str());
+		}
+	}
+
+	int objects(const char* gameFolder, const char* name)
+	{
+		FileSystem files;
+		if (!mountOrReport(files, gameFolder))
+			return 1;
+		ObjectTable table;
+		ScriptError error;
+		std::vector<std::string> warnings;
+		const bool loaded = loadObjects(files, table, error, &warnings);
+		for (const std::string& warning : warnings)
+			printf("warning: %s\n", warning.c_str());
+		if (!loaded)
+		{
+			printf("error: '%s' line %d: %s\n", error.mFile.c_str(), error.mLine, error.mMessage.c_str());
+			return 1;
+		}
+
+		if (name != nullptr)
+		{
+			const int index = table.find(name);
+			if (index == 0)
+			{
+				printf("unknown object '%s'\n", name);
+				return 1;
+			}
+			printObject(index, table.get(index));
+			return 0;
+		}
+
+		std::map<std::string, int> counts;
+		for (size_t i = 1; i <= table.size(); ++i)
+			++counts[table.get(int(i)).mName];
+		size_t duplicates = 0;
+		for (const auto& [objectName, count] : counts)
+			duplicates += (count > 1) ? 1 : 0;
+		printf("%zu objects parsed (%zu names defined more than once; the first definition counts)\n", table.size(),
+			duplicates);
+		return 0;
+	}
 }
 
 
@@ -122,5 +184,7 @@ int main(int argc, char* argv[])
 		return mount(argv[2]);
 	if (command == "extract" && argc == 5)
 		return extract(argv[2], argv[3], argv[4]);
+	if (command == "objects" && (argc == 3 || argc == 4))
+		return objects(argv[2], (argc == 4) ? argv[3] : nullptr);
 	return usage();
 }

@@ -1,8 +1,8 @@
 #	Hanatoka's offline tools: C++ command-line programs that read the player's game files in place.
 #
-#	hanatoka-apk: the AirStrike `.apk` archives and the game's file lookup (list, mount, extract).
+#	hanatoka-airstrike: the AirStrike engine's files: archives, the game's file lookup, object definitions.
 
-add_executable(hanatoka_apk hanatoka_apk/HanatokaApk.cpp)
-set_target_properties(hanatoka_apk PROPERTIES OUTPUT_NAME hanatoka-apk)
-hanatoka_target_options(hanatoka_apk)
-target_link_libraries(hanatoka_apk PRIVATE hanatoka::airstrike)
+add_executable(hanatoka_airstrike_tool hanatoka_airstrike/HanatokaAirstrike.cpp)
+set_target_properties(hanatoka_airstrike_tool PROPERTIES OUTPUT_NAME hanatoka-airstrike)
+hanatoka_target_options(hanatoka_airstrike_tool)
+target_link_libraries(hanatoka_airstrike_tool PRIVATE hanatoka::airstrike)

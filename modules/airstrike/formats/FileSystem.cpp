@@ -93,6 +93,33 @@ namespace hanatoka::airstrike
 		return location;
 	}
 
+	std::vector<std::string> FileSystem::list(std::string_view folder, std::string_view extension) const
+	{
+		const std::string prefix = normalizeApkPath(folder);
+		std::vector<std::string> paths;
+		for (const std::unique_ptr<ApkArchive>& archive : mArchives)
+		{
+			for (const ApkEntry& entry : archive->getEntries())
+			{
+				if (entry.mPath.starts_with(prefix))
+					paths.push_back(entry.mPath);
+			}
+		}
+		if (!paths.empty())
+			return paths;
+
+		// Loose files: the index is sorted by normalised path, which is the name order within a folder
+		const std::string folderPrefix = prefix + "\\";
+		const std::string suffix = "." + normalizeApkPath(extension);
+		for (const auto& [path, file] : mLooseFiles)
+		{
+			if (path.starts_with(folderPrefix) && path.find('\\', folderPrefix.size()) == std::string::npos &&
+				path.ends_with(suffix))
+				paths.push_back(path);
+		}
+		return paths;
+	}
+
 	std::optional<std::vector<uint8>> FileSystem::read(std::string_view path)
 	{
 		const Location location = locate(path);

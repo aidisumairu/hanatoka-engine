@@ -58,6 +58,12 @@ namespace hanatoka::airstrike
 
 		std::optional<std::vector<uint8>> read(std::string_view path);
 
+		// The game's folder walk (`F_FindFirst` / `F_FindNext`): every archive entry whose path starts with `folder`,
+		// archives in search order, entries in directory order, an entry in several archives once per archive (there is
+		// no extension check); only when no archive has any, the loose files `data\<folder>\*.<extension>` (not in
+		// subfolders), in name order. The paths are for read(), which then prefers a loose copy as always.
+		std::vector<std::string> list(std::string_view folder, std::string_view extension) const;
+
 	private:
 		std::filesystem::path mDataFolder;
 		std::vector<std::unique_ptr<ApkArchive>> mArchives;

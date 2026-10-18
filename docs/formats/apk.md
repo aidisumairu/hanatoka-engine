@@ -2,11 +2,11 @@
 
 The data archives of AirStrike 3D, AirStrike 3D II and Gulf Thunder, in the game's `data` folder (`pak0.apk`,
 `pak1.apk`, …). Not Android packages. Reader: `modules/airstrike/formats/Apk.h`; lookup: `FileSystem.h`; tool:
-`hanatoka-apk` (tools/).
+`hanatoka-airstrike` (tools/).
 
 Evidence: AirStrike 3D II's `F_Init` (0x406050), `F_LoadPackFile` (0x405f30), the XOR routine (0x405ef0), `F_FOpen`
 (0x406240) and `F_Read` (0x406600) ([../re/airstrike-3d-ii.md](../re/airstrike-3d-ii.md)); checked against every
-archive of the three games with `hanatoka-apk` (2026-10-18).
+archive of the three games with `hanatoka-airstrike` (2026-10-18).
 
 ## Layout
 
@@ -62,6 +62,9 @@ How the game finds a file (`F_FOpen`), as `FileSystem` does it:
 3. Otherwise the archives, in **descending file name order** (byte comparison: `pak4` before `pak2`, `pak1`, `pak0`);
    in each, the first entry whose path matches exactly. A file in a later archive is thus patched by an earlier one.
 4. Not found: logged ("File '%s' not found.").
+
+Walking a folder (e.g. all object files) has its own rules, archives first and without deduplication:
+[text-definitions.md](text-definitions.md), "Folder walk".
 
 `F_Init` mounts every `data\*.apk` (at most 128); an archive that can't be read is logged as corrupted and skipped.
 
