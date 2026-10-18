@@ -9,6 +9,9 @@
 *	  hanatoka-airstrike maps <game folder>                       every level's map (HMAP) as the game loads it
 *	  hanatoka-airstrike models <game folder> [path]              every model (MDL) and its texture, or one model
 *	  hanatoka-airstrike textures <game folder>                   every TGA image
+*	  hanatoka-airstrike terrain <game folder> [level id [output]]  every level's terrain as the game builds it; with
+*	                                                              an output folder, that level's generated textures
+*	                                                              and sunlight as TGA files
 *
 *	Extracted files are the game's data: keep them out of the repo (the ignored `extracted/` folder).
 */
@@ -21,6 +24,7 @@
 #include "airstrike/formats/ParticleDefinitions.h"
 #include "airstrike/formats/Texture.h"
 #include "airstrike/formats/WeaponDefinitions.h"
+#include "airstrike/world/Terrain.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -45,7 +49,8 @@ namespace
 			"hanatoka-airstrike defs <game folder>\n"
 			"hanatoka-airstrike maps <game folder>\n"
 			"hanatoka-airstrike models <game folder> [path]\n"
-			"hanatoka-airstrike textures <game folder>\n");
+			"hanatoka-airstrike textures <game folder>\n"
+			"hanatoka-airstrike terrain <game folder> [level id [output folder]]\n");
 		return 2;
 	}
 
@@ -456,6 +461,159 @@ namespace
 			printf("  %-36s %5zu\n", kind.c_str(), count);
 		return (loaded == paths.size()) ? 0 : 1;
 	}
+
+	// An uncompressed 24-bit TGA from RGB rows, bottom row first
+	bool writeTga(const std::filesystem::path& path, uint32 width, uint32 height, const std::vector<uint8>& rgb)
+	{
+		std::vector<uint8> bytes = { 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, uint8(width), uint8(width >> 8), uint8(height),
+			uint8(height >> 8), 24, 0 };
+		for (size_t i = 0; i + 2 < rgb.size(); i += 3)
+			bytes.insert(bytes.end(), { rgb[i + 2], rgb[i + 1], rgb[i] });
+		std::ofstream file(path, std::ios::binary);
+		return bool(file.write(reinterpret_cast<const char*>(bytes.data()), std::streamsize(bytes.size())));
+	}
+
+	// A texture the terrain reads through R_LoadTGA (archives included), for both branches
+	std::optional<TgaImage> loadTgaFile(FileSystem& files, const std::string& path)
+	{
+		const std::optional<std::vector<uint8>> data = files.read(stripExtension(path) + ".tga");
+		TgaImage image;
+		std::string error;
+		if (!data || !parseTga(path, *data, image, error))
+			return std::nullopt;
+		return image;
+	}
+
+	int terrain(const char* gameFolder, const char* levelId, const char* outputFolder)
+	{
+		FileSystem files;
+		if (!mountOrReport(files, gameFolder))
+			return 1;
+		const EngineVersion version = guessVersion(gameFolder);
+		ScriptError scriptError;
+		std::vector<LevelDef> levels;
+		if (!loadLevelList(files, version, levels, scriptError))
+			return printError(scriptError);
+		ObjectTable objects;
+		if (!loadObjects(files, objects, scriptError))
+			return printError(scriptError);
+
+		int failures = 0;
+		bool found = false;
+		std::map<int, std::optional<std::pair<uint32, uint32>>> sheets;		// tile set → sheet size, if found
+		for (const LevelDef& level : levels)
+		{
+			if (levelId != nullptr && level.mId != levelId)
+				continue;
+			found = true;
+			LevelMap map;
+			std::string error;
+			if (!loadLevelMap(files, level.mMap, objects, map, error))
+			{
+				printf("  %-12s %s\n", level.mId.c_str(), error.c_str());
+				++failures;
+				continue;
+			}
+			const Terrain terrain = buildTerrain(map, level, version);
+
+			// The four blend textures, read whole through the file system
+			std::array<std::optional<TgaImage>, TERRAIN_TEXTURE_LAYERS> layers;
+			std::array<const TgaImage*, TERRAIN_TEXTURE_LAYERS> layerPointers = {};
+			int layersFound = 0;
+			for (uint32 i = 0; i < TERRAIN_TEXTURE_LAYERS; ++i)
+			{
+				layers[i] = loadTgaFile(files, terrainTexturePath(level, i + 1));
+				layerPointers[i] = layers[i] ? &*layers[i] : nullptr;
+				layersFound += layers[i] ? 1 : 0;
+			}
+			const bool detail = findTexture(files, terrainDetailPath(level), version).has_value();
+			bool water = true;
+			if (terrain.mWater)
+			{
+				water = (version == EngineVersion::AirStrike3D) ? loadTgaFile(files, level.mWaterTexture).has_value()
+					: findTexture(files, level.mWaterTexture, version).has_value();
+				if (version != EngineVersion::AirStrike3D && !level.mWaterShine.empty())
+					water = water && findTexture(files, level.mWaterShine, version).has_value();
+			}
+
+			// Tiles: their sheets as each branch registers them
+			size_t tiles = 0;
+			size_t missingSheet = 0;
+			size_t pastSheet = 0;
+			for (const MapTile& tile : map.mTiles)
+			{
+				if (tile.mSet == 0)
+					continue;
+				++tiles;
+				const int set = int8(tile.mSet);
+				if (!sheets.contains(set))
+				{
+					std::optional<std::pair<uint32, uint32>> size;
+					std::string path;
+					TgaImage sheet;
+					if (loadTexture(files, tileSheetPath(tile.mSet), version, sheet, path, error))
+						size = std::pair(sheet.mWidth, sheet.mHeight);
+					sheets[set] = size;
+				}
+				const auto& size = sheets[set];
+				if (!size || !computeTileTexCoords(tile, size->first, size->second, version))
+				{
+					++missingSheet;
+					continue;
+				}
+				const int pieces = int(size->first / TERRAIN_TILE_SIZE) * int(size->second / TERRAIN_TILE_SIZE);
+				pastSheet += (int8(tile.mIndex) < 0 || int8(tile.mIndex) >= pieces) ? 1 : 0;
+			}
+
+			float zMin = 1e30f;
+			float zMax = -1e30f;
+			for (const Vector3& p : terrain.mPositions)
+			{
+				zMin = std::min(zMin, p[2]);
+				zMax = std::max(zMax, p[2]);
+			}
+			uint32 lightMin = 255;
+			uint32 lightMax = 0;
+			for (const auto& c : terrain.mColors)
+			{
+				lightMin = std::min<uint32>(lightMin, std::min({ c[0], c[1], c[2] }));
+				lightMax = std::max<uint32>(lightMax, std::max({ c[0], c[1], c[2] }));
+			}
+			const bool complete = (layersFound == 4) && detail && water && missingSheet == 0;
+			failures += complete ? 0 : 1;
+			printf("  %-12s %3ux%-3u z %6.1f..%-6.1f light %3u..%-3u %u textures (%d/4 layers%s), %4zu tiles%s%s%s\n",
+				level.mId.c_str(), terrain.mColumns, terrain.mRows, zMin, zMax, lightMin, lightMax, terrainTextureCount(map),
+				layersFound, detail ? ", detail" : ", NO DETAIL", tiles,
+				(missingSheet != 0) ? std::format(" ({} without a sheet!)", missingSheet).c_str() : "",
+				(pastSheet != 0) ? std::format(" ({} past their sheet)", pastSheet).c_str() : "",
+				terrain.mWater ? (water ? ", water" : ", WATER TEXTURE MISSING") : "");
+
+			if (outputFolder != nullptr)
+			{
+				const std::filesystem::path folder = outputFolder;
+				std::filesystem::create_directories(folder);
+				for (uint32 chunk = 0; chunk < terrainTextureCount(map); ++chunk)
+				{
+					const std::filesystem::path path = folder / std::format("{}_mapTexture{}.tga", level.mId, chunk);
+					if (!writeTga(path, TERRAIN_TEXTURE_SIZE, TERRAIN_TEXTURE_SIZE, buildTerrainTexture(map, chunk, layerPointers)))
+						printf("error: can't write '%s'\n", path.string().c_str());
+				}
+				std::vector<uint8> light;
+				for (const auto& c : terrain.mColors)
+					light.insert(light.end(), c.begin(), c.end());
+				const std::filesystem::path path = folder / std::format("{}_sunlight.tga", level.mId);
+				if (!writeTga(path, terrain.mColumns, terrain.mRows, light))
+					printf("error: can't write '%s'\n", path.string().c_str());
+				printf("  written to %s\n", folder.string().c_str());
+			}
+		}
+		if (!found)
+		{
+			printf("unknown level '%s'\n", levelId);
+			return 1;
+		}
+		return (failures == 0) ? 0 : 1;
+	}
 }
 
 
@@ -478,5 +636,7 @@ int main(int argc, char* argv[])
 		return models(argv[2], (argc == 4) ? argv[3] : nullptr);
 	if (command == "textures" && argc == 3)
 		return textures(argv[2]);
+	if (command == "terrain" && argc >= 3 && argc <= 5)
+		return terrain(argv[2], (argc >= 4) ? argv[3] : nullptr, (argc == 5) ? argv[4] : nullptr);
 	return usage();
 }

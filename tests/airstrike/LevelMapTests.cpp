@@ -79,7 +79,7 @@ HANATOKA_TEST(LevelMap_Read)
 	HANATOKA_CHECK(map.mWidth == 2 && map.mLength == 3);
 	HANATOKA_CHECK_EQUAL(map.mTypeNames[1], "tree");
 	HANATOKA_CHECK_EQUAL(map.mHeights[5], uint8(50));
-	HANATOKA_CHECK(map.mColors[15] == 1 && map.mColors[17] == 5);
+	HANATOKA_CHECK(map.mTiles[5].mSet == 1 && map.mTiles[5].mIndex == 2 && map.mTiles[5].mRotation == 5);
 	HANATOKA_CHECK_EQUAL(map.mStarCount, 1);
 
 	// Sorted by the cell along the level, equal ones in file order: (y 1) tree+star, (y 2) tank, (y 2) tree

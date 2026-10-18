@@ -117,14 +117,15 @@ name, in play order:
 | `id`, `name`, `map`, `music`, `textures` | text | empty |
 | `enableHelic` | integer | −1 |
 | `hmin`, `hmax` | number | 0 |
-| `sun` | 9 numbers (in the files: colour, direction, ambient colour) | 0 |
-| `water` | texture, **shine texture (the sequels only)**, 2 numbers (in the files: a height and a factor) | none |
+| `sun` | 9 numbers: the sun's colour, its direction (normalised at load), the ambient colour ([terrain.md](terrain.md)) | 0 |
+| `water` | texture, **shine texture (the sequels only)**, 2 numbers: the water height, then a value (to name) | none |
 | `fog` | 5 numbers: colour, near, far; marks the level as fogged | none |
 | `intermission` | 6 numbers; marks the level as an intermission (the menu backgrounds) | none |
 | `night` | (none) | off |
 
 **AirStrike 3D's `water` has one texture** (`water <texture> <height> <value>`); its parser is otherwise the same.
-That is the one difference between the engine branches found so far (`EngineVersion` in the code).
+That is the one difference between the branches' parsers found so far (`EngineVersion` in the code); the terrain build
+differs more ([terrain.md](terrain.md)).
 
 ## Weapons
 

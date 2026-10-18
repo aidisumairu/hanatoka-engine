@@ -1,4 +1,4 @@
-# Checkpoint — 2026-10-19 (definitions, level maps, models and textures readable)
+# Checkpoint — 2026-10-19 (definitions, level maps, models, textures and the terrain)
 
 Start here each session. Then [docs/design.md](docs/design.md), [TASKS.md](TASKS.md) and
 [docs/reverse-engineering.md](docs/reverse-engineering.md).
@@ -44,7 +44,7 @@ Start here each session. Then [docs/design.md](docs/design.md), [TASKS.md](TASKS
 
 ## State
 
-H0 and H1 done; H3 under way: the `.apk` archives, all text definitions, the level maps, models and textures are understood and readable. First code: the CMake project
+H0 and H1 done; H3 under way: the `.apk` archives, all text definitions, the level maps, models and textures are understood and readable, and the terrain is built as the game builds it. First code: the CMake project
 (presets and compiler options as Hanuka's), `hanatoka::core` (types), `hanatoka::airstrike` (`Apk`, `FileSystem`),
 `hanatoka-airstrike` (list / mount / extract / objects; was `hanatoka-apk`), 23 unit tests on synthetic data. Debug
 build without warnings, tests pass.
@@ -80,6 +80,18 @@ loads** except 0-byte models (4–6 per game, "File header corrupted." in the ga
 mostly 3ds Max leftovers, **the objects' `skin` is the real texture** (all but 76 / 7 / 7 objects have one); no skin
 exists only in an archive, so the sequels' loose-only lookup loses nothing; no JPEG / PNG in the data. 40 unit tests.
 
+**2026-10-19, terrain**: `R_BuildTerrain` in both branches ([docs/formats/terrain.md](docs/formats/terrain.md);
+`modules/airstrike/world/Terrain.h`). **The HMAP's 3 "colour" bytes per cell are a tile** (set, piece, rotation:
+`tiles\tiles<set>.tga`, 64 × 64 pieces, quarter turns 3 / 6 / 9); `LevelMap::mTiles`. The terrain: heights resampled
+(16.16 bilinear) to a (w+1) × (l+1) grid 40 apart, z from hmin / hmax, sunlight baked into vertex colours (`sun` =
+colour, direction, ambient; darker towards hmin under water), per 32 rows a generated 256 × 256 texture blending the
+level's texture1 … 4 by height (h / 86), a repeating detail texture, water alpha in the sequels. **Branch differences**:
+AirStrike 3D averages triangle normals by angle (acos / cos), the sequels use slopes; AirStrike 3D gives vertices facing
+away from the sun the raw ambient value (black); its tile coordinates lack the sequels' half-texel inset (an integer
+division bug). `acos` confirmed (also in the models' normal axes). `hanatoka-airstrike terrain`: **every level of every
+install builds, every texture and tile sheet found**; with an output folder it writes a level's generated textures and
+sunlight as TGA. `Vector.h` shared. 46 unit tests.
+
 - Inventory pages: [docs/games/airstrike-3d.md](docs/games/airstrike-3d.md),
   [docs/games/airstrike-3d-ii.md](docs/games/airstrike-3d-ii.md),
   [docs/games/airstrike-3d-ii-gulf-thunder.md](docs/games/airstrike-3d-ii-gulf-thunder.md); side by side and the
@@ -113,14 +125,15 @@ exists only in an archive, so the sequels' loose-only lookup loses nothing; no J
 
 ## Next steps
 
-1. **The terrain**: how heights and colours become geometry (0x41bd90) and which textures it uses (0x41b020); the
-   byte field and path kinds of map objects (from the code that spawns them).
-2. **The `RCSL` script bytecode**: the loader (`SL_Load` 0x421f60), the instruction set, the built-in functions; a
+1. **The `RCSL` script bytecode**: the loader (`SL_Load` 0x421f60), the instruction set, the built-in functions; a
    disassembler in `tools/` before an interpreter.
-3. **The model draw code**: which texture a skinless object uses, how `R_ModelNormalAxes` (0x411520) lights it, flat
-   versus smooth normals, the shadows (`R_RegisterShadow` 0x415640); `G_StartLevel` (0x407080, AirStrike 3D) is the
-   way in. With it: the 14 32-bit TGAs with 0 alpha bits in AirStrike 3D II (alpha or not under D3DX).
+2. **The map objects**: the direction byte and the path point kinds (from the code that spawns them: `G_StartLevel`
+   0x407080 in AirStrike 3D is the way in).
+3. **The draw code** (models and terrain): which texture a skinless object uses, how `R_ModelNormalAxes` (0x411520)
+   lights it, flat versus smooth normals, the shadows (`R_RegisterShadow` 0x415640), the terrain's texture orientation
+   against a screenshot from the sandbox (the generated textures and tiles assume OpenGL's v from the bottom), AirStrike
+   3D's water, the `water` value. With it: the 14 32-bit TGAs with 0 alpha bits in AirStrike 3D II.
 4. Name the rest of `Sys_Init` and `G_Frame` (docs/re/airstrike-3d-ii.md, "to name"); check AirStrike 3D's object,
-   weapon and particle parsers against the sequels' (only its level list, models and textures have been compared).
+   weapon and particle parsers against the sequels' (its level list, models, textures and terrain are compared).
 5. Before H2: the open questions in docs/design.md (how the game repos use hanatoka-engine, how Hanuka's base is
    shared, dev mode, libraries: libopenmpt for the tracker music and `.mo3`; no image decoder needed for the data).

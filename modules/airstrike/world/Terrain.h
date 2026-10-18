@@ -1,0 +1,81 @@
+/*
+*	The AirStrike engine's terrain, built from a level map and its level-list entry as the game builds it at level load
+*	(`R_BuildTerrain`; docs/formats/terrain.md): a grid of vertices one more than the map's cells each way, 40 units
+*	apart, heights resampled from the map, sunlight baked into vertex colours; per 32 map rows a generated 256 × 256
+*	texture blending the level's four terrain textures by height; tiles from the map's per-cell tile bytes.
+*
+*	  Terrain terrain = buildTerrain(map, level, version);
+*	  for (uint32 chunk = 0; chunk < terrainTextureCount(map); ++chunk)
+*	      upload(buildTerrainTexture(map, chunk, textures));		// the level's texture1 … texture4
+*
+*	Renderer-agnostic: no draw order, strips or culling here (the page describes the game's).
+*/
+
+#pragma once
+
+#include "airstrike/EngineVersion.h"
+#include "airstrike/Vector.h"
+#include "airstrike/formats/LevelList.h"
+#include "airstrike/formats/LevelMap.h"
+#include "airstrike/formats/TgaImage.h"
+
+#include <array>
+#include <optional>
+#include <string>
+#include <vector>
+
+
+namespace hanatoka::airstrike
+{
+
+	inline constexpr float TERRAIN_CELL_SIZE = 40.0f;		// world units between vertices
+	inline constexpr uint32 TERRAIN_TEXTURE_SIZE = 256;		// the generated textures, square
+	inline constexpr uint32 TERRAIN_TEXTURE_ROWS = 32;		// map rows per generated texture
+	inline constexpr uint32 TERRAIN_TEXTURE_LAYERS = 4;		// texture1 … texture4
+	inline constexpr uint32 TERRAIN_TILE_SIZE = 64;			// pixels per tile in a tile sheet
+
+	struct Terrain
+	{
+		uint32 mColumns = 0;						// the map's width + 1
+		uint32 mRows = 0;							// the map's length + 1
+		std::vector<uint8> mHeights;				// resampled, mColumns × mRows, row by row
+		std::vector<Vector3> mPositions;			// x = column × 40, y = row × 40, z between hmin and hmax
+		std::vector<Vector3> mNormals;
+		std::vector<std::array<float, 2>> mTexCoords;		// column / 32, row / 32: the generated texture of row / 32 (repeating)
+		std::vector<std::array<float, 2>> mDetailTexCoords;	// column / 4, row / 4: detail.tga
+		std::vector<std::array<uint8, 3>> mColors;	// the sunlight, RGB
+		bool mWater = false;						// the level names a water texture
+		float mWaterHeight = 0.0f;
+		std::vector<float> mWaterAlpha;				// the sequels: per vertex, 0 above the water to 1 at 16 units below
+	};
+
+	// The game's resampling (fixed point 16.16, bilinear, edges clamped; each step rounded to a byte)
+	std::vector<uint8> resampleHeights(const uint8* source, uint32 width, uint32 length, uint32 outWidth, uint32 outLength);
+
+	Terrain buildTerrain(const LevelMap& map, const LevelDef& level, EngineVersion version);
+
+	// How many generated textures a map has (one per 32 rows)
+	uint32 terrainTextureCount(const LevelMap& map);
+
+	// The level's terrain textures, i = 1 … 4 (`<textures>\texture<i>.tga`, read through the file system), and detail
+	std::string terrainTexturePath(const LevelDef& level, uint32 index);
+	std::string terrainDetailPath(const LevelDef& level);
+
+	// Generated texture `chunk`: 256 × 256 RGB, row 0 at texture coordinate v = 0 (the map's first row of the chunk). Each
+	// texel blends two of the four textures by the resampled map height h: h / 86 picks the pair and the mix. A texture
+	// missing or smaller than 256 × 256 reads as black where it has no pixel.
+	std::vector<uint8> buildTerrainTexture(const LevelMap& map, uint32 chunk,
+		const std::array<const TgaImage*, TERRAIN_TEXTURE_LAYERS>& textures);
+
+	// `tiles\tiles<set>.tga`, the set read signed as the game formats it
+	std::string tileSheetPath(uint8 set);
+
+	// A tile's texture coordinates for the cell's corners (x, y), (x + 1, y), (x + 1, y + 1), (x, y + 1), in the
+	// OpenGL convention (v = 0 at the image's bottom row; index 0 is the sheet's top-left piece). Indices past the
+	// sheet's pieces give coordinates outside 0 … 1 (the game relies on wrapping). Nothing for a sheet narrower or
+	// lower than one tile.
+	using TileTexCoords = std::array<std::array<float, 2>, 4>;
+	std::optional<TileTexCoords> computeTileTexCoords(const MapTile& tile, uint32 sheetWidth, uint32 sheetHeight,
+		EngineVersion version);
+
+}

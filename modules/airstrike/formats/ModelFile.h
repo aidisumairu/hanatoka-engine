@@ -15,6 +15,7 @@
 
 #pragma once
 
+#include "airstrike/Vector.h"
 #include "hanatoka/core/Types.h"
 
 #include <array>
@@ -33,7 +34,7 @@ namespace hanatoka::airstrike
 	inline constexpr size_t MDL_TAG_SIZE_V2 = 56;
 	inline constexpr size_t MDL_TAG_SIZE_V3 = 80;
 
-	using ModelVector = std::array<float, 3>;
+	using ModelVector = Vector3;
 
 	struct ModelFace
 	{

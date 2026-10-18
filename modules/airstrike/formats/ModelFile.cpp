@@ -18,17 +18,6 @@ namespace hanatoka::airstrike
 
 	namespace
 	{
-		// The game's VectorNormalize: unchanged when the length is 0
-		void normalize(ModelVector& v)
-		{
-			const float length = float(std::sqrt(double(v[0]) * v[0] + double(v[1]) * v[1] + double(v[2]) * v[2]));
-			if (length == 0.0f)
-				return;
-			const float scale = float(1.0 / length);
-			for (float& component : v)
-				component = float(double(scale) * component);
-		}
-
 		float readFloat(const uint8* bytes)
 		{
 			float value;
@@ -202,7 +191,7 @@ namespace hanatoka::airstrike
 			n[0] = float(double(a[1]) * b[2] - double(a[2]) * b[1]);
 			n[1] = float(double(b[0]) * a[2] - double(a[0]) * b[2]);
 			n[2] = float(double(b[1]) * a[0] - double(a[1]) * b[0]);
-			normalize(n);
+			normalizeVector(n);
 		}
 
 		// Vertex normals: index i sums the faces that use vertex i
@@ -218,7 +207,7 @@ namespace hanatoka::airstrike
 						sum[k] += faceNormals[f][k];
 				}
 			}
-			normalize(sum);
+			normalizeVector(sum);
 			model.mNormals[i] = sum;
 		}
 	}

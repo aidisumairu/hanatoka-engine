@@ -28,7 +28,9 @@ All values little-endian.
 resolved to an object number by name (`G_FindObjectType`: an unknown name logs "ERROR: Unknown object '%s'." and gives
 0). The item named `item_star` is remembered. The game's tables hold 1,024 types and 256 items (it doesn't check).
 
-**Terrain**: width × length cells, row by row, 4 bytes each: a height byte, then 3 colour bytes.
+**Terrain**: width × length cells, row by row, 4 bytes each: a height byte, then the cell's **tile**: the tile set
+(0 = no tile; `tiles\tiles<set>.tga`), the piece in that sheet, and a rotation (3, 6, 9 = quarter turns). These three
+bytes were first taken for a colour; the terrain build shows what they are ([terrain.md](terrain.md)).
 
 **Objects**, each:
 
@@ -54,8 +56,7 @@ cell); the kind and the last float stay.
   then: `SL_Load`), the path.
 - The number of objects leaving `item_star` is counted (the level's stars).
 - Then the objects are **bubble-sorted by y**, equal ones keeping their file order: the order the level unrolls in.
-- Then the terrain is built from the heights and colours (0x41bd90, with the textures of the level list's `textures`
-  folder, 0x41b020: `texture%i.tga`, `detail.tga`, `tiles\tiles%i.tga`).
+- Then the terrain is built from the heights and tiles (`R_BuildTerrain` 0x41bd90, [terrain.md](terrain.md)).
 - The loading bar advances by 3 % after the tables, 2 % after the terrain, 10 % spread over the objects and 15 % after
   the terrain is built.
 - Missing file ("Map file '%s' not found.") and the header errors stop the game; a truncated file isn't checked after

@@ -55,7 +55,8 @@ are 80 bytes in memory for both versions.
 - **Normal axes** (`R_ModelNormalAxes`, whenever the normal count isn't 0): a 24-byte record per normal for a
   six-direction lighting lookup: for x, y and z an axis index (0 / 1 / 2, plus 3 where the component is negative; the
   component is then made positive in the normal itself) and a weight. With a = acos(|x|) / (π/2) and b = acos(|z|) /
-  (π/2): x gets b − a·b, y gets a·b, z gets 1 − b. (acos is inferred from the weights: they are 1 on their own axis.)
+  (π/2): x gets b − a·b, y gets a·b, z gets 1 − b (acos confirmed: the CRT routine's x87 path computes
+  atan2(√(1 − x²), x)).
   Not in the reader yet: it belongs with the renderer, together with its use.
 - **The radius**: the longest of the bounding box's 8 corners, each squared length stored as a float before the square
   root. The box is the header's, not recomputed: it matches the vertices exactly in every model but the two broken ones

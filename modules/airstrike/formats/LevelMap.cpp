@@ -93,17 +93,17 @@ namespace hanatoka::airstrike
 				starItem = int(i);
 		}
 
-		// Terrain: 4 bytes per cell, a height and 3 colour bytes
+		// Terrain: 4 bytes per cell, a height and a tile (set, index, rotation)
 		const size_t cells = size_t(map.mWidth) * map.mLength;
 		if (!reader.has(cells * 4))
 			return fail("truncated in the terrain");
 		map.mHeights.resize(cells);
-		map.mColors.resize(cells * 3);
+		map.mTiles.resize(cells);
 		const uint8* terrain = reader.take(cells * 4);
 		for (size_t i = 0; i < cells; ++i)
 		{
 			map.mHeights[i] = terrain[i * 4];
-			std::memcpy(&map.mColors[i * 3], &terrain[i * 4 + 1], 3);
+			map.mTiles[i] = { terrain[i * 4 + 1], terrain[i * 4 + 2], terrain[i * 4 + 3] };
 		}
 
 		// Placed objects

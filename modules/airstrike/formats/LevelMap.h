@@ -1,6 +1,6 @@
 /*
 *	The AirStrike engine's level maps (`maps\*.hsc`, magic `HMAP`, version 2; `G_LoadMap`; docs/formats/hmap.md): the
-*	terrain (a height and a colour per cell) and every object placed in the level, sorted along the level as the game
+*	terrain (a height and a tile per cell) and every object placed in the level, sorted along the level as the game
 *	sorts them. One format for both engine branches.
 *
 *	  LevelMap map;
@@ -39,6 +39,14 @@ namespace hanatoka::airstrike
 		float mLast = 0.0f;							// unchanged (e.g. 100 or 50 in the data)
 	};
 
+	// A cell's tile: a 64 × 64 piece of `tiles\tiles<set>.tga` laid over the terrain (docs/formats/hmap.md, terrain.md)
+	struct MapTile
+	{
+		uint8 mSet = 0;								// 0 = no tile; the game formats it signed (`tiles%i`)
+		uint8 mIndex = 0;							// the piece, row by row from the sheet's top left; read signed
+		uint8 mRotation = 0;						// 3, 6 or 9: quarter turns (as on a clock); anything else: none
+	};
+
 	struct MapObject
 	{
 		uint16 mType = 0;							// object number (the low 16 bits, as the game keeps it)
@@ -59,7 +67,7 @@ namespace hanatoka::airstrike
 		std::vector<std::string> mTypeNames;		// as stored; resolved to object numbers on load
 		std::vector<std::string> mItemNames;
 		std::vector<uint8> mHeights;				// mWidth × mLength, row by row
-		std::vector<uint8> mColors;					// 3 bytes per cell, in the file's order
+		std::vector<MapTile> mTiles;				// mWidth × mLength, row by row
 		std::vector<MapObject> mObjects;			// sorted by mY (stable), as the game sorts them
 		int mStarCount = 0;							// objects leaving `item_star`
 	};

@@ -25,7 +25,10 @@ Our names for functions and globals, per executable build. Behaviour in our word
 | 0x42aa30 | `F_Read` | Reads from a handle |
 | 0x4114c0 | `R_FindModel` | A registered model by path, 0 if none |
 | 0x4116f0 | `R_LoadModel` | Loads an `MDL!` model (path in ECX, the 0xd0-byte model record in EDX): header (0x78 bytes; "File header corrupted.", "Illegal model version."), registers the header's texture, then vertices, texture coordinates, faces, normals (when the flag is set, rebuilt from the faces), `R_ModelNormalAxes`, tags (version 2 with the identity axes from 0x455cc8); the radius into +0x9c |
-| 0x411520 | `R_ModelNormalAxes` | For each normal, a 24-byte record (model +0xc4): three axis indices (0 / 1 / 2 = x / y / z, +3 where the component is negative, after which the normal's component is made positive in place) and three weights from acos(\|x\|) and acos(\|z\|) over π/2 (a, b): x gets b − a·b, y a·b, z 1 − b. A 6-direction lighting lookup; its use is in the draw code (not read yet) |
+| 0x411520 | `R_ModelNormalAxes` | For each normal, a 24-byte record (model +0xc4): three axis indices (0 / 1 / 2 = x / y / z, +3 where the component is negative, after which the normal's component is made positive in place) and three weights from acos(\|x\|) and acos(\|z\|) (`acos` 0x4404c0) over π/2 (a, b): x gets b − a·b, y a·b, z 1 − b. A 6-direction lighting lookup; its use is in the draw code (not read yet) |
+| 0x4404c0 | `acos` (CRT) | x87 path 0x440518: atan2(√(1 − x²), x); an SSE2 path when enabled |
+| 0x440300 | `cos` (CRT) | x87 path 0x440358: `fcos` |
+| 0x4401e0 | `sqrt` (CRT) | |
 | 0x411d70 | `R_ModelRadius` | The longest of the bounding box's 8 corners (squared length stored as a float, then `sqrt`) |
 | 0x41e220 | `VectorNormalize` | Normalises a vec3 (ESI); unchanged at length 0 |
 | 0x418c80 | `R_FindTexture` | A registered texture by name (exact compare over the 0x94-byte records at 0x1f5ac88), 0 if none |
@@ -37,6 +40,17 @@ Our names for functions and globals, per executable build. Behaviour in our word
 | 0x418a20 | `R_UploadTexture` | Takes the next slot (at most 0x7ff), binds it, `glTexImage2D` with GL_LUMINANCE / GL_RGB / GL_RGBA by bits (8 / 24 / 32); with mipmaps `gluBuild2DMipmaps` too. Filters: a global "nearest" setting (0x1fa82dc) → GL_NEAREST; without mipmaps GL_LINEAR; with mipmaps GL_LINEAR_MIPMAP_NEAREST, or GL_LINEAR_MIPMAP_LINEAR when 0x1fa82f4 is set |
 | 0x407080 | `G_StartLevel` (to name) | For each object type in the map: registers its model (`R_LoadModel`, at most 0x400 models, "R_RegisterModel: Too many registered models.") and, if the definition has one, its `skin` (`R_RegisterTexture`), then `R_RegisterShadow`; then resets the entity lists, starts the music |
 | 0x415640 | `R_RegisterShadow` | A shadow record per (shadow type 1–3, model, skin), at most 0x1000 ("R_RegisterShadow: Too many shadowmaps.") |
+
+### Terrain ([../formats/terrain.md](../formats/terrain.md))
+
+| Address | Our name | What it does |
+|---|---|---|
+| 0x416fd0 | `R_BuildTerrain` | As AirStrike 3D II's (0x41bd90) in one function: level record in EDX (water texture +0x140, water height +0x180, value +0x184 in this branch); positions built 4 at a time; normals from the two triangles per cell averaged by angle (acos, mean, cos); sunlight with the ambient-only case for d ≤ 0; blocks and tiles; the water texture through `R_LoadTGA` + `R_UploadTexture`; sets up the OpenGL vertex arrays (multitexture: generated + detail texture coordinates) |
+| 0x4185b0 | `R_ResampleHeights` | As AirStrike 3D II's 0x41c5d0 |
+| 0x4167f0 | `R_BuildTerrainTextures` | As AirStrike 3D II's 0x41ab30, RGB output, `R_UploadTexture` |
+| 0x416d00 | `R_TerrainTile` | As AirStrike 3D II's 0x41b020 but without the inset (computed as integer 1 / width and 2 / width: 0) |
+| 0x416ba0 | `R_BuildTerrainTree` | As AirStrike 3D II's 0x41af00 |
+| 0x1fda398 | `vec3_origin` | (0, 0, 0), read only |
 
 ### Frame loop (in `WinMain`)
 

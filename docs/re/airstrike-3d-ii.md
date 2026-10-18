@@ -54,15 +54,25 @@ matters for checking against the original (seed it the same, or record the value
 | 0x4125a0 | `G_ParseObject` | One `name { … }` block into the next record (0x3604 bytes each, at 0x5c32d0 + index × 0x3604, index from 1, at most 0x800); returns false at the end of the text |
 | 0x411ba0 | `G_FindObjectType` | The first record with this name (1-based), 0 and "ERROR: Unknown object '%s'." if none |
 | 0x40d9f0 | `G_LoadLevelList` | Opens `maps\levels.txt` (fatal if missing) and parses it with `G_ParseLevel` |
-| 0x40d490 | `G_ParseLevel` | One level block into the next record (0x200 bytes at 0x53f278, at most 32 records including the empty last one) |
+| 0x40d490 | `G_ParseLevel` | One level block into the next record (0x200 bytes at 0x53f278, at most 32 records including the empty last one): +0x00 id, +0x10 name, +0x50 map, +0x90 music, +0xd0 textures, +0x110 enableHelic, +0x114 hmin, +0x118 hmax, +0x11c sun (9 floats), +0x140 water texture, +0x180 shine, +0x1c0 water height, +0x1c4 water value, +0x1c8 night, +0x1c9 fog, +0x1cc fog colour, +0x1dc / +0x1e0 fog near / far, +0x1e4 intermission, +0x1e8 its 6 values |
 | 0x415570 | `G_LoadWeapons` | Walks `weapons`, parses every file with `G_ParseWeapon` |
 | 0x415410 | `G_ParseWeapon` | One weapon block (0x2c bytes at 0x20df110, at most 256); `missile` / `flash` through `G_FindObjectType` |
 | 0x40e0d0 | `G_LoadParticles` | Walks `particles` twice (counts, then parses with `G_ParseParticleSystem`), advancing the loading bar by 0.2 / file count per file (0x40adf0 redraws it) |
 | 0x418c50 | `G_ParseParticleSystem` | One particle system block (0x138 bytes at 0x20e55b0, at most 256) |
 | 0x4113c0 | `G_LoadMap` | Loads a level's HMAP map (the level record in ECX, the map path at +0x50): tables, terrain, objects, the sort by y, then the terrain build ([../formats/hmap.md](../formats/hmap.md)) |
 | 0x40d410 | `G_FindLevel` (to confirm) | A level record by id (called with `intro1` / `intro2` in `G_Init`) |
-| 0x41bd90 | `R_BuildTerrain` (to name) | Builds the terrain from width, length, heights and colours |
-| 0x41b020 | `R_LoadTerrainTextures` (to name) | The terrain textures: `%s\texture%i.tga`, `mapTexture%i`, `tiles\tiles%i.tga`, `%s\detail.tga` |
+| 0x41bd90 | `R_BuildTerrain` | Builds the terrain (width, length, heights, the per-cell tile bytes; the level record in EDI): reads `sun` (direction normalised), `water`, registers `<textures>\detail.tga`, resamples the heights to the (w+1) × (l+1) vertex grid, positions and two texture coordinate sets, then the helpers below and the culling tree ([../formats/terrain.md](../formats/terrain.md)) |
+| 0x41c5d0 | `R_ResampleHeights` | Bilinear byte resampling in 16.16 fixed point (source w × l to w′ × l′), edges clamped, each step rounded |
+| 0x41b2e0 | `R_TerrainNormals` | Vertex normals from central-difference slopes |
+| 0x41b580 | `R_TerrainLight` | Vertex colours: sun colour × clamp(n · dir) + ambient, darkened below the water height |
+| 0x41b780 | `R_BuildTerrainBlocks` | 8-row blocks (record of 0x1c bytes at 0x2102e80: generated texture block / 4, 8 strips, tiles): strips leave out flat stretches under water; a tile record (0x34 bytes: texture, 4 vertex indices, 4 texture coordinates) per cell with a tile, sorted by texture |
+| 0x41b020 | `R_TerrainTile` | One cell's tile (bytes in EDI, record in ESI): registers `tiles\tiles%i.tga` (set signed), the piece's texture coordinates with a half-texel inset, rotation 3 / 6 / 9 |
+| 0x41ab30 | `R_BuildTerrainTextures` | Reads `<textures>\texture1…4.tga` (through `R_LoadTGA`), per 32 map rows a 256 × 256 blend by height (`mapTexture%i`, `R_CreateTexture`); handles at 0x2102dd4 |
+| 0x41ba70 | `R_InitWater` | With water: registers the water and shine textures, the water vertex grid at the water height, alphas −1 |
+| 0x41bb60 | `R_BuildWaterStrips` | Water alpha per vertex ((water height − z) / 16, capped at 1) and strips per 8-row block where a cell reaches the water |
+| 0x41af00 | `R_BuildTerrainTree` | A binary tree over the length, split until 8 rows (for culling) |
+| 0x41c3d0 | `R_LoadTGA` | The engine's own TGA reader through `F_FOpen` (as AirStrike 3D's 0x4187e0; "Illegal image format in '%s'.") |
+| 0x438310 | `R_CreateTexture` | A Direct3D texture from an image record (8 bits → A8, 24 → R8G8B8, 32 → A8R8G8B8) through `D3DXLoadSurfaceFromMemory` (0x44f0b3) |
 | 0x405750 | `Sys_Error` | A fatal error with a message (format + arguments); used for map errors |
 | 0x4069e0 | `G_LoadBin` | Reads `game.bin` (the saves / high scores): float 1.0, a 256-byte key, 0x574 bytes XORed with the key and checked against a checksum (0x405680), 0x20 more bytes; default high-score names ("Divo Master") otherwise |
 | 0x4384b0 | `R_RegisterTexture` | Name in ECX: empty → 0; registered (`R_FindTexture` 0x438070) → its handle; else, below 0x7ff textures, `R_LoadTextureFile` into the next 0x8c-byte record ([../formats/tga.md](../formats/tga.md)) |

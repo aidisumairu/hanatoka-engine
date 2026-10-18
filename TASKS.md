@@ -39,7 +39,9 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
 - [x] `MDL!` models and TGA textures with each branch's texture lookup (2026-10-19): docs/formats/mdl.md, tga.md,
       `Model`, `TgaImage`, `findTexture`; every model and texture of every install loads (`hanatoka-airstrike models`,
       `textures`)
-- [ ] The terrain build, sounds, music; each with a `docs/formats/` page; viewers for all formats in the dev mode
+- [x] The terrain build (2026-10-19): docs/formats/terrain.md, `buildTerrain`, `buildTerrainTexture`,
+      `computeTileTexCoords`; both branches; every level of every install builds (`hanatoka-airstrike terrain`)
+- [ ] Sounds, music; each with a `docs/formats/` page; viewers for all formats in the dev mode
 - [ ] `game.bin` (saves / high scores, `G_LoadBin`): the format, read and write
 - [ ] `RCSL` compiled scripts: the bytecode, a disassembler, the interpreter and the built-in functions
 
