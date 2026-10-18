@@ -1,0 +1,38 @@
+# Never commit a game's files or anything generated from them (the player brings their own copy)
+game/
+games/
+*.exe
+*.dll
+*.ocx
+*.pak
+*.dat
+*.bin
+*.iso
+*.cue
+*.mdf
+*.mds
+*.nrg
+
+# Reverse engineering outputs (generated from the games' executables: never committed)
+re/
+ghidra/
+*.gpr
+*.rep/
+decompiled/
+dumps/
+extracted/
+
+# Build outputs
+build/
+out/
+*.pdb
+*.obj
+*.ilk
+*.log
+
+# Editors / OS
+.vs/
+.vscode/
+*.user
+Thumbs.db
+.DS_Store

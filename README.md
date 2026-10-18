@@ -1,0 +1,19 @@
+# Hanatoka Engine
+
+A native engine for Windows XP-era PC games, starting with three helicopter shoot 'em ups that share an engine. Their
+executables are reverse engineered and their engine is rebuilt as our own code, which runs natively on Windows, Linux
+and Android and adds game-specific enhancements (widescreen, higher resolutions, higher frame rates, gamepads). The
+player points the engine at their own installed copy of the game: every asset is loaded from that folder, and nothing
+of the original game is in this repo or in a release.
+
+Hanatoka is a sibling of [Hanuka Engine](../hanuka-engine) (Sega console games): a separate engine that reuses Hanuka's
+platform layer, application framework, dev mode and graphics backends where they fit (decision in
+[docs/design.md](docs/design.md)).
+
+Status (2026-10-18): the repo is initiated with its plans; no code yet.
+
+- Session state, standing rules, next steps: [CHECKPOINT.md](CHECKPOINT.md)
+- Milestones: [TASKS.md](TASKS.md)
+- Design and decisions: [docs/design.md](docs/design.md)
+- Reverse engineering workflow: [docs/reverse-engineering.md](docs/reverse-engineering.md)
+- License: MIT ([LICENSE](LICENSE)), by aidisumairu

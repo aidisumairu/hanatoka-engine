@@ -1,0 +1,26 @@
+# Hanatoka Engine
+
+Start every session by reading [CHECKPOINT.md](CHECKPOINT.md): the current state, the user's standing rules and
+decisions, and the next steps. When the user says "continue", resume from its **Next steps**. Then
+[docs/design.md](docs/design.md) (decisions, architecture, open questions), [TASKS.md](TASKS.md) (milestones) and,
+for reverse engineering work, [docs/reverse-engineering.md](docs/reverse-engineering.md).
+
+Keep CHECKPOINT.md and TASKS.md up to date when pausing or finishing a block of work.
+
+Hanatoka is a native engine for Windows XP-era PC games (first: three helicopter shoot 'em ups sharing one engine),
+rebuilt from reverse engineering their executables. It is a sibling of **hanuka-engine** (`E:\Code\hanuka-engine`,
+Sega console games): its platform layer, app framework, dev mode and GPU backends are the model and may be shared; its
+console-specific parts (translators, VM, hardware models) don't apply here. Don't confuse the two repos.
+
+Short form of the standing rules (details in CHECKPOINT.md):
+
+- Never commit or distribute a game's files (executables, DLLs, data, assets) or anything generated from them
+  (decompiled code, extracted assets, dumps, Ghidra projects). The player's own installed copy is the only source:
+  every asset is loaded from their game folder at run time.
+- Our engine code is our own, written from the reverse engineering (names, behaviour, formats documented in docs/);
+  decompiler output is a reading aid only and is never pasted into the source.
+- Don't commit unless asked. At the end of each session, give the commit message for each changed repo (the user
+  commits).
+- MIT; credit the user as "aidisumairu" in licenses, credits and docs.
+- Record user decisions in CHECKPOINT.md and the decisions table in docs/design.md.
+- Before reporting back (once there is code): Debug build without warnings and the tests passing.
