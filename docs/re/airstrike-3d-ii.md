@@ -65,7 +65,10 @@ matters for checking against the original (seed it the same, or record the value
 | 0x41b020 | `R_LoadTerrainTextures` (to name) | The terrain textures: `%s\texture%i.tga`, `mapTexture%i`, `tiles\tiles%i.tga`, `%s\detail.tga` |
 | 0x405750 | `Sys_Error` | A fatal error with a message (format + arguments); used for map errors |
 | 0x4069e0 | `G_LoadBin` | Reads `game.bin` (the saves / high scores): float 1.0, a 256-byte key, 0x574 bytes XORed with the key and checked against a checksum (0x405680), 0x20 more bytes; default high-score names ("Divo Master") otherwise |
-| 0x4384b0 | `R_RegisterTexture` (to confirm) | Loads a texture by path (ECX) and returns its handle; used for particle textures |
+| 0x4384b0 | `R_RegisterTexture` | Name in ECX: empty → 0; registered (`R_FindTexture` 0x438070) → its handle; else, below 0x7ff textures, `R_LoadTextureFile` into the next 0x8c-byte record ([../formats/tga.md](../formats/tga.md)) |
+| 0x4380e0 | `R_LoadTextureFile` | `fopen("data\<name>")` (loose files only), else with the extension cut (0x422c60) and `.tga`, else `.jpg`; then `D3DXCreateTextureFromFileExA` (0x450177; default size and format, mip levels 0 = all with mipmaps or 1, managed pool); keeps the image's width and height |
+| 0x422c60 | `COM_StripExtension` | As AirStrike 3D's (0x41f7d0) |
+| 0x418270 | `R_LoadModel` | As AirStrike 3D's (0x4116f0; [../formats/mdl.md](../formats/mdl.md)), with D3D's flip of the texture coordinates (v → 1 − v when a global is set); 0x4180a0 is `R_ModelNormalAxes`, 0x418930 `R_ModelRadius`; the version 2 tag axes come from 0x49da94 |
 | 0x421f60 | `SL_Load` (to confirm) | Loads a compiled script by path, returns its handle (−1 = none); called for `script` |
 | 0x416d40 | `VectorNormalize` | Normalises a vec3 (ESI) |
 

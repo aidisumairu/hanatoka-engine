@@ -69,7 +69,7 @@ hanatoka-engine/               this repo
                  features the games used: blending, fog, environment maps, multitexture)
     audio/       mixer, 3D positioned samples, music players (tracker modules for the AirStrike games)
   modules/airstrike/           the AirStrike engine (DivoGames), shared by the three games
-    formats/     `.apk` archives, MDL models, TGA / JPEG / PNG, levels, object definitions; docs/formats/
+    formats/     `.apk` archives, MDL models, TGA, levels, object definitions; docs/formats/
     script/      the scripting language (SL) and its built-in functions
     game/        main loop, objects, collision, weapons, enemies, levels, HUD, menus, saves
   tools/         our own offline tools (format inspectors, a checker against the original)
@@ -120,3 +120,6 @@ oracle. How the original's state is captured (a debugger script, a memory reader
 - Third-party libraries: as Hanuka (SDL3, Dear ImGui, the Vulkan SDK), plus decoders the games' formats need, each a
   user decision. From the inventory: tracker music (MOD / XM / S3M / IT and BASS's `.mo3`; libopenmpt plays all of
   them), JPEG and PNG for the sequels (stb_image or libjpeg / libpng), zlib if the archives turn out compressed.
+  Found since (2026-10-19): the archives aren't compressed and the data has no JPEG or PNG (every texture is TGA, read
+  by our own reader), so no image decoder is needed for the shipped data; the sequels' loader would accept a `.jpg`
+  dropped into the folder (a mod), which a decoder would cover.

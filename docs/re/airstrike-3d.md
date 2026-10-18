@@ -17,6 +17,27 @@ Our names for functions and globals, per executable build. Behaviour in our word
 | 0x41e0b0 | `Com_Printf` | The log: formats the message into a 4,096-byte stack buffer (`vsprintf`, no length limit), then opens `astrike.log` for appending, writes and closes it (every message) |
 | 0x412220 | `GL_Init` | Logs the OpenGL renderer, vendor, version and extension strings; classifies the vendor (lower-cased vendor string containing `3dfx` = 1, `ati` = 2, `nvidia` = 3, `matrox` = 4, `s3` = 5, else 0; kept in a global); checks hardware acceleration (0x411fc0; without it: a message, the manual's FAQ opened, software mode); reads the maximum texture size; sets the fixed-function defaults (depth test, alpha test at 0.7, culling, smooth shading, texture parameters, clear colour black) |
 
+### Models and textures ([../formats/mdl.md](../formats/mdl.md), [../formats/tga.md](../formats/tga.md))
+
+| Address | Our name | What it does |
+|---|---|---|
+| 0x42a680 | `F_FOpen` | Opens a game file (loose file first, then the archives); returns a handle, the FILE* at +0xc |
+| 0x42aa30 | `F_Read` | Reads from a handle |
+| 0x4114c0 | `R_FindModel` | A registered model by path, 0 if none |
+| 0x4116f0 | `R_LoadModel` | Loads an `MDL!` model (path in ECX, the 0xd0-byte model record in EDX): header (0x78 bytes; "File header corrupted.", "Illegal model version."), registers the header's texture, then vertices, texture coordinates, faces, normals (when the flag is set, rebuilt from the faces), `R_ModelNormalAxes`, tags (version 2 with the identity axes from 0x455cc8); the radius into +0x9c |
+| 0x411520 | `R_ModelNormalAxes` | For each normal, a 24-byte record (model +0xc4): three axis indices (0 / 1 / 2 = x / y / z, +3 where the component is negative, after which the normal's component is made positive in place) and three weights from acos(\|x\|) and acos(\|z\|) over π/2 (a, b): x gets b − a·b, y a·b, z 1 − b. A 6-direction lighting lookup; its use is in the draw code (not read yet) |
+| 0x411d70 | `R_ModelRadius` | The longest of the bounding box's 8 corners (squared length stored as a float, then `sqrt`) |
+| 0x41e220 | `VectorNormalize` | Normalises a vec3 (ESI); unchanged at length 0 |
+| 0x418c80 | `R_FindTexture` | A registered texture by name (exact compare over the 0x94-byte records at 0x1f5ac88), 0 if none |
+| 0x418cf0 | `R_RegisterTexture` | Name in ESI: empty → 0; registered → its handle; else `R_LoadTextureFile` and `R_UploadTexture` with mipmaps (BL = 1); used for models and skins |
+| 0x418d60 | `R_RegisterTextureNoMip` | The same without mipmaps (BL = 0); 9 callers (0x401aa0, 0x404230, … : to name) |
+| 0x4189d0 | `R_LoadTextureFile` | Copies the name, cuts its extension (`COM_StripExtension`), appends `.tga` and loads it with `R_LoadTGA` |
+| 0x41f7d0 | `COM_StripExtension` | From the end back: a `.` at index ≥ 1 ends the name there; a `/` or `\` stops the search |
+| 0x4187e0 | `R_LoadTGA` | Reads the 18-byte header and the pixels through `F_FOpen` / `F_Read` into a record (width +0x80, height +0x84, bits +0x88, pixels +0x90): type 1 (palette read whole, each index expanded to 3 bytes, RGB order), type 2 (B and R swapped per pixel), type 3 (grey as is); anything else fails. The image ID, the palette's first index and the origin bit are ignored |
+| 0x418a20 | `R_UploadTexture` | Takes the next slot (at most 0x7ff), binds it, `glTexImage2D` with GL_LUMINANCE / GL_RGB / GL_RGBA by bits (8 / 24 / 32); with mipmaps `gluBuild2DMipmaps` too. Filters: a global "nearest" setting (0x1fa82dc) → GL_NEAREST; without mipmaps GL_LINEAR; with mipmaps GL_LINEAR_MIPMAP_NEAREST, or GL_LINEAR_MIPMAP_LINEAR when 0x1fa82f4 is set |
+| 0x407080 | `G_StartLevel` (to name) | For each object type in the map: registers its model (`R_LoadModel`, at most 0x400 models, "R_RegisterModel: Too many registered models.") and, if the definition has one, its `skin` (`R_RegisterTexture`), then `R_RegisterShadow`; then resets the entity lists, starts the music |
+| 0x415640 | `R_RegisterShadow` | A shadow record per (shadow type 1–3, model, skin), at most 0x1000 ("R_RegisterShadow: Too many shadowmaps.") |
+
 ### Frame loop (in `WinMain`)
 
 Variable time step: each frame measures the time since the previous one with `timeGetTime`, **caps it at 100 ms**,

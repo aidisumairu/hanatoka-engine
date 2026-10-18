@@ -3,6 +3,7 @@
 */
 
 #include "airstrike/formats/LevelMap.h"
+#include "airstrike/formats/ByteReader.h"
 #include "airstrike/formats/FileSystem.h"
 
 #include <algorithm>
@@ -15,48 +16,15 @@ namespace hanatoka::airstrike
 
 	namespace
 	{
-		class Reader
-		{
-		public:
-			Reader(const std::vector<uint8>& data) : mData(data) {}
-
-			bool has(size_t count) const		{ return mPosition + count <= mData.size(); }
-			size_t position() const				{ return mPosition; }
-
-			const uint8* take(size_t count)
-			{
-				const uint8* bytes = mData.data() + mPosition;
-				mPosition += count;
-				return bytes;
-			}
-
-			uint8 u8()							{ return *take(1); }
-			uint16 u16()						{ const uint8* b = take(2); return uint16(b[0] | (b[1] << 8)); }
-			uint32 u32()						{ const uint8* b = take(4); return uint32(b[0]) | (uint32(b[1]) << 8) | (uint32(b[2]) << 16) | (uint32(b[3]) << 24); }
-			int32 i32()							{ return int32(u32()); }
-			float f32()							{ const uint32 bits = u32(); float value; std::memcpy(&value, &bits, 4); return value; }
-
-		private:
-			const std::vector<uint8>& mData;
-			size_t mPosition = 0;
-		};
-
-		// Up to the first zero within `length` bytes
-		std::string readText(Reader& reader, size_t length)
-		{
-			const char* text = reinterpret_cast<const char*>(reader.take(length));
-			return std::string(text, std::find(text, text + length, '\0'));
-		}
-
 		// A length byte (counting the terminating zero), then the name
-		bool readName(Reader& reader, std::string& name)
+		bool readName(ByteReader& reader, std::string& name)
 		{
 			if (!reader.has(1))
 				return false;
 			const uint8 length = reader.u8();
 			if (!reader.has(length))
 				return false;
-			name = readText(reader, length);
+			name = reader.text(length);
 			return true;
 		}
 
@@ -78,7 +46,7 @@ namespace hanatoka::airstrike
 		std::string& error, std::vector<std::string>* warnings)
 	{
 		map = LevelMap {};
-		Reader reader(data);
+		ByteReader reader(data);
 		const auto fail = [&](std::string_view message)
 		{
 			error = std::format("'{}': {}", fileName, message);
@@ -155,7 +123,7 @@ namespace hanatoka::airstrike
 			if (!reader.has(size_t(scriptLength) + 2))
 				return fail("truncated in the objects");
 			if (scriptLength != 0)
-				object.mScript = readText(reader, scriptLength);
+				object.mScript = reader.text(scriptLength);
 			const uint16 flag = reader.u16();
 
 			if (typeIndex >= typeCount)

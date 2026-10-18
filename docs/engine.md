@@ -75,8 +75,10 @@ Large zero-initialised `.data` (27–30 MB) points to fixed-size static pools (m
     language reaches the engine only as bytecode, so Hanatoka needs an interpreter for it (and the built-in functions
     behind `SL_GetExternFunc`);
   - sounds: PCM WAV; music: `.mo3`.
-- **Models**: `MDL!`, version 2, texture names inside (e.g. `kamaz\kamaz.tga`), binary.
-- **Images**: TGA (true colour and colour-mapped); JPEG and PNG readers in the sequels.
+- **Models**: `MDL!`, version 2, binary: a triangle mesh, normals, tags; the texture names inside are mostly
+  artists' leftovers, the objects' `skin` gives the texture: [formats/mdl.md](formats/mdl.md).
+- **Images**: uncompressed TGA (colour-mapped, true colour, grey); the sequels load through D3DX (loose files only,
+  JPEG possible but unused): [formats/tga.md](formats/tga.md).
 - **Settings**: `config.ini` in the game folder, written by the game. Sections `[System]` (`ShowHints`, `ShowLogo`,
   `FirstRun`, `UseSystemMouse`, `Camera`, `MouseControl`), `[Display]` (`VideoMode`, `ColorDepth`, `Fullscreen`,
   `ForceFullscreen`, `WaitVSync`, `Brightness`, `RefreshRate`), `[Graphics]` (`TextureFilter`), `[Sound]`

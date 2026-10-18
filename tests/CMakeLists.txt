@@ -10,10 +10,12 @@ add_executable(hanatoka_tests
 	airstrike/DefinitionsTests.cpp
 	airstrike/FileSystemTests.cpp
 	airstrike/LevelMapTests.cpp
+	airstrike/ModelTests.cpp
 	airstrike/ObjectDefinitionsTests.cpp
 	airstrike/ScriptReaderTests.cpp
 	airstrike/TestArchive.cpp
-	airstrike/TestArchive.h)
+	airstrike/TestArchive.h
+	airstrike/TextureTests.cpp)
 hanatoka_target_options(hanatoka_tests)
 target_include_directories(hanatoka_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(hanatoka_tests PRIVATE hanatoka::core hanatoka::airstrike)

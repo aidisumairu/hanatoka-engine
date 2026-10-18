@@ -7,6 +7,8 @@
 *	  hanatoka-airstrike objects <game folder> [name]             the object definitions as the game loads them
 *	  hanatoka-airstrike defs <game folder>                       levels, weapons, particle systems (and objects)
 *	  hanatoka-airstrike maps <game folder>                       every level's map (HMAP) as the game loads it
+*	  hanatoka-airstrike models <game folder> [path]              every model (MDL) and its texture, or one model
+*	  hanatoka-airstrike textures <game folder>                   every TGA image
 *
 *	Extracted files are the game's data: keep them out of the repo (the ignored `extracted/` folder).
 */
@@ -14,11 +16,15 @@
 #include "airstrike/formats/FileSystem.h"
 #include "airstrike/formats/LevelList.h"
 #include "airstrike/formats/LevelMap.h"
+#include "airstrike/formats/ModelFile.h"
 #include "airstrike/formats/ObjectDefinitions.h"
 #include "airstrike/formats/ParticleDefinitions.h"
+#include "airstrike/formats/Texture.h"
 #include "airstrike/formats/WeaponDefinitions.h"
 
+#include <algorithm>
 #include <cstdio>
+#include <format>
 #include <fstream>
 #include <map>
 #include <set>
@@ -37,7 +43,9 @@ namespace
 			"hanatoka-airstrike extract <game folder> <path> <output file>\n"
 			"hanatoka-airstrike objects <game folder> [name]\n"
 			"hanatoka-airstrike defs <game folder>\n"
-			"hanatoka-airstrike maps <game folder>\n");
+			"hanatoka-airstrike maps <game folder>\n"
+			"hanatoka-airstrike models <game folder> [path]\n"
+			"hanatoka-airstrike textures <game folder>\n");
 		return 2;
 	}
 
@@ -274,6 +282,180 @@ namespace
 		}
 		return (failures == 0) ? 0 : 1;
 	}
+
+	// Every file with the extension, in the archives or loose (normalised paths, once each)
+	std::vector<std::string> allFiles(const FileSystem& files, std::string_view extension)
+	{
+		std::set<std::string> paths;
+		for (const auto& archive : files.getArchives())
+		{
+			for (const ApkEntry& entry : archive->getEntries())
+				paths.insert(normalizeApkPath(entry.mPath));
+		}
+		for (const auto& [path, file] : files.getLooseFiles())
+			paths.insert(path);
+		std::vector<std::string> result;
+		for (const std::string& path : paths)
+		{
+			if (path.ends_with(extension))
+				result.push_back(path);
+		}
+		return result;
+	}
+
+	void printModel(const std::string& path, const Model& model)
+	{
+		printf("%s: version %u, %s normals, texture '%s', radius %g\n", path.c_str(), model.mVersion,
+			model.mSmoothNormals ? "smooth" : "flat", model.mTexture.c_str(), model.mRadius);
+		printf("  box %g %g %g .. %g %g %g\n", model.mMins[0], model.mMins[1], model.mMins[2], model.mMaxs[0], model.mMaxs[1],
+			model.mMaxs[2]);
+		printf("  %zu vertices, %zu texture coordinates, %zu faces, %zu normals, %zu tags\n", model.mVertices.size(),
+			model.mTexCoords.size(), model.mFaces.size(), model.mNormals.size(), model.mTags.size());
+		for (const ModelTag& tag : model.mTags)
+			printf("  tag %-24s at %g %g %g\n", tag.mName.c_str(), tag.mOrigin[0], tag.mOrigin[1], tag.mOrigin[2]);
+	}
+
+	int models(const char* gameFolder, const char* onePath)
+	{
+		FileSystem files;
+		if (!mountOrReport(files, gameFolder))
+			return 1;
+		const EngineVersion version = guessVersion(gameFolder);
+		printf("engine: %s\n", (version == EngineVersion::AirStrike3D) ? "AirStrike 3D" : "AirStrike 3D II");
+
+		const std::vector<std::string> paths = (onePath != nullptr) ? std::vector<std::string> { onePath } : allFiles(files, ".mdl");
+		size_t loaded = 0;
+		size_t smooth = 0;
+		size_t withTags = 0;
+		size_t untextured = 0;
+		size_t textured = 0;
+		std::map<std::string, std::string> missingTextures;		// name → a model using it
+		for (const std::string& path : paths)
+		{
+			Model model;
+			std::string error;
+			std::vector<std::string> warnings;
+			const bool ok = loadModel(files, path, model, error, &warnings);
+			for (const std::string& warning : warnings)
+				printf("warning: %s\n", warning.c_str());
+			if (!ok)
+			{
+				printf("error: %s\n", error.c_str());
+				continue;
+			}
+			++loaded;
+			smooth += model.mSmoothNormals ? 1 : 0;
+			withTags += model.mTags.empty() ? 0 : 1;
+			if (onePath != nullptr)
+				printModel(path, model);
+
+			if (model.mTexture.empty())
+			{
+				++untextured;
+				continue;
+			}
+			TgaImage image;
+			std::string texturePath;
+			std::vector<std::string> textureWarnings;
+			if (loadTexture(files, model.mTexture, version, image, texturePath, error, &textureWarnings))
+			{
+				++textured;
+				if (onePath != nullptr)
+					printf("  texture %s: %u x %u\n", texturePath.c_str(), image.mWidth, image.mHeight);
+			}
+			else
+				missingTextures.emplace(model.mTexture, path + ": " + error);
+			for (const std::string& warning : textureWarnings)
+				printf("warning: %s\n", warning.c_str());
+		}
+
+		printf("%zu of %zu models loaded (%zu smooth, %zu with tags); textures: %zu loaded, %zu without a name, %zu names "
+			"not loaded:\n", loaded, paths.size(), smooth, withTags, textured, untextured, missingTextures.size());
+		for (const auto& [name, where] : missingTextures)
+			printf("  '%s' (%s)\n", name.c_str(), where.c_str());
+		if (onePath != nullptr)
+			return (loaded == paths.size()) ? 0 : 1;
+
+		// What the objects use: a model with the definition's skin; without a skin, the model's own texture
+		ObjectTable objects;
+		ScriptError scriptError;
+		if (!loadObjects(files, objects, scriptError))
+			return printError(scriptError);
+		size_t withModel = 0;
+		size_t withSkin = 0;
+		size_t skinFound = 0;
+		size_t modelTextureFound = 0;
+		std::set<std::string> missingSkins;
+		std::set<std::string> skinlessModels;
+		for (size_t i = 1; i <= objects.size(); ++i)
+		{
+			const ObjectDef& def = objects.get(int(i));
+			if (def.mModel.empty())
+				continue;
+			++withModel;
+			if (!def.mSkin.empty())
+			{
+				++withSkin;
+				if (findTexture(files, def.mSkin, version))
+					++skinFound;
+				else if (findTexture(files, def.mSkin, EngineVersion::AirStrike3D))
+					missingSkins.insert(def.mSkin + " (only in an archive: the sequels' D3DX loader can't see it)");
+				else
+					missingSkins.insert(def.mSkin);
+				continue;
+			}
+			Model model;
+			std::string error;
+			if (loadModel(files, def.mModel, model, error) && findTexture(files, model.mTexture, version))
+				++modelTextureFound;
+			else
+				skinlessModels.insert(def.mModel + " ('" + model.mTexture + "')");
+		}
+		printf("objects with a model: %zu; with a skin: %zu (%zu found); without: %zu (%zu with a model texture found)\n",
+			withModel, withSkin, skinFound, withModel - withSkin, modelTextureFound);
+		for (const std::string& skin : missingSkins)
+			printf("  skin not found: '%s'\n", skin.c_str());
+		for (const std::string& model : skinlessModels)
+			printf("  no skin, no model texture: %s\n", model.c_str());
+		return (loaded == paths.size()) ? 0 : 1;
+	}
+
+	int textures(const char* gameFolder)
+	{
+		FileSystem files;
+		if (!mountOrReport(files, gameFolder))
+			return 1;
+		const std::vector<std::string> paths = allFiles(files, ".tga");
+		std::map<std::string, size_t> kinds;
+		size_t loaded = 0;
+		uint32 largest = 0;
+		size_t notPowerOfTwo = 0;
+		for (const std::string& path : paths)
+		{
+			const std::optional<std::vector<uint8>> data = files.read(path);
+			TgaImage image;
+			std::string error;
+			std::vector<std::string> warnings;
+			const bool ok = data && parseTga(path, *data, image, error, &warnings);
+			for (const std::string& warning : warnings)
+				printf("warning: %s\n", warning.c_str());
+			if (!ok)
+			{
+				printf("error: %s\n", data ? error.c_str() : (path + " can't be read").c_str());
+				continue;
+			}
+			++loaded;
+			++kinds[std::format("type {}, {} bits, alpha bits {}", image.mType, image.mBits, image.mAlphaBits)];
+			largest = std::max({ largest, image.mWidth, image.mHeight });
+			const auto powerOfTwo = [](uint32 n) { return n != 0 && (n & (n - 1)) == 0; };
+			notPowerOfTwo += (powerOfTwo(image.mWidth) && powerOfTwo(image.mHeight)) ? 0 : 1;
+		}
+		printf("%zu of %zu TGA images loaded; largest side %u; %zu not power-of-two sized\n", loaded, paths.size(), largest,
+			notPowerOfTwo);
+		for (const auto& [kind, count] : kinds)
+			printf("  %-36s %5zu\n", kind.c_str(), count);
+		return (loaded == paths.size()) ? 0 : 1;
+	}
 }
 
 
@@ -292,5 +474,9 @@ int main(int argc, char* argv[])
 		return defs(argv[2]);
 	if (command == "maps" && argc == 3)
 		return maps(argv[2]);
+	if (command == "models" && (argc == 3 || argc == 4))
+		return models(argv[2], (argc == 4) ? argv[3] : nullptr);
+	if (command == "textures" && argc == 3)
+		return textures(argv[2]);
 	return usage();
 }

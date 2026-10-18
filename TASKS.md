@@ -36,8 +36,10 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
 - [x] The weapons (`.wpn`), particle systems (`.ps`) and the level list (`levels.txt`) (2026-10-19): `WeaponTable`,
       `ParticleTable`, `LevelList`, `EngineVersion`; all six installs load (`hanatoka-airstrike defs`)
 - [x] `HMAP` level maps (2026-10-19): docs/formats/hmap.md, `LevelMap`; every map of every install loads
-- [ ] `MDL!` models, TGA, the terrain build, sounds, music; each with a `docs/formats/` page and a viewer in the dev
-      mode
+- [x] `MDL!` models and TGA textures with each branch's texture lookup (2026-10-19): docs/formats/mdl.md, tga.md,
+      `Model`, `TgaImage`, `findTexture`; every model and texture of every install loads (`hanatoka-airstrike models`,
+      `textures`)
+- [ ] The terrain build, sounds, music; each with a `docs/formats/` page; viewers for all formats in the dev mode
 - [ ] `game.bin` (saves / high scores, `G_LoadBin`): the format, read and write
 - [ ] `RCSL` compiled scripts: the bytecode, a disassembler, the interpreter and the built-in functions
 

@@ -15,9 +15,9 @@ Hanatoka is a sibling of [Hanuka Engine](../hanuka-engine) (Sega console games):
 platform layer, application framework, dev mode and graphics backends where they fit (decision in
 [docs/design.md](docs/design.md)).
 
-Status (2026-10-18): the inventory of the three executables ([docs/engine.md](docs/engine.md)); the AirStrike archive
-reader, file lookup, text definitions (objects, weapons, particle systems, the level list) and level maps with the
-`hanatoka-airstrike` tool.
+Status (2026-10-19): the inventory of the three executables ([docs/engine.md](docs/engine.md)); the AirStrike archive
+reader, file lookup, text definitions (objects, weapons, particle systems, the level list), level maps, models and
+textures with the `hanatoka-airstrike` tool.
 
 Building (CMake 3.28+, a C++20 compiler):
 

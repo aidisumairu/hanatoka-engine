@@ -1,4 +1,4 @@
-# Checkpoint — 2026-10-19 (text definitions and level maps readable)
+# Checkpoint — 2026-10-19 (definitions, level maps, models and textures readable)
 
 Start here each session. Then [docs/design.md](docs/design.md), [TASKS.md](TASKS.md) and
 [docs/reverse-engineering.md](docs/reverse-engineering.md).
@@ -44,7 +44,7 @@ Start here each session. Then [docs/design.md](docs/design.md), [TASKS.md](TASKS
 
 ## State
 
-H0 and H1 done; H3 under way: the `.apk` archives, all text definitions and the level maps are understood and readable. First code: the CMake project
+H0 and H1 done; H3 under way: the `.apk` archives, all text definitions, the level maps, models and textures are understood and readable. First code: the CMake project
 (presets and compiler options as Hanuka's), `hanatoka::core` (types), `hanatoka::airstrike` (`Apk`, `FileSystem`),
 `hanatoka-airstrike` (list / mount / extract / objects; was `hanatoka-apk`), 23 unit tests on synthetic data. Debug
 build without warnings, tests pass.
@@ -67,6 +67,18 @@ item, script, path of 32-byte points scaled to world units: × 40 + 20), the sta
 `hanatoka-airstrike maps <game>`: **every map of every install loads**, one format in both branches; four maps name
 undefined object types (data bugs the game logs too). Side find: `game.bin` is the save / high-score file
 (`G_LoadBin` 0x4069e0, XOR key + checksum). 31 unit tests.
+
+**2026-10-19, models and textures**: `MDL!` models (`Model`, from `R_LoadModel` in both branches, the same function;
+[docs/formats/mdl.md](docs/formats/mdl.md)) and TGA (`TgaImage`, from AirStrike 3D's `R_LoadTGA`;
+[docs/formats/tga.md](docs/formats/tga.md)) with each branch's texture lookup (`findTexture`): AirStrike 3D always
+`<name without extension>.tga` through its file system, the sequels D3DX on loose files only (as given, `.tga`,
+`.jpg`). Load-time steps as the game: smooth normals rebuilt from the faces when the header flag is set (flag 0 =
+one normal per face, in every model), identity axes for version 2 tags, the radius from the stored box. `ByteReader`
+shared by the binary readers. `hanatoka-airstrike models` / `textures`: **every model and TGA of every install
+loads** except 0-byte models (4–6 per game, "File header corrupted." in the game too); two bridge models are damaged
+(a wrong count shifts their sections; junk boxes give an infinite radius). Finds: the models' own texture names are
+mostly 3ds Max leftovers, **the objects' `skin` is the real texture** (all but 76 / 7 / 7 objects have one); no skin
+exists only in an archive, so the sequels' loose-only lookup loses nothing; no JPEG / PNG in the data. 40 unit tests.
 
 - Inventory pages: [docs/games/airstrike-3d.md](docs/games/airstrike-3d.md),
   [docs/games/airstrike-3d-ii.md](docs/games/airstrike-3d-ii.md),
@@ -101,13 +113,14 @@ undefined object types (data bugs the game logs too). Side find: `game.bin` is t
 
 ## Next steps
 
-1. **`MDL!` models** (`R_LoadModel`, its error strings: "Vertices are missing.", …) and **TGA** (the image loader),
-   each with a page and a reader, checked on every model and texture of every install.
-2. **The terrain**: how heights and colours become geometry (0x41bd90) and which textures it uses (0x41b020); the
+1. **The terrain**: how heights and colours become geometry (0x41bd90) and which textures it uses (0x41b020); the
    byte field and path kinds of map objects (from the code that spawns them).
-3. **The `RCSL` script bytecode**: the loader (`SL_Load` 0x421f60), the instruction set, the built-in functions; a
+2. **The `RCSL` script bytecode**: the loader (`SL_Load` 0x421f60), the instruction set, the built-in functions; a
    disassembler in `tools/` before an interpreter.
+3. **The model draw code**: which texture a skinless object uses, how `R_ModelNormalAxes` (0x411520) lights it, flat
+   versus smooth normals, the shadows (`R_RegisterShadow` 0x415640); `G_StartLevel` (0x407080, AirStrike 3D) is the
+   way in. With it: the 14 32-bit TGAs with 0 alpha bits in AirStrike 3D II (alpha or not under D3DX).
 4. Name the rest of `Sys_Init` and `G_Frame` (docs/re/airstrike-3d-ii.md, "to name"); check AirStrike 3D's object,
-   weapon and particle parsers against the sequels' (only its level list has been compared).
+   weapon and particle parsers against the sequels' (only its level list, models and textures have been compared).
 5. Before H2: the open questions in docs/design.md (how the game repos use hanatoka-engine, how Hanuka's base is
-   shared, dev mode, libraries: libopenmpt for the tracker music and `.mo3`, JPEG / PNG decoders).
+   shared, dev mode, libraries: libopenmpt for the tracker music and `.mo3`; no image decoder needed for the data).
