@@ -47,6 +47,8 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
       docs/formats/rcsl.md, `ScriptFile`, `disassembleScript`, `checkScript`; every script of every install reads and
       checks clean (`hanatoka-airstrike script` / `scripts`)
 - [ ] The script interpreter and the 101 built-in functions (with the entity system they act on)
+- [ ] The entity system: reverse engineered (2026-10-19, docs/game/entities.md: record, spawn, states, think, screen-space
+      touch, damage, paths, players; AirStrike 3D's packed layout), the code next
 
 ## H4 — First playable level (the first game)
 - [ ] Main loop and timing as the original; the player's helicopter, weapons, enemies, bullets, collision, scoring

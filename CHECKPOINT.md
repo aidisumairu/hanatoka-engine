@@ -1,4 +1,4 @@
-# Checkpoint — 2026-10-19 (definitions, maps, models, textures, terrain, scripts)
+# Checkpoint — 2026-10-19 (definitions, maps, models, textures, terrain, scripts, entities)
 
 Start here each session. Then [docs/design.md](docs/design.md), [TASKS.md](TASKS.md) and
 [docs/reverse-engineering.md](docs/reverse-engineering.md).
@@ -104,6 +104,19 @@ both branches** (AirStrike 3D's 0x419be0 is AirStrike 3D II's code); built-ins: 
 `scripts` checks them all: **every script of every install reads and checks clean**; AirStrike 3D's objects and maps
 name 5 missing scripts. Ghidra skips table-only functions: a scratch-folder capstone reads them. 50 unit tests.
 
+**2026-10-19, entities (reverse engineering, no code yet)**: [docs/game/entities.md](docs/game/entities.md): the
+1,024-entity pool, the 0x1f4-byte record with the script fields (a survey of every script's `index(e, n)`),
+`G_InitObject`, `G_StartLevel` 0x40e1e0, the map-object spawner (a row spawns at viewFar = `g_map_pos` + 1,000,
+at y × 40 − 20; map script, random player in multiplayer, yaw = direction × 30°, health / score factors), the frame
+order, the three states (waiting / active / leaving) and the activation zone, think, damage, attachments. **Touch is
+decided in screen space**: entities are projected to window-pixel rectangles (models: their box corners; bullets: a
+segment from last frame's screen point), so height only matters through perspective; the widescreen option keeps
+collisions if the vertical field of view stays. Paths: cubic Béziers sampled every 8 units, `MoveToNextWP` /
+`RotateToNextWP`, waypoint delays; `LockTarget`; the player record and input (keys, mouse to the window centre, game
+over when all lives < 0). **AirStrike 3D: the same entity code with packed structures** (0x1e3 bytes, fields 2 … 9
+bytes lower, script field numbers the same; no effect timer). Correction: 0x419cd0 in `G_Frame` is the particle
+systems. Scratch tools (outside the repo): `.text` sweep listings of both builds, `fields.py`, `rd.py`, `fstart.py`.
+
 - Inventory pages: [docs/games/airstrike-3d.md](docs/games/airstrike-3d.md),
   [docs/games/airstrike-3d-ii.md](docs/games/airstrike-3d-ii.md),
   [docs/games/airstrike-3d-ii-gulf-thunder.md](docs/games/airstrike-3d-ii-gulf-thunder.md); side by side and the
@@ -138,10 +151,11 @@ name 5 missing scripts. Ghidra skips table-only functions: a scratch-folder caps
 
 ## Next steps
 
-1. **The entities**: the entity record (AirStrike 3D II: the script block at +0x84 that scripts index, the player field
-   +0x80, health +0x10c, flags +0x20 …), how map objects become entities (the direction byte, the path point kinds,
-   items, scripts: `G_StartLevel` 0x407080 in AirStrike 3D, the sequels' equivalent), the think / touch / damage flow
-   (0x40cb30, 0x40c120, 0x40b9e0). That is what the built-ins act on.
+1. **Code the entities** in `modules/airstrike/` (from docs/game/entities.md): the pool and record (both branches'
+   layouts only matter where raw addresses leak into scripts: the script block's cell numbers, which are the same),
+   `G_InitObject`, the map-object spawner, the states and activation zone, the think order, attachments, damage, and
+   the screen-space touch (needs a projection: the camera record 0x20df0a8 is still to read); tests on synthetic
+   definitions and maps.
 2. **The built-in functions**, grouped (maths, entity, movement, combat, world, player, game), each documented from its
    code; then the interpreter (`modules/airstrike/script/`), tested on the listings' behaviour.
 3. **The draw code** (models and terrain): which texture a skinless object uses, how `R_ModelNormalAxes` (0x411520)

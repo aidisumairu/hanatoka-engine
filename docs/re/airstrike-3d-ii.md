@@ -17,7 +17,7 @@ for the rules. Gulf Thunder's executable is the same build; its addresses differ
 | 0x42f9d0 | `R_Init` | Direct3D 8 ("Direct3D Initializing") |
 | 0x410eb0 | `G_Init` | Picks the menu background map, `intro1` or `intro2`, by `rand() & 1`; a loading sequence (0x410bf0, 0x42b1f0 … 0x42b2c0); `G_LoadObjects`; looks up the object types `score_num` and `wavegun_hit` (0x411ba0, `G_FindObjectType`); loads the background map (0x40d410); then the main menu (0x410530), or 0x410cd0 when called with true |
 | 0x413570 | `G_LoadObjects` | Parses the object definitions ("%4i objects parsed") |
-| 0x410fd0 | `G_Frame` | Per frame, while the game runs: an alternative mode first if a flag is set (0x410850); when paused, the frame's time is taken back off both clocks; then the updates in order (0x430e50, 0x414e90, 0x40e7e0, 0x413c50 unless two flags are set, 0x40cdc0, 0x414850), each entity of a linked list (0x419cd0, not when paused), then 0x40ac80, 0x40b1c0, 0x40aa40, 0x430a20, 0x42b3c0, 0x431110 (to name: likely camera, render, HUD, menu) |
+| 0x410fd0 | `G_Frame` | Per frame, while the game runs: an alternative mode first if a flag is set (0x410850); when paused, the frame's time is taken back off both clocks; then the updates in order (0x430e50, 0x414e90, 0x40e7e0, 0x413c50 unless two flags are set, 0x40cdc0, 0x414850), each particle system instance (0x419cd0, not when paused; first taken for the entities), then 0x40ac80, 0x40b1c0, 0x40aa40, 0x430a20, 0x42b3c0, 0x431110 (to name: likely camera, render, HUD, menu) |
 
 The frame loop in `WinMain` is AirStrike 3D's: the time since the last frame from `timeGetTime`, **capped at 100 ms**,
 in seconds added to two clocks, then four calls: 0x415c20 (window messages / input), `G_Frame`, 0x416a80 (input),
@@ -88,11 +88,53 @@ matters for checking against the original (seed it the same, or record the value
 | 0x41eb10 | `SL_Execute` | The virtual machine: runs the current thread (0x2106310) from its pointer until `end`, `ret` or a yielding `wait`; 10,000 steps, then "Script stall detected." (fatal) |
 | 0x41eac0 | `SL_Error` | Formats a script error with the script's name, logs it, `exit(-1)` |
 | 0x41f130 | `SL_RunEntity` | Runs an entity's thread (EAX) for an event (EDX: 0 main, 1 spawn, 2 damage, 3 touch, 4 callback), saving s0…s15 and the pointer around the handlers; main restarts when it stopped on `end` / `ret` |
-| 0x40cb30 | `G_RunEntity` (to name) | The entity think: timers, then main (`SL_RunEntity` event 0) while active |
-| 0x40bee0 | `G_ActivateEntity` (to name) | Activates an entity and its attached children, running the spawn handler |
-| 0x40b9e0 | `G_Damage` (to name) | Takes health off an entity, runs the damage handler; at 0 health, the kill (score popup 0x414350) |
-| 0x40c120 | `G_TouchEntities` (to name) | Collision of an entity with the players and other entities; runs the touch handler with `other` |
-| 0x414350 | `G_ScorePopup` (to name) | Adds score and spawns the digit entities (their spawn handler sets the digit) |
+| 0x40cb30 | `G_RunEntity` | The entity think: timers, then main (`SL_RunEntity` event 0) while active |
+| 0x40bee0 | `G_ActivateEntity` | Activates an entity and its attached children, running the spawn handler |
+| 0x40b9e0 | `G_Damage` | Takes health off an entity, runs the damage handler; at 0 health, the kill (score popup 0x414350) |
+| 0x40c120 | `G_TouchEntities` | Collision of an entity with the players and other entities; runs the touch handler with `other` |
+| 0x414350 | `G_ScorePopup` | Adds score and spawns the digit entities (their spawn handler sets the digit) |
+
+### Entities ([../game/entities.md](../game/entities.md))
+
+| Address | Our name | What it does |
+|---|---|---|
+| 0x40b4b0 | `G_AllocEntity` | Takes a zeroed 0x1f4-byte entity from the free list (0x4c2078) to the front of the live list (sentinel 0x4c2080); count 0x221913c |
+| 0x40b300 | `G_FreeEntity` | Frees an entity's thread, skid marks, path, emitter, shadow, mark and children (and itself when asked) |
+| 0x40b510 | `G_FreeAllEntities` | Frees every live entity back to the pool |
+| 0x411e90 | `G_InitObject` | An entity from an object definition (type, tag, position, with shadow): fields, script thread, model / skin / envmap, the `attach` list ("Unknown attach") |
+| 0x4124c0 | `G_SpawnEntity` | `G_InitObject` (tag 0, position in EDI, shadow flag in AL, type in ECX), then ground / water height, a mark's record |
+| 0x40e1e0 | `G_StartLevel` | The level record: particles, `G_LoadMap`, fog, per map object precache / model / skin / shadow, the pools, camera reset (0x415290), the players, `l_*` variables, one spawn and think, music |
+| 0x413b20 | `G_SpawnPlayer` | Player EDI's helicopter (its choice at player +0x88 → name table 0x49ddf9, 33 bytes each), the `player1` / `player2` variables, the spawn handler |
+| 0x40db10 | `G_InitPath` | A map object's path sampled into a smooth curve (distances, yaws) |
+| 0x40e7e0 | `G_SpawnMapObjects` | Spawns the map objects whose row comes within the view's far edge; script, player, shadow, yaw, path, item, state, factors |
+| 0x40cdc0 | `G_RunEntities` | Frees removed entities, moves each through its states (waiting / active / leaving), thinks each, then `G_TouchAll` |
+| 0x40cd70 | `G_SetEntityState` | +0x1c for an entity and its children |
+| 0x40c000 | `G_InActivationZone` | x within the map, back edge between viewNear + 80 and viewFar − 200, top above hmin |
+| 0x40c090 | `R_InViewBounds` | The entity's sphere against the rendered bounds (0x2113794 … 0x2113960) |
+| 0x40c560 | `G_TouchAll` | `G_TouchEntities` per unattached entity; multiplayer push-apart of the players |
+| 0x40b730 | `G_AttachToParent` | An attached entity's world position and axes from the parent's tag (parent ECX, tag EAX, relative EBX) |
+| 0x40b580 | `G_TagPosition` | A model tag's world position (scaled by +0x104 when > 0.01) |
+| 0x40c750 | `G_EntityPhysics` | Ground / water height and normals, axes, world / old position; colour, scale, frame copies |
+| 0x40ca00 | `G_ClipEntity` | The "in view" flag 0x8 (entity in EBX) |
+| 0x40bd70 | `G_DrawHealthBar` | An enemy's health bar (max health > 150) |
+| 0x40b280 | `G_RemoveEntity` | Flags an entity (and children) removed; stops its emitter |
+| 0x40b940 / 0x40b990 | `G_Activate` / `G_Deactivate` | The active flag down the tree (`activate` / `deactivate`) |
+| 0x41cee0 | `R_ProjectPoint` | A world point to window pixels (view-projection 0x2106278, viewport 0x21062f8 x / y / width / height from `GetViewport`) |
+| 0x41cfd0 | `R_ProjectBox` | An entity's model box (× `bbox_scale`, through its axes) to a screen rectangle |
+| 0x41d270 / 0x41d2c0 | `R_PointOnScreen` / `R_RectOnScreen` | The "in view" tests for points and rectangles |
+| 0x417650 | `G_SegmentInRect` | A screen segment (last → this frame's point) against a rectangle; ≤ √0.5 px: its midpoint |
+| 0x40d130 | `G_MoveAlongPath` | `MoveToNextWP`: distance along the path, position and yaw from the curve, waypoints and delays |
+| 0x40cf20 | `G_PathPosition` | The position (and yaw, turn) at a distance along a sampled path |
+| 0x40d260 | `G_TurnToNextWaypoint` | `RotateToNextWP`: yaw towards the next point at the turn speed |
+| 0x414c50 | `G_FindTarget` | `LockTarget`: the nearest living in-view enemy ahead of the entity's player |
+| 0x413c50 | `G_PlayerInput` | The players' one-shot action bits, game over, the movement input (keys, mouse) |
+| 0x413680 / 0x413780 / 0x413870 | `G_NextPowerUp` / `G_NextMissile` / `G_NextWeapon` | Cycle the player's current item to the next owned one |
+| 0x414e90 | `G_UpdateCamera` | The camera (0x20df0a8); viewNear (0x20df0fc) = `g_map_pos` − 64, viewFar (0x20df100) = `g_map_pos` + 1,000 |
+
+Entity globals: 0x4c2278 the pool (1,024), 0x5432c8 the map objects (0x20 bytes), 0x5c32c8 their count, 0x543278 /
+0x4c2274 the next to spawn, 0x54329a intermission level, 0x543298 paused, 0x2219145 multiplayer, 0x5432c0 the level's
+enemy count, 0x5432c4 its total score, 0x49dee0 `g_score_factor`, 0x20c5ad0 the player records (0x164 bytes each),
+0x49ded0 the player count.
 
 Script globals: 0x2106310 the current thread, 0x2106314 `other`, 0x2106318 / 0x210631c / 0x2106328 `cb_parm1` /
 `cb_msg` / `cb_parm2`, 0x2106320 `self` (the entity's script block, entity + 0x84), 0x2106324 the built-ins' argument

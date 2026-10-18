@@ -56,6 +56,9 @@ Our names for functions and globals, per executable build. Behaviour in our word
 
 | Address | Our name | What it does |
 |---|---|---|
+| 0x404530 | `G_AllocEntity` | As AirStrike 3D II's 0x40b4b0; entities are 0x1e3 bytes (packed structures, [../game/entities.md](../game/entities.md)) |
+| 0x409ba0 | `G_InitObject` | As AirStrike 3D II's 0x411e90 (object definitions 0x32d9 bytes at 0x5503a8; "Unknown attach") |
+| 0x405a60 | `G_RunEntity` | As AirStrike 3D II's 0x40cb30 without the 5-second effect timer |
 | 0x419be0 | `SL_Execute` | The virtual machine, the same code as AirStrike 3D II's 0x41eb10 except the entity's player field (+0x77 instead of +0x80) |
 | 0x455f70 | (table) | The built-in functions: name, function pairs (85) |
 | 0x456228 | (table) | The engine variables: name, player 1 address, player 2 address (24) |
