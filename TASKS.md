@@ -35,7 +35,10 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
       `ObjectTable`, the folder walk (`FileSystem::list`); 956 objects for Gulf Thunder as its own log reports
 - [x] The weapons (`.wpn`), particle systems (`.ps`) and the level list (`levels.txt`) (2026-10-19): `WeaponTable`,
       `ParticleTable`, `LevelList`, `EngineVersion`; all six installs load (`hanatoka-airstrike defs`)
-- [ ] `HMAP` levels, `MDL!` models, TGA, sounds, music; each with a `docs/formats/` page and a viewer in the dev mode
+- [x] `HMAP` level maps (2026-10-19): docs/formats/hmap.md, `LevelMap`; every map of every install loads
+- [ ] `MDL!` models, TGA, the terrain build, sounds, music; each with a `docs/formats/` page and a viewer in the dev
+      mode
+- [ ] `game.bin` (saves / high scores, `G_LoadBin`): the format, read and write
 - [ ] `RCSL` compiled scripts: the bytecode, a disassembler, the interpreter and the built-in functions
 
 ## H4 — First playable level (the first game)

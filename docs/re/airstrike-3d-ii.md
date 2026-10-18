@@ -59,6 +59,12 @@ matters for checking against the original (seed it the same, or record the value
 | 0x415410 | `G_ParseWeapon` | One weapon block (0x2c bytes at 0x20df110, at most 256); `missile` / `flash` through `G_FindObjectType` |
 | 0x40e0d0 | `G_LoadParticles` | Walks `particles` twice (counts, then parses with `G_ParseParticleSystem`), advancing the loading bar by 0.2 / file count per file (0x40adf0 redraws it) |
 | 0x418c50 | `G_ParseParticleSystem` | One particle system block (0x138 bytes at 0x20e55b0, at most 256) |
+| 0x4113c0 | `G_LoadMap` | Loads a level's HMAP map (the level record in ECX, the map path at +0x50): tables, terrain, objects, the sort by y, then the terrain build ([../formats/hmap.md](../formats/hmap.md)) |
+| 0x40d410 | `G_FindLevel` (to confirm) | A level record by id (called with `intro1` / `intro2` in `G_Init`) |
+| 0x41bd90 | `R_BuildTerrain` (to name) | Builds the terrain from width, length, heights and colours |
+| 0x41b020 | `R_LoadTerrainTextures` (to name) | The terrain textures: `%s\texture%i.tga`, `mapTexture%i`, `tiles\tiles%i.tga`, `%s\detail.tga` |
+| 0x405750 | `Sys_Error` | A fatal error with a message (format + arguments); used for map errors |
+| 0x4069e0 | `G_LoadBin` | Reads `game.bin` (the saves / high scores): float 1.0, a 256-byte key, 0x574 bytes XORed with the key and checked against a checksum (0x405680), 0x20 more bytes; default high-score names ("Divo Master") otherwise |
 | 0x4384b0 | `R_RegisterTexture` (to confirm) | Loads a texture by path (ECX) and returns its handle; used for particle textures |
 | 0x421f60 | `SL_Load` (to confirm) | Loads a compiled script by path, returns its handle (−1 = none); called for `script` |
 | 0x416d40 | `VectorNormalize` | Normalises a vec3 (ESI) |

@@ -69,7 +69,8 @@ Large zero-initialised `.data` (27–30 MB) points to fixed-size static pools (m
   - `maps\levels.txt`: the level list, commented text;
   - `objects\*.obj` (object definitions), `weapons\*.wpn`, `particles\*.ps`: text, `name { key value … }` blocks with
     the named constants of the list above (`blend_mode BLEND_ADD`, `script "scripts\…\x.scr"`, `missile`, `speed`);
-  - `maps\*.hsc`: the levels, binary, magic `HMAP`, version 2, starting with the names of the object types used;
+  - `maps\*.hsc`: the level maps, binary `HMAP` version 2 (the same in both branches): terrain heights and colours,
+    the placed objects with their items, scripts and paths: [formats/hmap.md](formats/hmap.md);
   - `scripts\*.scr` / `*.sc`: **compiled scripts**, magic `RCSL`, version 0x10, with a `CASH` section: the SL
     language reaches the engine only as bytecode, so Hanatoka needs an interpreter for it (and the built-in functions
     behind `SL_GetExternFunc`);

@@ -1,4 +1,4 @@
-# Checkpoint — 2026-10-19 (text definitions readable)
+# Checkpoint — 2026-10-19 (text definitions and level maps readable)
 
 Start here each session. Then [docs/design.md](docs/design.md), [TASKS.md](TASKS.md) and
 [docs/reverse-engineering.md](docs/reverse-engineering.md).
@@ -44,7 +44,7 @@ Start here each session. Then [docs/design.md](docs/design.md), [TASKS.md](TASKS
 
 ## State
 
-H0 and H1 done; H3 under way: the `.apk` archives and all text definitions are understood and readable. First code: the CMake project
+H0 and H1 done; H3 under way: the `.apk` archives, all text definitions and the level maps are understood and readable. First code: the CMake project
 (presets and compiler options as Hanuka's), `hanatoka::core` (types), `hanatoka::airstrike` (`Apk`, `FileSystem`),
 `hanatoka-airstrike` (list / mount / extract / objects; was `hanatoka-apk`), 23 unit tests on synthetic data. Debug
 build without warnings, tests pass.
@@ -60,6 +60,13 @@ from its parser in AirStrike 3D II; `EngineVersion` for the one difference found
 `water` has one texture, from its own level parser). `hanatoka-airstrike defs <game>` loads everything: **all six
 installs load completely** (AirStrike 3D: 24 levels, 63 weapons, 80 particle systems; AirStrike 3D II: 20 / 71 / 109;
 Gulf Thunder: 26 / 88 / 126). 29 unit tests.
+
+**2026-10-19, HMAP**: the level maps (`LevelMap`, from `G_LoadMap` 0x4113c0; [docs/formats/hmap.md](docs/formats/hmap.md)):
+header, object type and item tables, terrain (height + colour per cell), placed objects (cell x / y, a 0–15 byte,
+item, script, path of 32-byte points scaled to world units: × 40 + 20), the stable sort by y, the star count.
+`hanatoka-airstrike maps <game>`: **every map of every install loads**, one format in both branches; four maps name
+undefined object types (data bugs the game logs too). Side find: `game.bin` is the save / high-score file
+(`G_LoadBin` 0x4069e0, XOR key + checksum). 31 unit tests.
 
 - Inventory pages: [docs/games/airstrike-3d.md](docs/games/airstrike-3d.md),
   [docs/games/airstrike-3d-ii.md](docs/games/airstrike-3d-ii.md),
@@ -94,9 +101,10 @@ Gulf Thunder: 26 / 88 / 126). 29 unit tests.
 
 ## Next steps
 
-1. **`HMAP` levels** (the level loader 0x40d410, called with the map name; `maps\*.hsc`): the header, the object type
-   table, the placed objects, the terrain; a reader with tests, checked on every level of every install.
-2. **`MDL!` models** (`R_LoadModel`) and **TGA** (the image loader), each with a page and a reader.
+1. **`MDL!` models** (`R_LoadModel`, its error strings: "Vertices are missing.", …) and **TGA** (the image loader),
+   each with a page and a reader, checked on every model and texture of every install.
+2. **The terrain**: how heights and colours become geometry (0x41bd90) and which textures it uses (0x41b020); the
+   byte field and path kinds of map objects (from the code that spawns them).
 3. **The `RCSL` script bytecode**: the loader (`SL_Load` 0x421f60), the instruction set, the built-in functions; a
    disassembler in `tools/` before an interpreter.
 4. Name the rest of `Sys_Init` and `G_Frame` (docs/re/airstrike-3d-ii.md, "to name"); check AirStrike 3D's object,

@@ -1,6 +1,6 @@
 #	hanatoka::airstrike: the AirStrike engine (DivoGames), shared by AirStrike 3D, AirStrike 3D II and Gulf Thunder
 #	(docs/engine.md). So far the file formats: the `.apk` archives, the game's file lookup, the text definitions (objects,
-#	weapons, particle systems, the level list).
+#	weapons, particle systems, the level list), the level maps (HMAP).
 
 add_library(hanatoka_airstrike STATIC
 	EngineVersion.h
@@ -10,6 +10,8 @@ add_library(hanatoka_airstrike STATIC
 	formats/FileSystem.h
 	formats/LevelList.cpp
 	formats/LevelList.h
+	formats/LevelMap.cpp
+	formats/LevelMap.h
 	formats/ObjectDefinitions.cpp
 	formats/ObjectDefinitions.h
 	formats/ParticleDefinitions.cpp

@@ -6,12 +6,14 @@
 *	  hanatoka-airstrike extract <game folder> <path> <output>    one file, resolved as the game resolves it
 *	  hanatoka-airstrike objects <game folder> [name]             the object definitions as the game loads them
 *	  hanatoka-airstrike defs <game folder>                       levels, weapons, particle systems (and objects)
+*	  hanatoka-airstrike maps <game folder>                       every level's map (HMAP) as the game loads it
 *
 *	Extracted files are the game's data: keep them out of the repo (the ignored `extracted/` folder).
 */
 
 #include "airstrike/formats/FileSystem.h"
 #include "airstrike/formats/LevelList.h"
+#include "airstrike/formats/LevelMap.h"
 #include "airstrike/formats/ObjectDefinitions.h"
 #include "airstrike/formats/ParticleDefinitions.h"
 #include "airstrike/formats/WeaponDefinitions.h"
@@ -33,7 +35,9 @@ namespace
 		printf("hanatoka-airstrike list <archive.apk>\n"
 			"hanatoka-airstrike mount <game folder>\n"
 			"hanatoka-airstrike extract <game folder> <path> <output file>\n"
-			"hanatoka-airstrike objects <game folder> [name]\n");
+			"hanatoka-airstrike objects <game folder> [name]\n"
+			"hanatoka-airstrike defs <game folder>\n"
+			"hanatoka-airstrike maps <game folder>\n");
 		return 2;
 	}
 
@@ -228,6 +232,48 @@ namespace
 		printf("%zu objects, %zu weapons, %zu particle systems\n", objects.size(), weapons.size(), particles.size());
 		return 0;
 	}
+
+	int maps(const char* gameFolder)
+	{
+		FileSystem files;
+		if (!mountOrReport(files, gameFolder))
+			return 1;
+		ScriptError error;
+		std::vector<LevelDef> levels;
+		if (!loadLevelList(files, guessVersion(gameFolder), levels, error))
+			return printError(error);
+		ObjectTable objects;
+		std::vector<std::string> objectWarnings;
+		if (!loadObjects(files, objects, error, &objectWarnings))
+			return printError(error);
+
+		int failures = 0;
+		for (const LevelDef& level : levels)
+		{
+			LevelMap map;
+			std::string mapError;
+			std::vector<std::string> warnings;
+			if (!loadLevelMap(files, level.mMap, objects, map, mapError, &warnings))
+			{
+				printf("  %-12s %s\n", level.mId.c_str(), mapError.c_str());
+				++failures;
+				continue;
+			}
+			size_t paths = 0;
+			size_t scripts = 0;
+			for (const MapObject& object : map.mObjects)
+			{
+				paths += object.mHasPath ? 1 : 0;
+				scripts += object.mScript.empty() ? 0 : 1;
+			}
+			printf("  %-12s %-24s %2ux%-3u %5zu objects (%3zu types), %3zu paths, %2zu scripts, %2d stars%s\n",
+				level.mId.c_str(), level.mMap.c_str(), map.mWidth, map.mLength, map.mObjects.size(), map.mTypeNames.size(),
+				paths, scripts, map.mStarCount, warnings.empty() ? "" : "  (unknown objects!)");
+			for (const std::string& warning : warnings)
+				printf("      %s\n", warning.c_str());
+		}
+		return (failures == 0) ? 0 : 1;
+	}
 }
 
 
@@ -244,5 +290,7 @@ int main(int argc, char* argv[])
 		return objects(argv[2], (argc == 4) ? argv[3] : nullptr);
 	if (command == "defs" && argc == 3)
 		return defs(argv[2]);
+	if (command == "maps" && argc == 3)
+		return maps(argv[2]);
 	return usage();
 }
