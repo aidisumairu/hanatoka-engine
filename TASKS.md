@@ -43,7 +43,10 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
       `computeTileTexCoords`; both branches; every level of every install builds (`hanatoka-airstrike terrain`)
 - [ ] Sounds, music; each with a `docs/formats/` page; viewers for all formats in the dev mode
 - [ ] `game.bin` (saves / high scores, `G_LoadBin`): the format, read and write
-- [ ] `RCSL` compiled scripts: the bytecode, a disassembler, the interpreter and the built-in functions
+- [x] `RCSL` compiled scripts: the file, the instruction set, threads and events, a disassembler (2026-10-19):
+      docs/formats/rcsl.md, `ScriptFile`, `disassembleScript`, `checkScript`; every script of every install reads and
+      checks clean (`hanatoka-airstrike script` / `scripts`)
+- [ ] The script interpreter and the 101 built-in functions (with the entity system they act on)
 
 ## H4 — First playable level (the first game)
 - [ ] Main loop and timing as the original; the player's helicopter, weapons, enemies, bullets, collision, scoring

@@ -17,7 +17,7 @@ platform layer, application framework, dev mode and graphics backends where they
 
 Status (2026-10-19): the inventory of the three executables ([docs/engine.md](docs/engine.md)); the AirStrike archive
 reader, file lookup, text definitions (objects, weapons, particle systems, the level list), level maps, models and
-textures, and the terrain built from them, with the `hanatoka-airstrike` tool.
+textures, the terrain built from them, and the compiled scripts (a disassembler), with the `hanatoka-airstrike` tool.
 
 Building (CMake 3.28+, a C++20 compiler):
 

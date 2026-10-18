@@ -22,6 +22,10 @@ How the games' executables are reverse engineered, and what may and may not end 
   host), else an XP virtual machine; a debugger (x64dbg's 32-bit
   build) for watching values and confirming behaviour.
 - **File samples**: the player's own installation; tools in `tools/` read them in place.
+- **In practice so far**: Ghidra through the `rea` MCP server (ephemeral sessions, so the names live in `docs/re/`).
+  Ghidra doesn't create functions that are only reached through data tables (the script built-ins); for those, and to
+  dump tables and long functions to read, small Python scripts outside the repo with pefile and capstone (installed
+  into the session's scratch folder, not the system). Their output is a reading aid like the decompiler's.
 
 ## Order of work (per game, then the shared engine)
 

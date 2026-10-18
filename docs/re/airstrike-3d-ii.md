@@ -79,7 +79,25 @@ matters for checking against the original (seed it the same, or record the value
 | 0x4380e0 | `R_LoadTextureFile` | `fopen("data\<name>")` (loose files only), else with the extension cut (0x422c60) and `.tga`, else `.jpg`; then `D3DXCreateTextureFromFileExA` (0x450177; default size and format, mip levels 0 = all with mipmaps or 1, managed pool); keeps the image's width and height |
 | 0x422c60 | `COM_StripExtension` | As AirStrike 3D's (0x41f7d0) |
 | 0x418270 | `R_LoadModel` | As AirStrike 3D's (0x4116f0; [../formats/mdl.md](../formats/mdl.md)), with D3D's flip of the texture coordinates (v → 1 − v when a global is set); 0x4180a0 is `R_ModelNormalAxes`, 0x418930 `R_ModelRadius`; the version 2 tag axes come from 0x49da94 |
-| 0x421f60 | `SL_Load` (to confirm) | Loads a compiled script by path, returns its handle (−1 = none); called for `script` |
+| 0x421f60 | `SL_Load` | Loads a compiled script by path (ECX) once (by name, list at 0x2106340, count 0x2106338): a 0x90-byte record (name, the 0x38-byte header at +0x40, CASH +0x78, DEFS +0x7c, FUNC +0x80, DATA +0x84, STRG +0x88, CODE +0x8c), sections until the end ([../formats/rcsl.md](../formats/rcsl.md)); returns its handle (−1 = none) |
+| 0x421c30 | `SL_GetExternFunc` | A built-in by name in the table at 0x49d5d0 (name, function pairs; 101), else "Built-in function '%s' not supported." and null |
+| 0x421c90 | `SL_GetExternVar` | An engine variable by name in the table at 0x49d908 (name, address for player 1, address for player 2; 28), else null |
+| 0x421db0 | `SL_CreateThread` | A thread (0x824 bytes) for a script handle (EAX): +0 script, +4 DEFS, +8 FUNC, +0xc instruction pointer (the main entry), +0x10 stack count, +0x14 stack (512 cells), +0x814 strings, +0x818 data slots (zeroed, then DATA types 2 / 3), +0x81c code, +0x820 timer |
+| 0x421ed0 | `SL_Precache` | Looks up a script's CASH entries: 0 `G_FindObjectType`, 1 0x418a90 (model), 2 `R_RegisterTexture`, 3 0x422af0 (sound); the handle at entry +0x44 |
+| 0x421ce0 | `SL_FreeAll` | Frees every loaded script |
+| 0x41eb10 | `SL_Execute` | The virtual machine: runs the current thread (0x2106310) from its pointer until `end`, `ret` or a yielding `wait`; 10,000 steps, then "Script stall detected." (fatal) |
+| 0x41eac0 | `SL_Error` | Formats a script error with the script's name, logs it, `exit(-1)` |
+| 0x41f130 | `SL_RunEntity` | Runs an entity's thread (EAX) for an event (EDX: 0 main, 1 spawn, 2 damage, 3 touch, 4 callback), saving s0…s15 and the pointer around the handlers; main restarts when it stopped on `end` / `ret` |
+| 0x40cb30 | `G_RunEntity` (to name) | The entity think: timers, then main (`SL_RunEntity` event 0) while active |
+| 0x40bee0 | `G_ActivateEntity` (to name) | Activates an entity and its attached children, running the spawn handler |
+| 0x40b9e0 | `G_Damage` (to name) | Takes health off an entity, runs the damage handler; at 0 health, the kill (score popup 0x414350) |
+| 0x40c120 | `G_TouchEntities` (to name) | Collision of an entity with the players and other entities; runs the touch handler with `other` |
+| 0x414350 | `G_ScorePopup` (to name) | Adds score and spawns the digit entities (their spawn handler sets the digit) |
+
+Script globals: 0x2106310 the current thread, 0x2106314 `other`, 0x2106318 / 0x210631c / 0x2106328 `cb_parm1` /
+`cb_msg` / `cb_parm2`, 0x2106320 `self` (the entity's script block, entity + 0x84), 0x2106324 the built-ins' argument
+pointer (the thread's slots), 0x210632c the return value, 0x2106330 the latent done flag. The built-ins are the table's
+functions (0x41f290 … 0x421ba0), not named one by one here.
 | 0x416d40 | `VectorNormalize` | Normalises a vec3 (ESI) |
 
 ### Globals

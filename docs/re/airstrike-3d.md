@@ -52,6 +52,14 @@ Our names for functions and globals, per executable build. Behaviour in our word
 | 0x416ba0 | `R_BuildTerrainTree` | As AirStrike 3D II's 0x41af00 |
 | 0x1fda398 | `vec3_origin` | (0, 0, 0), read only |
 
+### Scripts ([../formats/rcsl.md](../formats/rcsl.md))
+
+| Address | Our name | What it does |
+|---|---|---|
+| 0x419be0 | `SL_Execute` | The virtual machine, the same code as AirStrike 3D II's 0x41eb10 except the entity's player field (+0x77 instead of +0x80) |
+| 0x455f70 | (table) | The built-in functions: name, function pairs (85) |
+| 0x456228 | (table) | The engine variables: name, player 1 address, player 2 address (24) |
+
 ### Frame loop (in `WinMain`)
 
 Variable time step: each frame measures the time since the previous one with `timeGetTime`, **caps it at 100 ms**,

@@ -12,6 +12,8 @@
 *	  hanatoka-airstrike terrain <game folder> [level id [output]]  every level's terrain as the game builds it; with
 *	                                                              an output folder, that level's generated textures
 *	                                                              and sunlight as TGA files
+*	  hanatoka-airstrike script <game folder> <path>              a compiled script (RCSL) as a listing
+*	  hanatoka-airstrike scripts <game folder>                    every script, checked; the ones objects and maps name
 *
 *	Extracted files are the game's data: keep them out of the repo (the ignored `extracted/` folder).
 */
@@ -24,6 +26,7 @@
 #include "airstrike/formats/ParticleDefinitions.h"
 #include "airstrike/formats/Texture.h"
 #include "airstrike/formats/WeaponDefinitions.h"
+#include "airstrike/script/ScriptDisassembler.h"
 #include "airstrike/world/Terrain.h"
 
 #include <algorithm>
@@ -50,7 +53,9 @@ namespace
 			"hanatoka-airstrike maps <game folder>\n"
 			"hanatoka-airstrike models <game folder> [path]\n"
 			"hanatoka-airstrike textures <game folder>\n"
-			"hanatoka-airstrike terrain <game folder> [level id [output folder]]\n");
+			"hanatoka-airstrike terrain <game folder> [level id [output folder]]\n"
+			"hanatoka-airstrike script <game folder> <path>\n"
+			"hanatoka-airstrike scripts <game folder>\n");
 		return 2;
 	}
 
@@ -462,6 +467,109 @@ namespace
 		return (loaded == paths.size()) ? 0 : 1;
 	}
 
+	int script(const char* gameFolder, const char* path)
+	{
+		FileSystem files;
+		if (!mountOrReport(files, gameFolder))
+			return 1;
+		ScriptFile file;
+		std::string error;
+		std::vector<std::string> warnings;
+		const bool ok = loadScript(files, path, file, error, &warnings);
+		for (const std::string& warning : warnings)
+			printf("warning: %s\n", warning.c_str());
+		if (!ok)
+		{
+			printf("error: %s\n", error.c_str());
+			return 1;
+		}
+		for (const std::string& line : disassembleScript(file))
+			printf("%s\n", line.c_str());
+		for (const std::string& problem : checkScript(file, guessVersion(gameFolder)))
+			printf("problem: %s\n", problem.c_str());
+		return 0;
+	}
+
+	int scripts(const char* gameFolder)
+	{
+		FileSystem files;
+		if (!mountOrReport(files, gameFolder))
+			return 1;
+		const EngineVersion version = guessVersion(gameFolder);
+
+		// Every RCSL file, whatever its extension
+		std::vector<std::string> paths = allFiles(files, ".scr");
+		for (const std::string& path : allFiles(files, ".sc"))
+			paths.push_back(path);
+		size_t loaded = 0;
+		size_t instructions = 0;
+		std::map<std::string, size_t> problems;
+		std::map<std::string, size_t> functionUse;
+		for (const std::string& path : paths)
+		{
+			ScriptFile file;
+			std::string error;
+			std::vector<std::string> warnings;
+			const bool ok = loadScript(files, path, file, error, &warnings);
+			for (const std::string& warning : warnings)
+				printf("warning: %s\n", warning.c_str());
+			if (!ok)
+			{
+				printf("error: %s\n", error.c_str());
+				continue;
+			}
+			++loaded;
+			instructions += file.mCode.size();
+			for (const std::string& name : file.mFunctions)
+				++functionUse[name];
+			for (const std::string& problem : checkScript(file, version))
+			{
+				if (++problems[problem] <= 3)
+					printf("problem: %s: %s\n", path.c_str(), problem.c_str());
+			}
+		}
+		printf("%zu of %zu scripts loaded, %zu instructions; %zu built-ins used; %zu kinds of problem\n", loaded, paths.size(),
+			instructions, functionUse.size(), problems.size());
+
+		// The scripts the game would load: objects' `script`, map objects' scripts
+		ScriptError scriptError;
+		ObjectTable objects;
+		if (!loadObjects(files, objects, scriptError))
+			return printError(scriptError);
+		std::vector<LevelDef> levels;
+		if (!loadLevelList(files, version, levels, scriptError))
+			return printError(scriptError);
+		std::set<std::string> referenced;
+		for (size_t i = 1; i <= objects.size(); ++i)
+		{
+			if (!objects.get(int(i)).mScript.empty())
+				referenced.insert(normalizeApkPath(objects.get(int(i)).mScript));
+		}
+		for (const LevelDef& level : levels)
+		{
+			LevelMap map;
+			std::string error;
+			if (!loadLevelMap(files, level.mMap, objects, map, error))
+				continue;
+			for (const MapObject& object : map.mObjects)
+			{
+				if (!object.mScript.empty())
+					referenced.insert(normalizeApkPath(object.mScript));
+			}
+		}
+		size_t missing = 0;
+		for (const std::string& path : referenced)
+		{
+			if (files.locate(path).mSource == FileSystem::Source::None)
+			{
+				if (++missing <= 10)
+					printf("  referenced but missing: %s\n", path.c_str());
+			}
+		}
+		printf("%zu scripts referenced by objects and maps, %zu missing\n", referenced.size(), missing);
+		return (loaded == paths.size() && problems.empty()) ? 0 : 1;
+	}
+
 	// An uncompressed 24-bit TGA from RGB rows, bottom row first
 	bool writeTga(const std::filesystem::path& path, uint32 width, uint32 height, const std::vector<uint8>& rgb)
 	{
@@ -636,6 +744,10 @@ int main(int argc, char* argv[])
 		return models(argv[2], (argc == 4) ? argv[3] : nullptr);
 	if (command == "textures" && argc == 3)
 		return textures(argv[2]);
+	if (command == "script" && argc == 4)
+		return script(argv[2], argv[3]);
+	if (command == "scripts" && argc == 3)
+		return scripts(argv[2]);
 	if (command == "terrain" && argc >= 3 && argc <= 5)
 		return terrain(argv[2], (argc >= 4) ? argv[3] : nullptr, (argc == 5) ? argv[4] : nullptr);
 	return usage();

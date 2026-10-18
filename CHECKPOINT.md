@@ -1,4 +1,4 @@
-# Checkpoint — 2026-10-19 (definitions, level maps, models, textures and the terrain)
+# Checkpoint — 2026-10-19 (definitions, maps, models, textures, terrain, scripts)
 
 Start here each session. Then [docs/design.md](docs/design.md), [TASKS.md](TASKS.md) and
 [docs/reverse-engineering.md](docs/reverse-engineering.md).
@@ -92,6 +92,18 @@ division bug). `acos` confirmed (also in the models' normal axes). `hanatoka-air
 install builds, every texture and tile sheet found**; with an output folder it writes a level's generated textures and
 sunlight as TGA. `Vector.h` shared. 46 unit tests.
 
+**2026-10-19, scripts**: the `RCSL` compiled scripts ([docs/formats/rcsl.md](docs/formats/rcsl.md);
+`modules/airstrike/script/`): the file (header with counts and five entry points: spawn, main, damage, touch, callback;
+sections CASH precache, DEFS engine variables, FUNC built-ins, DATA slot initialisers, STRG strings, CODE), the virtual
+machine (`SL_Execute`: 14-byte instructions, opcode + flags + 3 operands; slots or per-player engine variables,
+immediates, pointers; float arithmetic, integer-truncated ==, latent `wait` calls that yield per frame against a
+thread timer, a 512-cell stack, 10,000 steps per run), threads and events (main resumes and restarts; handlers save
+s0…s15), the built-in calling convention (arguments in s0…, a global return value and done flag). **The same VM in
+both branches** (AirStrike 3D's 0x419be0 is AirStrike 3D II's code); built-ins: 101 in the sequels, 85 in AirStrike 3D
+(`ScriptBuiltins`). `hanatoka-airstrike script` lists a script (statements, labels, strings for raw-integer immediates);
+`scripts` checks them all: **every script of every install reads and checks clean**; AirStrike 3D's objects and maps
+name 5 missing scripts. Ghidra skips table-only functions: a scratch-folder capstone reads them. 50 unit tests.
+
 - Inventory pages: [docs/games/airstrike-3d.md](docs/games/airstrike-3d.md),
   [docs/games/airstrike-3d-ii.md](docs/games/airstrike-3d-ii.md),
   [docs/games/airstrike-3d-ii-gulf-thunder.md](docs/games/airstrike-3d-ii-gulf-thunder.md); side by side and the
@@ -116,7 +128,8 @@ sunlight as TGA. `Vector.h` shared. 46 unit tests.
   enemy AI among them; AirStrike 3D II 2.51 with different `pak1` / `pak2`: the player and end-of-level scripts).
   Gulf Thunder's is identical. Details on the docs/games/ pages.
 - Gameplay data seen: text definitions (`.obj`, `.wpn`, `.ps`, `levels.txt`), binary levels (`HMAP` v2),
-  **compiled scripts (`RCSL` v0x10 bytecode: the module needs an interpreter)**, `MDL!` v2 models, TGA, WAV, MO3.
+  **compiled scripts (`RCSL` v0x10 bytecode, understood: the module needs an interpreter)**, `MDL!` v2 models, TGA,
+  WAV, MO3.
 - AirStrike 3D II's start-up and frame loop named (docs/re/airstrike-3d-ii.md): `Sys_Init` order, `G_Init`,
   `G_Frame`; the loop is AirStrike 3D's (variable step, 100 ms cap) plus the trial countdown; `rand()` seeded from
   the clock.
@@ -125,10 +138,12 @@ sunlight as TGA. `Vector.h` shared. 46 unit tests.
 
 ## Next steps
 
-1. **The `RCSL` script bytecode**: the loader (`SL_Load` 0x421f60), the instruction set, the built-in functions; a
-   disassembler in `tools/` before an interpreter.
-2. **The map objects**: the direction byte and the path point kinds (from the code that spawns them: `G_StartLevel`
-   0x407080 in AirStrike 3D is the way in).
+1. **The entities**: the entity record (AirStrike 3D II: the script block at +0x84 that scripts index, the player field
+   +0x80, health +0x10c, flags +0x20 …), how map objects become entities (the direction byte, the path point kinds,
+   items, scripts: `G_StartLevel` 0x407080 in AirStrike 3D, the sequels' equivalent), the think / touch / damage flow
+   (0x40cb30, 0x40c120, 0x40b9e0). That is what the built-ins act on.
+2. **The built-in functions**, grouped (maths, entity, movement, combat, world, player, game), each documented from its
+   code; then the interpreter (`modules/airstrike/script/`), tested on the listings' behaviour.
 3. **The draw code** (models and terrain): which texture a skinless object uses, how `R_ModelNormalAxes` (0x411520)
    lights it, flat versus smooth normals, the shadows (`R_RegisterShadow` 0x415640), the terrain's texture orientation
    against a screenshot from the sandbox (the generated textures and tiles assume OpenGL's v from the bottom), AirStrike

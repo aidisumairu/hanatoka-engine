@@ -73,9 +73,11 @@ Large zero-initialised `.data` (27–30 MB) points to fixed-size static pools (m
     the placed objects with their items, scripts and paths: [formats/hmap.md](formats/hmap.md); the terrain built
     from them (generated height-blended textures, baked sunlight; the branches' normals and lighting differ):
     [formats/terrain.md](formats/terrain.md);
-  - `scripts\*.scr` / `*.sc`: **compiled scripts**, magic `RCSL`, version 0x10, with a `CASH` section: the SL
-    language reaches the engine only as bytecode, so Hanatoka needs an interpreter for it (and the built-in functions
-    behind `SL_GetExternFunc`);
+  - `scripts\*.scr` / `*.sc`: **compiled scripts**, magic `RCSL`, version 0x10: the SL language reaches the engine
+    only as bytecode for a small register-style virtual machine (31 opcodes, float cells, five event entry points per
+    script, latent calls that yield per frame), the same in both branches; Hanatoka needs an interpreter for it and
+    the built-in functions behind `SL_GetExternFunc` (101 in the sequels, 85 in AirStrike 3D):
+    [formats/rcsl.md](formats/rcsl.md);
   - sounds: PCM WAV; music: `.mo3`.
 - **Models**: `MDL!`, version 2, binary: a triangle mesh, normals, tags; the texture names inside are mostly
   artists' leftovers, the objects' `skin` gives the texture: [formats/mdl.md](formats/mdl.md).
@@ -105,4 +107,6 @@ Large zero-initialised `.data` (27–30 MB) points to fixed-size static pools (m
   millisecond countdown in the frame loop) are not rebuilt: full versions only (design.md).
 - Timing: a variable time step, the frame time capped at 100 ms ([re/airstrike-3d-ii.md](re/airstrike-3d-ii.md)).
   Randomness: the C runtime's `rand()`, seeded from the clock at start (e.g. the menu background map).
-- The scripts are bytecode: the module needs an `RCSL` interpreter, likely one of its largest pieces.
+- The scripts are bytecode: the module needs an `RCSL` interpreter. The machine itself is small; the work is in the
+  101 built-in functions and the entity state they touch (scripts address entity fields and engine variables by raw
+  address, so the interpreter has to map those cells onto Hanatoka's own entities).
