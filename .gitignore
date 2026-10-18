@@ -1,6 +1,6 @@
 # Never commit a game's files or anything generated from them (the player brings their own copy)
-game/
-games/
+/game/
+/games/
 *.exe
 *.dll
 *.ocx
@@ -14,13 +14,13 @@ games/
 *.nrg
 
 # Reverse engineering outputs (generated from the games' executables: never committed)
-re/
-ghidra/
+/re/
+/ghidra/
 *.gpr
 *.rep/
-decompiled/
-dumps/
-extracted/
+/decompiled/
+/dumps/
+/extracted/
 
 # Build outputs
 build/

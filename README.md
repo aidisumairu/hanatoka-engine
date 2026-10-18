@@ -1,6 +1,7 @@
 # Hanatoka Engine
 
-A native engine for Windows XP-era PC games, starting with three helicopter shoot 'em ups that share an engine. Their
+A native engine for Windows XP-era PC games, starting with three helicopter shoot 'em ups that share an engine
+(DivoGames' AirStrike 3D, AirStrike 3D II and AirStrike 3D II: Gulf Thunder). Their
 executables are reverse engineered and their engine is rebuilt as our own code, which runs natively on Windows, Linux
 and Android and adds game-specific enhancements (widescreen, higher resolutions, higher frame rates, gamepads). The
 player points the engine at their own installed copy of the game: every asset is loaded from that folder, and nothing
@@ -10,7 +11,7 @@ Hanatoka is a sibling of [Hanuka Engine](../hanuka-engine) (Sega console games):
 platform layer, application framework, dev mode and graphics backends where they fit (decision in
 [docs/design.md](docs/design.md)).
 
-Status (2026-10-18): the repo is initiated with its plans; no code yet.
+Status (2026-10-18): plans and the inventory of the three executables ([docs/engine.md](docs/engine.md)); no code yet.
 
 - Session state, standing rules, next steps: [CHECKPOINT.md](CHECKPOINT.md)
 - Milestones: [TASKS.md](TASKS.md)

@@ -6,16 +6,18 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
 ## H0 — Repo and plans (2026-10-18)
 - [x] Repo initiated: README, CLAUDE.md, CHECKPOINT.md, TASKS.md, docs/design.md, docs/reverse-engineering.md, MIT
       license (aidisumairu), `.gitignore` keeping game files and reverse engineering outputs out
-- [ ] The user names the three games (titles, versions / editions, where they are installed)
+- [x] The three games (2026-10-18): AirStrike 3D (v1.70), AirStrike 3D II (v2.51), AirStrike 3D II: Gulf Thunder
+      (v2.71), DivoGames; local copies in `games/` (ignored by git)
 - [ ] Open questions in design.md answered as their tasks start (platforms, sharing Hanuka's base, dev mode,
       libraries)
 
 ## H1 — Inventory (per game, then compared)
-- [ ] Executable facts: size, sections, compiler / runtime, C or C++, packer / copy protection, imports (DirectX
-      parts and versions, sound and video libraries, CD audio), data files and their extensions; `docs/games/<title>.md`
-- [ ] The three inventories side by side: the shared engine, the differences; `docs/engine.md`
-- [ ] **Decision**: reimplementation or static recompilation (design.md "Two ways")
-- [ ] Ghidra projects per executable version (outside the repo), the first names
+- [x] Executable facts: size, sections, compiler / runtime, C or C++, packer / copy protection, imports (DirectX
+      parts and versions, sound and video libraries, CD audio), data files and their extensions; `docs/games/<title>.md` (2026-10-18)
+- [x] The three inventories side by side: the shared engine, the differences; `docs/engine.md` (2026-10-18: one engine)
+- [x] **Decision**: reimplementation (user, 2026-10-18); AirStrike 3D II first; full versions only
+- [ ] Ghidra projects per executable version (outside the repo), the first names: AirStrike 3D II first; for
+      AirStrike 3D the unmodified January 2007 build
 
 ## H2 — Engine skeleton
 - [ ] CMake project, Hanuka's base shared (as decided): window, input, audio output, pacing, settings, dev mode
@@ -23,6 +25,8 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
 - [ ] `tools/`: the archive reader, listing the player's files
 
 ## H3 — Formats
+- [ ] First: the `.apk` archive (header known: engine.md; the directory and data obfuscation from `F_LoadPackFile`),
+      with a lister in `tools/`; then whether loose files override the paks
 - [ ] Archives, images / palettes / sprites, models (if 3D), levels and waves, sounds, music, text; each with a
       `docs/formats/` page and a viewer in the dev mode
 

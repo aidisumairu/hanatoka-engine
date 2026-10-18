@@ -1,0 +1,83 @@
+# The AirStrike 3D engine
+
+The engine the three games share, from the H1 inventory (2026-10-18). Per game: [games/airstrike-3d.md](games/airstrike-3d.md),
+[games/airstrike-3d-ii.md](games/airstrike-3d-ii.md),
+[games/airstrike-3d-ii-gulf-thunder.md](games/airstrike-3d-ii-gulf-thunder.md).
+
+## Side by side
+
+| | AirStrike 3D | AirStrike 3D II | Gulf Thunder |
+|---|---|---|---|
+| Version | 1.70 | 2.51 | 2.71 |
+| Executable | 704,512 B (Jan 2007, the reference); 708,608 B (Oct 2007 rebuild, third-party patched) | 663,552 B | 655,360 B |
+| Code (`.text`) | 267 / 270 KB | 505 KB | 499 KB |
+| Compiler | MSVC 2005 | MSVC 2005 | MSVC 2005 (same build as II) |
+| Language | C, small C++ layer | C, small C++ layer | C, small C++ layer |
+| Renderer | OpenGL 1.x fixed function | Direct3D 8 | Direct3D 8 |
+| Image libraries | (TGA only) | libjpeg 6, libpng, zlib | libjpeg 6, libpng, zlib |
+| Sound | BASS 2.1 | BASS 2.1 | BASS 2.1 |
+| Music | BASS modules | BASS modules, `.mo3` | BASS modules |
+| Input | keyboard, mouse, WinMM joystick | same | same |
+| Archives | 3 `.apk`, 1351 files | 3 `.apk`, 2359 files | 4 `.apk`, 1921 files |
+| Loose data | none | 1,662 files | 1,193 files |
+| Settings | `config.ini`, `Settings.xml` | same, plus registry | same, plus registry |
+| Packer / protection | none (CD check off) | none (CD check off; trial texts) | none (CD check off; trial texts) |
+
+**Conclusion: one engine.** The same programmer, the same subsystem names, log messages and file layout. II and Gulf
+Thunder are one executable build with different data. The first game is an earlier branch: OpenGL instead of
+Direct3D 8, fewer features. The renderer is the main difference, and a reimplementation replaces it anyway.
+
+## Structure (from the executables' strings)
+
+Quake-style C, one prefix per subsystem:
+
+| Prefix | Subsystem |
+|---|---|
+| `MW_` | main window (Win32 window class, display modes, `ChangeDisplaySettings`) |
+| `F_` | file system: `F_Init` finds `data\*.apk`, `F_LoadPackFile` mounts each pak (a fixed limit: "Too many paks") |
+| `GL_` / D3D | renderer initialisation (GL in the first game, Direct3D 8 in the sequels) |
+| `R_` | renderer: `R_LoadModel` (`MDL!` files, a version check, sections for vertices, normals, texture coordinates, faces), `R_RegisterModel`, `R_RegisterShadow` (shadow maps) |
+| `S_` | sound on BASS: `S_Init`, `S_RegisterSound` (a fixed table of samples) |
+| `Joy_` | joystick through WinMM |
+| `UI_` | menus as a stack (`UI_PushMenu` / `UI_PopMenu`), drawn from images in `menu\` |
+| `G_` | game: `G_LoadObjects` (object definitions parsed from text; 956 in Gulf Thunder), `G_LoadLevelList` (`maps\levels.txt`), `G_LoadBin` (versioned binary files), weapons, missiles, power-ups and upgrades (`G_AddMissiles`, `G_UsePowerUp`, `G_SetUpgrade`, …) |
+| `SL_` | **a scripting language** with built-in functions the engine provides (`SL_GetExternFunc`) |
+
+Object definitions use named constants, so the object and effect behaviour is largely data:
+
+- object types `TYPE_MODEL`, `TYPE_SPRITE`, `TYPE_HSPRITE`, `TYPE_VSPRITE`, `TYPE_MARK`;
+- flags `FL_NODRAW`, `FL_NONTARGET`, `FL_ONGROUND`, `FL_ONGROUND_NORMAL`, `FL_ONWATER` (+ `_FLAT`, `_NORMAL` in II),
+  `FL_POINT_COLLISION`, `FL_TEMPORARY`;
+- collision `TOUCH_ALL`, `TOUCH_ENEMIES`, `TOUCH_PLAYER` (+ `TOUCH_CIVILIAN` in II);
+- render flags `RF_BANNER`, `RF_NOCULLING`, `RF_NODEPTHTEST`, `RF_NODEPTHWRITE`, `RF_NODLIGHT`, `RF_NOLIGHTING`,
+  sort classes `SORT_OPAQUE`, `SORT_TRANS`, `SORT_EFFECT`, blending `BLEND_ADD`, `BLEND_ALPHA`, `BLEND_FILTER`,
+  environment mapping `ENV_CHROME`, `ENV_GLITTER`, `ENV_QUAD`;
+- particles and animation `EMIT_ONCE`, `EMIT_DURATION`, `FADE_LINEAR`, `FADE_EXP`, `ANIM_NORMAL`, `ANIM_LOOP`,
+  `ANIM_LINEAR`, `COORD_DECART`, `COORD_SPHERE`, `COORD_CILINDER`, `DRAW_HORIZ`, `DRAW_VERT`.
+
+Large zero-initialised `.data` (27–30 MB) points to fixed-size static pools (models, samples, objects), as in Quake.
+
+## Data
+
+- **`.apk` archives** (not Android packages). Header: float32 `1.0`, u32 `0x9999`, u32 directory offset, u32 file
+  count; the directory is at the end, 76 bytes per entry; directory and file data are obfuscated with a keystream
+  that is not the same for every entry (the algorithm comes from `F_LoadPackFile` in H3). The file counts match the
+  game's own log. Gulf Thunder's `pak4.apk` holds one file: a patch layered over the others.
+- **Paths** inside: `maps\levels.txt`, `objects.txt`, `models\…\*.mdl`, `tiles\tiles%i.tga`, `textures\<terrain>\…`
+  (`texture%i.tga`, `detail.tga`), `morphmaps\`, `gfx\…`, `menu\…`, `sounds\*.wav`, music modules.
+- **Models**: `MDL!`, version 2, texture names inside (e.g. `_1.psd`), binary.
+- **Images**: TGA (true colour and colour-mapped); JPEG and PNG readers in the sequels.
+- **Settings**: `config.ini` (`Fullscreen`, `ForceFullscreen`, `WaitVSync`, `JoystickDisabled`, `Joystick`,
+  `JoystickThresholdX/Y`, `PostScores`, resolution); `data\Settings.xml` (CD check, score posting, demo options,
+  intro logos, version string).
+
+## What this means for the rebuild
+
+- Small, C, data-driven, no packer, no DirectX beyond fixed-function Direct3D 8 / OpenGL 1.x, no CD audio. A
+  **reimplementation** fits well (design.md "Two ways"). Static recompilation would need Direct3D 8, OpenGL, WinMM,
+  WinINet and BASS implemented under translated code, and enhancements would mean patches.
+- Third-party code the games link (BASS, libjpeg, libpng, zlib, the MSVC CRT) is not reverse engineered: we use our
+  own or open equivalents. BASS's features to match: samples with 3D positions, music modules (MOD / XM / S3M / IT
+  and `.mo3`).
+- Online score posting (divogames.com), the CD check and the trial / registration code are not rebuilt: full
+  versions only (design.md).
