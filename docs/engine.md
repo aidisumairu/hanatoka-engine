@@ -19,7 +19,7 @@ The engine the three games share, from the H1 inventory (2026-10-18). Per game: 
 | Music | BASS modules | BASS modules, `.mo3` | BASS modules |
 | Input | keyboard, mouse, WinMM joystick | same | same |
 | Archives | 3 `.apk`, 1351 files | 3 `.apk`, 2359 files | 4 `.apk`, 1921 files |
-| Loose data | none | 1,662 files | 1,193 files |
+| Loose data | none | 1,613 in `data` (a copy of `pak0`, identical) | 1,147 in `data` (a copy of `pak0` and `pak4`; 103 differ and win) |
 | Settings | `config.ini`, `Settings.xml` | same, plus registry | same, plus registry |
 | Packer / protection | none (CD check off) | none (CD check off; trial texts) | none (CD check off; trial texts) |
 
@@ -59,10 +59,10 @@ Large zero-initialised `.data` (27–30 MB) points to fixed-size static pools (m
 
 ## Data
 
-- **`.apk` archives** (not Android packages). Header: float32 `1.0`, u32 `0x9999`, u32 directory offset, u32 file
-  count; the directory is at the end, 76 bytes per entry; directory and file data are obfuscated with a keystream
-  that is not the same for every entry (the algorithm comes from `F_LoadPackFile` in H3). The file counts match the
-  game's own log. Gulf Thunder's `pak4.apk` holds one file: a patch layered over the others.
+- **`.apk` archives** (not Android packages): a header, the archive's own 1,024-byte XOR key, the files, a directory
+  of 76-byte entries at the end; the directory and the gameplay definitions (`.obj`, `.wpn`, `.ps`, `levels.txt`) are
+  XORed with the key. **Loose files under `data` take precedence over the archives**; the archives are searched in
+  descending name order (Gulf Thunder's `pak4.apk` patches one texture). Details: [formats/apk.md](formats/apk.md).
 - **Paths** inside: `maps\levels.txt`, `objects.txt`, `models\…\*.mdl`, `tiles\tiles%i.tga`, `textures\<terrain>\…`
   (`texture%i.tga`, `detail.tga`), `morphmaps\`, `gfx\…`, `menu\…`, `sounds\*.wav`, music modules.
 - **Models**: `MDL!`, version 2, texture names inside (e.g. `_1.psd`), binary.

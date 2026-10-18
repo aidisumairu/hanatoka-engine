@@ -1,0 +1,17 @@
+#	Unit tests (no game data: archives are built by the tests).
+#
+#	hanatoka_tests: the test runner (tests/framework, as Hanuka's); `hanatoka_tests [name filter] [-list]`.
+
+add_executable(hanatoka_tests
+	framework/Test.cpp
+	framework/Test.h
+	framework/TestMain.cpp
+	airstrike/ApkTests.cpp
+	airstrike/FileSystemTests.cpp
+	airstrike/TestArchive.cpp
+	airstrike/TestArchive.h)
+hanatoka_target_options(hanatoka_tests)
+target_include_directories(hanatoka_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+target_link_libraries(hanatoka_tests PRIVATE hanatoka::core hanatoka::airstrike)
+
+add_test(NAME unit_tests COMMAND hanatoka_tests)

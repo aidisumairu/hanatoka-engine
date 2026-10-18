@@ -15,7 +15,17 @@ Hanatoka is a sibling of [Hanuka Engine](../hanuka-engine) (Sega console games):
 platform layer, application framework, dev mode and graphics backends where they fit (decision in
 [docs/design.md](docs/design.md)).
 
-Status (2026-10-18): plans and the inventory of the three executables ([docs/engine.md](docs/engine.md)); no code yet.
+Status (2026-10-18): the inventory of the three executables ([docs/engine.md](docs/engine.md)); the AirStrike archive
+reader and file lookup with the `hanatoka-apk` tool.
+
+Building (CMake 3.28+, a C++20 compiler):
+
+```
+cmake --preset msvc                    # or: linux
+cmake --build --preset msvc-debug
+ctest --preset msvc-debug
+build/msvc/bin/Debug/hanatoka-apk mount <game folder>
+```
 
 - Session state, standing rules, next steps: [CHECKPOINT.md](CHECKPOINT.md)
 - Milestones: [TASKS.md](TASKS.md)

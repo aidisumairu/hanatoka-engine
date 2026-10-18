@@ -11,7 +11,7 @@ The shared engine: [../engine.md](../engine.md).
 | Runs | Yes, in Windows Sandbox on Windows 11 (user, 2026-10-18) |
 | Executable | `AirStrike3D II.exe`, 663,552 bytes, SHA-1 `2a079c4a07b0265cf4e4823d937fe17cde9eb8dd`, PE timestamp 2007-05-15 |
 | Data | `data/pak0.apk` (39.4 MB, 1609 files, SHA-1 `39deddc3d0b26b2af946bdac5db2d155fbfb5c70`), `pak1.apk` (2.5 MB, 705, `04777a73fbe40da0760a44caf8ebfee17a69a947`), `pak2.apk` (6.0 MB, 45, `26454d655974464b4e89d0f5f9b01bd8551deb61`) |
-| Loose data | 1,662 files (~89 MB with the paks) in `data/gfx`, `data/menu`, `data/models` (847 `.mdl`), `data/morphmaps`, `data/textures`, `data/tiles` (761 `.tga` in all), and one 3ds Max source file (`models/mapobjects/misc/fonar.max`). Whether the game reads them (loose files overriding the paks) or they are leftovers is to find in H3 |
+| Loose data | 1,662 files (~89 MB with the paks) in `data/gfx`, `data/menu`, `data/models` (847 `.mdl`), `data/morphmaps`, `data/textures`, `data/tiles` (761 `.tga` in all), and one 3ds Max source file (`models/mapobjects/misc/fonar.max`). The game reads them: loose files take precedence over the archives ([../formats/apk.md](../formats/apk.md)). The 1,613 under `data` are byte-identical copies of `pak0.apk`'s 1,609 entries plus 4 others |
 | Other | `bass.dll` (BASS 2.1), icons, `.url` links, an HTML manual (with `full-version.html`, `systemreq.html`) |
 
 ## Executable

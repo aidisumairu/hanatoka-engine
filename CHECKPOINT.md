@@ -1,4 +1,4 @@
-# Checkpoint — 2026-10-18 (H1 inventory done)
+# Checkpoint — 2026-10-18 (archives readable)
 
 Start here each session. Then [docs/design.md](docs/design.md), [TASKS.md](TASKS.md) and
 [docs/reverse-engineering.md](docs/reverse-engineering.md).
@@ -44,7 +44,9 @@ Start here each session. Then [docs/design.md](docs/design.md), [TASKS.md](TASKS
 
 ## State
 
-H0 done, H1 nearly done (Ghidra projects remain). No code yet.
+H0 and H1 done; H3 started: the `.apk` archives are understood and readable. First code: the CMake project
+(presets and compiler options as Hanuka's), `hanatoka::core` (types), `hanatoka::airstrike` (`Apk`, `FileSystem`),
+`hanatoka-apk` (list / mount / extract), 8 unit tests on synthetic archives. Debug build without warnings, tests pass.
 
 - Inventory pages: [docs/games/airstrike-3d.md](docs/games/airstrike-3d.md),
   [docs/games/airstrike-3d-ii.md](docs/games/airstrike-3d-ii.md),
@@ -53,10 +55,12 @@ H0 done, H1 nearly done (Ghidra projects remain). No code yet.
 - Findings in short: one engine by one programmer; MSVC 2005, Quake-style C (`MW_`, `F_`, `R_`, `S_`, `G_`, `UI_`,
   `Joy_`, `SL_` = a scripting language) with a thin C++ layer; OpenGL 1.x (AirStrike 3D) / Direct3D 8 (the sequels);
   BASS 2.1 audio with tracker music; no packer, CD check off. Data in `.apk` archives (header: float 1.0, `0x9999`,
-  directory offset, count; 76-byte directory entries at the end, obfuscated with a keystream that varies per entry);
-  the sequels also have loose `.mdl` (`MDL!` v2) and `.tga` files, role unknown.
+  directory offset, count, a 1,024-byte XOR key, the files, 76-byte directory entries at the end; only the directory
+  and the gameplay definitions `.obj` / `.wpn` / `.ps` / `levels.txt` are XORed): [docs/formats/apk.md](docs/formats/apk.md).
+  **Loose files under `data` override the archives**; the sequels ship `pak0` again as loose files, and in Gulf
+  Thunder 103 of them differ from the archive copies (the game shows the loose ones).
 - Disassembly through the `rea` MCP server (Ghidra 12.1, ephemeral sessions: names don't persist, so the address
-  lists in `docs/re/` are the record). AirStrike 3D II not opened yet.
+  lists in `docs/re/` are the record). AirStrike 3D II: the file system named ([docs/re/airstrike-3d-ii.md](docs/re/airstrike-3d-ii.md)).
 - The user's copies are **full versions**; all three run in **Windows Sandbox** on Windows 11 (the reference for
   checking; the games are never run on the host). `AirStrike3D.orig.exe` crashes at start there: **found**, its log
   formats the OpenGL extension string into a 4,096-byte stack buffer, which a modern driver's list overruns
@@ -66,10 +70,10 @@ H0 done, H1 nearly done (Ghidra projects remain). No code yet.
 
 ## Next steps
 
-1. **AirStrike 3D II in the disassembler** (through `rea`; or a saved Ghidra project in `E:\RE\hanatoka\airstrike-3d-ii\`,
-   outside the repo): the first names from the log strings: WinMain, `MW_*`, `F_Init` / `F_LoadPackFile`, `G_LoadObjects`, `SL_*`;
-   `docs/re/airstrike-3d-ii.md` for the address list.
-2. **The `.apk` archive** (H3, first because everything is inside): the directory and data obfuscation from
-   `F_LoadPackFile`, `docs/formats/apk.md`, a lister in `tools/`; whether loose files override the paks.
+1. **AirStrike 3D II's start-up and frame loop**: WinMain, the init order (`MW_`, D3D, `S_Init`, `Joy_Init`,
+   `G_LoadObjects`), the game states, the timing (AirStrike 3D's loop: variable step capped at 100 ms; check II's).
+2. **The gameplay data formats**, from the loaders and the files (`hanatoka-apk extract <game> <path> extracted/...`;
+   `extracted/` is ignored by git): `maps\levels.txt`, `.obj` (object definitions, `G_LoadObjects`), `.wpn`, `.ps`,
+   the scripts `.scr` / `.hsc` / `.sc` (the SL language), then `MDL!` models and TGA. One `docs/formats/` page each.
 3. Before H2: the open questions in docs/design.md (how the game repos use hanatoka-engine, how Hanuka's base is
    shared, dev mode, libraries: libopenmpt for the tracker music and `.mo3`, JPEG / PNG decoders).

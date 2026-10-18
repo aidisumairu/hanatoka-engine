@@ -20,16 +20,17 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
       AirStrike 3D the unmodified January 2007 build
 
 ## H2 — Engine skeleton
-- [ ] CMake project, Hanuka's base shared (as decided): window, input, audio output, pacing, settings, dev mode;
+- [ ] CMake project (started 2026-10-18: presets, compiler options as Hanuka's, core / modules / tools / tests),
+      Hanuka's base shared (as decided): window, input, audio output, pacing, settings, dev mode;
       the OpenGL and Vulkan backends; the core / `modules/airstrike/` split; windowed and borderless fullscreen,
       32-bit colour
 - [ ] The game repos (`hanatoka-airstrike3d`, `-ii`, `-gulf-thunder`) set up on the engine; per-game docs move there
 - [ ] First start: pick the game folder, identify the version by SHA-1, remember it
-- [ ] `tools/`: the archive reader, listing the player's files
+- [x] `tools/`: the archive reader, listing the player's files (hanatoka-apk, 2026-10-18)
 
 ## H3 — Formats
-- [ ] First: the `.apk` archive (header known: engine.md; the directory and data obfuscation from `F_LoadPackFile`),
-      with a lister in `tools/`; then whether loose files override the paks
+- [x] The `.apk` archive and the game's file lookup (2026-10-18): docs/formats/apk.md, `hanatoka::airstrike`
+      (`Apk`, `FileSystem`), `hanatoka-apk` (list, mount, extract), unit tests; loose files override the paks
 - [ ] Archives, images / palettes / sprites, models (if 3D), levels and waves, sounds, music, text; each with a
       `docs/formats/` page and a viewer in the dev mode
 

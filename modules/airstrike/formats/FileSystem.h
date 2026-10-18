@@ -1,0 +1,68 @@
+/*
+*	The AirStrike engine's file lookup (`F_Init`, `F_FOpen`; docs/formats/apk.md "Lookup"): the archives in the game's
+*	`data` folder, searched in descending file name order (pak4 before pak0), and loose files under `data`, which take
+*	precedence over every archive. Loose paths match case-insensitively, as on the originals' Windows file system.
+*
+*	  FileSystem files;
+*	  files.mount(gameFolder);
+*	  std::optional<std::vector<uint8>> text = files.read("maps\\levels.txt");
+*/
+
+#pragma once
+
+#include "airstrike/formats/Apk.h"
+
+#include <filesystem>
+#include <map>
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+
+namespace hanatoka::airstrike
+{
+
+	class FileSystem
+	{
+	public:
+		enum class Source
+		{
+			None,
+			Loose,
+			Archive
+		};
+
+		struct Location
+		{
+			Source mSource = Source::None;
+			std::filesystem::path mLoosePath;		// Source::Loose
+			ApkArchive* mArchive = nullptr;			// Source::Archive
+			const ApkEntry* mEntry = nullptr;		// Source::Archive
+		};
+
+	public:
+		// Finds the `data` folder (any letter case), opens its `.apk` archives and indexes the loose files. False without a
+		// `data` folder; archives that fail to open are skipped and listed in getErrors(), as the original skips them.
+		bool mount(const std::filesystem::path& gameFolder);
+		void unmount();
+
+		const std::filesystem::path& getDataFolder() const						{ return mDataFolder; }
+		const std::vector<std::unique_ptr<ApkArchive>>& getArchives() const		{ return mArchives; }	// in search order
+		const std::vector<std::string>& getErrors() const						{ return mErrors; }
+		const std::map<std::string, std::filesystem::path>& getLooseFiles() const	{ return mLooseFiles; }	// by normalised path
+
+		// Where the game would read a file from: the loose file first, then the first archive in search order
+		Location locate(std::string_view path) const;
+
+		std::optional<std::vector<uint8>> read(std::string_view path);
+
+	private:
+		std::filesystem::path mDataFolder;
+		std::vector<std::unique_ptr<ApkArchive>> mArchives;
+		std::vector<std::string> mErrors;
+		std::map<std::string, std::filesystem::path> mLooseFiles;
+	};
+
+}
