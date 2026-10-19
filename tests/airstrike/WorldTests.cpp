@@ -25,9 +25,10 @@ namespace
 			"tank { type TYPE_MODEL enemy health 10 score 155 }\n"
 			"star { type TYPE_MODEL item }\n"
 			"smoke { type TYPE_SPRITE flag FL_TEMPORARY }\n"
-			"heli { type TYPE_MODEL player }\n"
+			"heli { type TYPE_MODEL player health 500 }\n"
 			"bullet { type TYPE_SPRITE flag FL_TEMPORARY damage 10 }\n"
-			"flash { type TYPE_SPRITE flag FL_TEMPORARY }\n", warnings);
+			"flash { type TYPE_SPRITE flag FL_TEMPORARY }\n"
+			"pickup { type TYPE_MODEL item touch TOUCH_PLAYER }\n", warnings);
 		return table;
 	}
 
@@ -336,4 +337,39 @@ HANATOKA_TEST(world_shoot_fires_the_missile_and_the_flash)
 
 	call(tank, "Shoot", { 1, 4, direction });										// "un": no such weapon
 	HANATOKA_CHECK_EQUAL(countType(world, bullet), 1);
+}
+
+HANATOKA_TEST(world_touch_is_decided_on_the_screen)
+{
+	Level level;
+	World world(level.mFiles, level.mObjects, EngineVersion::AirStrike3DII);
+	world.newGame({ 1, 0, 0, 0, 0, 0, 0, 0, 0 });
+	world.startLevel(level.mLevel, level.mMap, level.mTerrain, { "heli" });
+	Entity& helicopter = *world.playerEntity(0);
+	world.setVector(helicopter, Field::POSITION, { 640.0f, 300.0f, 0.0f });
+
+	// An item whose touch handler sets s16; with no model both are points on the screen
+	Entity& item = *world.spawnEntity(level.mObjects.find("pickup"), { 640.0f, 300.0f, 0.0f });
+	ScriptMachine& vm = world.machine();
+	ScriptFile file;
+	file.mVersion = RCSL_VERSION;
+	file.mSlotCount = 20;
+	file.mEntries[size_t(ScriptEvent::Touch)] = 0;
+	file.mCode = { { uint8(ScriptOpcode::Move), SCRIPT_FLAG_B_IMMEDIATE, { 16, std::bit_cast<int32>(1.0f), 0 } },
+		{ uint8(ScriptOpcode::End), 0, { 0, 0, 0 } } };
+	item.mThread = vm.createThread(vm.loadScript(std::move(file), "touch.scr"));
+	item.mHasThread = true;
+	const uint32 touched = item.mThread.mSlots + 16 * 4;		// past s0 … s15, which handlers put back
+
+	world.runFrame(1.0f / 60.0f);
+	HANATOKA_CHECK(item.mFlags & EntityFlags::IN_VIEW);
+	HANATOKA_CHECK_EQUAL(vm.memory().getFloat(touched), 1.0f);
+
+	// Off the window (behind the camera): not in view, no touch
+	vm.memory().setFloat(touched, 0.0f);
+	world.setVector(item, Field::POSITION, { 640.0f, -400.0f, 0.0f });
+	world.setVector(helicopter, Field::POSITION, { 640.0f, -400.0f, 0.0f });
+	world.runFrame(1.0f / 60.0f);
+	HANATOKA_CHECK(!(item.mFlags & EntityFlags::IN_VIEW));
+	HANATOKA_CHECK_EQUAL(vm.memory().getFloat(touched), 0.0f);
 }

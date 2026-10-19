@@ -57,15 +57,18 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
       `hanatoka-airstrike vm` runs every script on stub built-ins
 - [x] The entity system in code (2026-10-19): `World` (pool, record, spawner, states, think, attachments, damage,
       the camera's scroll), `hanatoka-airstrike run`; every level of the three games runs headless without a fault
-- [ ] The engine built-ins: 16 of 101 left as stubs (2026-10-19: the paths, LockTarget, the player built-ins (items,
-      input, respawn, FreezeHealth, SetModel), RotateTo / RotateToClamp, Shoot done). Left: RadialDamage(Player),
-      TraceLine(Damage), Lightning, PushPlayer, EndLevel, GameOver; the renderer's, HUD's and sound's (PlaceLight,
+- [ ] The engine built-ins: 13 of 101 left as stubs (2026-10-19: the paths, LockTarget, the player built-ins (items,
+      input, respawn, FreezeHealth, SetModel), RotateTo / RotateToClamp, Shoot, RadialDamage(Player), PushPlayer done).
+      Left: TraceLine(Damage), Lightning, EndLevel, GameOver; the renderer's, HUD's and sound's (PlaceLight,
       CameraQuake, ShowTutorialHint, TerraMorph, StartSound, the looping sounds), debug
 - [x] The players (2026-10-19): G_PlayerInput (requests, game over, the direction bits; the mouse with the app's input),
       G_SpawnPlayer, the new game and the difficulty's factors (G_NewGame, G_RestartLevel), the paths (G_InitPath,
       `Path`); the sequels' FPU at 24 bits confirmed (CreateDevice without FPU_PRESERVE)
-- [ ] The entity system: reverse engineered (2026-10-19, docs/game/entities.md: record, spawn, states, think, screen-space
-      touch, damage, paths, players; AirStrike 3D's packed layout), the code next
+- [x] The view and collisions (2026-10-19): R_SetupScene's matrices (FovRH, view = translation × rotation), the
+      projection to window pixels, the frustum, G_ClipEntity, R_InViewBounds (the terrain tree's visible box),
+      G_TouchEntities / G_TouchAll, the segment test (`View.h`); the view as the frame before left it
+- [x] The entity system (2026-10-19, docs/game/entities.md: record, spawn, states, think, screen-space touch, damage,
+      paths, players; AirStrike 3D's packed layout reverse engineered, its code still the sequels')
 
 ## H4 — First playable level (the first game)
 - [ ] Main loop and timing as the original; the player's helicopter, weapons, enemies, bullets, collision, scoring

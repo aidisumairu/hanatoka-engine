@@ -22,6 +22,7 @@ add_executable(hanatoka_tests
 	airstrike/TestArchive.cpp
 	airstrike/TestArchive.h
 	airstrike/TextureTests.cpp
+	airstrike/ViewTests.cpp
 	airstrike/WorldTests.cpp)
 hanatoka_target_options(hanatoka_tests)
 target_include_directories(hanatoka_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")

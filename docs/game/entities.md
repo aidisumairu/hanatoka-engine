@@ -198,12 +198,70 @@ window pixels (0x41cee0):
 - anything else is a point: the old screen point moves to +0x1d8 (the first frame: the new one), the position's
   projection goes to +0x1cc; "in view" when on the screen (0x41d270).
 
+**The view** (2026-10-19). `G_UpdateCamera` ends by filling the camera's view record (camera + 0x28): the viewport
+(cells 10–13, ints: 0, 0, the window's client width and height, 0x49f878 / 0x49f87c, which come from the display mode
+the player chose), the field of view (cell 14, the camera mode's), the view position (cells 15–17 = the camera's
+position) and angles (cells 18–20 = cells 3–5: the mode's pitch, 0, 0, shaken by `CameraQuake`). `R_SetupScene`
+(0x430a20, with that record) sets the viewport, the projection **D3DXMatrixPerspectiveFovRH** (0x44d258; the field of
+view vertical, aspect width / height, near 4, far 2,000, or with fog its far distance but at least 1,000) and the view
+= translation(−position) × rotation (0x44d134 through D3DX's processor dispatch: by its arguments
+RotationYawPitchRoll(yaw = cell 19, pitch = cell 18, roll = cell 20)); camera mode 1's −45° pitch looks ahead (+y) and
+down, x to the right. Then `R_SetupFrustum` (0x41ca10) reads the matrices back (GetTransform view 0x21062b8, projection
+0x2106238, the viewport 0x21062f8), multiplies view × projection (0x2106278, 0x41c800) and takes six planes, each
+normalised by its x / y / z length (0x21061d8): column 3 − column 0, 3 + 0, 3 + 1, 3 − 1, 3 − 2 and 3 + 2 (OpenGL's
+near plane formula, behind Direct3D's real one). **`R_SetupScene` runs after `G_RunEntities`** (in `G_Frame`'s draw
+part), so every in-view test and touch of a frame uses the matrices the frame before left.
+
+- `R_ProjectPoint` (0x41cee0): x = (viewport width × x′ / w + window width) × 0.5 + viewport x, y = (viewport height ×
+  y′ / w + window height) × 0.5 + viewport y, **without a flip: y counts up from the window's bottom**; z = the view
+  space z (negative in front). `R_PointOnScreen`: 0 ≤ x < width and 0 ≤ y < height (no depth test).
+- `R_ProjectBox` (0x41cfd0; the render part of the entity from +0x11c: world position +0x128, axes +0x134, model
+  +0x15c): the model's box (`R_ModelBounds` 0x4189e0) × `bbox_scale`, its 8 corners through world × view-projection; the
+  rectangle starts at ±9,999 and each corner lowers the minimum **or else** raises the maximum (one or the other per
+  axis, so a corner that lowers the minimum never raises the maximum); z of both is the position's view-space z. No
+  model: the position as a point, minimum and maximum alike. `R_RectOnScreen`: max ≥ 0 and min < the window's size.
+- The sphere test (0x41d310): inside each plane by more than −radius. The box test (0x41d360): some corner on the
+  inside (distance ≥ 0) of every plane.
+- `G_ClipEntity` (0x40ca00): side 0 without touch bits is always in view; else the flag is cleared, the sphere
+  (position +0x98, radius) tested; a model (type 0) without FL_POINT_COLLISION projects its box and is in view when the
+  rectangle meets the window; anything else moves +0x1cc to +0x1d8 (last frame's point), projects its position into
+  +0x1cc and is in view when on the window; a last point of (0, 0) becomes this one (the first frame).
+- `R_InViewBounds` (0x40c090), for leaving entities: the sphere against the box the terrain's drawing leaves (0x437c60,
+  reset to ±99,999 each frame at 0x437f80): the terrain tree (0x41af00: from y 0 to the map's length × 40, halved while
+  longer than 8 rows, 320 units) walked against the frustum by its leaves' boxes (x 0 … 1,280, z the level's hmin …
+  hmax); the visible leaves give x 0 … 1,280, their y range, z hmin … hmax. Leaving entities are removed once their
+  sphere is out of the frustum or out of that box (x, y, and above its z minimum).
+
 So a helicopter flying high and a tank on the ground touch when their pictures overlap: the height between them only
 matters through the perspective. A point (a bullet) against a model is a **segment test** from last frame's screen
 point to this frame's (0x417650): longer than √0.5 pixel → clipped against the rectangle, else the midpoint tested;
-fast bullets don't tunnel. For Hanatoka: overlaps don't change under a uniform scale of the window, so the resolution
-doesn't matter except for that half-pixel threshold; the widescreen enhancement keeps collisions as the original if
-the vertical field of view stays the original's.
+fast bullets don't tunnel. The segment test clips: up to √0.5 pixels long, the midpoint
+inside the rectangle (bounds included); else against the edges in turn, x min, x max, y min (both ends outside one:
+no hit; ends on both sides: the outside end moves onto the edge, the other coordinate a − (a − b) × t with t the
+distance ratio), then y max only rejects when both ends are above it.
+
+For Hanatoka: the projection's x scale is h / aspect, so pixel offsets from the window's centre scale with the window's
+height only; overlaps don't change with the resolution (except for that half-pixel threshold) and only the on-screen
+tests depend on the aspect. The world projects to 640 × 480 (4:3) unless told otherwise (`World::setScreenSize`); the
+widescreen enhancement keeps collisions as the original if the vertical field of view stays the original's.
+
+**Touch in detail** (`G_TouchEntities`): an entity with touch bits, in view. TOUCH_PLAYER first: per player, a
+helicopter with health > 0 (its in-view flag isn't read) is touched when the entity's maximum (a model, by type only:
++0x1d8 even when it collides as a point) or its point (any other type) is not below the helicopter's minimum and the
+entity's minimum not above its maximum, both axes; +0x80 = that player, the touch handler with `other` = the helicopter
+(`other` put back after), and nothing more this frame. Then (unless the bits are TOUCH_PLAYER alone) every other live
+entity, newest first: TOUCH_ENEMIES side 2, TOUCH_CIVILIAN side 5, alive, in view, not removed or invulnerable; the pair
+as above (box against box: the rectangles overlap, bounds included; box against point: touched; point against box: the
+segment test; point against point: never). `G_TouchAll` (0x40c560): every entity without a parent; in multiplayer two
+living helicopters whose rectangles overlap are pushed apart (velocity ± 2,000 × frame time along their x / y
+difference, normalised).
+
+**Area damage.** `RadialDamage(centre, radius, damage)` (0x4206b0): every live entity of side 2 or 5 with health > 0
+whose position is within the radius (distance ≤ radius) takes frame time × damage × **distance / radius** × 
+`g_damage_factor` (so more towards the edge: the division is the instruction's, `fdivp`), credited to player 2 in
+multiplayer unless the caller's flags have 0x2000. `RadialDamagePlayer` (0x420840): the same for the players'
+helicopters. `PushPlayer()` (0x4214a0): the caller's player's helicopter's velocity += the x / y direction from the
+caller to it, normalised, × frame time × 4,000.
 
 ## Paths
 
@@ -406,7 +464,7 @@ spawned map objects; MoveToNextWP, RotateToNextWP, GetWaypointDelay, LockTarget,
 `PlayerBuiltins.cpp` (the items, PlayerFreezeHealth, PlayerDisableAction, GetPlayerAccel, RespawnPlayer,
 IsMultiplayer, IsPlayerInGame, GetMapPosOfs, GetPlayersDistance); `World`: `G_PlayerInput` (the requests, game over,
 the direction bits; not the mouse), `G_SpawnPlayer`, `newGame` (the starting upgrades are the game's to give),
-`setDifficulty` and G_RestartLevel's part of the level start. Then RotateTo / RotateToClamp, Shoot (`World::setWeapons`, `tagPosition`, `findWeapon`).
+`setDifficulty` and G_RestartLevel's part of the level start. Then RotateTo / RotateToClamp, Shoot (`World::setWeapons`, `tagPosition`, `findWeapon`). Then the view and collisions (`View.h`: R_SetupScene's matrices, the projection, the frustum, the terrain's visible box, the segment test; `World`: G_ClipEntity, R_InViewBounds for leaving entities, G_TouchEntities / G_TouchAll; the view set up after each frame's thinks, as drawn), RadialDamage, RadialDamagePlayer, PushPlayer.
 
 ## Open
 

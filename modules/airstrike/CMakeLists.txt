@@ -33,6 +33,8 @@ add_library(hanatoka_airstrike STATIC
 	game/Path.cpp
 	game/Path.h
 	game/PlayerBuiltins.cpp
+	game/View.cpp
+	game/View.h
 	game/World.cpp
 	game/World.h
 	script/ScriptBuiltins.cpp

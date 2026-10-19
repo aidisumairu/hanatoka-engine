@@ -145,6 +145,19 @@ matters for checking against the original (seed it the same, or record the value
 | 0x415630 | `G_FindWeapon` | A weapon record by name, else "ERROR: Unknown weapon '%s'." and null |
 | 0x4189e0 | `R_ModelBounds` | A model handle's (EAX) box: min into EDX, max into ECX; nothing for a handle out of range |
 | 0x40b260 | `G_CountAttached` | The root of an entity (EAX) gets one more attached child (+0x14) |
+| 0x430a20 | `R_SetupScene` | A view record (ESI; the camera + 0x28): viewport, projection (FovRH, near 4, far 2,000 or the fog's), view = translation × rotation, the world identity, then `R_SetupFrustum` and the scene |
+| 0x41ca10 | `R_SetupFrustum` | GetTransform (0x431170: view, projection, viewport), view × projection into 0x2106278, the six planes (0x21061d8) |
+| 0x431170 | `R_GetTransforms` | The device's view (0x21062b8) and projection (0x2106238) matrices and viewport (0x21062f8) |
+| 0x41c800 | `MatrixMultiply4` | 4 × 4 product (EAX × ECX into EDX) |
+| 0x41d310 / 0x41d360 | `R_SphereInFrustum` / `R_BoxInFrustum` | A sphere (EDX, radius argument) / a box (ESI min, EDX max) against the planes |
+| 0x437c60 | `R_DrawTerrainNode` | The terrain tree walked against the frustum; visible leaves widen the bounds (0x2113794 …) and are drawn |
+| 0x437f80 | `R_DrawTerrain` | Resets the bounds to ±99,999, then the tree from its root (0x2102e78) |
+| 0x42fd30 | `R_SetFog` | The fog on (0x211289c), its near / far (0x2112fdc, 0x2113494) |
+| 0x44d258 | `D3DXMatrixPerspectiveFovRH` | (statically linked D3DX) |
+| 0x44ccc2 / 0x44c365 | `D3DXMatrixTranslation` / `D3DXMatrixMultiply` | (statically linked D3DX; by their arguments) |
+| 0x44d134 | `D3DXMatrixRotationYawPitchRoll` | A jump through D3DX's processor dispatch (0x4995a0); named by its arguments |
+| 0x4206b0 / 0x420840 | `SL_RadialDamage` / `SL_RadialDamagePlayer` | Area damage per second, × distance / radius |
+| 0x4214a0 | `SL_PushPlayer` | The caller's player's helicopter pushed away from it |
 | 0x41a1e0 | `G_TerrainHeight` | The terrain's z at (x, y): bilinear on the vertex grid (0x2102e5c, 12-byte vertices; columns 0x2102db8, rows 0x2102dbc, spacing 0x2102dc0) |
 | 0x415290 | `G_ResetCamera` | The level start's camera: `g_map_pos` 32 or a checkpoint's row × 40, the camera mode's values (0x49db28, mode 0x49db68), speed factor 1 |
 | 0x417ef0 | `R_ModelTag` | A model tag's origin and axes by name (`origin`: the zero vector 0x221914c, identity); "Tag '%s' not found in model '%s'" |

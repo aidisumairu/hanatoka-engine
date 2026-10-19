@@ -188,6 +188,21 @@ loads them). 16 of 101 built-ins left as stubs; every level of the three games r
 fault and **no level calls a gameplay stub in that time** except RadialDamage(Player) (4 levels); the rest are the
 renderer's, sound's and HUD's (PlaceLight, StartSound, CameraQuake, TerraMorph). 71 unit tests.
 
+**2026-10-19, the view and collisions**: `R_SetupScene` (0x430a20) / `R_SetupFrustum` (0x41ca10) reverse engineered
+and rebuilt (`modules/airstrike/game/View.h`): the view record (camera + 0x28) from G_UpdateCamera, the projection
+**D3DXMatrixPerspectiveFovRH** (near 4, far 2,000 or the fog's), view = translation × RotationYawPitchRoll (the −45°
+pitch looks ahead and down), view × projection, six planes (the near one OpenGL's formula); R_ProjectPoint (window
+pixels, **y up**), R_ProjectBox (a corner lowers the min **or else** raises the max), the screen and frustum tests,
+the terrain tree's visible box (R_InViewBounds); `World`: G_ClipEntity, the leaving removal, G_TouchEntities /
+G_TouchAll (`other` set around the handler), the segment test. **The draw runs after the entities**, so a frame's
+tests use the last frame's view (as the original). Screen size 640 × 480 (`setScreenSize`; the original's is the
+player's display mode; overlaps scale with the height only). Then RadialDamage / RadialDamagePlayer (× distance /
+radius, the original's division, kept), PushPlayer. Checked by hand geometry (the 45° point at the window's centre,
+the edges 72 and 1,008 ahead). Every level of the three games runs 40 seconds headless without a fault; shots hit,
+things die and explode, the idle helicopter is shot down and respawns in several missions, mission 1's tutorial
+advances; no gameplay stub is reached except EndLevel (one Gulf Thunder level). 13 of 101 built-ins left as stubs.
+74 unit tests. `run` reports player 1's health and lives.
+
 - Inventory pages: [docs/games/airstrike-3d.md](docs/games/airstrike-3d.md),
   [docs/games/airstrike-3d-ii.md](docs/games/airstrike-3d-ii.md),
   [docs/games/airstrike-3d-ii-gulf-thunder.md](docs/games/airstrike-3d-ii-gulf-thunder.md); side by side and the
@@ -222,11 +237,11 @@ renderer's, sound's and HUD's (PlaceLight, StartSound, CameraQuake, TerraMorph).
 
 ## Next steps
 
-1. **The slice's next steps** (level 1 headless, then drawn): the projection (the camera's matrices: touch, the in-view
-   tests, `R_InViewBounds`, CameraQuake's shake of the field of view) and `G_TouchAll`, so shots hit and the "in view"
-   flag (which Shoot and LockTarget test) is the original's; RadialDamage / RadialDamagePlayer (0x4206b0, 0x420840);
-   a test over level 1's first frames (entity counts, positions, the player's helicopter flying on `setPlayerAction`,
-   firing).
+1. **The slice's next steps** (level 1 headless, then drawn): G_KeepInView (0x41d4b0: the helicopter kept inside the
+   view, in G_UpdateCamera), CameraQuake's shake (0x414d80: position and field of view, so it moves the collisions
+   too), EndLevel / GameOver and the level's end; a test over level 1's first frames (entity counts, positions, the
+   helicopter flying and firing on `setPlayerAction`); then **H4**: the renderer (models, terrain, sprites) and the
+   app running a level, so the view is seen and checked against the sandbox.
 2. The other games' starting-upgrade tables (Gulf Thunder's new-game code; AirStrike 3D's), passed by each game repo
    to `World::newGame`; the mouse input (G_PlayerInput's cursor part) with the app's input.
 3. **The draw code** (models and terrain): which texture a skinless object uses, how `R_ModelNormalAxes` (0x411520)

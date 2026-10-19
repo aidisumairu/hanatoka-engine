@@ -838,8 +838,10 @@ namespace
 			int states[3] = {};
 			for (const Entity* e : world.entities())
 				++states[int(e->mState)];
-			printf("frame %5d  map %7.1f  entities %4zu (active %d, waiting %d, leaving %d)\n", frame, world.mapPosition(),
-				world.entities().size(), states[0], states[1], states[2]);
+			const Entity* helicopter = world.playerEntity(0);
+			printf("frame %5d  map %7.1f  entities %4zu (active %d, waiting %d, leaving %d)  player health %g lives %g\n", frame, world.mapPosition(),
+				world.entities().size(), states[0], states[1], states[2], (nullptr != helicopter) ? world.get(*helicopter, Field::HEALTH) : 0.0f,
+				world.machine().memory().getFloat(world.playerRecord(0) + PlayerRecord::LIVES));
 		};
 		try
 		{

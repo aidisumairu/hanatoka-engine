@@ -10,8 +10,9 @@
 *	An entity's script-visible part (its "script block": the original's record from +0x84) lives in the script
 *	machine's memory, so scripts reach its fields with index(e, n) as in the original; the rest is the C++ struct.
 *	The players' records (the p_* variables, items, the movement input) live in the machine's memory too.
-*	Not yet (later steps of the slice): touch (needs the screen projection), weapons, particles, sounds, the
-*	renderer's fields, the mouse.
+*	Touch and the in-view tests are decided on the window's pixels through the original's view (View.h), as the frame
+*	before left it (the original draws after the entities run).
+*	Not yet (later steps of the slice): particles, sounds, the renderer's fields, the mouse, multiplayer's push.
 */
 
 #pragma once
@@ -24,6 +25,7 @@
 #include "airstrike/formats/ObjectDefinitions.h"
 #include "airstrike/formats/WeaponDefinitions.h"
 #include "airstrike/game/Path.h"
+#include "airstrike/game/View.h"
 #include "airstrike/script/ScriptMachine.h"
 #include "airstrike/world/Terrain.h"
 
@@ -107,6 +109,8 @@ namespace hanatoka::airstrike
 		float mEffectTimer = 0.0f;					// +0x78 (the sequels)
 		const Model* mModel = nullptr;
 		float mRadius = 0.0f;
+		Vector3 mScreenMin = {};					// +0x1cc: a box's window rectangle; a point: this frame's point
+		Vector3 mScreenMax = {};					// +0x1d8: … or the last frame's point
 		std::vector<std::unique_ptr<Entity>> mChildren;		// the definition's attach parts
 	};
 
@@ -131,6 +135,9 @@ namespace hanatoka::airstrike
 		// A player's p_action bits as the input holds them (the original's key handler sets and clears them)
 		void setPlayerAction(int player, uint32 bits);
 		bool gameOver() const								{ return mGameOver; }
+		// The window's client area the view projects to (the original's display mode; 4:3 keeps its collisions)
+		void setScreenSize(int32 width, int32 height)		{ mScreenWidth = width; mScreenHeight = height; }
+		const View& view() const							{ return mView; }
 
 		// G_Frame's part: the camera's scroll, map objects spawned, the players' input, every entity's think
 		void runFrame(float seconds);
@@ -191,6 +198,11 @@ namespace hanatoka::airstrike
 		void spawnMapObjects();
 		void playerInput();
 		void runEntities();
+		void setupView();									// R_SetupScene's part: the camera's view record to the view
+		void clip(Entity& e);								// G_ClipEntity
+		bool inViewBounds(const Entity& e);			// R_InViewBounds
+		void touchEntities(Entity& e);						// G_TouchEntities
+		void touch(Entity& e, const Entity& other);
 		void attachToParent(Entity& e);
 		void physics(Entity& e);
 		bool inActivationZone(const Entity& e);
@@ -220,6 +232,10 @@ namespace hanatoka::airstrike
 		int mDifficulty = 2;
 		float mScoreFactor = 1.0f;						// g_score_factor (0x49dee0)
 		bool mGameOver = false;
+		int32 mScreenWidth = 640;
+		int32 mScreenHeight = 480;
+		View mView;
+		ViewBounds mViewBounds;
 
 		std::map<std::string, int> mScripts;			// path -> handle (-1: failed)
 		std::map<std::string, std::unique_ptr<Model>> mModels;

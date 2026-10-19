@@ -277,6 +277,24 @@ namespace hanatoka::airstrike
 			}
 		}
 
+		// RadialDamage / RadialDamagePlayer (0x4206b0, 0x420840): (centre, radius, damage) per second, to one entity within
+		// the radius: frame time × damage × distance / radius (the farther, the more: as the original divides) ×
+		// g_damage_factor; credited to player 2 in multiplayer unless the caller's flags have 0x2000
+		void radialDamage(World& world, ScriptMachine& m, Entity& e)
+		{
+			if ((e.mFlags & EntityFlags::REMOVED) || !(0.0f < world.get(e, Field::HEALTH)))
+				return;
+			const uint32 at = m.argument(0);
+			const Vector3 p = world.getVector(e, Field::POSITION);
+			const Vector3 d = { p[0] - m.memory().getFloat(at), p[1] - m.memory().getFloat(at + 4), p[2] - m.memory().getFloat(at + 8) };
+			const float distance = float(std::sqrt((d[1] * d[1] + d[0] * d[0]) + d[2] * d[2]));
+			const float radius = m.argumentFloat(1);
+			if (radius < distance)
+				return;
+			const int player = (world.multiplayer() && !(scriptTruncate(m.memory().getFloat(m.self() + Field::FLAGS * 4)) & 0x2000)) ? 1 : 0;
+			world.damage(e, ((m.frameTime() * m.argumentFloat(2)) * (distance / radius)) * world.damageFactor(), player);
+		}
+
 		// G_FindTarget (0x414c50): of the living in-view enemies, the nearest to its player's helicopter (each enemy's own
 		// player) that lies ahead of it (the direction's y at least 0.3); flagged as targeted
 		Entity* findTarget(World& world)
@@ -427,6 +445,36 @@ namespace hanatoka::airstrike
 		for (const char* name : { "RotateToClamp", "lRotateToClamp" })
 			vm.defineFunction(name, [w](ScriptMachine& m) { m.setDone(rotateTowardsClamped(*w, m)); });
 		vm.defineFunction("Shoot", [w](ScriptMachine& m) { shoot(*w, m); });
+		vm.defineFunction("RadialDamage", [w](ScriptMachine& m)		// enemies and civilians
+			{
+				for (Entity* e : w->entities())
+				{
+					const float side = w->get(*e, Field::SIDE);
+					if (side == 2.0f || side == 5.0f)
+						radialDamage(*w, m, *e);
+				}
+			});
+		vm.defineFunction("PushPlayer", [w](ScriptMachine& m)		// 0x4214a0: the caller's player's helicopter, away in x / y
+			{
+				const Entity& self = selfEntity(*w, m);
+				const Entity* helicopter = w->playerEntity(self.mPlayer);
+				if (nullptr == helicopter)		// (the original reads through the `player` variable regardless)
+					return;
+				Vector3 away = { w->get(*helicopter, Field::POSITION) - w->get(self, Field::POSITION),
+					w->get(*helicopter, Field::POSITION + 1) - w->get(self, Field::POSITION + 1), 0.0f };
+				normalizeVectorSingle(away);
+				const float push = m.frameTime() * 4000.0f;
+				for (uint32 i = 0; i < 3; ++i)
+					w->set(*helicopter, Field::VELOCITY + i, push * away[i] + w->get(*helicopter, Field::VELOCITY + i));
+			});
+		vm.defineFunction("RadialDamagePlayer", [w](ScriptMachine& m)
+			{
+				for (int player = 0; player < 2; ++player)
+				{
+					if (Entity* helicopter = w->playerEntity(player))
+						radialDamage(*w, m, *helicopter);
+				}
+			});
 		vm.defineFunction("GetWaypointDelay", [w](ScriptMachine& m)
 			{
 				const Path* path = selfEntity(*w, m).mPath;

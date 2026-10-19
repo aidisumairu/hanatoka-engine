@@ -29,6 +29,9 @@ namespace hanatoka::airstrike
 		constexpr uint32 CAMERA_CELLS = 24;
 		constexpr uint32 CAMERA_X_CELL = 0, CAMERA_Y_CELL = 1, CAMERA_Z_CELL = 2, CAMERA_PITCH_CELL = 3, CAMERA_X_SPEED_CELL = 6,
 			CAMERA_SCROLL_CELL = 7, CAMERA_FACTOR_CELL = 9, CAMERA_FOV_CELL = 14, CAMERA_NEAR_CELL = 21, CAMERA_FAR_CELL = 22;
+		// The view record (camera + 0x28): the viewport (ints), the field of view, the view's position and angles
+		constexpr uint32 VIEW_VIEWPORT_CELL = 10, VIEW_POSITION_CELL = 15, VIEW_ANGLES_CELL = 18;
+		constexpr float FAR_PLANE = 2000.0f, FOG_FAR_PLANE_MIN = 1000.0f;
 
 		// The activation zone (G_InActivationZone 0x40c000)
 		constexpr float MAP_WIDTH = 1280.0f;
@@ -488,6 +491,9 @@ namespace hanatoka::airstrike
 		memory.setFloat(mCamera + CAMERA_FOV_CELL * 4, CAMERA_MODE[0]);
 		memory.setFloat(mCamera + CAMERA_NEAR_CELL * 4, MAP_START - VIEW_NEAR_OFFSET);
 		memory.setFloat(mCamera + CAMERA_FAR_CELL * 4, MAP_START + VIEW_FAR_OFFSET);
+		// shortcut: the original's first think projects through the matrices the frame before (a menu's) left; here the
+		// level's own camera
+		setupView();
 
 		// Player 2 first in multiplayer
 		mPlayers.assign(mHelicopters.size(), nullptr);
@@ -734,10 +740,44 @@ namespace hanatoka::airstrike
 		memory.setFloat(mCamera + CAMERA_NEAR_CELL * 4, mapPos - VIEW_NEAR_OFFSET);
 		memory.setFloat(mCamera + CAMERA_FAR_CELL * 4, mapPos + VIEW_FAR_OFFSET);
 
+		memory.setFloat(mCamera + CAMERA_PITCH_CELL * 4, CAMERA_MODE[1]);
+
 		spawnMapObjects();
 		playerInput();
-		if (!mGameOver)
-			runEntities();
+		if (mGameOver)
+			return;
+		runEntities();
+		setupView();				// R_SetupScene: the next frame's thinks project through it
+	}
+
+	void World::setupView()
+	{
+		// G_UpdateCamera's end: the view record from the camera (shortcut: CameraQuake's shake not yet)
+		ScriptMemory& memory = mMachine.memory();
+		const std::array<int32, 4> viewport = { 0, 0, mScreenWidth, mScreenHeight };
+		for (uint32 i = 0; i < 4; ++i)
+			memory.at(mCamera + (VIEW_VIEWPORT_CELL + i) * 4) = uint32(viewport[i]);
+		for (uint32 i = 0; i < 3; ++i)
+		{
+			memory.at(mCamera + (VIEW_POSITION_CELL + i) * 4) = memory.at(mCamera + (CAMERA_X_CELL + i) * 4);
+			memory.at(mCamera + (VIEW_ANGLES_CELL + i) * 4) = memory.at(mCamera + (CAMERA_PITCH_CELL + i) * 4);
+		}
+		ViewSettings settings;
+		settings.mViewport = viewport;
+		settings.mWindowWidth = mScreenWidth;
+		settings.mWindowHeight = mScreenHeight;
+		settings.mFieldOfView = memory.getFloat(mCamera + CAMERA_FOV_CELL * 4);
+		for (uint32 i = 0; i < 3; ++i)
+		{
+			settings.mPosition[i] = memory.getFloat(mCamera + (VIEW_POSITION_CELL + i) * 4);
+			settings.mAngles[i] = memory.getFloat(mCamera + (VIEW_ANGLES_CELL + i) * 4);
+		}
+		if (nullptr != mLevel && mLevel->mFog)
+			settings.mFar = std::max(mLevel->mFogFar, FOG_FAR_PLANE_MIN);
+		mView = airstrike::setupView(settings);
+		// The terrain drawn (0x437c60) leaves the box the leaving entities are kept in
+		mViewBounds = (nullptr != mMap && nullptr != mLevel)
+			? visibleTerrainBounds(mView, float(mMap->mLength) * MAP_CELL_SIZE, mLevel->mHeightMin, mLevel->mHeightMax) : ViewBounds();
 	}
 
 	void World::spawnMapObjects()
@@ -830,11 +870,7 @@ namespace hanatoka::airstrike
 				break;
 			case EntityState::Leaving:
 			{
-				// shortcut: the original removes it once out of the rendered view (R_InViewBounds needs the projection);
-				// here once its sphere is behind the view's near edge or off the map
-				const Vector3 position = getVector(e, Field::POSITION);
-				const float viewNear = mMachine.memory().getFloat(mCamera + CAMERA_NEAR_CELL * 4);
-				if (position[1] + e.mRadius < viewNear || position[0] + e.mRadius < 0.0f || position[0] - e.mRadius > MAP_WIDTH)
+				if (!sphereInFrustum(mView, getVector(e, Field::POSITION), e.mRadius) || !inViewBounds(e))
 				{
 					remove(e);
 					continue;
@@ -848,7 +884,12 @@ namespace hanatoka::airstrike
 				think(*e.mParent, true);
 			think(e, true);
 		}
-		// shortcut: G_TouchAll (touch decided in screen space) comes with the camera's projection
+		// G_TouchAll (0x40c560): every unattached entity; shortcut: multiplayer's push of two overlapping helicopters
+		for (Entity* e : mEntities)
+		{
+			if (nullptr == e->mParent)
+				touchEntities(*e);
+		}
 	}
 
 	void World::think(Entity& e, bool run)
@@ -872,12 +913,121 @@ namespace hanatoka::airstrike
 			setVector(e, Field::POSITION, getVector(e, Field::WORLD_POSITION));
 		}
 		physics(e);
-		if (nullptr == e.mParent || (e.mFlags & EntityFlags::OWN_CLIP))		// shortcut: "in view" without the projection
-			e.mFlags = inActivationZone(e) ? (e.mFlags | EntityFlags::IN_VIEW) : (e.mFlags & ~EntityFlags::IN_VIEW);
+		if (nullptr == e.mParent || (e.mFlags & EntityFlags::OWN_CLIP))
+			clip(e);
 		for (std::unique_ptr<Entity>& child : e.mChildren)
 		{
 			if (!(child->mFlags & EntityFlags::REMOVED))
 				think(*child, run && e.mState != EntityState::Waiting);
+		}
+	}
+
+	void World::clip(Entity& e)
+	{
+		if (scriptTruncate(get(e, Field::SIDE)) == 0 && 0 == e.mTouch)		// nothing touches it: always in view
+		{
+			e.mFlags |= EntityFlags::IN_VIEW;
+			return;
+		}
+		e.mFlags &= ~EntityFlags::IN_VIEW;
+		if (!sphereInFrustum(mView, getVector(e, Field::POSITION), e.mRadius))
+			return;
+		const bool box = mMachine.memory().at(e.mBlock + Field::TYPE * 4) == 0
+			&& !(scriptTruncate(get(e, Field::FLAGS)) & ObjectFlags::POINT_COLLISION);
+		bool inView = false;
+		if (box)
+		{
+			Axes axes;
+			for (uint32 i = 0; i < 9; ++i)
+				axes[i] = get(e, Field::AXES + i);
+			projectBox(mView, getVector(e, Field::WORLD_POSITION), axes, e.mModel, e.mBoundingBoxScale, e.mScreenMin, e.mScreenMax);
+			inView = rectOnScreen(mView, e.mScreenMin, e.mScreenMax);
+		}
+		else
+		{
+			// A point: last frame's moves on (the first time: this frame's)
+			e.mScreenMax = e.mScreenMin;
+			e.mScreenMin = projectPoint(mView, getVector(e, Field::POSITION));
+			inView = pointOnScreen(mView, e.mScreenMin);
+			if (e.mScreenMax[0] == 0.0f && e.mScreenMax[1] == 0.0f)
+				e.mScreenMax = e.mScreenMin;
+		}
+		if (inView)
+			e.mFlags |= EntityFlags::IN_VIEW;
+	}
+
+	bool World::inViewBounds(const Entity& e)
+	{
+		const Vector3 p = getVector(e, Field::POSITION);
+		const float r = e.mRadius;
+		return !(mViewBounds.mMin[1] > p[1] + r) && !(mViewBounds.mMax[1] < p[1] - r)
+			&& !(mViewBounds.mMin[0] > p[0] + r) && !(mViewBounds.mMax[0] < p[0] - r) && !(mViewBounds.mMin[2] > p[2] + r);
+	}
+
+	void World::touch(Entity& e, const Entity& other)
+	{
+		uint32& cell = mMachine.memory().at(mMachine.otherCell());
+		const uint32 saved = cell;
+		cell = other.mBlock;
+		runEvent(e, ScriptEvent::Touch);
+		mMachine.memory().at(mMachine.otherCell()) = saved;
+	}
+
+	void World::touchEntities(Entity& e)
+	{
+		if (0 == e.mTouch || !(e.mFlags & EntityFlags::IN_VIEW))
+			return;
+		ScriptMemory& memory = mMachine.memory();
+		auto isBox = [&](const Entity& x)
+		{
+			return memory.at(x.mBlock + Field::TYPE * 4) == 0 && !(scriptTruncate(get(x, Field::FLAGS)) & ObjectFlags::POINT_COLLISION);
+		};
+
+		// The first living player whose rectangle it meets (a model by its rectangle, by the fields as they are even
+		// when it collides as a point; anything else by its point)
+		if (e.mTouch & TouchFlags::PLAYER)
+		{
+			const Vector3& near = (memory.at(e.mBlock + Field::TYPE * 4) == 0) ? e.mScreenMax : e.mScreenMin;
+			for (size_t p = 0; p < mPlayers.size(); ++p)
+			{
+				const Entity* helicopter = mPlayers[p];
+				if (nullptr == helicopter || !(0.0f < get(*helicopter, Field::HEALTH)))
+					continue;
+				if (near[0] < helicopter->mScreenMin[0] || near[1] < helicopter->mScreenMin[1]
+					|| e.mScreenMin[0] > helicopter->mScreenMax[0] || e.mScreenMin[1] > helicopter->mScreenMax[1])
+					continue;
+				e.mPlayer = int(p);
+				touch(e, *helicopter);
+				return;
+			}
+		}
+		if (e.mTouch == TouchFlags::PLAYER)
+			return;
+
+		// Every other entity of the sides it touches, alive, in view, neither removed nor invulnerable
+		const bool box = isBox(e);
+		for (Entity* other : mEntities)
+		{
+			if (other == &e)
+				continue;
+			const float side = get(*other, Field::SIDE);
+			if (!(((e.mTouch & TouchFlags::ENEMIES) && side == 2.0f) || ((e.mTouch & TouchFlags::CIVILIAN) && side == 5.0f)))
+				continue;
+			if (get(*other, Field::DEAD) != 0.0f || !(other->mFlags & EntityFlags::IN_VIEW)
+				|| (other->mFlags & (EntityFlags::REMOVED | EntityFlags::INVULNERABLE)))
+				continue;
+			const bool otherBox = isBox(*other);
+			bool hit = false;
+			if (box)		// against a point: touched without a test (as the original)
+				hit = !otherBox || !(e.mScreenMax[0] < other->mScreenMin[0] || e.mScreenMax[1] < other->mScreenMin[1]
+					|| e.mScreenMin[0] > other->mScreenMax[0] || e.mScreenMin[1] > other->mScreenMax[1]);
+			else if (otherBox)		// a point's way from last frame against the rectangle
+				hit = segmentInRect(e.mScreenMin, e.mScreenMax, other->mScreenMin, other->mScreenMax);
+			if (!hit)
+				continue;
+			touch(e, *other);
+			if (e.mFlags & EntityFlags::REMOVED)
+				return;
 		}
 	}
 
