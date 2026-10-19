@@ -1,0 +1,89 @@
+/*
+*	The application a game's executable runs (Hanatoka's own; the platform layer is Hanuka's, a copy that drifts):
+*	start-up (SDL, the user data folder, the log, the settings, the window, input, audio, the dev mode), the first start
+*	(the game folder: chosen in a folder dialog or dropped on the window, identified by its files' SHA-1, remembered),
+*	then the main loop: events, one game frame with the time since the last one, the image presented, the dev UI over it.
+*	No engine menus: the options are the game's own (docs/design.md).
+*
+*	Command line:
+*		-dev                  dev mode for this run (or the "DevMode" setting; in every build, off by default)
+*		-devopen=<names>      dev windows to open ("Performance,Log")
+*		-renderer=<name>      opengl or vulkan for this run
+*		-gamefolder=<path>    the game folder for this run (not remembered)
+*		-frames=<n>           quit after n frames (smoke tests)
+*		-portable             the user data in a `user` folder next to the executable
+*		-version              prints the version and quits
+*	Always: F11 / Alt+Enter fullscreen.
+*/
+
+#pragma once
+
+#include "hanatoka/app/CommandLine.h"
+#include "hanatoka/app/Game.h"
+#include "hanatoka/app/Settings.h"
+#include "hanatoka/core/Framebuffer.h"
+#include "hanatoka/dev/DevMode.h"
+#include "hanatoka/platform/AudioOutput.h"
+#include "hanatoka/platform/FileDialog.h"
+#include "hanatoka/platform/Input.h"
+#include "hanatoka/platform/Window.h"
+
+#include <filesystem>
+#include <memory>
+#include <vector>
+
+union SDL_Event;
+
+
+namespace hanatoka::app
+{
+
+	class Application
+	{
+	public:
+		explicit Application(Game& game) : mGame(game) {}
+
+		int run(int argc, char* argv[]);
+
+		platform::Window& getWindow()						{ return mWindow; }
+		const Settings& getSettings() const					{ return mSettings; }
+		Settings& getSettings()								{ return mSettings; }
+		void saveSettings();
+		const std::filesystem::path& getUserDataPath() const	{ return mUserDataPath; }
+		dev::DevMode* getDevMode()							{ return mDevMode.get(); }
+		void requestQuit()									{ mQuit = true; }
+
+	private:
+		bool startup();
+		void shutdown();
+		void handleEvent(const SDL_Event& event);
+		// Before the game started: the remembered or given folder, else a dialog; true once the game runs
+		bool prepareGame();
+		bool tryGameFolder(const std::filesystem::path& folder, bool remember);
+		void runPass(double seconds);
+
+	private:
+		Game& mGame;
+		GameInfo mInfo;
+		CommandLine mCommandLine;
+		Settings mSettings;
+		std::filesystem::path mUserDataPath;
+		platform::Window mWindow;
+		platform::Input mInput;
+		platform::AudioOutput mAudio;
+		platform::FileDialog mFolderDialog;
+		std::unique_ptr<dev::DevMode> mDevMode;
+		std::vector<GameVersion> mVersions;
+		bool mGameStarted = false;
+		bool mQuit = false;
+		bool mFailed = false;						// exit code 1: the game folder or the game's start-up failed
+		int64 mFrameLimit = -1;
+		uint64 mFrameNumber = 0;
+		Framebuffer mImage;
+		std::vector<int16> mAudioSamples;
+	};
+
+	// The whole program: Application(game).run(argc, argv)
+	int run(int argc, char* argv[], Game& game);
+
+}

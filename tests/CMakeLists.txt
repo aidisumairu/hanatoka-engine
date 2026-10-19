@@ -1,11 +1,13 @@
-#	Unit tests (no game data: archives are built by the tests).
+#	Unit tests (no game data: archives are built by the tests) and the empty test game.
 #
 #	hanatoka_tests: the test runner (tests/framework, as Hanuka's); `hanatoka_tests [name filter] [-list]`.
+#	hanatoka-test-game: an empty game on hanatoka::app (tests/testgame); the smoke test runs it for 120 frames.
 
 add_executable(hanatoka_tests
 	framework/Test.cpp
 	framework/Test.h
 	framework/TestMain.cpp
+	app/GameFolderTests.cpp
 	airstrike/ApkTests.cpp
 	airstrike/DefinitionsTests.cpp
 	airstrike/FileSystemTests.cpp
@@ -21,6 +23,9 @@ add_executable(hanatoka_tests
 	airstrike/TextureTests.cpp)
 hanatoka_target_options(hanatoka_tests)
 target_include_directories(hanatoka_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
-target_link_libraries(hanatoka_tests PRIVATE hanatoka::core hanatoka::airstrike)
+target_link_libraries(hanatoka_tests PRIVATE hanatoka::core hanatoka::app hanatoka::airstrike)
 
 add_test(NAME unit_tests COMMAND hanatoka_tests)
+
+hanatoka_add_game(hanatoka_test_game SOURCES testgame/TestGame.cpp OUTPUT_NAME hanatoka-test-game)
+add_test(NAME test_game_smoke COMMAND hanatoka_test_game -frames=120 -portable)

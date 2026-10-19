@@ -20,12 +20,18 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
       AirStrike 3D the unmodified January 2007 build
 
 ## H2 — Engine skeleton
-- [ ] CMake project (started 2026-10-18: presets, compiler options as Hanuka's, core / modules / tools / tests),
-      Hanuka's base copied in (a copy that drifts, 2026-10-19): window, input, audio output, pacing, settings, dev mode;
-      the OpenGL and Vulkan backends; the core / `modules/airstrike/` split; windowed and borderless fullscreen,
-      32-bit colour
-- [ ] The game repos (`hanatoka-airstrike3d`, `-ii`, `-gulf-thunder`) set up on the engine; per-game docs move there
-- [ ] First start: pick the game folder, identify the version by SHA-1, remember it
+- [x] CMake project (2026-10-18: presets, compiler options as Hanuka's, core / modules / tools / tests), Hanuka's base
+      copied in (a copy that drifts, 2026-10-19): core, platform (window, audio output, file / folder dialogs), dev mode;
+      the OpenGL and Vulkan backends presenting the game's image (console parts removed: the frame description, the
+      software backends, frame pacing, pad input); Hanatoka's own input (raw keys, mouse, gamepads) and app (variable
+      frame time, no engine menus); the core / `modules/airstrike/` split; windowed and borderless fullscreen; an empty
+      test game with a smoke test (2026-10-19)
+- [x] The game repos (`hanatoka-airstrike3d`, `-ii`, `-gulf-thunder`) set up on the engine (2026-10-19: `E:\Code\`,
+      git init, nothing committed; the engine through the `hanatoka` submodule or the sibling checkout; `AirStrikeGame`
+      in `modules/airstrike/game/`). Open: adding the submodule once the engine is committed; per-game docs move there
+      when the game work starts in them
+- [x] First start: pick the game folder (folder dialog or drop), identify the version by the archives' SHA-1,
+      remember it (2026-10-19; all six local installs identified)
 - [x] `tools/`: the archive reader, listing the player's files (hanatoka-airstrike, 2026-10-18)
 
 ## H3 — Formats

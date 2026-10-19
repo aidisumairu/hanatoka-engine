@@ -44,3 +44,12 @@ add_library(hanatoka::airstrike ALIAS hanatoka_airstrike)
 hanatoka_target_options(hanatoka_airstrike)
 target_include_directories(hanatoka_airstrike PUBLIC "${PROJECT_SOURCE_DIR}/modules")
 target_link_libraries(hanatoka_airstrike PUBLIC hanatoka::core)
+
+#	hanatoka::airstrike_game: the AirStrike games on hanatoka::app (game/AirStrikeGame.h), what the three game repos
+#	link; a separate library so the formats and the tools don't need the platform layer.
+add_library(hanatoka_airstrike_game STATIC
+	game/AirStrikeGame.cpp
+	game/AirStrikeGame.h)
+add_library(hanatoka::airstrike_game ALIAS hanatoka_airstrike_game)
+hanatoka_target_options(hanatoka_airstrike_game)
+target_link_libraries(hanatoka_airstrike_game PUBLIC hanatoka::airstrike hanatoka::app)

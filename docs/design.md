@@ -23,6 +23,7 @@
 | Game repos | **Use hanatoka-engine as a git submodule** (user, 2026-10-19) |
 | Dev mode | **In every build, off by default** (user, 2026-10-19) |
 | Libraries | **All the proposed third-party libraries are allowed** (user, 2026-10-19): SDL3, Dear ImGui, the Vulkan SDK (as Hanuka), libopenmpt (tracker music and `.mo3`), stb_image or libjpeg / libpng, zlib |
+| Options UI | **The game's own menus, no engine menu** (user, 2026-10-19): unlike Hanuka's Esc pause menu, Hanatoka's options and enhancements appear in each game's original options screens, drawn as the game draws its menus, so a port feels native; the engine only keeps the settings behind them (and the dev mode for development) |
 | Name | **hanatoka-engine** (user, 2026-10-18) |
 | License | MIT, by aidisumairu (as Hanuka) |
 
@@ -35,7 +36,7 @@
 - Behave as the originals: game logic, timing, difficulty, scoring, saves; differences are bugs unless they are an
   enhancement behind an option.
 - Display in a window or borderless fullscreen, always 32-bit colour (decisions table).
-- Enhancements behind options, off by default (as Hanuka's Options > Enhancements): widescreen without a stretched
+- Enhancements behind options, off by default, in the game's own options menus (decisions table): widescreen without a stretched
   UI (decisions table; to check per game: a wider view can show enemies earlier than at 4:3), rendering at the
   display's resolution, higher frame rates (frame interpolation or a decoupled renderer), gamepad support and
   rebinding, modern window / fullscreen handling, save data in the user data folder.
@@ -65,18 +66,20 @@ Three layers: the game-agnostic core, engine modules (one per original engine), 
 ```
 hanatoka-engine/               this repo
   source/hanatoka/             the core, game-agnostic
-    core/        (from Hanuka) logging, settings, files, hashing, serialization
-    platform/    (from Hanuka) SDL3 window, presentation, input, audio output, frame pacing, user data paths
-    app/         (from Hanuka) application framework: first start (find the game folder), settings, menus, pause menu,
-                 Options > Enhancements
+    core/        (from Hanuka) logging, JSON, files, SHA-1, images, serialization
+    platform/    (from Hanuka) SDL3 window, presentation, input (raw keys, mouse, gamepads), audio output, user data
+                 paths, file and folder dialogs; gpu/: the opengl and vulkan backends (present an image, the dev UI)
+    app/         application framework (Hanatoka's own: variable frame time, no engine menus): first start (find the
+                 game folder), settings, command line, the main loop
     dev/         (from Hanuka) dev mode with Dear ImGui: overlay, log, time control, viewers for the game's state
-    gpu/         the renderer interface and its OpenGL and Vulkan backends (3D meshes, sprites, the fixed-function
+    gpu/         (H4) the 3D renderer on the opengl and vulkan backends (meshes, sprites, the fixed-function
                  features the games used: blending, fog, environment maps, multitexture)
     audio/       mixer, 3D positioned samples, music players (tracker modules for the AirStrike games)
   modules/airstrike/           the AirStrike engine (DivoGames), shared by the three games
     formats/     `.apk` archives, MDL models, TGA, levels, object definitions; docs/formats/
-    script/      the scripting language (SL) and its built-in functions
-    game/        main loop, objects, collision, weapons, enemies, levels, HUD, menus, saves
+    script/      the scripting language (SL): the compiled scripts, the interpreter, the built-in functions
+    game/        AirStrikeGame (what the game repos run); then the objects, collision, weapons, enemies, levels, HUD,
+                 menus, saves
   tools/         our own offline tools (format inspectors, a checker against the original)
   docs/
 

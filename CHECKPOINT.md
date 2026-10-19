@@ -1,4 +1,4 @@
-# Checkpoint — 2026-10-19 (definitions, maps, models, textures, terrain, scripts, entities, the script interpreter)
+# Checkpoint — 2026-10-19 (formats, entities, the script interpreter, H2: the engine skeleton and the game repos)
 
 Start here each session. Then [docs/design.md](docs/design.md), [TASKS.md](TASKS.md) and
 [docs/reverse-engineering.md](docs/reverse-engineering.md).
@@ -43,6 +43,8 @@ Start here each session. Then [docs/design.md](docs/design.md), [TASKS.md](TASKS
   keep their original proportions (proposal: HUD anchored to the edges, menus and images centred at 4:3).
 - **Sharing with Hanuka: a copy that drifts** (user, 2026-10-19, option (c)): Hanuka's `core`, `platform`, `app`
   and `dev` are copied in when needed and evolve here on their own.
+- **Options in the game's own menus** (user, 2026-10-19): no Hanuka-style Esc pause menu; options and enhancements
+  appear in each game's original options screens, drawn as the game draws its menus (a native feel).
 - **No full / trial check** (user, 2026-10-19): a trial copy whose data is identical to the full version's runs as the
   full game (abandonware).
 - **Game repos use hanatoka-engine as a git submodule**; **dev mode in every build, off by default**; **all the
@@ -134,6 +136,19 @@ originals' (`defineMathBuiltins`, the C runtime's `rand()`); details in docs/for
 runs every script's events on stub engine built-ins: all installs run clean except where a stub's 0 is used as an
 entity. 60 unit tests. Open: the sequels' FPU precision (`CreateDevice`'s flags).
 
+**2026-10-19, H2 (user: H2 first, then the slice)**: Hanuka's base copied (a copy that drifts) as `hanatoka::core`,
+`::platform` (window, audio, file / folder dialogs, the opengl and vulkan backends presenting the game's image), `::dev`
+(the dev mode); the console parts removed (the frame description and its passes, the software / opengl-software
+backends, frame pacing, Mega Drive pad input, the pause menu, OSD, packaging). Hanatoka's own: `platform::Input` (raw
+keys, mouse, gamepads; each game maps them) and `hanatoka::app` (variable frame time, no engine menus as decided; the
+first start: a folder dialog or a dropped folder, identified by the archives' SHA-1 (`GameFolder`), remembered as
+"GameFolder" in settings.json; `-gamefolder`, `-frames`, `-dev`, `-renderer`, `-portable`). An empty test game
+(`hanatoka-test-game`, a ctest smoke run). `modules/airstrike/game/AirStrikeGame` (what the game repos run: mounts the
+folder, shows the title's logo at 4:3 as a stand-in). **The three game repos** (`E:\Code\hanatoka-airstrike3d`,
+`-ii`, `-gulf-thunder`): git init only, nothing committed; the engine as the `hanatoka` submodule or else the sibling
+checkout; their version lists from the local installs (all six identified: AirStrike 3D 1.70 and 1.70 with pak3 / pak4,
+II 2.51 and its other data release, Gulf Thunder 2.71). 61 unit tests.
+
 - Inventory pages: [docs/games/airstrike-3d.md](docs/games/airstrike-3d.md),
   [docs/games/airstrike-3d-ii.md](docs/games/airstrike-3d-ii.md),
   [docs/games/airstrike-3d-ii-gulf-thunder.md](docs/games/airstrike-3d-ii-gulf-thunder.md); side by side and the
@@ -168,18 +183,20 @@ entity. 60 unit tests. Open: the sequels' FPU precision (`CreateDevice`'s flags)
 
 ## Next steps
 
-1. **The slice's next steps** (towards running level 1 headless): the entity pool and record in
+1. **The game repos' submodule**: once the engine's H2 work is committed, in each game repo
+   `git submodule add <engine URL or ../hanatoka-engine> hanatoka` (the CMake uses it when present).
+2. **The slice's next steps** (towards running level 1 headless): the entity pool and record in
    `modules/airstrike/game/` with their script blocks in the machine's memory (the script field numbers from
    docs/game/entities.md), `G_InitObject`, the map-object spawner, the states and activation zone, the think order,
    attachments, damage; the engine variables (players, level, camera); then the engine built-ins level 1 uses (66 in
    all, 15 of them done), simplest first; a headless runner and a test over the first frames (entity counts,
    positions). Touch needs the screen projection (the camera record 0x20df0a8).
-2. **The built-in functions**, grouped (maths, entity, movement, combat, world, player, game), each documented from its
+3. **The built-in functions**, grouped (maths, entity, movement, combat, world, player, game), each documented from its
    code; then the interpreter (`modules/airstrike/script/`), tested on the listings' behaviour.
-3. **The draw code** (models and terrain): which texture a skinless object uses, how `R_ModelNormalAxes` (0x411520)
+4. **The draw code** (models and terrain): which texture a skinless object uses, how `R_ModelNormalAxes` (0x411520)
    lights it, flat versus smooth normals, the shadows (`R_RegisterShadow` 0x415640), the terrain's texture orientation
    against a screenshot from the sandbox (the generated textures and tiles assume OpenGL's v from the bottom), AirStrike
    3D's water, the `water` value. With it: the 14 32-bit TGAs with 0 alpha bits in AirStrike 3D II.
-4. Name the rest of `Sys_Init` and `G_Frame` (docs/re/airstrike-3d-ii.md, "to name"); check AirStrike 3D's object,
+5. Name the rest of `Sys_Init` and `G_Frame` (docs/re/airstrike-3d-ii.md, "to name"); check AirStrike 3D's object,
    weapon and particle parsers against the sequels' (its level list, models, textures and terrain are compared).
-5. H2 can start whenever: the design's open questions are all answered (2026-10-19).
+6. The design's open questions are all answered (2026-10-19); H4's renderer replaces H2's stand-in picture.

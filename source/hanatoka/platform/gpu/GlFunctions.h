@@ -1,0 +1,155 @@
+/*
+*	Our own declarations of the OpenGL subset Hanatoka uses (OpenGL 3.3 core and OpenGL ES 3.0 have all of it; no loader
+*	library, docs/rendering.md "Dependencies"): the types, the constants and the functions, loaded through
+*	SDL_GL_GetProcAddress into one table for the current context.
+*
+*	  GlFunctions gl;  if (!gl.load(&error)) ...;  gl.Clear(GL_COLOR_BUFFER_BIT);
+*/
+
+#pragma once
+
+#include "hanatoka/core/Types.h"
+
+#include <string>
+
+#if defined(_WIN32)
+	#define HANATOKA_GL_API __stdcall
+#else
+	#define HANATOKA_GL_API
+#endif
+
+
+namespace hanatoka::platform::gpu
+{
+
+	using GLenum = unsigned int;
+	using GLuint = unsigned int;
+	using GLint = int;
+	using GLsizei = int;
+	using GLfloat = float;
+	using GLchar = char;
+	using GLboolean = unsigned char;
+	using GLbitfield = unsigned int;
+	using GLubyte = unsigned char;
+	using GLuint64 = unsigned long long;
+
+	inline constexpr GLenum GL_NO_ERROR = 0;
+	inline constexpr GLenum GL_ONE = 1;
+	inline constexpr GLenum GL_TRIANGLE_STRIP = 0x0005;
+	inline constexpr GLenum GL_CULL_FACE = 0x0B44;
+	inline constexpr GLenum GL_DEPTH_TEST = 0x0B71;
+	inline constexpr GLenum GL_BLEND = 0x0BE2;
+	inline constexpr GLenum GL_SCISSOR_TEST = 0x0C11;
+	inline constexpr GLenum GL_UNPACK_ROW_LENGTH = 0x0CF2;
+	inline constexpr GLenum GL_UNPACK_ALIGNMENT = 0x0CF5;
+	inline constexpr GLenum GL_PACK_ALIGNMENT = 0x0D05;
+	inline constexpr GLenum GL_TEXTURE_2D = 0x0DE1;
+	inline constexpr GLenum GL_UNSIGNED_BYTE = 0x1401;
+	inline constexpr GLenum GL_INT = 0x1404;
+	inline constexpr GLenum GL_RED = 0x1903;
+	inline constexpr GLenum GL_GREEN = 0x1904;
+	inline constexpr GLenum GL_BLUE = 0x1905;
+	inline constexpr GLenum GL_ALPHA = 0x1906;
+	inline constexpr GLenum GL_RGBA = 0x1908;
+	inline constexpr GLenum GL_VENDOR = 0x1F00;
+	inline constexpr GLenum GL_RENDERER = 0x1F01;
+	inline constexpr GLenum GL_VERSION = 0x1F02;
+	inline constexpr GLenum GL_NEAREST = 0x2600;
+	inline constexpr GLenum GL_LINEAR = 0x2601;
+	inline constexpr GLenum GL_TEXTURE_MAG_FILTER = 0x2800;
+	inline constexpr GLenum GL_TEXTURE_MIN_FILTER = 0x2801;
+	inline constexpr GLenum GL_TEXTURE_WRAP_S = 0x2802;
+	inline constexpr GLenum GL_TEXTURE_WRAP_T = 0x2803;
+	inline constexpr GLenum GL_COLOR_BUFFER_BIT = 0x4000;
+	inline constexpr GLenum GL_RGBA8 = 0x8058;
+	inline constexpr GLenum GL_QUERY_RESULT = 0x8866;
+	inline constexpr GLenum GL_QUERY_RESULT_AVAILABLE = 0x8867;
+	inline constexpr GLenum GL_TIME_ELAPSED = 0x88BF;
+	inline constexpr GLenum GL_CLAMP_TO_EDGE = 0x812F;
+	inline constexpr GLenum GL_TEXTURE0 = 0x84C0;
+	inline constexpr GLenum GL_R8UI = 0x8232;
+	inline constexpr GLenum GL_R32I = 0x8235;
+	inline constexpr GLenum GL_TEXTURE_SWIZZLE_R = 0x8E42;
+	inline constexpr GLenum GL_TEXTURE_SWIZZLE_G = 0x8E43;
+	inline constexpr GLenum GL_TEXTURE_SWIZZLE_B = 0x8E44;
+	inline constexpr GLenum GL_TEXTURE_SWIZZLE_A = 0x8E45;
+	inline constexpr GLenum GL_FRAGMENT_SHADER = 0x8B30;
+	inline constexpr GLenum GL_VERTEX_SHADER = 0x8B31;
+	inline constexpr GLenum GL_COMPILE_STATUS = 0x8B81;
+	inline constexpr GLenum GL_LINK_STATUS = 0x8B82;
+	inline constexpr GLenum GL_INFO_LOG_LENGTH = 0x8B84;
+	inline constexpr GLenum GL_SHADING_LANGUAGE_VERSION = 0x8B8C;
+	inline constexpr GLenum GL_FRAMEBUFFER_COMPLETE = 0x8CD5;
+	inline constexpr GLenum GL_COLOR_ATTACHMENT0 = 0x8CE0;
+	inline constexpr GLenum GL_FRAMEBUFFER = 0x8D40;
+	inline constexpr GLenum GL_RGBA32I = 0x8D82;
+	inline constexpr GLenum GL_RED_INTEGER = 0x8D94;
+	inline constexpr GLenum GL_RGBA_INTEGER = 0x8D99;
+
+	// name, return type, parameters
+	#define HANATOKA_GL_FUNCTIONS(X) \
+		X(GetError, GLenum, (void)) \
+		X(GetString, const GLubyte*, (GLenum name)) \
+		X(Enable, void, (GLenum cap)) \
+		X(Disable, void, (GLenum cap)) \
+		X(Viewport, void, (GLint x, GLint y, GLsizei width, GLsizei height)) \
+		X(ClearColor, void, (GLfloat r, GLfloat g, GLfloat b, GLfloat a)) \
+		X(Clear, void, (GLbitfield mask)) \
+		X(PixelStorei, void, (GLenum name, GLint value)) \
+		X(GenTextures, void, (GLsizei count, GLuint* textures)) \
+		X(DeleteTextures, void, (GLsizei count, const GLuint* textures)) \
+		X(BindTexture, void, (GLenum target, GLuint texture)) \
+		X(ActiveTexture, void, (GLenum unit)) \
+		X(TexParameteri, void, (GLenum target, GLenum name, GLint value)) \
+		X(TexImage2D, void, (GLenum target, GLint level, GLint internalFormat, GLsizei width, GLsizei height, GLint border, GLenum format, GLenum type, const void* pixels)) \
+		X(TexSubImage2D, void, (GLenum target, GLint level, GLint x, GLint y, GLsizei width, GLsizei height, GLenum format, GLenum type, const void* pixels)) \
+		X(CreateShader, GLuint, (GLenum type)) \
+		X(DeleteShader, void, (GLuint shader)) \
+		X(ShaderSource, void, (GLuint shader, GLsizei count, const GLchar* const* strings, const GLint* lengths)) \
+		X(CompileShader, void, (GLuint shader)) \
+		X(GetShaderiv, void, (GLuint shader, GLenum name, GLint* value)) \
+		X(GetShaderInfoLog, void, (GLuint shader, GLsizei size, GLsizei* length, GLchar* log)) \
+		X(CreateProgram, GLuint, (void)) \
+		X(DeleteProgram, void, (GLuint program)) \
+		X(AttachShader, void, (GLuint program, GLuint shader)) \
+		X(LinkProgram, void, (GLuint program)) \
+		X(GetProgramiv, void, (GLuint program, GLenum name, GLint* value)) \
+		X(GetProgramInfoLog, void, (GLuint program, GLsizei size, GLsizei* length, GLchar* log)) \
+		X(UseProgram, void, (GLuint program)) \
+		X(GetUniformLocation, GLint, (GLuint program, const GLchar* name)) \
+		X(Uniform1i, void, (GLint location, GLint value)) \
+		X(Uniform2f, void, (GLint location, GLfloat x, GLfloat y)) \
+		X(Uniform4i, void, (GLint location, GLint x, GLint y, GLint z, GLint w)) \
+		X(GenVertexArrays, void, (GLsizei count, GLuint* arrays)) \
+		X(DeleteVertexArrays, void, (GLsizei count, const GLuint* arrays)) \
+		X(BindVertexArray, void, (GLuint array)) \
+		X(BindFramebuffer, void, (GLenum target, GLuint framebuffer)) \
+		X(GenFramebuffers, void, (GLsizei count, GLuint* framebuffers)) \
+		X(DeleteFramebuffers, void, (GLsizei count, const GLuint* framebuffers)) \
+		X(FramebufferTexture2D, void, (GLenum target, GLenum attachment, GLenum textarget, GLuint texture, GLint level)) \
+		X(CheckFramebufferStatus, GLenum, (GLenum target)) \
+		X(DrawArrays, void, (GLenum mode, GLint first, GLsizei count)) \
+		X(ReadPixels, void, (GLint x, GLint y, GLsizei width, GLsizei height, GLenum format, GLenum type, void* pixels))
+
+	// Optional: timer queries (OpenGL 3.3; not in OpenGL ES 3.0), null where missing
+	#define HANATOKA_GL_OPTIONAL_FUNCTIONS(X) \
+		X(GenQueries, void, (GLsizei count, GLuint* queries)) \
+		X(DeleteQueries, void, (GLsizei count, const GLuint* queries)) \
+		X(BeginQuery, void, (GLenum target, GLuint query)) \
+		X(EndQuery, void, (GLenum target)) \
+		X(GetQueryObjectiv, void, (GLuint query, GLenum name, GLint* value)) \
+		X(GetQueryObjectui64v, void, (GLuint query, GLenum name, GLuint64* value))
+
+	struct GlFunctions
+	{
+		#define HANATOKA_GL_MEMBER(name, result, parameters) result (HANATOKA_GL_API* name) parameters = nullptr;
+		HANATOKA_GL_FUNCTIONS(HANATOKA_GL_MEMBER)
+		HANATOKA_GL_OPTIONAL_FUNCTIONS(HANATOKA_GL_MEMBER)
+		#undef HANATOKA_GL_MEMBER
+
+		// From the current context; false with the first missing function's name (the optional ones may stay null)
+		bool load(std::string* outError);
+		bool hasTimerQueries() const		{ return nullptr != GetQueryObjectui64v && nullptr != BeginQuery; }
+	};
+
+}

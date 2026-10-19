@@ -1,0 +1,65 @@
+/*
+*	The interface a game implements; the Application calls it.
+*
+*	Start-up (with the player's game folder, its version identified), one call per frame with the time since the last
+*	one (PC games step by the frame time; the AirStrike games cap it at 100 ms themselves), shutdown. The game draws its
+*	image and appends its sound each frame; its options and enhancements are its own menus (docs/design.md), kept in
+*	the settings' "Game" and "Enhancements" sections.
+*/
+
+#pragma once
+
+#include "hanatoka/app/GameFolder.h"
+#include "hanatoka/core/Framebuffer.h"
+#include "hanatoka/platform/Input.h"
+
+#include <filesystem>
+#include <string>
+#include <vector>
+
+
+namespace hanatoka::app
+{
+
+	class Application;
+
+	struct GameInfo
+	{
+		std::string mName;				// shown to players, e.g. "AirStrike 3D II"
+		std::string mOrganization;		// user data folder: <platform folder>/<organization>/<folder name>
+		std::string mFolderName;		// short, file-system safe, e.g. "airstrike3d-ii"
+		std::string mVersion;
+		int mImageWidth = 1024;			// the image the game draws at first (it can resize it)
+		int mImageHeight = 768;
+	};
+
+	struct FrameContext
+	{
+		uint64 mFrameNumber = 0;					// frames run since start, from 0
+		double mSeconds = 0.0;						// since the last frame (dev mode's speed applied)
+		const platform::Input* mInput = nullptr;	// null while the dev UI has the keyboard
+		Framebuffer* mImage = nullptr;				// the game draws its image (kept between frames)
+		std::vector<int16>* mAudio = nullptr;		// the game appends interleaved stereo samples
+		int mAudioSampleRate = 48000;				// ... at this rate (also when audio output is off)
+	};
+
+	class Game
+	{
+	public:
+		virtual ~Game() = default;
+
+		virtual GameInfo getInfo() const = 0;
+
+		// The versions the game runs, identified by their files' SHA-1; empty: the game needs no game folder
+		virtual std::vector<GameVersion> getSupportedVersions() const	{ return {}; }
+
+		// After the platform start-up and the game folder's identification (version null without supported versions);
+		// false ends the program with exit code 1 (the game logs why). Dev panels are registered here
+		// (Application::getDevMode(), null without dev mode)
+		virtual bool startup(Application& application, const std::filesystem::path& gameFolder, const GameVersion* version) = 0;
+		virtual void shutdown(Application& application)					{ (void)application; }
+
+		virtual void runFrame(FrameContext& context) = 0;
+	};
+
+}

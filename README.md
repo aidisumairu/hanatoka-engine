@@ -11,13 +11,16 @@ This repo is the engine core (game-agnostic) plus one engine module per original
 engine); each game has its own repo (`hanatoka-airstrike3d`, `hanatoka-airstrike3d-ii`,
 `hanatoka-airstrike3d-gulf-thunder`). Graphics run on OpenGL and Vulkan.
 
-Hanatoka is a sibling of [Hanuka Engine](../hanuka-engine) (Sega console games): a separate engine that reuses Hanuka's
-platform layer, application framework, dev mode and graphics backends where they fit (decision in
+Hanatoka is a sibling of [Hanuka Engine](../hanuka-engine) (Sega console games): a separate engine whose core, platform
+layer (window, input, audio, the OpenGL and Vulkan backends) and dev mode are a copy of Hanuka's that drifts; the
+application framework is its own (no engine menus: options live in each game's own menus; decisions in
 [docs/design.md](docs/design.md)).
 
 Status (2026-10-19): the inventory of the three executables ([docs/engine.md](docs/engine.md)); the AirStrike archive
 reader, file lookup, text definitions (objects, weapons, particle systems, the level list), level maps, models and
-textures, the terrain built from them, and the compiled scripts (a disassembler), with the `hanatoka-airstrike` tool.
+textures, the terrain built from them, the compiled scripts (a disassembler and the interpreter), with the
+`hanatoka-airstrike` tool; the engine skeleton (H2): window, input, audio, settings, dev mode, the first start (the game
+folder identified by its archives' SHA-1), an empty test game; the three game repos run on it.
 
 Building (CMake 3.28+, a C++20 compiler):
 
@@ -26,6 +29,7 @@ cmake --preset msvc                    # or: linux
 cmake --build --preset msvc-debug
 ctest --preset msvc-debug
 build/msvc/bin/Debug/hanatoka-airstrike mount <game folder>
+build/msvc/bin/Debug/hanatoka-test-game -dev    # the empty test game (F1 dev windows)
 ```
 
 - Session state, standing rules, next steps: [CHECKPOINT.md](CHECKPOINT.md)

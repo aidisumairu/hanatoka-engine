@@ -1,0 +1,65 @@
+/*
+*	Settings: `settings.json` in the user data folder.
+*
+*	Engine settings (the game folder, window, display, audio, dev mode) plus a "Game" section the game module reads and
+*	writes itself (its controls, options). The options screens are the game's own (docs/design.md). Missing keys keep their defaults, unknown keys are kept
+*	when the file is written back, a file that doesn't parse is set aside as settings.json.bad.
+*
+*	{
+*		"DevMode": false,
+*		"GameFolder": "D:\Games\AirStrike3D II",
+*		"Window": { "Width": 1280, "Height": 960, "Fullscreen": false, "VSync": true,
+*		            "Scaling": "fit", "Aspect": "square", "Filter": "pixelart", "Shader": "none",
+*		            "Renderer": "opengl" },
+*		"Audio": { "Enabled": true, "SampleRate": 48000, "LatencyMs": 64, "Volume": 1.0 },
+*		"Enhancements": { "Widescreen": false, ... },		// in the game's own options screens
+*		"Game": { ... }
+*	}
+*/
+
+#pragma once
+
+#include "hanatoka/core/Json.h"
+#include "hanatoka/platform/Window.h"
+
+#include <array>
+#include <filesystem>
+
+
+namespace hanatoka::app
+{
+
+	struct Settings
+	{
+		struct Audio
+		{
+			bool mEnabled = true;
+			int mSampleRate = 48000;
+			int mLatencyMs = 64;
+			float mVolume = 1.0f;
+		};
+
+		bool mDevMode = false;
+		std::string mGameFolder;					// UTF-8; empty until the first start found it
+		int mWindowWidth = 1280;
+		int mWindowHeight = 960;
+		bool mFullscreen = false;
+		bool mVSync = true;
+		platform::Presentation mPresentation;
+		platform::gpu::BackendType mRenderer = platform::gpu::BackendType::OpenGl;	
+		Audio mAudio;
+		JsonValue mGame = JsonValue::makeObject();		// the game's own section
+		JsonValue mEnhancements = JsonValue::makeObject();	// every enhancement's value, engine and game (off: missing / false)
+
+		void fromJson(const JsonValue& root);
+		JsonValue toJson() const;
+
+		// load(): false only on a broken file (defaults are used, the file is set aside); a missing file is fine
+		bool load(const std::filesystem::path& path);
+		bool save(const std::filesystem::path& path) const;
+
+	private:
+		JsonValue mLoadedRoot;		// written back with our keys updated: unknown keys survive
+	};
+
+}
