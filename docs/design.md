@@ -11,7 +11,7 @@
 | Versions supported | **Full versions only** (user, 2026-10-18): supported versions listed by the SHA-1 of their data files (the executable isn't needed at run time, and players' executables may be patched); no trial / registration logic in the engine, nothing that unlocks a demo |
 | Reference executable | **AirStrike 3D: the unmodified January 2007 build** (`AirStrike3D.orig.exe`, user, 2026-10-18), not the October 2007 build with the third-party startup fix. It crashes at start in Windows Sandbox (user, 2026-10-18), so the **running** reference is the October build (the agreed fallback); the January build stays the clean one for reading. The crash: the log's 4,096-byte buffer overrun by a modern driver's OpenGL extension string ([re/airstrike-3d.md](re/airstrike-3d.md)) |
 | Repos | **hanatoka-engine is the engine core, each game has its own repo** (user, 2026-10-18), so other games can follow: the core is game-agnostic; the AirStrike engine (what the three games share) is a **module in hanatoka-engine** next to the core (user, 2026-10-18); the game repos are **hanatoka-airstrike3d**, **hanatoka-airstrike3d-ii** and **hanatoka-airstrike3d-gulf-thunder** (user, 2026-10-18): per-game version lists, differences, enhancements and packaging, on the engine |
-| Graphics backends | **OpenGL and Vulkan** (user, 2026-10-18) |
+| Graphics backends | **OpenGL and Vulkan** (user, 2026-10-18); **plus Direct3D 11 for the Windows build** (user, 2026-10-19): a third backend on Windows only, beside OpenGL and Vulkan (part of the Windows SDK, no new dependency) |
 | Platforms | **Windows, Linux and Android** (user, 2026-10-18) |
 | Display | **Windowed and borderless fullscreen only, 32-bit colour only** (user, 2026-10-18): no exclusive fullscreen and no display mode changes (the originals' resolution, refresh rate, `ForceFullscreen` and colour depth choices are not rebuilt); on Android the game always fills the screen |
 | Widescreen | **An enhancement that doesn't stretch the UI** (user, 2026-10-18): the 3D view widens to the window's aspect (the same vertical view, more to the sides), while the HUD, menus and full-screen images keep their original proportions (proposal: HUD elements anchored to their screen edges, menus and full-screen images centred at 4:3). Off by default like every enhancement |
@@ -30,7 +30,8 @@
 ## Goals
 
 - Run the games natively on Windows, Linux and Android from the player's installed copy, without the original
-  executable, Windows APIs or DirectX at run time.
+  executable or the originals' Windows / DirectX 8 code at run time (the Windows build's own Direct3D 11 backend is
+  ours, decisions table).
 - A game-agnostic core that further games can use: each game (or family of games on one original engine) adds its
   engine module here and its own game repo.
 - Behave as the originals: game logic, timing, difficulty, scoring, saves; differences are bugs unless they are an
@@ -68,11 +69,12 @@ hanatoka-engine/               this repo
   source/hanatoka/             the core, game-agnostic
     core/        (from Hanuka) logging, JSON, files, SHA-1, images, serialization
     platform/    (from Hanuka) SDL3 window, presentation, input (raw keys, mouse, gamepads), audio output, user data
-                 paths, file and folder dialogs; gpu/: the opengl and vulkan backends (present an image, the dev UI)
+                 paths, file and folder dialogs; gpu/: the opengl and vulkan backends (present an image, the dev UI),
+                 the d3d11 backend on Windows (planned)
     app/         application framework (Hanatoka's own: variable frame time, no engine menus): first start (find the
                  game folder), settings, command line, the main loop
     dev/         (from Hanuka) dev mode with Dear ImGui: overlay, log, time control, viewers for the game's state
-    gpu/         (H4) the 3D renderer on the opengl and vulkan backends (meshes, sprites, the fixed-function
+    gpu/         (H4) the 3D renderer on the opengl, vulkan and (Windows) d3d11 backends (meshes, sprites, the fixed-function
                  features the games used: blending, fog, environment maps, multitexture)
     audio/       mixer, 3D positioned samples, music players (tracker modules for the AirStrike games)
   modules/airstrike/           the AirStrike engine (DivoGames), shared by the three games
@@ -116,4 +118,5 @@ oracle. How the original's state is captured (a debugger script, a memory reader
 
 ## Open questions
 
-None open (2026-10-19): the last ones are answered in the decisions table.
+- **Which backend the Windows build starts with** by default (Direct3D 11, OpenGL or Vulkan; `-renderer` chooses any
+  of them), once the Direct3D 11 backend exists.

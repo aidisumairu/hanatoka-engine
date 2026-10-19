@@ -73,6 +73,8 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
 ## H4 — First playable level (the first game)
 - [ ] Main loop and timing as the original; the player's helicopter, weapons, enemies, bullets, collision, scoring
 - [ ] Rendering of the level as the original; sound effects and music
+- [ ] A Direct3D 11 backend for the Windows build (user, 2026-10-19), beside OpenGL and Vulkan: presenting the image
+      and the dev UI as the other two (`platform/gpu/`), then the 3D renderer on it; chosen with `-renderer`
 - [ ] Checking against the original (input recordings, state captures)
 
 ## H5 — The whole first game, then the other two
@@ -83,5 +85,5 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
       proportions), the display's resolution, higher frame rates, gamepads and rebinding
 
 ## H7 — Platforms and releases
-- [ ] Windows package, then Linux and Android (each game repo packages its game); the player points it at their
-      installed copy
+- [ ] Windows package (with the Direct3D 11, OpenGL and Vulkan backends), then Linux and Android (each game repo
+      packages its game); the player points it at their installed copy

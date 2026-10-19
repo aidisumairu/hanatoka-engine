@@ -38,6 +38,8 @@ Start here each session. Then [docs/design.md](docs/design.md), [TASKS.md](TASKS
   `hanatoka-airstrike3d`, `hanatoka-airstrike3d-ii`, `hanatoka-airstrike3d-gulf-thunder`. The AirStrike engine shared
   by the three is a **module in hanatoka-engine** (`modules/airstrike/`), next to the game-agnostic core.
 - **Graphics backends: OpenGL and Vulkan. Platforms: Windows, Linux and Android.**
+- **Direct3D 11 for the Windows build** (user, 2026-10-19): a third backend, Windows only, beside OpenGL and Vulkan.
+  Open: which backend Windows starts with by default.
 - **Display: windowed and borderless fullscreen only, 32-bit colour only** (no exclusive fullscreen, no mode changes).
 - **Widescreen enhancement that doesn't stretch the UI**: the 3D view widens, the HUD / menus / full-screen images
   keep their original proportions (proposal: HUD anchored to the edges, menus and images centred at 4:3).

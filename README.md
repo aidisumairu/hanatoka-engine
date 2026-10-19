@@ -9,7 +9,8 @@ of the original game is in this repo or in a release.
 
 This repo is the engine core (game-agnostic) plus one engine module per original engine (first: the AirStrike
 engine); each game has its own repo (`hanatoka-airstrike3d`, `hanatoka-airstrike3d-ii`,
-`hanatoka-airstrike3d-gulf-thunder`). Graphics run on OpenGL and Vulkan.
+`hanatoka-airstrike3d-gulf-thunder`). Graphics run on OpenGL and Vulkan; a Direct3D 11 backend is planned for the
+Windows build.
 
 Hanatoka is a sibling of [Hanuka Engine](../hanuka-engine) (Sega console games): a separate engine whose core, platform
 layer (window, input, audio, the OpenGL and Vulkan backends) and dev mode are a copy of Hanuka's that drifts; the
