@@ -54,6 +54,11 @@ namespace hanatoka::airstrike
 
 	Terrain buildTerrain(const LevelMap& map, const LevelDef& level, EngineVersion version);
 
+	// G_TerrainHeight (AirStrike 3D II 0x41a1e0): the vertices' z, bilinear (x first, then y; float steps), 0 below 0 or
+	// past columns × 40 / rows × 40. A point in the last column reads the next row's first vertex as the original does
+	// (shortcut: past the last row the original reads beyond its array; this reads 0 there)
+	float terrainHeight(const Terrain& terrain, float x, float y);
+
 	// How many generated textures a map has (one per 32 rows)
 	uint32 terrainTextureCount(const LevelMap& map);
 

@@ -155,6 +155,14 @@ Ghidra projects in `E:\RE\hanatoka\` (AirStrike 3D II, Gulf Thunder, AirStrike 3
 names and the script built-ins applied by tools/ghidra/ (rerun after new names). The rea sessions stay ephemeral: the
 docs remain the record.
 
+**2026-10-19, the world (the slice's second step)**: the camera's scroll (42 units/s × the speed factor scripts set;
+the view edges), the terrain height, the tag lookup and the axes' product read; `World` (modules/airstrike/game/): the
+entity pool and record with the script blocks in the machine's memory, `G_InitObject` and its attach parts, the
+spawner, states and activation zone, think order, attachments, damage, the engine variables; the structural entity
+built-ins (create, remove, callbacks, attach, move, rotate, Damage, …), every other one a stub that notes its name.
+`hanatoka-airstrike run <game> <level> [frames]`: **every level of the three games runs 40 seconds headless without a
+fault**; mission 1 of AirStrike 3D II calls 7 stubs in 20 seconds and stops scrolling at 9,081 (its scripts). 65 tests.
+
 - Inventory pages: [docs/games/airstrike-3d.md](docs/games/airstrike-3d.md),
   [docs/games/airstrike-3d-ii.md](docs/games/airstrike-3d-ii.md),
   [docs/games/airstrike-3d-ii-gulf-thunder.md](docs/games/airstrike-3d-ii-gulf-thunder.md); side by side and the
@@ -189,12 +197,11 @@ docs remain the record.
 
 ## Next steps
 
-1. **The slice's next steps** (towards running level 1 headless): the entity pool and record in
-   `modules/airstrike/game/` with their script blocks in the machine's memory (the script field numbers from
-   docs/game/entities.md), `G_InitObject`, the map-object spawner, the states and activation zone, the think order,
-   attachments, damage; the engine variables (players, level, camera); then the engine built-ins level 1 uses (66 in
-   all, 15 of them done), simplest first; a headless runner and a test over the first frames (entity counts,
-   positions). Touch needs the screen projection (the camera record 0x20df0a8).
+1. **The slice's next steps** (level 1 headless, then drawn): the built-ins level 1 calls, by how often (`run`
+   lists the stubs called: PlayerFreezeHealth, PlaceLight, GetPlayerAccel, G_GetUpgrade, G_GetMissiles, G_GetPowerUp,
+   Shoot in the first 20 seconds; Shoot needs the weapons), the player's helicopter flying (its script on
+   GetPlayerAccel), paths (G_InitPath, MoveToNextWP), then the projection (the camera's matrices: touch, the in-view
+   tests); a test over level 1's first frames (entity counts, positions).
 2. **The built-in functions**, grouped (maths, entity, movement, combat, world, player, game), each documented from its
    code; then the interpreter (`modules/airstrike/script/`), tested on the listings' behaviour.
 3. **The draw code** (models and terrain): which texture a skinless object uses, how `R_ModelNormalAxes` (0x411520)

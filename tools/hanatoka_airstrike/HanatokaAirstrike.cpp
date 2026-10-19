@@ -16,11 +16,14 @@
 *	  hanatoka-airstrike scripts <game folder>                    every script, checked; the ones objects and maps name
 *	  hanatoka-airstrike vm <game folder>                         every script's events run on stub engine built-ins:
 *	                                                              what the virtual machine trips over
+*	  hanatoka-airstrike run <game folder> <level id> [frames]   a level played headless (60 frames per second, no
+*	                                                              input): the entities each second, the stubs called
 *
 *	Extracted files are the game's data: keep them out of the repo (the ignored `extracted/` folder).
 */
 
 #include "airstrike/formats/FileSystem.h"
+#include "airstrike/game/World.h"
 #include "airstrike/formats/LevelList.h"
 #include "airstrike/formats/LevelMap.h"
 #include "airstrike/formats/ModelFile.h"
@@ -35,6 +38,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <cstdlib>
 #include <format>
 #include <fstream>
 #include <map>
@@ -59,7 +63,9 @@ namespace
 			"hanatoka-airstrike textures <game folder>\n"
 			"hanatoka-airstrike terrain <game folder> [level id [output folder]]\n"
 			"hanatoka-airstrike script <game folder> <path>\n"
-			"hanatoka-airstrike scripts <game folder>\n");
+			"hanatoka-airstrike scripts <game folder>\n"
+			"hanatoka-airstrike vm <game folder>\n"
+			"hanatoka-airstrike run <game folder> <level id> [frames]\n");
 		return 2;
 	}
 
@@ -794,6 +800,65 @@ namespace
 			printf("  %5zu  %s\n", count, kind.c_str());
 		return 0;
 	}
+	int run(const char* gameFolder, const char* levelId, int frames)
+	{
+		FileSystem files;
+		if (!mountOrReport(files, gameFolder))
+			return 1;
+		const EngineVersion version = guessVersion(gameFolder);
+		ScriptError scriptError;
+		std::vector<LevelDef> levels;
+		if (!loadLevelList(files, version, levels, scriptError))
+			return printError(scriptError);
+		ObjectTable objects;
+		if (!loadObjects(files, objects, scriptError))
+			return printError(scriptError);
+		const auto level = std::find_if(levels.begin(), levels.end(), [&](const LevelDef& l) { return l.mId == levelId; });
+		if (level == levels.end())
+		{
+			printf("unknown level '%s'\n", levelId);
+			return 1;
+		}
+		LevelMap map;
+		std::string error;
+		if (!loadLevelMap(files, level->mMap, objects, map, error))
+		{
+			printf("error: %s\n", error.c_str());
+			return 1;
+		}
+		const Terrain terrain = buildTerrain(map, *level, version);
+		World world(files, objects, version);
+		int failed = 0;
+		auto report = [&](int frame)
+		{
+			int states[3] = {};
+			for (const Entity* e : world.entities())
+				++states[int(e->mState)];
+			printf("frame %5d  map %7.1f  entities %4zu (active %d, waiting %d, leaving %d)\n", frame, world.mapPosition(),
+				world.entities().size(), states[0], states[1], states[2]);
+		};
+		try
+		{
+			world.startLevel(*level, map, terrain, { (version == EngineVersion::AirStrike3D) ? "p_apache" : "player_1" });	// the first helicopter (0x456661, 0x49ddf9)
+			report(0);
+			for (int frame = 1; frame <= frames; ++frame)
+			{
+				world.runFrame(1.0f / 60.0f);
+				if (frame % 60 == 0 || frame == frames)
+					report(frame);
+			}
+		}
+		catch (const ScriptFault& fault)
+		{
+			printf("fault: %s\n", fault.what());
+			failed = 1;
+		}
+		for (const std::string& warning : world.warnings())
+			printf("warning: %s\n", warning.c_str());
+		for (const std::string& warning : world.machine().warnings())
+			printf("warning: %s\n", warning.c_str());
+		return failed;
+	}
 }
 
 
@@ -822,6 +887,8 @@ int main(int argc, char* argv[])
 		return scripts(argv[2]);
 	if (command == "vm" && argc == 3)
 		return vm(argv[2]);
+	if (command == "run" && (argc == 4 || argc == 5))
+		return run(argv[2], argv[3], (argc == 5) ? std::atoi(argv[4]) : 600);
 	if (command == "terrain" && argc >= 3 && argc <= 5)
 		return terrain(argv[2], (argc >= 4) ? argv[3] : nullptr, (argc == 5) ? argv[4] : nullptr);
 	return usage();

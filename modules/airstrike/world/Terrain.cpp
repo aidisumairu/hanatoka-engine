@@ -376,4 +376,23 @@ namespace hanatoka::airstrike
 		}
 	}
 
+	float terrainHeight(const Terrain& terrain, float x, float y)
+	{
+		if (x < 0.0f || y < 0.0f || float(terrain.mColumns) * TERRAIN_CELL_SIZE < x || float(terrain.mRows) * TERRAIN_CELL_SIZE < y)
+			return 0.0f;
+		const float cellX = x / TERRAIN_CELL_SIZE;
+		const float cellY = y / TERRAIN_CELL_SIZE;
+		const int column = int(std::floor(cellX));
+		const int row = int(std::floor(cellY));
+		auto z = [&](int c, int r)
+		{
+			const size_t index = size_t(r) * terrain.mColumns + size_t(c);
+			return (index < terrain.mPositions.size()) ? terrain.mPositions[index][2] : 0.0f;
+		};
+		const float fx = cellX - float(column);
+		const float h0 = z(column, row) + (z(column + 1, row) - z(column, row)) * fx;
+		const float h1 = z(column, row + 1) + (z(column + 1, row + 1) - z(column, row + 1)) * fx;
+		return h0 + (h1 - h0) * (cellY - float(row));
+	}
+
 }

@@ -177,3 +177,16 @@ HANATOKA_TEST(Terrain_Tiles)
 	HANATOKA_CHECK((*coords)[0][0] == -0.25f && (*coords)[0][1] == 0.5f);
 	HANATOKA_CHECK(!computeTileTexCoords(tile, 32, 128, EngineVersion::AirStrike3D));
 }
+
+HANATOKA_TEST(Terrain_Height)
+{
+	Terrain terrain;
+	terrain.mColumns = 2;
+	terrain.mRows = 2;
+	terrain.mPositions = { { 0, 0, 0 }, { 40, 0, 40 }, { 0, 40, 80 }, { 40, 40, 120 } };
+	HANATOKA_CHECK_EQUAL(terrainHeight(terrain, 20.0f, 20.0f), 60.0f);		// (0 + 20) and (80 + 20), then halfway
+	HANATOKA_CHECK_EQUAL(terrainHeight(terrain, 0.0f, 0.0f), 0.0f);
+	HANATOKA_CHECK_EQUAL(terrainHeight(terrain, 20.0f, 0.0f), 20.0f);
+	HANATOKA_CHECK_EQUAL(terrainHeight(terrain, -1.0f, 10.0f), 0.0f);
+	HANATOKA_CHECK_EQUAL(terrainHeight(terrain, 100.0f, 10.0f), 0.0f);		// past columns × 40
+}

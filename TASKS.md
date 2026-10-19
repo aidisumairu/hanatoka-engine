@@ -55,7 +55,9 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
       checks clean (`hanatoka-airstrike script` / `scripts`)
 - [x] The script interpreter (2026-10-19): `ScriptMachine`, its memory, every opcode, events, latent calls; the maths built-ins;
       `hanatoka-airstrike vm` runs every script on stub built-ins
-- [ ] The engine built-ins (71 left; level 1 needs 51 of them) with the entity system they act on
+- [x] The entity system in code (2026-10-19): `World` (pool, record, spawner, states, think, attachments, damage,
+      the camera's scroll), `hanatoka-airstrike run`; every level of the three games runs headless without a fault
+- [ ] The engine built-ins (46 left as stubs; level 1 needs 33 of them): Shoot, the waypoints, the player's, …
 - [ ] The entity system: reverse engineered (2026-10-19, docs/game/entities.md: record, spawn, states, think, screen-space
       touch, damage, paths, players; AirStrike 3D's packed layout), the code next
 

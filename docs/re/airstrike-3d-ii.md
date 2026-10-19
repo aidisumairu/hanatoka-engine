@@ -129,7 +129,13 @@ matters for checking against the original (seed it the same, or record the value
 | 0x414c50 | `G_FindTarget` | `LockTarget`: the nearest living in-view enemy ahead of the entity's player |
 | 0x413c50 | `G_PlayerInput` | The players' one-shot action bits, game over, the movement input (keys, mouse) |
 | 0x413680 / 0x413780 / 0x413870 | `G_NextPowerUp` / `G_NextMissile` / `G_NextWeapon` | Cycle the player's current item to the next owned one |
-| 0x414e90 | `G_UpdateCamera` | The camera (0x20df0a8); viewNear (0x20df0fc) = `g_map_pos` − 64, viewFar (0x20df100) = `g_map_pos` + 1,000 |
+| 0x41a1e0 | `G_TerrainHeight` | The terrain's z at (x, y): bilinear on the vertex grid (0x2102e5c, 12-byte vertices; columns 0x2102db8, rows 0x2102dbc, spacing 0x2102dc0) |
+| 0x415290 | `G_ResetCamera` | The level start's camera: `g_map_pos` 32 or a checkpoint's row × 40, the camera mode's values (0x49db28, mode 0x49db68), speed factor 1 |
+| 0x417ef0 | `R_ModelTag` | A model tag's origin and axes by name (`origin`: the zero vector 0x221914c, identity); "Tag '%s' not found in model '%s'" |
+| 0x417170 | `MatrixMultiply` | 3 × 3 product (ECX × EAX into EDX) |
+| 0x416eb0 | `AnglesToAxis` | Axes from angles in degrees (EDI angles, ESI axes) |
+| 0x41d4b0 | `G_KeepInView` | Keeps a position inside the view with a margin |
+ The camera (0x20df0a8); viewNear (0x20df0fc) = `g_map_pos` − 64, viewFar (0x20df100) = `g_map_pos` + 1,000 |
 
 Entity globals: 0x4c2278 the pool (1,024), 0x5432c8 the map objects (0x20 bytes), 0x5c32c8 their count, 0x543278 /
 0x4c2274 the next to spawn, 0x54329a intermission level, 0x543298 paused, 0x2219145 multiplayer, 0x5432c0 the level's

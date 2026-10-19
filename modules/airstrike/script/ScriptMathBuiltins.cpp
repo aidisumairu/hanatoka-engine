@@ -7,6 +7,7 @@
 *	runs at 53).
 */
 
+#include "airstrike/Vector.h"
 #include "airstrike/script/ScriptBuiltins.h"
 #include "airstrike/script/ScriptMachine.h"
 
@@ -149,25 +150,12 @@ namespace hanatoka::airstrike
 				for (int i = 0; i < 9; ++i)
 					axis.set(i, (i % 4 == 0) ? 1.0f : 0.0f);
 			});
-		vm.defineFunction("AnglesToAxis", [](ScriptMachine& m)	// 0x416eb0, in its order of operations
+		vm.defineFunction("AnglesToAxis", [](ScriptMachine& m)	// 0x416eb0
 			{
 				Vec angles = vec(m, 0), axis = vec(m, 1);
-				const float x = float(double(angles.get(0)) * 0.017453292519943295);
-				const float y = float(double(angles.get(1)) * 0.017453292519943295);
-				const float z = float(double(angles.get(2)) * 0.017453292519943295);
-				const float sr = float(std::sin(double(x))), cr = float(std::cos(double(x)));
-				const float sp = float(std::sin(double(y))), cp = float(std::cos(double(y)));
-				const float sy = float(std::sin(double(z))), cy = float(std::cos(double(z)));
-				const float spsr = sp * sr, spcr = sp * cr;
-				axis.set(0, cy * cp);
-				axis.set(1, sy * cp);
-				axis.set(2, sp);
-				axis.set(3, spsr * cy - sy * cr);
-				axis.set(4, cy * cr + sy * spsr);
-				axis.set(5, -sr * cp);
-				axis.set(6, -sr * sy - cy * spcr);
-				axis.set(7, cy * sr - sy * spcr);
-				axis.set(8, cp * cr);
+				const Axes axes = anglesToAxis({ angles.get(0), angles.get(1), angles.get(2) });
+				for (int i = 0; i < 9; ++i)
+					axis.set(i, axes[size_t(i)]);
 			});
 
 		vm.defineFunction("sleep", [](ScriptMachine& m) { m.setDone(false); });		// with `timer t; wait sleep`: t seconds

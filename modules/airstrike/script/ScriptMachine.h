@@ -87,6 +87,7 @@ namespace hanatoka::airstrike
 		void defineVariable(std::string_view name, uint32 player1, uint32 player2);
 		void defineVariable(std::string_view name, uint32 address)	{ defineVariable(name, address, address); }
 		void defineFunction(std::string_view name, Function function);
+		bool hasFunction(std::string_view name) const		{ return mFunctionIndex.contains(std::string(name)); }
 
 		// A script's handle; unknown built-ins are listed in warnings() and calls to them do nothing
 		int loadScript(ScriptFile file, std::string_view name);

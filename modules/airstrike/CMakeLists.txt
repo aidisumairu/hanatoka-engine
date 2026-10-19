@@ -29,6 +29,9 @@ add_library(hanatoka_airstrike STATIC
 	formats/TgaImage.h
 	formats/WeaponDefinitions.cpp
 	formats/WeaponDefinitions.h
+	game/EntityBuiltins.cpp
+	game/World.cpp
+	game/World.h
 	script/ScriptBuiltins.cpp
 	script/ScriptBuiltins.h
 	script/ScriptDisassembler.cpp

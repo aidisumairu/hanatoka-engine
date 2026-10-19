@@ -264,6 +264,37 @@ script block +0x7b, side +0x83, position +0x8f, health +0x103, model +0x153). Th
 relative to itself, so **script field numbers are the same in both branches**. Missing in AirStrike 3D: the effect
 timer (+0x78).
 
+## The camera and the scroll
+
+`G_UpdateCamera` (0x414e90) and its reset (0x415290). The camera record (0x20df0a8, the `camera` variable holds its
+address): +0x00 position, +0x0c pitch, +0x18 x speed, +0x1c scroll speed, +0x24 speed factor, +0x38 field of view,
++0x54 / +0x58 viewNear / viewFar. At the level start `g_map_pos` = 32 (or a checkpoint's row × 40), x = 640, the speed
+factor 1. Each frame in play: scroll speed = factor × 42; `g_map_pos` += frame time × scroll speed; the camera's y =
+`g_map_pos` + the mode's offset, its height and pitch from the camera mode (the table at 0x49db28: field of view, pitch,
+height, y offset; mode 1 by default: 60°, −45°, 270, 0); x follows player 1's helicopter beyond ±48 units, then is
+clamped to 578 … 702; viewNear = `g_map_pos` − 64, viewFar = `g_map_pos` + 1,000. **Scripts stop and start the scroll**
+through the camera's speed factor (field 9 of `camera`): AirStrike 3D II's mission 1 stops at 9,081 before its end.
+Intermission levels take the camera from the level record's six values with a slow sway (sin of the time). 0x41d4b0
+keeps the helicopter inside the view (a margin of 10).
+
+## The terrain height
+
+`G_TerrainHeight(x, y)` (0x41a1e0, the `TerrainHeight` built-in): 0 for x or y below 0 or past columns × 40 / rows × 40;
+else the vertex grid's z interpolated bilinearly, along x on both rows, then along y (each step a float). A point in
+the last column reads the next row's first vertex (the original's indexing).
+
+## The code (2026-10-19)
+
+`modules/airstrike/game/World.h`: the pool and the record (the script block in the script machine's memory, the
+field numbers above), `G_InitObject` with its attach parts, `G_SpawnEntity`, the map-object spawner, the states and
+the activation zone, the think order, attachments (tags, relative orientation), damage, the camera's scroll, the
+engine variables; `EntityBuiltins.cpp`: create, remove, activate, deactivate, getentity, callback, AttachEntity,
+DetachEntity, AttachActivate / Deactivate / Callback, ParentCallback, move*, rotate*, TerrainHeight, WaterHeight,
+Damage, IsValidTarget; every other built-in a stub. `hanatoka-airstrike run <game> <level> [frames]` plays a level
+headless: every level of the three games runs 40 seconds without a fault. Not yet (shortcuts in the code): touch and
+the in-view tests (the projection), paths, particle-system attachments, the water's waves and normals, the score popup,
+multiplayer.
+
 ## Open
 
 - What scale 0 means for the draw code (+0x104 → +0x158 each frame; the definition's `scale` is overwritten).
