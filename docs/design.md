@@ -12,7 +12,7 @@
 | Reference executable | **AirStrike 3D: the unmodified January 2007 build** (`AirStrike3D.orig.exe`, user, 2026-10-18), not the October 2007 build with the third-party startup fix. It crashes at start in Windows Sandbox (user, 2026-10-18), so the **running** reference is the October build (the agreed fallback); the January build stays the clean one for reading. The crash: the log's 4,096-byte buffer overrun by a modern driver's OpenGL extension string ([re/airstrike-3d.md](re/airstrike-3d.md)) |
 | Repos | **hanatoka-engine is the engine core, each game has its own repo** (user, 2026-10-18), so other games can follow: the core is game-agnostic; the AirStrike engine (what the three games share) is a **module in hanatoka-engine** next to the core (user, 2026-10-18); the game repos are **hanatoka-airstrike3d**, **hanatoka-airstrike3d-ii** and **hanatoka-airstrike3d-gulf-thunder** (user, 2026-10-18): per-game version lists, differences, enhancements and packaging, on the engine |
 | Graphics backends | **OpenGL and Vulkan** (user, 2026-10-18); **plus Direct3D 11 for the Windows build** (user, 2026-10-19): a third backend on Windows only, beside OpenGL and Vulkan (part of the Windows SDK, no new dependency) |
-| Platforms | **Windows, Linux and Android** (user, 2026-10-18) |
+| Platforms | **Windows, Linux and Android** (user, 2026-10-18); **plus the web, client side only** (user, 2026-10-20): the engine compiled to WebAssembly, run in the player's browser on their own game files, which never leave their machine, picked again on every visit (section "Web build") |
 | Display | **Windowed and borderless fullscreen only, 32-bit colour only** (user, 2026-10-18): no exclusive fullscreen and no display mode changes (the originals' resolution, refresh rate, `ForceFullscreen` and colour depth choices are not rebuilt); on Android the game always fills the screen |
 | Widescreen | **An enhancement that doesn't stretch the UI** (user, 2026-10-18): the 3D view widens to the window's aspect (the same vertical view, more to the sides), while the HUD, menus and full-screen images keep their original proportions (proposal: HUD elements anchored to their screen edges, menus and full-screen images centred at 4:3). Off by default like every enhancement |
 | Separate engine | **Hanatoka is its own engine, not part of Hanuka** (user, 2026-10-18, following the recommendation): Hanuka's core is translating console CPU code onto a frame-based hardware model, which doesn't fit compiled x86 Windows programs; what fits is shared (below) |
@@ -29,7 +29,7 @@
 
 ## Goals
 
-- Run the games natively on Windows, Linux and Android from the player's installed copy, without the original
+- Run the games natively on Windows, Linux and Android (and in a browser) from the player's installed copy, without the original
   executable or the originals' Windows / DirectX 8 code at run time (the Windows build's own Direct3D 11 backend is
   ours, decisions table).
 - A game-agnostic core that further games can use: each game (or family of games on one original engine) adds its
@@ -87,7 +87,7 @@ hanatoka-engine/               this repo
 
 hanatoka-airstrike3d/, hanatoka-airstrike3d-ii/, hanatoka-airstrike3d-gulf-thunder/   one repo per game
   the game's supported versions (data-file SHA-1s), its differences and quirks, its enhancements, its app (name,
-  icon, packaging for Windows, Linux and Android), its docs; uses hanatoka-engine as a git submodule
+  icon, packaging for Windows, Linux, Android and the web), its docs; uses hanatoka-engine as a git submodule
 ```
 
 The `games/` folder of this repo is ignored by git and holds local copies of the games for the reverse engineering;
@@ -109,6 +109,30 @@ and `dev` are copied in when Hanatoka needs them and are Hanatoka's own from the
    comes from a folder the player provides (a copy of the disc's files, CD audio as files); to decide per game. The
    AirStrike games need none of this: everything is in the install folder, and their CD check is off.
 
+## Web build (plan, H7)
+
+Possible with what is already chosen; client side only, no server beyond static files (user, 2026-10-20).
+
+- **Toolchain**: Emscripten. SDL3 (window, input, gamepads through the Gamepad API, audio through Web Audio), Dear
+  ImGui, libopenmpt, zlib and stb_image all build for it; the dev mode comes along.
+- **Graphics**: WebGL2 through the OpenGL backend's existing OpenGL ES 3.0 path (`#version 300 es`), so the H4
+  renderer must stay inside ES 3.0 (it already must, for Android). No Vulkan or Direct3D 11 on the web; no WebGPU
+  backend.
+- **Main loop**: browsers don't allow a blocking loop. `Application::run`'s `while (!mQuit)` becomes one frame per
+  call (SDL3's main callbacks, `SDL_AppIterate`, on every platform rather than a web-only branch). Single-threaded,
+  so no `SharedArrayBuffer` / cross-origin isolation headers are needed.
+- **The game folder**: picked in the browser (`<input webkitdirectory>`) **on every visit** (user, 2026-10-20: no
+  copy kept in the browser's storage) and mounted into Emscripten's file system; `FileSystem` and `Apk` read it as on
+  the desktop, and the SHA-1 identification is unchanged. The files are read on the player's machine and never
+  uploaded; the page ships only our code (the asset rules hold).
+- **Settings, saves, logs**: the browser's persistent storage (IDBFS or OPFS) instead of `%APPDATA%`.
+- **Display**: the canvas fills the page; borderless fullscreen is the Fullscreen API, mouse capture is pointer lock,
+  sound starts after the first click (browser rules).
+- **Not on the web**: the native folder dialog (`SDL_ShowOpenFolderDialog`), drag and drop of a folder onto the
+  window (to check per browser), command-line options (from the page's URL instead, if needed).
+- **Hosting**: static files (`.html`, `.js`, `.wasm`); where they are hosted is **discussed after the main platforms
+  are done** (user, 2026-10-20).
+
 ## Checking against the original
 
 The reference is the original game running in **Windows Sandbox** on Windows 11, where all three run (user,
@@ -120,3 +144,5 @@ oracle. How the original's state is captured (a debugger script, a memory reader
 
 - **Which backend the Windows build starts with** by default (Direct3D 11, OpenGL or Vulkan; `-renderer` chooses any
   of them), once the Direct3D 11 backend exists.
+- **Where the web build is hosted** (each game repo's GitHub Pages, or one page for the three games): to discuss
+  after the main platforms (Windows, Linux, Android) are done (user, 2026-10-20).

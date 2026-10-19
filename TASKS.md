@@ -87,3 +87,7 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
 ## H7 — Platforms and releases
 - [ ] Windows package (with the Direct3D 11, OpenGL and Vulkan backends), then Linux and Android (each game repo
       packages its game); the player points it at their installed copy
+- [ ] Web build, client side only (user, 2026-10-20; design.md, "Web build"): Emscripten, WebGL2 on the OpenGL
+      backend's ES 3.0 path, the main loop as a per-frame callback, the player's game folder picked in the browser on
+      every visit and read there (nothing uploaded or kept, nothing of the game served), settings and saves in the
+      browser's storage; static files, hosting discussed after the main platforms

@@ -40,6 +40,10 @@ Start here each session. Then [docs/design.md](docs/design.md), [TASKS.md](TASKS
 - **Graphics backends: OpenGL and Vulkan. Platforms: Windows, Linux and Android.**
 - **Direct3D 11 for the Windows build** (user, 2026-10-19): a third backend, Windows only, beside OpenGL and Vulkan.
   Open: which backend Windows starts with by default.
+- **A web build, client side only** (user, 2026-10-20): WebAssembly (Emscripten), WebGL2 on the OpenGL backend's ES
+  3.0 path, the player's game folder read in the browser and never uploaded (plan: docs/design.md, "Web build"; H7).
+  The game folder is picked again on every visit (no copy in the browser's storage); where it's hosted is discussed
+  after the main platforms are done (user, 2026-10-20).
 - **Display: windowed and borderless fullscreen only, 32-bit colour only** (no exclusive fullscreen, no mode changes).
 - **Widescreen enhancement that doesn't stretch the UI**: the 3D view widens, the HUD / menus / full-screen images
   keep their original proportions (proposal: HUD anchored to the edges, menus and images centred at 4:3).
