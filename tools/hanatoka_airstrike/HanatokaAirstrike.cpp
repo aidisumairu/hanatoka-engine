@@ -839,6 +839,9 @@ namespace
 		};
 		try
 		{
+			// A new game: AirStrike 3D II's first starting upgrades (0x48b3a8: the first weapon at level 1); shortcut: the
+			// other games' tables aren't read yet, and a later start level has its own row
+			world.newGame({ 1, 0, 0, 0, 0, 0, 0, 0, 0 });
 			world.startLevel(*level, map, terrain, { (version == EngineVersion::AirStrike3D) ? "p_apache" : "player_1" });	// the first helicopter (0x456661, 0x49ddf9)
 			report(0);
 			for (int frame = 1; frame <= frames; ++frame)

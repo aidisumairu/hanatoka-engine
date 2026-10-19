@@ -207,28 +207,53 @@ the vertical field of view stays the original's.
 
 ## Paths
 
-A map object's path record (0x1c bytes, made by `G_LoadMap`, sampled by `G_InitPath` 0x40db10 at level start):
-+0x00 loop byte (the HMAP flag ≠ 0), +0x01 finished byte, +0x04 point count, +0x08 the points (world units),
-+0x0c sample count, +0x10 / +0x14 / +0x18 per-sample arrays: the curve parameter, the yaw (±180°), the turn.
-Between consecutive points (the last back to the first when looping) the path is a **cubic Bézier** (weights 1, 3,
-3, 1) through the points' x / y with the points' four floats as the handles; `G_InitPath` steps the parameter by
-0.001 and records a sample every **8 units of length**, so the samples are equally spaced along the curve. Paths are
-2D: z is the entity's own.
+A map object's path record (0x1c bytes, made by `G_LoadMap`, sampled by `G_InitPath` 0x40db10 at level start for
+every map object): +0x00 loop byte (the HMAP flag ≠ 0), +0x01 finished byte, +0x04 point count, +0x08 the points
+(32 bytes: int x, int y, kind, four floats, the delay; world units), +0x0c sample count, +0x10 / +0x14 / +0x18
+per-sample arrays (`malloc`ed): the curve parameter, the yaw, the turn. One record per map object, shared by the
+entity it spawns (the finished byte stays). Paths are 2D: z is the entity's own.
 
-`MoveToNextWP(face)` (0x40d130, latent): finished or no path → the entity is **deactivated**, done. Else the distance
-+0x54 += speed (+0xe0) × frame time; past the end: distance and waypoint 0, and without loop the path is finished,
-+0x118 = the last point's delay, done. Otherwise the position comes from the curve at that distance (0x40cf20,
-interpolating the samples); reaching a new point: +0x58 = it, +0x118 = its delay, done; between points: +0x118 = 0,
-with `face` the yaw from the curve, with a bank (+0xe8) angle y from the turn; not done (the `wait` repeats it next
-frame). `RotateToNextWP` (0x40d260, latent): turns the yaw towards the next point at +0xe4 degrees per second, done
-within 0.1°. `GetWaypointDelay(i)`: point i's (mod count) delay.
+**Sampling** (`G_InitPath`; fewer than 2 points: nothing). Between consecutive points (the last back to the first
+when looping: count segments, else count − 1) the path is a **cubic Bézier**: per coordinate
+((p0·u³ + 3h0·u²t) + 3h1·ut²) + p3·t³ with u = 1 − t, the first point's floats 2 / 3 as its handle (x, y), the
+second's 0 / 1. The parameter t steps by 0.001; after each step the length since the last sample grows by the
+distance between the last two curve points, and once it reaches **8** it drops by 8 and a sample is taken: its
+parameter is segment + t (t already stepped past the point just reached), and the previous sample's yaw is set
+towards the curve point just reached. At t ≥ 1 the segment ends (t − 1 carries over into the next segment, whose start
+isn't sampled again). The first sample is the first point (parameter 0). Yaws (0x40da80): the direction normalised,
+acos of its x in degrees, 360 minus it when y < 0, then − 90 and into **0 … 360** by whole turns (0x416e40): +y
+(ahead) is 0, +x 270, −x 90, −y 180. The last sample's yaw: a loop's first, else the one before. Turns: the next
+sample's yaw minus this one's, into ±180; the last sample's "turn" is what the buffer (the parameters' work array,
+reused) still holds there: its parameter. At most 4,096 samples (stack buffers); the sequels compute it all at the
+FPU's single precision (Direct3D 8's setting).
+
+**Position at a distance** (`G_PathPosition` 0x40cf20): s = distance / 8, k = floor(s); the parameter, yaw and turn
+interpolated between samples k and k + 1 (the yaw's difference into ±180 first; the turn is written only when that
+difference isn't 0, else the caller's variable keeps what it held); the segment = floor(parameter); x and y from that
+segment's Bézier (points segment mod count and the next) at the parameter's fraction. Returns the segment.
+
+`MoveToNextWP(face)` (0x40d130, latent): no path → done. A finished path → the entity is **deactivated**, done. Else
+the distance +0x54 += speed (+0xe0) × frame time; once distance / 8 is past the last sample: distance and waypoint 0,
+and without loop the path is finished, +0x118 = the last point's delay, done (a loop goes on from 0). Then the
+position from the curve; a segment other than the waypoint (+0x58, a float): +0x58 = it, +0x118 = that point's delay,
+done; else +0x118 = 0, with `face` the yaw from the curve, with a bank (+0xe8 ≠ 0) angle y = turn × bank / 4.8; not
+done (the `wait` repeats it next frame). The spawner gives a pathed object its path, the first sample's yaw and the
+first point's delay.
+
+`RotateToNextWP` (0x40d260, latent): no path → done. The segment at the current distance; the direction to the next
+point (from the entity's x / y) through vectoangles (0x417010: yaw − 90); the difference to the yaw into 0 … 360,
+then above 180 − 360; within 0.1° → the yaw is set to it, done. A step (+0xe4 × frame time) larger than the
+difference sets the yaw to it too but is **not** done (done the next frame); else the yaw moves by the step towards
+it. `GetWaypointDelay(i)`: point i mod the point count's delay (0 without a path; a negative i reads before the
+points in the original).
 
 ## Targets
 
-`LockTarget` (0x414c50): of the living, in-view enemies (side 2, not FL_NONTARGET, not dead), the nearest to the
-entity's player's helicopter whose direction from it points ahead (normalised y > 0.3: within about 72° of
-the level's forward direction, +y); flags it 0x100 and returns its block (0 if none). `IsValidTarget(e)`: 1 when e is not dead
-and has health.
+`LockTarget` (0x414c50): over the live list (newest first), of the enemies not removed, side 2, not FL_NONTARGET, in
+view, not dead and with health > 0, the nearest (starting from 9,999) to **its own player's** helicopter (the
+candidate's +0x80, not the caller's) whose direction from the helicopter points ahead (normalised y ≥ 0.3: within
+about 72° of the level's forward direction, +y); flags it 0x100 and returns its block (0 if none). `IsValidTarget(e)`:
+1 when e is not dead and has health.
 
 ## Players
 
@@ -239,21 +264,68 @@ Player records at 0x20c5ad0 (0x164 bytes, 2; count at 0x49ded0):
 | +0x00 | the helicopter entity |
 | +0x88 | helicopter choice (index into the name table 0x49ddf9, 33 bytes each) |
 | +0x8c | `p_action`: input bits (0x80 x + 1, 0x40 x − 1, 0x10 y + 1 (ahead), 0x20 y − 1; scripts set 0x100 next missile, 0x200 next power-up, 0x400 next weapon, done and cleared by the engine) |
-| +0x90 … +0xb4 | `p_maxHealth`, `p_scores`, ?, `p_lives` (+0x9c; < 0 = out of the game), `p_stars`, `p_counter1` … `3`, `p_speedfactor` (+0xb0), `p_weapon` (+0xb4) |
-| +0xb8 | health frozen: a count (`PlayerFreezeHealth` + / −); no damage while > 0 |
-| +0xbc | byte: actions disabled (`PlayerDisableAction`; clears `p_action`) |
-| +0xc0 | power-up counts, 16; +0x100 the current one (−1 none) |
-| +0x104 | missile counts, 5; +0x118 the current one (−1 none) |
-| +0x11c … | the weapons (cycled by 0x400) |
-| +0x148 | kills (enemies destroyed, capped at the level's count) |
+| +0x90 … +0x94 | `p_maxHealth`, `p_scores` (0 at each level start) |
+| +0x98 | the lives carried into the next level start (2 at a new game; `p_lives` = it at each level start) |
+| +0x9c … +0xb4 | `p_lives` (< 0 = out of the game), `p_stars`, `p_counter1`, `p_counter2`, `p_counter3` (+0xac: 1 at each level start), `p_speedfactor` (+0xb0), `p_weapon` (+0xb4: the current upgrade's index, a float) |
+| +0xb8 | health frozen: a count (`PlayerFreezeHealth`: + 1 for non-zero, − 1 for 0); no damage while ≠ 0 |
+| +0xbc | byte: actions disabled (`PlayerDisableAction`; disabling clears `p_action`; no movement input while set) |
+| +0xc0 | power-up counts, 16 (int); +0x100 the current kind (−1 none) |
+| +0x104 | missile counts, 5 (int); +0x118 the current kind (−1 none) |
+| +0x11c | the upgrades, 9 (int: each weapon's level; `G_GetUpgrade` / `G_SetUpgrade`) |
+| +0x140, +0x144 | copied from +0x15c / +0x160 at a new game (0); meaning open |
+| +0x148 | kills (enemies destroyed, capped at the level's count; 0 at each level start) |
 | +0x14c | the movement input, x / y / z (`GetPlayerAccel`) |
+| +0x158 … +0x160 | a new game's lives (2) and the two values above |
 
-`G_PlayerInput` (0x413c50, each frame): the scripts' one-shot requests (0x100 → 0x413780, 0x200 → 0x413680, 0x400 →
-0x413870, each cycling to the next owned item); **game over** when every player's lives are below 0 (pause, the
-game-over menu 0x2111ac0); unless paused, each player's movement input from the direction bits, normalised to length
-1; with the mouse enabled (0x49f908) and no key held, player 1's input is the cursor's offset from the window centre
-normalised to length 2, and the cursor is put back to the centre every frame. The helicopter itself moves in its
-script (through `GetPlayerAccel`).
+**Items.** `G_AddPowerUp(kind, count)` / `G_AddMissiles` (0x421550 / 0x4216c0): kinds below 16 / 5; the count adds up
+to at most 99 (an unsigned compare: a negative total gives 99 too); with no current kind it becomes the current one.
+`G_SetPowerUpCount(kind, count)`: not below 0, the kind unchecked. `G_GetPowerUp` / `G_GetMissiles` return the
+**current kind** (not a count). `G_UsePowerUp` / `G_UseMissile` (0x413710 / 0x413800): 0 without a current kind or
+with none of it left; else one fewer, and at 0 on to the next kind; 1. The next kind (0x413680 / 0x413780): from the
+current one (none: nothing), the first of the next 15 / 4 with a non-zero count, mod 16 / 5; **power-ups skip 6, 7
+and 9, tested before the wrap** (so 8 + 14 = 22 → 6 is reached); still none left: −1. The next weapon (0x413870):
+the first of the next 8 upgrades (mod 9, from `p_weapon` truncated) that is non-zero becomes `p_weapon`.
+
+**Spawning** (`G_SpawnPlayer` 0x413b20, also `RespawnPlayer` for a helicopter calling it): the old helicopter removed;
+**both** players' power-ups and missiles cleared (counts 0, current −1) whichever player it is; the helicopter from
+the player's choice (+0x88 → the name table 0x49ddf9) by `G_InitObject` at the origin with a shadow; +0x80 = the
+player, the `player1` / `player2` variable, freeze count and disabled byte 0; the spawn handler (which places it);
+in multiplayer then x − 100 (player 1) or + 100 (player 2).
+
+**New game and level start.** `G_NewGame` (0x410dc0): unless continuing the same start level: both players' +0x158 =
+2, +0x15c / +0x160 = 0; then +0x98 / +0x140 / +0x144 from them; the starting upgrades (0x4138f0): the 9 values of
+the row for the start level (0x2219140, clamped to 0 … 17) of a table at 0x48b3a8, **AirStrike 3D II only** (Gulf
+Thunder and AirStrike 3D have other tables), for both players, `p_weapon` = the last non-zero index (row 0 = the
+first weapon at level 1). `G_RestartLevel` (0x410cd0, each level start): the difficulty (0x49ded4, default 2, only
+clamped above at 4) picks four floats from the table at 0x49dee8 (**the same in the three games**):
+
+| Difficulty | g_health_factor | g_damage_factor | g_score_factor | 0x49dee4 (use open) |
+|---|---|---|---|---|
+| 0 | 0.3 | 0.5 | 0.6 | 0.7 |
+| 1 | 0.5 | 0.7 | 0.8 | 0.85 |
+| 2 | 0.75 | 0.8 | 1.0 | 1.07 |
+| 3 | 1.5 | 1.25 | 1.2 | 1.2 |
+| 4 | 2.0 | 1.4 | 1.4 | 1.3 |
+
+then the pause flags off, both `p_action` 0, per player `p_counter3` 1, kills 0, `p_lives` = +0x98, stars and
+scores 0; `G_StartLevel`; then **the level's enemy count and total score are set to 0** (so the enemies of the first
+spawn, the first view, never count towards the kills' cap).
+
+`G_PlayerInput` (0x413c50, each frame): the scripts' one-shot requests per player, in this order: 0x200 → the next
+power-up, 0x100 → the next missile, 0x400 → the next weapon, each bit cleared after; **game over** when player 1's
+lives are below 0 (in multiplayer: both players'): pause, the game-over menu (0x2111ac0); unless paused, each
+player's movement input from the direction bits (0x80 x + 1, 0x10 y + 1, 0x40 x − 1, 0x20 y − 1; none while actions
+are disabled), a diagonal normalised to length 1 (0x416dc0); then, with the mouse enabled (0x49f908), player 1 not
+disabled and no direction held, the cursor's offset from the window's centre (x right, y up) set to length 2; the
+cursor is put back to the centre every frame unless paused. The keys set and clear the direction bits in the record
+(the key handler, 0x415f70 …: per player 11 bindings of two keys and their bits). The helicopter itself moves in its
+script (through `GetPlayerAccel`, which fills the vector only for a player's helicopter).
+
+Other player built-ins: `IsMultiplayer`, `IsPlayerInGame(p)` (the record's helicopter is set), `GetMapPosOfs` (the
+camera mode's y offset), `GetPlayersDistance` (multiplayer with both players' lives ≥ 0: the caller's y minus the
+other's, else −1), `FreezeHealth(e, on)` (the entity's invulnerable flag), `SetModel(name)` (the caller's model; the
+radius stays), `ShowTutorialHint(text)` (0x42dd20, the HUD), `TerraMorph` (0x41a670), `CameraQuake(x)` (0x414d80: a
+shake of the camera's position and field of view while a timer runs).
 
 ## AirStrike 3D (January 2007 build)
 
@@ -292,8 +364,15 @@ engine variables; `EntityBuiltins.cpp`: create, remove, activate, deactivate, ge
 DetachEntity, AttachActivate / Deactivate / Callback, ParentCallback, move*, rotate*, TerrainHeight, WaterHeight,
 Damage, IsValidTarget; every other built-in a stub. `hanatoka-airstrike run <game> <level> [frames]` plays a level
 headless: every level of the three games runs 40 seconds without a fault. Not yet (shortcuts in the code): touch and
-the in-view tests (the projection), paths, particle-system attachments, the water's waves and normals, the score popup,
+the in-view tests (the projection), particle-system attachments, the water's waves and normals, the score popup,
 multiplayer.
+
+Then (2026-10-19): `modules/airstrike/game/Path.h` (the sampling and the position along a path), the paths on the
+spawned map objects; MoveToNextWP, RotateToNextWP, GetWaypointDelay, LockTarget, FreezeHealth, SetModel;
+`PlayerBuiltins.cpp` (the items, PlayerFreezeHealth, PlayerDisableAction, GetPlayerAccel, RespawnPlayer,
+IsMultiplayer, IsPlayerInGame, GetMapPosOfs, GetPlayersDistance); `World`: `G_PlayerInput` (the requests, game over,
+the direction bits; not the mouse), `G_SpawnPlayer`, `newGame` (the starting upgrades are the game's to give),
+`setDifficulty` and G_RestartLevel's part of the level start.
 
 ## Open
 

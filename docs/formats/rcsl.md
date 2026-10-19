@@ -149,10 +149,11 @@ Over every install (`vm`, 2026-10-19), with the engine built-ins stubbed (done a
 scripts of AirStrike 3D II, 642 of 665 of Gulf Thunder and 337 of 339 of AirStrike 3D run their events without a
 fault; every fault is a stub's 0 used as an entity (e.g. `create`'s result indexed at field 14).
 
-**Open: the FPU precision.** Direct3D 8 switches the x87 to 24-bit precision unless the device is created with
-`D3DCREATE_FPU_PRESERVE`; with it the sequels compute every float operation in single precision (what the
-interpreter assumes), without it at 53 bits (AirStrike 3D's OpenGL build). The `CreateDevice` call is still to find
-in `R_Init`. It only changes results in the last bit of multi-step built-ins.
+**The FPU precision** (answered 2026-10-19). Direct3D 8 switches the x87 to 24-bit precision unless the device is
+created with `D3DCREATE_FPU_PRESERVE`. The sequels' `CreateDevice` (0x42f971, from `R_Init`) passes only software or
+hardware vertex processing (0x20 / 0x40, by the device's caps), so after `R_Init` **the sequels compute every float
+operation in single precision** (what the interpreter assumes); AirStrike 3D's OpenGL build keeps the C runtime's 53
+bits. It only changes results in the last bit of multi-step built-ins.
 
 ## The maths built-ins
 

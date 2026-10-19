@@ -1,4 +1,4 @@
-# Checkpoint — 2026-10-19 (formats, entities, the script interpreter, H2: the engine skeleton and the game repos)
+# Checkpoint — 2026-10-19 (formats, entities, the script interpreter, H2, the world, the players and paths)
 
 Start here each session. Then [docs/design.md](docs/design.md), [TASKS.md](TASKS.md) and
 [docs/reverse-engineering.md](docs/reverse-engineering.md).
@@ -163,6 +163,21 @@ built-ins (create, remove, callbacks, attach, move, rotate, Damage, …), every 
 `hanatoka-airstrike run <game> <level> [frames]`: **every level of the three games runs 40 seconds headless without a
 fault**; mission 1 of AirStrike 3D II calls 7 stubs in 20 seconds and stops scrolling at 9,081 (its scripts). 65 tests.
 
+**2026-10-19, players and paths (the slice's third step)**: reverse engineered and built: the paths (`G_InitPath`:
+Béziers sampled every 8 units, the sample's parameter taken one step past, yaws 0 … 360 from acos, not ±180 as noted
+before; `G_PathPosition`; `modules/airstrike/game/Path.h`), MoveToNextWP (no path: done, not deactivated, a doc fix),
+RotateToNextWP (an overshooting step lands but is done the next frame), GetWaypointDelay, LockTarget (the candidate's
+own player's helicopter), FreezeHealth, SetModel; the player built-ins (`PlayerBuiltins.cpp`: power-ups 16 / missiles
+5 / upgrades 9, the cycling quirk: power-ups skip 6, 7, 9 only before the wrap; G_Get* return the current kind),
+`G_PlayerInput` (the requests, game over, the direction bits; the mouse later), `G_SpawnPlayer` (clears both players'
+items, ±100 in multiplayer), `G_NewGame` / `G_RestartLevel` (lives 2; the difficulty table, the same in the three
+games, default 2: health × 0.75; the first view's enemies never count, the level's counts are zeroed after the first
+spawn). The starting upgrades are game data (AirStrike 3D II's table at 0x48b3a8; Gulf Thunder's and AirStrike 3D's
+not found yet): `World::newGame` takes them. **The FPU question answered**: the sequels' `CreateDevice` (0x42f971)
+has no `FPU_PRESERVE`, so they run at 24 bits, as the interpreter assumed. 21 of 101 built-ins left as stubs; every
+level of the three games still runs 40 seconds headless without a fault; level 1 now calls only PlaceLight, Shoot and
+RotateTo / RotateToClamp as stubs. 69 unit tests.
+
 - Inventory pages: [docs/games/airstrike-3d.md](docs/games/airstrike-3d.md),
   [docs/games/airstrike-3d-ii.md](docs/games/airstrike-3d-ii.md),
   [docs/games/airstrike-3d-ii-gulf-thunder.md](docs/games/airstrike-3d-ii-gulf-thunder.md); side by side and the
@@ -197,17 +212,16 @@ fault**; mission 1 of AirStrike 3D II calls 7 stubs in 20 seconds and stops scro
 
 ## Next steps
 
-1. **The slice's next steps** (level 1 headless, then drawn): the built-ins level 1 calls, by how often (`run`
-   lists the stubs called: PlayerFreezeHealth, PlaceLight, GetPlayerAccel, G_GetUpgrade, G_GetMissiles, G_GetPowerUp,
-   Shoot in the first 20 seconds; Shoot needs the weapons), the player's helicopter flying (its script on
-   GetPlayerAccel), paths (G_InitPath, MoveToNextWP), then the projection (the camera's matrices: touch, the in-view
-   tests); a test over level 1's first frames (entity counts, positions).
-2. **The built-in functions**, grouped (maths, entity, movement, combat, world, player, game), each documented from its
-   code; then the interpreter (`modules/airstrike/script/`), tested on the listings' behaviour.
+1. **The slice's next steps** (level 1 headless, then drawn): `Shoot` (0x420190, with the weapons: `WeaponTable`),
+   `RotateTo` / `RotateToClamp` (0x4209b0, 0x420c20; level 1 calls them), then the projection (the camera's matrices:
+   touch, the in-view tests, `R_InViewBounds`, CameraQuake's shake of the field of view) and `G_TouchAll`; a test over
+   level 1's first frames (entity counts, positions, the player's helicopter flying on `setPlayerAction`).
+2. The other games' starting-upgrade tables (Gulf Thunder's new-game code; AirStrike 3D's), passed by each game repo
+   to `World::newGame`; the mouse input (G_PlayerInput's cursor part) with the app's input.
 3. **The draw code** (models and terrain): which texture a skinless object uses, how `R_ModelNormalAxes` (0x411520)
    lights it, flat versus smooth normals, the shadows (`R_RegisterShadow` 0x415640), the terrain's texture orientation
    against a screenshot from the sandbox (the generated textures and tiles assume OpenGL's v from the bottom), AirStrike
-   3D's water, the `water` value. With it: the 14 32-bit TGAs with 0 alpha bits in AirStrike 3D II.
+   3D's water, the `water` value. With it: the 14 32-bit TGAs with 0 alpha bits in AirStrike 3D II; PlaceLight.
 4. Name the rest of `Sys_Init` and `G_Frame` (docs/re/airstrike-3d-ii.md, "to name"); check AirStrike 3D's object,
    weapon and particle parsers against the sequels' (its level list, models, textures and terrain are compared).
-5. The design's open questions are all answered (2026-10-19); H4's renderer replaces H2's stand-in picture.
+5. Rerun tools/ghidra (names.py, HanatokaNames.java) for the new docs/re names when the Ghidra projects are next used.

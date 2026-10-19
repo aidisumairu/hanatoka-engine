@@ -105,7 +105,7 @@ matters for checking against the original (seed it the same, or record the value
 | 0x4124c0 | `G_SpawnEntity` | `G_InitObject` (tag 0, position in EDI, shadow flag in AL, type in ECX), then ground / water height, a mark's record |
 | 0x40e1e0 | `G_StartLevel` | The level record: particles, `G_LoadMap`, fog, per map object precache / model / skin / shadow, the pools, camera reset (0x415290), the players, `l_*` variables, one spawn and think, music |
 | 0x413b20 | `G_SpawnPlayer` | Player EDI's helicopter (its choice at player +0x88 → name table 0x49ddf9, 33 bytes each), the `player1` / `player2` variables, the spawn handler |
-| 0x40db10 | `G_InitPath` | A map object's path sampled into a smooth curve (distances, yaws) |
+| 0x40db10 | `G_InitPath` | A map object's path (argument) sampled every 8 units along its Béziers: per sample the parameter, yaw and turn ([../game/entities.md](../game/entities.md), Paths) |
 | 0x40e7e0 | `G_SpawnMapObjects` | Spawns the map objects whose row comes within the view's far edge; script, player, shadow, yaw, path, item, state, factors |
 | 0x40cdc0 | `G_RunEntities` | Frees removed entities, moves each through its states (waiting / active / leaving), thinks each, then `G_TouchAll` |
 | 0x40cd70 | `G_SetEntityState` | +0x1c for an entity and its children |
@@ -124,11 +124,21 @@ matters for checking against the original (seed it the same, or record the value
 | 0x41d270 / 0x41d2c0 | `R_PointOnScreen` / `R_RectOnScreen` | The "in view" tests for points and rectangles |
 | 0x417650 | `G_SegmentInRect` | A screen segment (last → this frame's point) against a rectangle; ≤ √0.5 px: its midpoint |
 | 0x40d130 | `G_MoveAlongPath` | `MoveToNextWP`: distance along the path, position and yaw from the curve, waypoints and delays |
-| 0x40cf20 | `G_PathPosition` | The position (and yaw, turn) at a distance along a sampled path |
+| 0x40cf20 | `G_PathPosition` | The position (x, y), yaw (EAX) and turn at a distance along a sampled path (entity ECX); returns the segment |
 | 0x40d260 | `G_TurnToNextWaypoint` | `RotateToNextWP`: yaw towards the next point at the turn speed |
 | 0x414c50 | `G_FindTarget` | `LockTarget`: the nearest living in-view enemy ahead of the entity's player |
 | 0x413c50 | `G_PlayerInput` | The players' one-shot action bits, game over, the movement input (keys, mouse) |
 | 0x413680 / 0x413780 / 0x413870 | `G_NextPowerUp` / `G_NextMissile` / `G_NextWeapon` | Cycle the player's current item to the next owned one |
+| 0x413710 / 0x413800 | `G_UsePowerUp` / `G_UseMissile` | One of the player's current kind (EDX / ECX the player): at 0 left, on to the next kind; 1, or 0 if none |
+| 0x4138f0 | `G_StartingUpgrades` | Both players' 9 upgrades from the row of the table at 0x48b3a8 for the start level (0x2219140, clamped 0 … 17); `p_weapon` = the last non-zero (AirStrike 3D II's table only) |
+| 0x410dc0 | `G_NewGame` | Unless continuing the same start level: both players' lives 2 (+0x158 → +0x98), +0x15c / +0x160 → +0x140 / +0x144; `G_StartingUpgrades`; then `G_RestartLevel` |
+| 0x410cd0 | `G_RestartLevel` | Each level start: the difficulty's factors (0x49ded4 → the table at 0x49dee8), pause off, `p_action` 0, the players' level values, `G_StartLevel`, then the level's enemy count and total score 0 |
+| 0x40da80 | `G_PathYaw` | The yaw from one point (EAX) towards another (ECX): acos of the normalised direction's x, mirrored for y < 0, − 90, into 0 … 360 |
+| 0x416e40 | `AngleMod` | An angle into 0 … 360 by whole turns |
+| 0x416dc0 | `VectorSetLength` | A vec3 (ESI) scaled to a length (argument) unless it is 0 |
+| 0x417010 | `VectorToAngles` | A direction (ESI) to angles (EDI): (−pitch, 0, yaw − 90), each 0 … 360 before |
+| 0x414d80 | `G_CameraQuake` | The camera's shake (position, field of view) while `CameraQuake`'s timer (0x2219148, 3 s) runs; amplitude 0x20c5da4 |
+| 0x42f7c0 | `R_CreateDevice` (to confirm) | Direct3D 8's `CreateDevice` (0x42f971): software / hardware vertex processing, **no `FPU_PRESERVE`** (the FPU runs at 24 bits after it) |
 | 0x41a1e0 | `G_TerrainHeight` | The terrain's z at (x, y): bilinear on the vertex grid (0x2102e5c, 12-byte vertices; columns 0x2102db8, rows 0x2102dbc, spacing 0x2102dc0) |
 | 0x415290 | `G_ResetCamera` | The level start's camera: `g_map_pos` 32 or a checkpoint's row × 40, the camera mode's values (0x49db28, mode 0x49db68), speed factor 1 |
 | 0x417ef0 | `R_ModelTag` | A model tag's origin and axes by name (`origin`: the zero vector 0x221914c, identity); "Tag '%s' not found in model '%s'" |

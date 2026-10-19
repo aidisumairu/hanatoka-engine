@@ -35,11 +35,18 @@ namespace hanatoka::airstrike
 		constexpr float ZONE_NEAR = 80.0f;
 		constexpr float ZONE_FAR = 200.0f;
 
-		constexpr uint32 PLAYER_RECORD_BYTES = 0x164;
-		constexpr uint32 PLAYER_FREEZE_HEALTH = 0xb8;	// a count (PlayerFreezeHealth)
-		constexpr uint32 PLAYER_KILLS = 0x148;
-
 		constexpr float EFFECT_TIMER_MAX = 5.0f;
+
+		// Per difficulty (0x49dee8, the same in the three games): g_health_factor, g_damage_factor, g_score_factor, and
+		// 0x49dee4 (not read by anything found yet)
+		constexpr std::array<std::array<float, 4>, 5> DIFFICULTY = { {
+			{ 0.3f, 0.5f, 0.6f, 0.7f }, { 0.5f, 0.7f, 0.8f, 0.85f }, { 0.75f, 0.8f, 1.0f, 1.07f },
+			{ 1.5f, 1.25f, 1.2f, 1.2f }, { 2.0f, 1.4f, 1.4f, 1.3f } } };
+		constexpr int MAX_DIFFICULTY = 4;
+		constexpr float NEW_GAME_LIVES = 2.0f;
+		constexpr float MULTIPLAYER_OFFSET = 100.0f;	// the helicopters' x apart from where their spawn handler put them
+
+		int32& recordInt(ScriptMemory& memory, uint32 address)	{ return reinterpret_cast<int32&>(memory.at(address)); }
 	}
 
 	World::World(FileSystem& files, const ObjectTable& objects, EngineVersion version)
@@ -53,6 +60,7 @@ namespace hanatoka::airstrike
 		}
 		defineVariables();
 		defineMathBuiltins(mMachine);
+		definePlayerBuiltins(*this);
 		defineEntityBuiltins(*this);
 	}
 
@@ -66,12 +74,14 @@ namespace hanatoka::airstrike
 		mMachine.defineVariable("player1", mPlayerCells, mPlayerCells);
 		mMachine.defineVariable("player2", mPlayerCells + 4, mPlayerCells);
 
-		mPlayerRecords = memory.allocate(2 * PLAYER_RECORD_BYTES / 4);
-		static constexpr std::pair<const char*, uint32> PLAYER_VARIABLES[] = { { "p_action", 0x8c }, { "p_maxHealth", 0x90 },
-			{ "p_scores", 0x94 }, { "p_lives", 0x9c }, { "p_stars", 0xa0 }, { "p_counter1", 0xa4 }, { "p_counter2", 0xa8 },
-			{ "p_counter3", 0xac }, { "p_speedfactor", 0xb0 }, { "p_weapon", 0xb4 } };
+		mPlayerRecords = memory.allocate(2 * PlayerRecord::BYTES / 4);
+		using namespace PlayerRecord;
+		static constexpr std::pair<const char*, uint32> PLAYER_VARIABLES[] = { { "p_action", ACTION },
+			{ "p_maxHealth", MAX_HEALTH }, { "p_scores", SCORES }, { "p_lives", LIVES }, { "p_stars", STARS },
+			{ "p_counter1", COUNTER1 }, { "p_counter2", COUNTER2 }, { "p_counter3", COUNTER3 },
+			{ "p_speedfactor", SPEED_FACTOR }, { "p_weapon", WEAPON } };
 		for (const auto& [name, offset] : PLAYER_VARIABLES)
-			mMachine.defineVariable(name, mPlayerRecords + offset, mPlayerRecords + PLAYER_RECORD_BYTES + offset);
+			mMachine.defineVariable(name, playerRecord(0) + offset, playerRecord(1) + offset);
 
 		mLevelCells = memory.allocate(3);
 		mMachine.defineVariable("l_night", mLevelCells);
@@ -102,6 +112,19 @@ namespace hanatoka::airstrike
 	{
 		const auto found = mByBlock.find(block);
 		return (found != mByBlock.end()) ? found->second : nullptr;
+	}
+
+	Entity& World::scriptEntity(uint32 block) const
+	{
+		Entity* e = findEntity(block);
+		if (nullptr == e)
+			throw ScriptFault(std::format("A built-in was given no entity (0x{:x}).", block));
+		return *e;
+	}
+
+	float World::cameraOffset() const
+	{
+		return CAMERA_MODE[3];
 	}
 
 	Entity* World::playerEntity(int player) const
@@ -326,7 +349,7 @@ namespace hanatoka::airstrike
 			return;
 		for (size_t p = 0; p < mPlayers.size(); ++p)
 		{
-			if (mPlayers[p] == &e && mMachine.memory().at(mPlayerRecords + uint32(p) * PLAYER_RECORD_BYTES + PLAYER_FREEZE_HEALTH) != 0)
+			if (mPlayers[p] == &e && mMachine.memory().at(playerRecord(int(p)) + PlayerRecord::FREEZE_HEALTH) != 0)
 				return;
 		}
 		e.mSinceHit = 0.0f;
@@ -337,7 +360,7 @@ namespace hanatoka::airstrike
 		const uint32 flags = uint32(scriptTruncate(get(e, Field::FLAGS)));
 		if (get(e, Field::SIDE) == 2.0f && !(flags & ObjectFlags::NON_TARGET) && player >= 0 && player < 2)
 		{
-			uint32& kills = mMachine.memory().at(mPlayerRecords + uint32(player) * PLAYER_RECORD_BYTES + PLAYER_KILLS);
+			uint32& kills = mMachine.memory().at(playerRecord(player) + PlayerRecord::KILLS);
 			if (int32(kills) < mLevelEnemies)
 				++kills;
 		}
@@ -371,6 +394,27 @@ namespace hanatoka::airstrike
 	void World::startLevel(const LevelDef& level, const LevelMap& map, const Terrain& terrain,
 		const std::vector<std::string>& playerHelicopters)
 	{
+		// G_RestartLevel (0x410cd0): the difficulty's factors (only clamped above in the original), the players' values
+		ScriptMemory& memory = mMachine.memory();
+		const std::array<float, 4>& factors = DIFFICULTY[size_t(std::clamp(mDifficulty, 0, MAX_DIFFICULTY))];
+		memory.setFloat(mGlobals + 12, factors[0]);
+		memory.setFloat(mGlobals + 8, factors[1]);
+		mScoreFactor = factors[2];
+		mGameOver = false;
+		mHelicopters.assign(playerHelicopters.begin(), playerHelicopters.begin() + std::min<ptrdiff_t>(ptrdiff_t(playerHelicopters.size()), 2));
+		for (int player = 0; player < 2; ++player)
+			memory.setFloat(playerRecord(player) + PlayerRecord::ACTION, 0.0f);
+		for (int player = 0; player < int(mHelicopters.size()); ++player)
+		{
+			const uint32 record = playerRecord(player);
+			memory.setFloat(record + PlayerRecord::COUNTER3, 1.0f);
+			memory.at(record + PlayerRecord::KILLS) = 0;
+			memory.setFloat(record + PlayerRecord::LIVES, memory.getFloat(record + PlayerRecord::SAVED_LIVES));
+			memory.setFloat(record + PlayerRecord::STARS, 0.0f);
+			memory.setFloat(record + PlayerRecord::SCORES, 0.0f);
+		}
+
+		// G_StartLevel
 		for (Entity* e : mEntities)
 			free(*e);
 		mEntities.clear();
@@ -385,8 +429,13 @@ namespace hanatoka::airstrike
 		mNextMapObject = 0;
 		mLevelEnemies = 0;
 		mLevelScore = 0;
+		mPaths.assign(map.mObjects.size(), Path());
+		for (size_t i = 0; i < map.mObjects.size(); ++i)
+		{
+			if (map.mObjects[i].mHasPath)
+				samplePath(map.mObjects[i].mPath, map.mObjects[i].mPathFlag, mPaths[i]);
+		}
 
-		ScriptMemory& memory = mMachine.memory();
 		memory.setFloat(mLevelCells, level.mNight ? 1.0f : 0.0f);
 		memory.setFloat(mLevelCells + 4, level.mWaterTexture.empty() ? 0.0f : 1.0f);
 		memory.setFloat(mLevelCells + 8, level.mWaterHeight);
@@ -404,30 +453,227 @@ namespace hanatoka::airstrike
 		memory.setFloat(mCamera + CAMERA_NEAR_CELL * 4, MAP_START - VIEW_NEAR_OFFSET);
 		memory.setFloat(mCamera + CAMERA_FAR_CELL * 4, MAP_START + VIEW_FAR_OFFSET);
 
-		// G_SpawnPlayer: player 2 first in multiplayer; at the origin, the helicopter's spawn handler places it
-		for (int player = int(std::min<size_t>(playerHelicopters.size(), 2)) - 1; player >= 0; --player)
-		{
-			Entity* e = initObject(findObject(playerHelicopters[size_t(player)]), { 0.0f, 0.0f, 0.0f });
-			if (nullptr == e)
-			{
-				warnOnce(std::format("The player's helicopter '{}' isn't defined", playerHelicopters[size_t(player)]));
-				continue;
-			}
-			e->mPlayer = player;
-			if (mPlayers.size() <= size_t(player))
-				mPlayers.resize(size_t(player) + 1, nullptr);
-			mPlayers[size_t(player)] = e;
-			memory.at(mPlayerCells + uint32(player) * 4) = e->mBlock;
-			activate(*e);
-		}
+		// Player 2 first in multiplayer
+		mPlayers.assign(mHelicopters.size(), nullptr);
+		for (int player = int(mHelicopters.size()) - 1; player >= 0; --player)
+			spawnPlayer(player);
 
 		mMachine.setFrameTime(0.0f);
 		spawnMapObjects();
 		runEntities();
+		mLevelEnemies = 0;			// G_RestartLevel clears them after G_StartLevel: the first view's enemies don't count
+		mLevelScore = 0;
+	}
+
+	void World::newGame(const std::array<int32, PlayerRecord::UPGRADE_KINDS>& upgrades)
+	{
+		ScriptMemory& memory = mMachine.memory();
+		for (int player = 0; player < 2; ++player)
+		{
+			const uint32 record = playerRecord(player);
+			memory.setFloat(record + PlayerRecord::SAVED_LIVES, NEW_GAME_LIVES);
+			memory.at(record + PlayerRecord::SAVED_1) = 0;
+			memory.setFloat(record + PlayerRecord::SAVED_2, 0.0f);
+			// 0x4138f0
+			for (int i = 0; i < PlayerRecord::UPGRADE_KINDS; ++i)
+			{
+				recordInt(memory, record + PlayerRecord::UPGRADES + uint32(i) * 4) = upgrades[size_t(i)];
+				if (upgrades[size_t(i)] != 0)
+					memory.setFloat(record + PlayerRecord::WEAPON, float(i));
+			}
+		}
+	}
+
+	void World::setPlayerAction(int player, uint32 bits)
+	{
+		mMachine.memory().setFloat(playerRecord(player) + PlayerRecord::ACTION, float(int32(bits)));
+	}
+
+	void World::spawnPlayer(int player)
+	{
+		ScriptMemory& memory = mMachine.memory();
+		if (Entity* old = playerEntity(player))
+			remove(*old);
+		// Both players' power-ups and missiles go, whichever player it is (as the original)
+		for (int p = 0; p < 2; ++p)
+		{
+			const uint32 record = playerRecord(p);
+			for (int i = 0; i < PlayerRecord::POWER_UP_KINDS; ++i)
+				memory.at(record + PlayerRecord::POWER_UPS + uint32(i) * 4) = 0;
+			for (int i = 0; i < PlayerRecord::MISSILE_KINDS; ++i)
+				memory.at(record + PlayerRecord::MISSILES + uint32(i) * 4) = 0;
+			recordInt(memory, record + PlayerRecord::POWER_UP) = -1;
+			recordInt(memory, record + PlayerRecord::MISSILE) = -1;
+		}
+		const std::string& name = mHelicopters[size_t(player)];
+		Entity* e = initObject(findObject(name), { 0.0f, 0.0f, 0.0f });		// the spawn handler places it
+		if (nullptr == e)
+		{
+			warnOnce(std::format("The player's helicopter '{}' isn't defined", name));
+			return;
+		}
+		e->mPlayer = player;
+		mPlayers[size_t(player)] = e;
+		memory.at(mPlayerCells + uint32(player) * 4) = e->mBlock;
+		const uint32 record = playerRecord(player);
+		memory.at(record + PlayerRecord::FREEZE_HEALTH) = 0;
+		memory.at(record + PlayerRecord::ACTIONS_DISABLED) = 0;
+		activate(*e);
+		if (multiplayer())
+			set(*e, Field::POSITION, get(*e, Field::POSITION) + ((player == 0) ? -MULTIPLAYER_OFFSET : MULTIPLAYER_OFFSET));
+	}
+
+	void World::nextPowerUp(int player)
+	{
+		ScriptMemory& memory = mMachine.memory();
+		const uint32 counts = playerRecord(player) + PlayerRecord::POWER_UPS;
+		int32& current = recordInt(memory, playerRecord(player) + PlayerRecord::POWER_UP);
+		if (current < 0)
+			return;
+		for (int i = 1; i < PlayerRecord::POWER_UP_KINDS; ++i)
+		{
+			const int next = current + i;
+			if (next == 6 || next == 7 || next == 9)		// never chosen by cycling (before the wrap only, as the original)
+				continue;
+			if (memory.at(counts + uint32(next % PlayerRecord::POWER_UP_KINDS) * 4) != 0)
+			{
+				current = next % PlayerRecord::POWER_UP_KINDS;
+				break;
+			}
+		}
+		if (memory.at(counts + uint32(current) * 4) == 0)
+			current = -1;
+	}
+
+	void World::nextMissile(int player)
+	{
+		ScriptMemory& memory = mMachine.memory();
+		const uint32 counts = playerRecord(player) + PlayerRecord::MISSILES;
+		int32& current = recordInt(memory, playerRecord(player) + PlayerRecord::MISSILE);
+		if (current < 0)
+			return;
+		for (int i = 1; i < PlayerRecord::MISSILE_KINDS; ++i)
+		{
+			if (memory.at(counts + uint32((current + i) % PlayerRecord::MISSILE_KINDS) * 4) != 0)
+			{
+				current = (current + i) % PlayerRecord::MISSILE_KINDS;
+				break;
+			}
+		}
+		if (memory.at(counts + uint32(current) * 4) == 0)
+			current = -1;
+	}
+
+	void World::nextWeapon(int player)
+	{
+		ScriptMemory& memory = mMachine.memory();
+		const uint32 record = playerRecord(player);
+		const int weapon = scriptTruncate(memory.getFloat(record + PlayerRecord::WEAPON));
+		for (int i = 1; i < PlayerRecord::UPGRADE_KINDS; ++i)
+		{
+			const int next = (weapon + i) % PlayerRecord::UPGRADE_KINDS;
+			// shortcut: a negative p_weapon makes the original read before the upgrades; taken as none owned
+			if (next >= 0 && memory.at(record + PlayerRecord::UPGRADES + uint32(next) * 4) != 0)
+			{
+				memory.setFloat(record + PlayerRecord::WEAPON, float(next));
+				return;
+			}
+		}
+	}
+
+	bool World::usePowerUp(int player)
+	{
+		ScriptMemory& memory = mMachine.memory();
+		const int32 current = recordInt(memory, playerRecord(player) + PlayerRecord::POWER_UP);
+		if (current < 0)
+			return false;
+		int32& count = recordInt(memory, playerRecord(player) + PlayerRecord::POWER_UPS + uint32(current) * 4);
+		if (count <= 0)
+			return false;
+		if (--count <= 0)
+		{
+			count = 0;
+			nextPowerUp(player);
+		}
+		return true;
+	}
+
+	bool World::useMissile(int player)
+	{
+		ScriptMemory& memory = mMachine.memory();
+		const int32 current = recordInt(memory, playerRecord(player) + PlayerRecord::MISSILE);
+		if (current < 0)
+			return false;
+		int32& count = recordInt(memory, playerRecord(player) + PlayerRecord::MISSILES + uint32(current) * 4);
+		if (count <= 0)
+			return false;
+		if (--count <= 0)
+		{
+			count = 0;
+			nextMissile(player);
+		}
+		return true;
+	}
+
+	void World::playerInput()
+	{
+		ScriptMemory& memory = mMachine.memory();
+		const int players = int(mPlayers.size());
+		// The scripts' one-shot requests
+		static constexpr std::pair<uint32, void (World::*)(int)> REQUESTS[] = { { PlayerAction::NEXT_POWER_UP, &World::nextPowerUp },
+			{ PlayerAction::NEXT_MISSILE, &World::nextMissile }, { PlayerAction::NEXT_WEAPON, &World::nextWeapon } };
+		for (int player = 0; player < players; ++player)
+		{
+			const uint32 action = playerRecord(player) + PlayerRecord::ACTION;
+			for (const auto& [bit, next] : REQUESTS)
+			{
+				if (!(scriptTruncate(memory.getFloat(action)) & bit))
+					continue;
+				(this->*next)(player);
+				memory.setFloat(action, float(scriptTruncate(memory.getFloat(action)) & ~int32(bit)));
+			}
+		}
+
+		// Game over once every player's lives are below 0 (shortcut: the original pauses and opens the game-over menu;
+		// here the world stops)
+		bool over = players > 0;
+		for (int player = 0; player < players; ++player)
+			over = over && memory.getFloat(playerRecord(player) + PlayerRecord::LIVES) < 0.0f;
+		if (over)
+		{
+			mGameOver = true;
+			return;
+		}
+
+		// The movement input from the direction bits, a diagonal normalised to length 1. Shortcut: the mouse (player
+		// 1 without a key held: the cursor's offset from the window's centre, length 2) comes with the app's input
+		for (int player = 0; player < players; ++player)
+		{
+			const uint32 record = playerRecord(player);
+			Vector3 input = {};
+			if (memory.at(record + PlayerRecord::ACTIONS_DISABLED) == 0)
+			{
+				const int32 bits = scriptTruncate(memory.getFloat(record + PlayerRecord::ACTION));
+				if (bits & PlayerAction::RIGHT)
+					input[0] = input[0] + 1.0f;
+				if (bits & PlayerAction::AHEAD)
+					input[1] = input[1] + 1.0f;
+				if (bits & PlayerAction::LEFT)
+					input[0] = input[0] - 1.0f;
+				if (bits & PlayerAction::BACK)
+					input[1] = input[1] - 1.0f;
+				if (input[0] != 0.0f && input[1] != 0.0f)
+					normalizeVectorSingle(input);
+			}
+			for (uint32 i = 0; i < 3; ++i)
+				memory.setFloat(record + PlayerRecord::ACCELERATION + i * 4, input[i]);
+		}
 	}
 
 	void World::runFrame(float seconds)
 	{
+		if (mGameOver)
+			return;
 		ScriptMemory& memory = mMachine.memory();
 		mMachine.setFrameTime(seconds);
 		memory.setFloat(mClockCell, memory.getFloat(mClockCell) + seconds);
@@ -453,7 +699,9 @@ namespace hanatoka::airstrike
 		memory.setFloat(mCamera + CAMERA_FAR_CELL * 4, mapPos + VIEW_FAR_OFFSET);
 
 		spawnMapObjects();
-		runEntities();
+		playerInput();
+		if (!mGameOver)
+			runEntities();
 	}
 
 	void World::spawnMapObjects()
@@ -491,15 +739,21 @@ namespace hanatoka::airstrike
 			}
 			e->mPlayer = 0;			// shortcut: multiplayer gives the object to a random player still in the game
 			set(*e, Field::ANGLES + 2, float(object.mDirection * 30));
-			// shortcut: a path (its first sample's yaw, the first point's delay) comes with the waypoint built-ins
+			if (Path& path = mPaths[mNextMapObject]; !path.mParameters.empty())	// (none: the original would crash on it)
+			{
+				e->mPath = &path;
+				set(*e, Field::ANGLES + 2, path.mYaws[0]);
+				set(*e, Field::WAYPOINT_DELAY, object.mPath[0].mLast);
+			}
 			activate(*e);
-			e->mItem = object.mItem;
+			if (object.mItem != 0)
+				e->mItem = object.mItem;
 			const uint32 flags = uint32(scriptTruncate(get(*e, Field::FLAGS)));
 			e->mState = (flags & ObjectFlags::TEMPORARY) ? EntityState::Active : EntityState::Waiting;
 			const float healthFactor = memory.getFloat(mGlobals + 12);
 			e->mMaxHealth *= healthFactor;
 			set(*e, Field::HEALTH, healthFactor * get(*e, Field::HEALTH));
-			const float score = float(scriptTruncate(float(double(get(*e, Field::SCORE)) * 1.0 / 10.0)) * 10);	// × g_score_factor (1)
+			const float score = float(scriptTruncate(float(double(get(*e, Field::SCORE) * mScoreFactor) / 10.0)) * 10);
 			set(*e, Field::SCORE, score);
 			if (get(*e, Field::SIDE) == 2.0f && !(flags & ObjectFlags::NON_TARGET))
 				++mLevelEnemies;

@@ -25,6 +25,48 @@ namespace hanatoka::airstrike
 			component = float(double(scale) * component);
 	}
 
+	// The sequels' VectorNormalize (0x416d40) at the FPU's 24 bits (Direct3D 8's setting: CreateDevice without
+	// FPU_PRESERVE): every step in float; returns the length, a zero vector is left alone
+	inline float normalizeVectorSingle(Vector3& v)
+	{
+		const float length = float(std::sqrt((v[1] * v[1] + v[0] * v[0]) + v[2] * v[2]));
+		if (length != 0.0f)
+		{
+			const float scale = 1.0f / length;
+			for (float& component : v)
+				component = component * scale;
+		}
+		return length;
+	}
+
+	inline float toDegrees(double radians)		{ return float(double(float(double(float(radians)) * 180.0)) / 3.141592653589793); }
+	inline float positiveDegrees(float degrees)	{ return (degrees < 0.0f) ? float(double(degrees) + 360.0) : degrees; }
+
+	// 0x416e40: into 0 … 360 by whole turns
+	inline float angleMod360(float degrees)
+	{
+		while (degrees < 0.0f)
+			degrees = float(double(degrees) + 360.0);
+		while (degrees > 360.0f)
+			degrees = float(double(degrees) - 360.0);
+		return degrees;
+	}
+
+	// vectoangles (0x417010): (-pitch, 0, yaw - 90) in degrees, pitch and yaw 0 … 360; straight up or down: yaw 0
+	inline Vector3 vectorToAngles(const Vector3& v)
+	{
+		float yaw = 0.0f, pitch = 0.0f;
+		if (v[1] == 0.0f && v[0] == 0.0f)
+			pitch = (v[2] > 0.0f) ? 90.0f : 270.0f;
+		else
+		{
+			yaw = positiveDegrees(toDegrees(std::atan2(v[1], v[0])));
+			const float forward = float(std::sqrt(v[0] * v[0] + v[1] * v[1]));
+			pitch = positiveDegrees(toDegrees(std::atan2(v[2], forward)));
+		}
+		return { -pitch, 0.0f, float(double(yaw) - 90.0) };
+	}
+
 	using Axes = std::array<float, 9>;
 	inline constexpr Axes IDENTITY_AXES = { 1, 0, 0, 0, 1, 0, 0, 0, 1 };
 

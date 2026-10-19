@@ -2,9 +2,8 @@
 *	The built-ins that need nothing of the world (AirStrike 3D II's 0x41f290 … 0x41f7b0, `sleep`, `SetFlag`,
 *	`ClearFlag`; docs/formats/rcsl.md). Vectors are passed as addresses of three cells, an axis as nine.
 *
-*	Arithmetic is float, one operation at a time, as the x87 does it with Direct3D's single-precision setting
-*	(shortcut: assumes the sequels run the FPU at 24 bits; check CreateDevice's flags, and AirStrike 3D's OpenGL build
-*	runs at 53).
+*	Arithmetic is float, one operation at a time, as the x87 does it with Direct3D's single-precision setting (the
+*	sequels' CreateDevice, 0x42f971, passes no FPU_PRESERVE). Shortcut: AirStrike 3D's OpenGL build runs at 53 bits.
 */
 
 #include "airstrike/Vector.h"
@@ -22,7 +21,6 @@ namespace hanatoka::airstrike
 		constexpr double PI = 3.141592653589793;
 
 		float toRadians(float degrees)		{ return float(double(float(double(degrees) * PI)) / 180.0); }
-		float toDegrees(double radians)		{ return float(double(float(double(float(radians)) * 180.0)) / PI); }
 
 		struct Vec
 		{
@@ -48,8 +46,6 @@ namespace hanatoka::airstrike
 			}
 			return current;
 		}
-
-		float positiveDegrees(float degrees)	{ return (degrees < 0.0f) ? float(double(degrees) + 360.0) : degrees; }
 	}
 
 	void defineMathBuiltins(ScriptMachine& vm)
@@ -131,18 +127,9 @@ namespace hanatoka::airstrike
 		vm.defineFunction("vec_toangles", [](ScriptMachine& m)	// 0x417010: (-pitch, 0, yaw - 90)
 			{
 				Vec v = vec(m, 0), out = vec(m, 1);
-				float yaw = 0.0f, pitch = 0.0f;
-				if (v.get(1) == 0.0f && v.get(0) == 0.0f)
-					pitch = (v.get(2) > 0.0f) ? 90.0f : 270.0f;
-				else
-				{
-					yaw = positiveDegrees(toDegrees(std::atan2(v.get(1), v.get(0))));
-					const float forward = float(std::sqrt(v.get(0) * v.get(0) + v.get(1) * v.get(1)));
-					pitch = positiveDegrees(toDegrees(std::atan2(v.get(2), forward)));
-				}
-				out.set(0, -pitch);
-				out.set(1, 0.0f);
-				out.set(2, float(double(yaw) - 90.0));
+				const Vector3 angles = vectorToAngles({ v.get(0), v.get(1), v.get(2) });
+				for (int i = 0; i < 3; ++i)
+					out.set(i, angles[size_t(i)]);
 			});
 		vm.defineFunction("ClearAxis", [](ScriptMachine& m)
 			{

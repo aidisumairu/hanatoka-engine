@@ -9,8 +9,9 @@
 *
 *	An entity's script-visible part (its "script block": the original's record from +0x84) lives in the script
 *	machine's memory, so scripts reach its fields with index(e, n) as in the original; the rest is the C++ struct.
-*	Not yet (later steps of the slice): touch (needs the screen projection), the players' helicopters' control, paths,
-*	particles, sounds, the renderer's fields.
+*	The players' records (the p_* variables, items, the movement input) live in the machine's memory too.
+*	Not yet (later steps of the slice): touch (needs the screen projection), weapons, particles, sounds, the
+*	renderer's fields, the mouse.
 */
 
 #pragma once
@@ -21,9 +22,11 @@
 #include "airstrike/formats/LevelMap.h"
 #include "airstrike/formats/ModelFile.h"
 #include "airstrike/formats/ObjectDefinitions.h"
+#include "airstrike/game/Path.h"
 #include "airstrike/script/ScriptMachine.h"
 #include "airstrike/world/Terrain.h"
 
+#include <array>
 #include <list>
 #include <map>
 #include <memory>
@@ -56,6 +59,24 @@ namespace hanatoka::airstrike
 			OWN_CLIP = 0x20, TARGETED = 0x100;
 	}
 
+	// The player record's fields (0x164 bytes; docs/game/entities.md)
+	namespace PlayerRecord
+	{
+		inline constexpr uint32 BYTES = 0x164;
+		inline constexpr uint32 ACTION = 0x8c, MAX_HEALTH = 0x90, SCORES = 0x94, SAVED_LIVES = 0x98, LIVES = 0x9c,
+			STARS = 0xa0, COUNTER1 = 0xa4, COUNTER2 = 0xa8, COUNTER3 = 0xac, SPEED_FACTOR = 0xb0, WEAPON = 0xb4,
+			FREEZE_HEALTH = 0xb8, ACTIONS_DISABLED = 0xbc, POWER_UPS = 0xc0, POWER_UP = 0x100, MISSILES = 0x104,
+			MISSILE = 0x118, UPGRADES = 0x11c, SAVED_1 = 0x140, SAVED_2 = 0x144, KILLS = 0x148, ACCELERATION = 0x14c;
+		inline constexpr int POWER_UP_KINDS = 16, MISSILE_KINDS = 5, UPGRADE_KINDS = 9;
+	}
+
+	// p_action's bits: the direction keys (set while held) and the scripts' one-shot requests
+	namespace PlayerAction
+	{
+		inline constexpr uint32 RIGHT = 0x80, LEFT = 0x40, AHEAD = 0x10, BACK = 0x20, NEXT_MISSILE = 0x100,
+			NEXT_POWER_UP = 0x200, NEXT_WEAPON = 0x400;
+	}
+
 	enum class EntityState : int32 { Active = 0, Waiting = 1, Leaving = 2 };
 
 	struct Entity
@@ -72,6 +93,9 @@ namespace hanatoka::airstrike
 		EntityState mState = EntityState::Active;
 		uint32 mFlags = 0;
 		int mItem = 0;								// dropped on death
+		Path* mPath = nullptr;						// +0x50: the map object's (shared with it)
+		float mPathDistance = 0.0f;					// +0x54
+		float mWaypoint = 0.0f;						// +0x58: the segment last reached
 		int mPlayer = 0;
 		bool mHasThread = false;
 		ScriptThread mThread;
@@ -96,13 +120,24 @@ namespace hanatoka::airstrike
 		void startLevel(const LevelDef& level, const LevelMap& map, const Terrain& terrain,
 			const std::vector<std::string>& playerHelicopters = {});
 
-		// G_Frame's part: the camera's scroll, map objects spawned, every entity's think
+		// G_NewGame (0x410dc0): both players' lives 2, their starting upgrades and p_weapon the last one owned. The upgrades
+		// are game data: AirStrike 3D II's table (0x48b3a8) by the start level; Gulf Thunder's and AirStrike 3D's differ
+		void newGame(const std::array<int32, PlayerRecord::UPGRADE_KINDS>& upgrades);
+		// 0 … 4 (the original's default 2): the factors G_RestartLevel sets at each level start (the table at 0x49dee8)
+		void setDifficulty(int difficulty)					{ mDifficulty = difficulty; }
+		// A player's p_action bits as the input holds them (the original's key handler sets and clears them)
+		void setPlayerAction(int player, uint32 bits);
+		bool gameOver() const								{ return mGameOver; }
+
+		// G_Frame's part: the camera's scroll, map objects spawned, the players' input, every entity's think
 		void runFrame(float seconds);
 
 		ScriptMachine& machine()							{ return mMachine; }
 		const std::list<Entity*>& entities() const			{ return mEntities; }	// newest first, as the original
 		Entity* findEntity(uint32 block) const;				// by its script block (what scripts hold); null if none
+		Entity& scriptEntity(uint32 block) const;			// for the built-ins: a ScriptFault if none (the original crashes)
 		float mapPosition();
+		float cameraOffset() const;							// the camera mode's y offset (GetMapPosOfs)
 		Entity* playerEntity(int player) const;				// the player's helicopter; null if none
 		const std::vector<std::string>& warnings() const	{ return mWarnings; }
 		void warnOnce(std::string text);
@@ -122,6 +157,7 @@ namespace hanatoka::airstrike
 		void damage(Entity& e, float amount, int player);			// G_Damage
 		void runEvent(Entity& e, ScriptEvent event);				// SL_RunEntity
 		int findScript(const std::string& path);					// SL_Load: loaded once; -1 if it can't be
+		const Model* findModel(const std::string& path);			// loaded once; null if it can't be
 		int findObject(std::string_view name) const					{ return mObjects.find(name); }
 		const ObjectTable& objects() const							{ return mObjects; }
 		float terrainHeightAt(float x, float y) const;
@@ -131,6 +167,16 @@ namespace hanatoka::airstrike
 		void countEnemy()											{ ++mLevelEnemies; }
 		void think(Entity& e, bool run);							// G_RunEntity
 
+		// The players: their records, G_SpawnPlayer (0x413b20), the items (0x413680 … 0x413870)
+		uint32 playerRecord(int player) const						{ return mPlayerRecords + uint32(player) * PlayerRecord::BYTES; }
+		bool multiplayer() const									{ return mPlayers.size() > 1; }
+		void spawnPlayer(int player);
+		void nextPowerUp(int player);
+		void nextMissile(int player);
+		void nextWeapon(int player);
+		bool usePowerUp(int player);								// one of the current kind; false if none
+		bool useMissile(int player);
+
 	private:
 		void defineVariables();
 		void fill(Entity& e, int type, const std::string& tag, const Vector3& position);	// G_InitObject's body
@@ -138,12 +184,12 @@ namespace hanatoka::airstrike
 		Entity* allocate();
 		void free(Entity& e);
 		void spawnMapObjects();
+		void playerInput();
 		void runEntities();
 		void attachToParent(Entity& e);
 		void physics(Entity& e);
 		bool inActivationZone(const Entity& e);
 		void setState(Entity& e, EntityState state);
-		const Model* findModel(const std::string& path);
 
 	private:
 		FileSystem& mFiles;
@@ -162,7 +208,12 @@ namespace hanatoka::airstrike
 		size_t mNextMapObject = 0;
 		int mLevelEnemies = 0;
 		int mLevelScore = 0;
+		std::vector<Path> mPaths;						// per map object (G_InitPath at the level start)
 		std::vector<Entity*> mPlayers;
+		std::vector<std::string> mHelicopters;			// per player: the helicopter's object name
+		int mDifficulty = 2;
+		float mScoreFactor = 1.0f;						// g_score_factor (0x49dee0)
+		bool mGameOver = false;
 
 		std::map<std::string, int> mScripts;			// path -> handle (-1: failed)
 		std::map<std::string, std::unique_ptr<Model>> mModels;
@@ -170,7 +221,7 @@ namespace hanatoka::airstrike
 
 		// The engine variables' cells
 		uint32 mPlayerCells = 0;						// player 1's helicopter block, player 2's
-		uint32 mPlayerRecords = 0;						// the p_* variables, 2 × 0x164 bytes as the original
+		uint32 mPlayerRecords = 0;						// 2 × PlayerRecord::BYTES as the original (cell 0 unused)
 		uint32 mLevelCells = 0;							// l_night, l_water, l_waterlevel
 		uint32 mClockCell = 0;							// time
 		uint32 mCamera = 0;								// the camera record (0x20df0a8): 24 cells
@@ -178,9 +229,12 @@ namespace hanatoka::airstrike
 		uint32 mGlobals = 0;							// cameramode, g_map_pos, g_damage_factor, g_health_factor
 	};
 
-	// The built-ins that act on the world's entities (create, remove, attach, callbacks, move, rotate, damage, the terrain);
-	// every other built-in the engine knows is a stub until its step (done at once, returning 0; listed once in the
-	// world's warnings)
+	// The built-ins that act on the players (their items, input, health, respawn)
+	void definePlayerBuiltins(World& world);
+
+	// The built-ins that act on the world's entities (create, remove, attach, callbacks, move, rotate, paths, targets,
+	// damage, the terrain); every other built-in the engine knows is a stub until its step (done at once, returning 0;
+	// listed once in the world's warnings). Defined last
 	void defineEntityBuiltins(World& world);
 
 }
