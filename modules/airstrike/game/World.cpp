@@ -24,10 +24,13 @@ namespace hanatoka::airstrike
 		constexpr float CAMERA_X_MIN = 578.0f;
 		constexpr float CAMERA_X_MAX = 702.0f;
 		constexpr std::array<float, 4> CAMERA_MODE = { 60.0f, -45.0f, 270.0f, 0.0f };	// fov, pitch, height, y offset
+		constexpr float KEEP_IN_VIEW_MARGIN = 10.0f;	// the helicopters' x inside the view's sides
+		constexpr float QUAKE_TIME = 3.0f;
 
 		// The camera record's cells (0x20df0a8): position, angles, x speed, scroll speed, speed factor, fov, the view edges
 		constexpr uint32 CAMERA_CELLS = 24;
-		constexpr uint32 CAMERA_X_CELL = 0, CAMERA_Y_CELL = 1, CAMERA_Z_CELL = 2, CAMERA_PITCH_CELL = 3, CAMERA_X_SPEED_CELL = 6,
+		constexpr uint32 CAMERA_X_CELL = 0, CAMERA_Y_CELL = 1, CAMERA_Z_CELL = 2, CAMERA_PITCH_CELL = 3, CAMERA_YAW_CELL = 4,
+			CAMERA_ROLL_CELL = 5, CAMERA_X_SPEED_CELL = 6,
 			CAMERA_SCROLL_CELL = 7, CAMERA_FACTOR_CELL = 9, CAMERA_FOV_CELL = 14, CAMERA_NEAR_CELL = 21, CAMERA_FAR_CELL = 22;
 		// The view record (camera + 0x28): the viewport (ints), the field of view, the view's position and angles
 		constexpr uint32 VIEW_VIEWPORT_CELL = 10, VIEW_POSITION_CELL = 15, VIEW_ANGLES_CELL = 18;
@@ -46,14 +49,15 @@ namespace hanatoka::airstrike
 			{ 0.3f, 0.5f, 0.6f, 0.7f }, { 0.5f, 0.7f, 0.8f, 0.85f }, { 0.75f, 0.8f, 1.0f, 1.07f },
 			{ 1.5f, 1.25f, 1.2f, 1.2f }, { 2.0f, 1.4f, 1.4f, 1.3f } } };
 		constexpr int MAX_DIFFICULTY = 4;
-		constexpr float NEW_GAME_LIVES = 2.0f;
+		constexpr int32 NEW_GAME_LIVES = 2;
+		constexpr float SCORE_MAX = 1e9f;
 		constexpr float MULTIPLAYER_OFFSET = 100.0f;	// the helicopters' x apart from where their spawn handler put them
 
 		int32& recordInt(ScriptMemory& memory, uint32 address)	{ return reinterpret_cast<int32&>(memory.at(address)); }
 	}
 
 	World::World(FileSystem& files, const ObjectTable& objects, EngineVersion version)
-		: mFiles(files), mObjects(objects), mVersion(version)
+		: mFiles(files), mObjects(objects), mScoreNumber(objects.find("score_num")), mVersion(version)
 	{
 		mPool.resize(ENTITY_POOL_SIZE);
 		for (std::unique_ptr<Entity>& e : mPool)
@@ -409,7 +413,29 @@ namespace hanatoka::airstrike
 			spawnEntity(e.mItem, getVector(e, Field::POSITION));
 			e.mItem = 0;
 		}
-		// shortcut: G_ScorePopup (0x414350: the player's score and the digit entities) comes with the HUD
+		if (player >= 0)
+			scorePopup(getVector(e, Field::POSITION), scriptTruncate(get(e, Field::SCORE)), player);
+	}
+
+	void World::scorePopup(const Vector3& position, int32 score, int player)
+	{
+		if (score == 0)
+			return;
+		ScriptMemory& memory = mMachine.memory();
+		const uint32 scores = playerRecord(player) + PlayerRecord::SCORES;
+		memory.setFloat(scores, std::min(float(score) + memory.getFloat(scores), SCORE_MAX));
+		// The digits 12 apart, centred on the position, 8 above; each one's spawn handler, then its digit as the frame
+		const std::string digits = std::to_string(score);
+		Vector3 at = { position[0] - float(double(float(digits.size() * 12)) * 0.5 - 6.0), position[1], float(double(position[2]) + 8.0) };
+		for (const char digit : digits)
+		{
+			if (Entity* e = spawnEntity(mScoreNumber, at))
+			{
+				runEvent(*e, ScriptEvent::Spawn);
+				set(*e, Field::FRAME, float(digit - '0'));
+			}
+			at[0] = float(double(at[0]) + 12.0);
+		}
 	}
 
 	void World::setState(Entity& e, EntityState state)
@@ -440,6 +466,8 @@ namespace hanatoka::airstrike
 		memory.setFloat(mGlobals + 8, factors[1]);
 		mScoreFactor = factors[2];
 		mGameOver = false;
+		mLevelEnded = false;
+		mQuakeTime = 0.0f;				// (the level's teardown, 0x40e6fa)
 		mHelicopters.assign(playerHelicopters.begin(), playerHelicopters.begin() + std::min<ptrdiff_t>(ptrdiff_t(playerHelicopters.size()), 2));
 		for (int player = 0; player < 2; ++player)
 			memory.setFloat(playerRecord(player) + PlayerRecord::ACTION, 0.0f);
@@ -493,6 +521,7 @@ namespace hanatoka::airstrike
 		memory.setFloat(mCamera + CAMERA_FAR_CELL * 4, MAP_START + VIEW_FAR_OFFSET);
 		// shortcut: the original's first think projects through the matrices the frame before (a menu's) left; here the
 		// level's own camera
+		updateViewRecord();
 		setupView();
 
 		// Player 2 first in multiplayer
@@ -507,15 +536,25 @@ namespace hanatoka::airstrike
 		mLevelScore = 0;
 	}
 
-	void World::newGame(const std::array<int32, PlayerRecord::UPGRADE_KINDS>& upgrades)
+	void World::newGame(int startLevel, const std::array<int32, PlayerRecord::UPGRADE_KINDS>& upgrades)
 	{
 		ScriptMemory& memory = mMachine.memory();
+		const bool carryOn = startLevel != 0 && mNextLevel == startLevel;
+		mStartLevel = startLevel;
+		if (!carryOn)
+			mNextLevel = -1;
 		for (int player = 0; player < 2; ++player)
 		{
 			const uint32 record = playerRecord(player);
-			memory.setFloat(record + PlayerRecord::SAVED_LIVES, NEW_GAME_LIVES);
-			memory.at(record + PlayerRecord::SAVED_1) = 0;
-			memory.setFloat(record + PlayerRecord::SAVED_2, 0.0f);
+			if (!carryOn)
+			{
+				recordInt(memory, record + PlayerRecord::END_LIVES) = NEW_GAME_LIVES;
+				recordInt(memory, record + PlayerRecord::END_SCORE) = 0;
+				memory.setFloat(record + PlayerRecord::END_RATING, 0.0f);
+			}
+			memory.setFloat(record + PlayerRecord::SAVED_LIVES, float(recordInt(memory, record + PlayerRecord::END_LIVES)));
+			memory.at(record + PlayerRecord::SAVED_SCORE) = memory.at(record + PlayerRecord::END_SCORE);
+			memory.at(record + PlayerRecord::SAVED_RATING) = memory.at(record + PlayerRecord::END_RATING);
 			// 0x4138f0
 			for (int i = 0; i < PlayerRecord::UPGRADE_KINDS; ++i)
 			{
@@ -714,34 +753,14 @@ namespace hanatoka::airstrike
 
 	void World::runFrame(float seconds)
 	{
-		if (mGameOver)
+		// (EndLevel and game over pause the original: its updates stop)
+		if (mGameOver || mLevelEnded)
 			return;
 		ScriptMemory& memory = mMachine.memory();
 		mMachine.setFrameTime(seconds);
 		memory.setFloat(mClockCell, memory.getFloat(mClockCell) + seconds);
 
-		// G_UpdateCamera (in play): the scroll, the view edges, x after the helicopter
-		const float factor = memory.getFloat(mCamera + CAMERA_FACTOR_CELL * 4);
-		memory.setFloat(mCamera + CAMERA_SCROLL_CELL * 4, factor * SCROLL_SPEED);
-		const float mapPos = seconds * memory.getFloat(mCamera + CAMERA_SCROLL_CELL * 4) + mapPosition();
-		memory.setFloat(mGlobals + 4, mapPos);
-		float cameraX = seconds * memory.getFloat(mCamera + CAMERA_X_SPEED_CELL * 4) + memory.getFloat(mCamera + CAMERA_X_CELL * 4);
-		if (Entity* player = playerEntity(0))
-		{
-			const float delta = get(*player, Field::POSITION) - cameraX;
-			if (delta > CAMERA_FOLLOW)
-				cameraX += delta - CAMERA_FOLLOW;
-			if (delta < -CAMERA_FOLLOW)
-				cameraX += delta + CAMERA_FOLLOW;
-		}
-		cameraX = std::clamp(cameraX, CAMERA_X_MIN, CAMERA_X_MAX);
-		memory.setFloat(mCamera + CAMERA_X_CELL * 4, cameraX);
-		memory.setFloat(mCamera + CAMERA_Y_CELL * 4, mapPos + CAMERA_MODE[3]);
-		memory.setFloat(mCamera + CAMERA_NEAR_CELL * 4, mapPos - VIEW_NEAR_OFFSET);
-		memory.setFloat(mCamera + CAMERA_FAR_CELL * 4, mapPos + VIEW_FAR_OFFSET);
-
-		memory.setFloat(mCamera + CAMERA_PITCH_CELL * 4, CAMERA_MODE[1]);
-
+		updateCamera(seconds);
 		spawnMapObjects();
 		playerInput();
 		if (mGameOver)
@@ -750,9 +769,108 @@ namespace hanatoka::airstrike
 		setupView();				// R_SetupScene: the next frame's thinks project through it
 	}
 
-	void World::setupView()
+	void World::updateCamera(float seconds)
 	{
-		// G_UpdateCamera's end: the view record from the camera (shortcut: CameraQuake's shake not yet)
+		// The scroll and the camera from its mode. Shortcut: intermission levels' camera (the level record's six values)
+		ScriptMemory& memory = mMachine.memory();
+		memory.setFloat(mCamera + CAMERA_PITCH_CELL * 4, CAMERA_MODE[1]);
+		memory.setFloat(mCamera + CAMERA_YAW_CELL * 4, 0.0f);
+		memory.setFloat(mCamera + CAMERA_ROLL_CELL * 4, 0.0f);
+		const float factor = memory.getFloat(mCamera + CAMERA_FACTOR_CELL * 4);
+		memory.setFloat(mCamera + CAMERA_SCROLL_CELL * 4, factor * SCROLL_SPEED);
+		const float mapPos = seconds * memory.getFloat(mCamera + CAMERA_SCROLL_CELL * 4) + mapPosition();
+		memory.setFloat(mGlobals + 4, mapPos);
+		float cameraX = seconds * memory.getFloat(mCamera + CAMERA_X_SPEED_CELL * 4) + memory.getFloat(mCamera + CAMERA_X_CELL * 4);
+		memory.setFloat(mCamera + CAMERA_Y_CELL * 4, mapPos + CAMERA_MODE[3]);
+		memory.setFloat(mCamera + CAMERA_Z_CELL * 4, CAMERA_MODE[2]);
+
+		// G_KeepInView through the last frame's planes: the helicopters inside the view's sides (in multiplayer only the
+		// players with lives left)
+		const auto livesLeft = [&memory, this](int player)
+			{ return !(memory.getFloat(playerRecord(player) + PlayerRecord::LIVES) < 0.0f); };
+		for (int player = 0; player < int(mPlayers.size()); ++player)
+		{
+			Entity* helicopter = playerEntity(player);
+			if (nullptr == helicopter || (multiplayer() && !livesLeft(player)))
+				continue;
+			Vector3 position = getVector(*helicopter, Field::POSITION);
+			keepInView(mView, position, KEEP_IN_VIEW_MARGIN);
+			set(*helicopter, Field::POSITION, position[0]);
+		}
+
+		// x after the helicopter beyond 48 units (in multiplayer: the one with lives left, or the two's middle)
+		const Entity* followed = playerEntity(0);
+		const Entity* other = nullptr;
+		if (multiplayer())
+		{
+			if (!livesLeft(0))
+				followed = playerEntity(1);
+			else if (livesLeft(1))
+				other = playerEntity(1);
+		}
+		if (nullptr != followed)
+		{
+			float target = get(*followed, Field::POSITION);
+			if (nullptr != other)
+				target = (target + get(*other, Field::POSITION)) * 0.5f;
+			const float delta = target - cameraX;
+			if (delta > CAMERA_FOLLOW)
+				cameraX += delta - CAMERA_FOLLOW;
+			if (delta < -CAMERA_FOLLOW)
+				cameraX += delta + CAMERA_FOLLOW;
+		}
+		cameraX = std::clamp(cameraX, CAMERA_X_MIN, CAMERA_X_MAX);
+		memory.setFloat(mCamera + CAMERA_X_CELL * 4, cameraX);
+		memory.setFloat(mCamera + CAMERA_FOV_CELL * 4, CAMERA_MODE[0]);
+		memory.setFloat(mCamera + CAMERA_NEAR_CELL * 4, mapPos - VIEW_NEAR_OFFSET);
+		memory.setFloat(mCamera + CAMERA_FAR_CELL * 4, mapPos + VIEW_FAR_OFFSET);
+
+		// G_CameraQuake (0x414d80): yaw, roll and field of view shaken, dying away (e^-2t), while the timer runs
+		if (0.0f < mQuakeTime)
+		{
+			const auto wave = [this](float rate) { return float(std::sin(double(mQuakeClock * rate))); };
+			const float decay = float(std::exp(double(mQuakeClock * -2.0f)));
+			const float amplitude = mQuakeAmplitude * decay;
+			memory.setFloat(mCamera + CAMERA_YAW_CELL * 4, (mQuakeAmplitude + mQuakeAmplitude) * decay * wave(24.0f));
+			memory.setFloat(mCamera + CAMERA_ROLL_CELL * 4, wave(12.0f) * amplitude);
+			memory.setFloat(mCamera + CAMERA_FOV_CELL * 4, wave(18.0f) * amplitude + CAMERA_MODE[0]);
+			mQuakeTime -= seconds;
+			mQuakeClock += seconds;
+		}
+		updateViewRecord();
+	}
+
+	void World::cameraQuake(float amplitude)
+	{
+		mQuakeAmplitude = amplitude;
+		mQuakeTime = QUAKE_TIME;
+		mQuakeClock = 0.0f;
+	}
+
+	void World::endLevel()
+	{
+		mLevelEnded = true;
+		mNextLevel = mStartLevel + 1;
+		if (mVersion == EngineVersion::AirStrike3D)
+			return;					// (AirStrike 3D's 0x407570 only marks levels open in its menus)
+		// Both records: the lives, the score added up, the rating: half this level's share of its score plus the share of
+		// its stars collected (the original's divisions, by 0 as well)
+		ScriptMemory& memory = mMachine.memory();
+		const float stars = float((nullptr != mMap) ? mMap->mStarCount : 0);
+		for (int player = 0; player < 2; ++player)
+		{
+			const uint32 record = playerRecord(player);
+			const float score = memory.getFloat(record + PlayerRecord::SCORES);
+			recordInt(memory, record + PlayerRecord::END_LIVES) = scriptTruncate(memory.getFloat(record + PlayerRecord::LIVES));
+			recordInt(memory, record + PlayerRecord::END_SCORE) = scriptTruncate(
+				float(recordInt(memory, record + PlayerRecord::SAVED_SCORE)) + score);
+			const float rating = score / float(mLevelScore) * 0.5f + memory.getFloat(record + PlayerRecord::SAVED_RATING);
+			memory.setFloat(record + PlayerRecord::END_RATING, rating + memory.getFloat(record + PlayerRecord::STARS) / stars);
+		}
+	}
+
+	void World::updateViewRecord()
+	{
 		ScriptMemory& memory = mMachine.memory();
 		const std::array<int32, 4> viewport = { 0, 0, mScreenWidth, mScreenHeight };
 		for (uint32 i = 0; i < 4; ++i)
@@ -762,8 +880,14 @@ namespace hanatoka::airstrike
 			memory.at(mCamera + (VIEW_POSITION_CELL + i) * 4) = memory.at(mCamera + (CAMERA_X_CELL + i) * 4);
 			memory.at(mCamera + (VIEW_ANGLES_CELL + i) * 4) = memory.at(mCamera + (CAMERA_PITCH_CELL + i) * 4);
 		}
+	}
+
+	void World::setupView()
+	{
+		ScriptMemory& memory = mMachine.memory();
 		ViewSettings settings;
-		settings.mViewport = viewport;
+		for (uint32 i = 0; i < 4; ++i)
+			settings.mViewport[i] = int32(memory.at(mCamera + (VIEW_VIEWPORT_CELL + i) * 4));
 		settings.mWindowWidth = mScreenWidth;
 		settings.mWindowHeight = mScreenHeight;
 		settings.mFieldOfView = memory.getFloat(mCamera + CAMERA_FOV_CELL * 4);

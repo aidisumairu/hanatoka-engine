@@ -509,6 +509,11 @@ namespace hanatoka::airstrike
 					&& 0.0f < m.memory().getFloat(block + Field::HEALTH * 4)) ? 1.0f : 0.0f);
 			});
 
+		// The game's
+		vm.defineFunction("EndLevel", [w](ScriptMachine&) { w->endLevel(); });
+		vm.defineFunction("GameOver", [w](ScriptMachine&) { w->endGame(); });
+		vm.defineFunction("CameraQuake", [w](ScriptMachine& m) { w->cameraQuake(m.argumentFloat(0)); });
+
 		// Every other built-in: done at once, returning 0, until its step
 		for (const ScriptName& name : scriptFunctions())
 		{

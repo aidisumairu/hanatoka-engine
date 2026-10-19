@@ -69,15 +69,17 @@ namespace hanatoka::airstrike
 		inline constexpr uint32 ACTION = 0x8c, MAX_HEALTH = 0x90, SCORES = 0x94, SAVED_LIVES = 0x98, LIVES = 0x9c,
 			STARS = 0xa0, COUNTER1 = 0xa4, COUNTER2 = 0xa8, COUNTER3 = 0xac, SPEED_FACTOR = 0xb0, WEAPON = 0xb4,
 			FREEZE_HEALTH = 0xb8, ACTIONS_DISABLED = 0xbc, POWER_UPS = 0xc0, POWER_UP = 0x100, MISSILES = 0x104,
-			MISSILE = 0x118, UPGRADES = 0x11c, SAVED_1 = 0x140, SAVED_2 = 0x144, KILLS = 0x148, ACCELERATION = 0x14c;
+			MISSILE = 0x118, UPGRADES = 0x11c, SAVED_SCORE = 0x140, SAVED_RATING = 0x144, KILLS = 0x148, ACCELERATION = 0x14c,
+			END_LIVES = 0x158, END_SCORE = 0x15c, END_RATING = 0x160;		// EndLevel's; the next G_NewGame continues from them
 		inline constexpr int POWER_UP_KINDS = 16, MISSILE_KINDS = 5, UPGRADE_KINDS = 9;
 	}
 
-	// p_action's bits: the direction keys (set while held) and the scripts' one-shot requests
+	// p_action's bits, one per key binding (0x410bf0; set while the key is held): the attacks and the direction keys
+	// (read by the scripts), and the switches, one-shot requests G_PlayerInput takes (scripts set them too)
 	namespace PlayerAction
 	{
-		inline constexpr uint32 RIGHT = 0x80, LEFT = 0x40, AHEAD = 0x10, BACK = 0x20, NEXT_MISSILE = 0x100,
-			NEXT_POWER_UP = 0x200, NEXT_WEAPON = 0x400;
+		inline constexpr uint32 FIRE = 0x1, MISSILE = 0x2, POWER_UP = 0x4, AHEAD = 0x10, BACK = 0x20, LEFT = 0x40,
+			RIGHT = 0x80, NEXT_MISSILE = 0x100, NEXT_POWER_UP = 0x200, NEXT_WEAPON = 0x400;
 	}
 
 	enum class EntityState : int32 { Active = 0, Waiting = 1, Leaving = 2 };
@@ -125,9 +127,11 @@ namespace hanatoka::airstrike
 		void startLevel(const LevelDef& level, const LevelMap& map, const Terrain& terrain,
 			const std::vector<std::string>& playerHelicopters = {});
 
-		// G_NewGame (0x410dc0): both players' lives 2, their starting upgrades and p_weapon the last one owned. The upgrades
-		// are game data: AirStrike 3D II's table (0x48b3a8) by the start level; Gulf Thunder's and AirStrike 3D's differ
-		void newGame(const std::array<int32, PlayerRecord::UPGRADE_KINDS>& upgrades);
+		// G_NewGame (0x410dc0) at a start level (the level list's index): both players' lives 2, score and rating 0, unless
+		// the level ended last (EndLevel) leads to this one (then they carry on); the starting upgrades and p_weapon the
+		// last one owned. The upgrades are game data: AirStrike 3D II's table (0x48b3a8) by the start level; Gulf
+		// Thunder's and AirStrike 3D's differ
+		void newGame(int startLevel, const std::array<int32, PlayerRecord::UPGRADE_KINDS>& upgrades);
 		// The weapons `Shoot` fires (G_LoadWeapons); kept by reference. None: Shoot finds none
 		void setWeapons(const WeaponTable& weapons)			{ mWeapons = &weapons; }
 		// 0 … 4 (the original's default 2): the factors G_RestartLevel sets at each level start (the table at 0x49dee8)
@@ -135,6 +139,12 @@ namespace hanatoka::airstrike
 		// A player's p_action bits as the input holds them (the original's key handler sets and clears them)
 		void setPlayerAction(int player, uint32 bits);
 		bool gameOver() const								{ return mGameOver; }
+		void endGame()										{ mGameOver = true; }	// GameOver (0x410e70): the game-over menu
+		// EndLevel (0x40e730): the world stops; the sequels keep each player's lives, score and rating for the next level
+		void endLevel();
+		bool levelEnded() const								{ return mLevelEnded; }
+		int nextLevel() const								{ return mNextLevel; }	// after EndLevel the start level + 1, else -1
+		void cameraQuake(float amplitude);					// CameraQuake (0x420e20): a shake for 3 seconds
 		// The window's client area the view projects to (the original's display mode; 4:3 keeps its collisions)
 		void setScreenSize(int32 width, int32 height)		{ mScreenWidth = width; mScreenHeight = height; }
 		const View& view() const							{ return mView; }
@@ -165,6 +175,8 @@ namespace hanatoka::airstrike
 		void remove(Entity& e);										// G_RemoveEntity
 		void setActive(Entity& e, bool active);						// activate / deactivate built-ins
 		void damage(Entity& e, float amount, int player);			// G_Damage
+		// G_ScorePopup (0x414350): the player's score (at most 10^9) and the score's digits as `score_num` entities
+		void scorePopup(const Vector3& position, int32 score, int player);
 		void runEvent(Entity& e, ScriptEvent event);				// SL_RunEntity
 		int findScript(const std::string& path);					// SL_Load: loaded once; -1 if it can't be
 		const Model* findModel(const std::string& path);			// loaded once; null if it can't be
@@ -198,7 +210,9 @@ namespace hanatoka::airstrike
 		void spawnMapObjects();
 		void playerInput();
 		void runEntities();
-		void setupView();									// R_SetupScene's part: the camera's view record to the view
+		void updateCamera(float seconds);					// G_UpdateCamera (0x414e90) in play
+		void updateViewRecord();							// G_UpdateCamera's end: the camera to its view record
+		void setupView();									// R_SetupScene's part: the view record to the view
 		void clip(Entity& e);								// G_ClipEntity
 		bool inViewBounds(const Entity& e);			// R_InViewBounds
 		void touchEntities(Entity& e);						// G_TouchEntities
@@ -211,6 +225,7 @@ namespace hanatoka::airstrike
 	private:
 		FileSystem& mFiles;
 		const ObjectTable& mObjects;
+		int mScoreNumber = -1;							// the `score_num` type (G_Init); -1: none
 		const WeaponTable* mWeapons = nullptr;
 		EngineVersion mVersion;
 		ScriptMachine mMachine;
@@ -232,6 +247,12 @@ namespace hanatoka::airstrike
 		int mDifficulty = 2;
 		float mScoreFactor = 1.0f;						// g_score_factor (0x49dee0)
 		bool mGameOver = false;
+		bool mLevelEnded = false;
+		int mStartLevel = 0;							// 0x2219140
+		int mNextLevel = -1;							// 0x49ddf4
+		float mQuakeTime = 0.0f;						// CameraQuake: its timer (0x2219148), amplitude, clock (camera + 0x60)
+		float mQuakeAmplitude = 0.0f;
+		float mQuakeClock = 0.0f;
 		int32 mScreenWidth = 640;
 		int32 mScreenHeight = 480;
 		View mView;

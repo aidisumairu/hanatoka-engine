@@ -196,6 +196,22 @@ namespace hanatoka::airstrike
 		return true;
 	}
 
+	void keepInView(const View& view, Vector3& position, float margin)
+	{
+		// Where a side plane crosses the position's y and z
+		const auto planeX = [&position](const std::array<float, 4>& p)
+			{ return (-p[3] - position[1] * p[1] - p[2] * position[2]) / p[0]; };
+		const float left = planeX(view.mPlanes[1]) + margin;
+		if (position[0] < left)
+		{
+			position[0] = left;
+			return;
+		}
+		const float right = planeX(view.mPlanes[0]) - margin;
+		if (position[0] > right)
+			position[0] = right;
+	}
+
 	bool boxInFrustum(const View& view, const Vector3& min, const Vector3& max)
 	{
 		for (const std::array<float, 4>& p : view.mPlanes)

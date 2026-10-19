@@ -16,8 +16,10 @@
 *	  hanatoka-airstrike scripts <game folder>                    every script, checked; the ones objects and maps name
 *	  hanatoka-airstrike vm <game folder>                         every script's events run on stub engine built-ins:
 *	                                                              what the virtual machine trips over
-*	  hanatoka-airstrike run <game folder> <level id> [frames]   a level played headless (60 frames per second, no
-*	                                                              input): the entities each second, the stubs called
+*	  hanatoka-airstrike run <game folder> <level id> [frames] [p_action]
+*	                                                              a level played headless (60 frames per second, player
+*	                                                              1 holding the p_action bits given, e.g. 0x11 ahead and
+*	                                                              firing): the entities each second, the stubs called
 *
 *	Extracted files are the game's data: keep them out of the repo (the ignored `extracted/` folder).
 */
@@ -65,7 +67,7 @@ namespace
 			"hanatoka-airstrike script <game folder> <path>\n"
 			"hanatoka-airstrike scripts <game folder>\n"
 			"hanatoka-airstrike vm <game folder>\n"
-			"hanatoka-airstrike run <game folder> <level id> [frames]\n");
+			"hanatoka-airstrike run <game folder> <level id> [frames] [p_action]\n");
 		return 2;
 	}
 
@@ -800,7 +802,7 @@ namespace
 			printf("  %5zu  %s\n", count, kind.c_str());
 		return 0;
 	}
-	int run(const char* gameFolder, const char* levelId, int frames)
+	int run(const char* gameFolder, const char* levelId, int frames, uint32 action)
 	{
 		FileSystem files;
 		if (!mountOrReport(files, gameFolder))
@@ -839,22 +841,37 @@ namespace
 			for (const Entity* e : world.entities())
 				++states[int(e->mState)];
 			const Entity* helicopter = world.playerEntity(0);
-			printf("frame %5d  map %7.1f  entities %4zu (active %d, waiting %d, leaving %d)  player health %g lives %g\n", frame, world.mapPosition(),
-				world.entities().size(), states[0], states[1], states[2], (nullptr != helicopter) ? world.get(*helicopter, Field::HEALTH) : 0.0f,
-				world.machine().memory().getFloat(world.playerRecord(0) + PlayerRecord::LIVES));
+			ScriptMemory& memory = world.machine().memory();
+			const uint32 record = world.playerRecord(0);
+			printf("frame %5d  map %7.1f  entities %4zu (active %d, waiting %d, leaving %d)  player x %g health %g lives %g score %g\n",
+				frame, world.mapPosition(), world.entities().size(), states[0], states[1], states[2],
+				(nullptr != helicopter) ? world.get(*helicopter, Field::POSITION) : 0.0f,
+				(nullptr != helicopter) ? world.get(*helicopter, Field::HEALTH) : 0.0f, memory.getFloat(record + PlayerRecord::LIVES),
+				memory.getFloat(record + PlayerRecord::SCORES));
 		};
 		try
 		{
 			// A new game: AirStrike 3D II's first starting upgrades (0x48b3a8: the first weapon at level 1); shortcut: the
 			// other games' tables aren't read yet, and a later start level has its own row
-			world.newGame({ 1, 0, 0, 0, 0, 0, 0, 0, 0 });
+			world.newGame(int(level - levels.begin()), { 1, 0, 0, 0, 0, 0, 0, 0, 0 });
 			world.startLevel(*level, map, terrain, { (version == EngineVersion::AirStrike3D) ? "p_apache" : "player_1" });	// the first helicopter (0x456661, 0x49ddf9)
 			report(0);
 			for (int frame = 1; frame <= frames; ++frame)
 			{
+				// The keys held: their bits set again each frame, unless actions are disabled (as the key handler, 0x415f70)
+				ScriptMemory& memory = world.machine().memory();
+				const uint32 record = world.playerRecord(0);
+				if (memory.at(record + PlayerRecord::ACTIONS_DISABLED) == 0)
+					world.setPlayerAction(0, uint32(scriptTruncate(memory.getFloat(record + PlayerRecord::ACTION))) | action);
 				world.runFrame(1.0f / 60.0f);
-				if (frame % 60 == 0 || frame == frames)
+				const bool stopped = world.levelEnded() || world.gameOver();
+				if (frame % 60 == 0 || frame == frames || stopped)
 					report(frame);
+				if (stopped)
+				{
+					printf("%s\n", world.levelEnded() ? "level ended" : "game over");
+					break;
+				}
 			}
 		}
 		catch (const ScriptFault& fault)
@@ -896,8 +913,8 @@ int main(int argc, char* argv[])
 		return scripts(argv[2]);
 	if (command == "vm" && argc == 3)
 		return vm(argv[2]);
-	if (command == "run" && (argc == 4 || argc == 5))
-		return run(argv[2], argv[3], (argc == 5) ? std::atoi(argv[4]) : 600);
+	if (command == "run" && argc >= 4 && argc <= 6)
+		return run(argv[2], argv[3], (argc >= 5) ? std::atoi(argv[4]) : 600, (argc == 6) ? uint32(std::strtoul(argv[5], nullptr, 0)) : 0);
 	if (command == "terrain" && argc >= 3 && argc <= 5)
 		return terrain(argv[2], (argc >= 4) ? argv[3] : nullptr, (argc == 5) ? argv[4] : nullptr);
 	return usage();

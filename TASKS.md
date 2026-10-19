@@ -57,10 +57,13 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
       `hanatoka-airstrike vm` runs every script on stub built-ins
 - [x] The entity system in code (2026-10-19): `World` (pool, record, spawner, states, think, attachments, damage,
       the camera's scroll), `hanatoka-airstrike run`; every level of the three games runs headless without a fault
-- [ ] The engine built-ins: 13 of 101 left as stubs (2026-10-19: the paths, LockTarget, the player built-ins (items,
-      input, respawn, FreezeHealth, SetModel), RotateTo / RotateToClamp, Shoot, RadialDamage(Player), PushPlayer done).
-      Left: TraceLine(Damage), Lightning, EndLevel, GameOver; the renderer's, HUD's and sound's (PlaceLight,
-      CameraQuake, ShowTutorialHint, TerraMorph, StartSound, the looping sounds), debug
+- [ ] The engine built-ins: 10 of 101 left as stubs (2026-10-19: the paths, LockTarget, the player built-ins (items,
+      input, respawn, FreezeHealth, SetModel), RotateTo / RotateToClamp, Shoot, RadialDamage(Player), PushPlayer done;
+      2026-10-20: EndLevel, GameOver, CameraQuake). Left: TraceLine(Damage), Lightning; the renderer's, HUD's and
+      sound's (PlaceLight, ShowTutorialHint, TerraMorph, StartSound, the looping sounds), debug
+- [x] The camera and the level's end (2026-10-20): G_KeepInView, the shake (yaw, roll, field of view), the in-play
+      camera each frame, the multiplayer follow; EndLevel's record values and G_NewGame carrying on; G_ScorePopup;
+      the `p_action` bits named (fire 0x1); `run` with held input (mission 1 flown and fired: kills score)
 - [x] The players (2026-10-19): G_PlayerInput (requests, game over, the direction bits; the mouse with the app's input),
       G_SpawnPlayer, the new game and the difficulty's factors (G_NewGame, G_RestartLevel), the paths (G_InitPath,
       `Path`); the sequels' FPU at 24 bits confirmed (CreateDevice without FPU_PRESERVE)

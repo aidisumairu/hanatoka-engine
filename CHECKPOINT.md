@@ -1,4 +1,4 @@
-# Checkpoint — 2026-10-19 (formats, entities, the script interpreter, H2, the world, the players and paths)
+# Checkpoint — 2026-10-20 (formats, entities, the script interpreter, H2, the world, players, the camera, the level's end)
 
 Start here each session. Then [docs/design.md](docs/design.md), [TASKS.md](TASKS.md) and
 [docs/reverse-engineering.md](docs/reverse-engineering.md).
@@ -209,6 +209,21 @@ things die and explode, the idle helicopter is shot down and respawns in several
 advances; no gameplay stub is reached except EndLevel (one Gulf Thunder level). 13 of 101 built-ins left as stubs.
 74 unit tests. `run` reports player 1's health and lives.
 
+**2026-10-20, the camera and the level's end** (docs/game/entities.md, The camera; The level's end): reverse engineered
+in both branches and built: `G_KeepInView` (`keepInView`, View.h: x clamped between the last frame's left / right
+planes at the helicopter's y and z, margin 10; multiplayer: only players with lives); the in-play camera each frame
+(the mode's height, pitch, field of view; yaw and roll 0; the multiplayer follow); **CameraQuake's shake is yaw, roll
+and field of view, not position** (a · e^(−2t) · sin of 24t / 12t / 18t; 3 s; the same in AirStrike 3D); the view
+record now filled in the camera update as the original. `EndLevel`: per record lives, the score so far and a rating
+(score share × 0.5 + stars share) for the next level, which `newGame(startLevel, …)` carries on when the start level is
+the one EndLevel led to (the +0x140 / +0x144 / +0x158 … meanings found); AirStrike 3D's only opens menu levels.
+`GameOver`. `G_ScorePopup`: kills add to `p_scores` and spawn the `score_num` digits. The key bindings' bits
+(0x410bf0): **fire is `p_action` 0x1**, missile 0x2, power-up 0x4, the switches 0x100 / 0x200 / 0x400 (keys too).
+`run <game> <level> [frames] [p_action]` holds input: mission 1 flown left / right stops at x 426.7 / 853.3 (kept in
+view), fired for 2 minutes it scores 7,270. Every level of the three games runs 40 s without a fault (Gulf Thunder
+mission 11 ends itself at 31 s; missions 20 / 21 reach game over idle). 10 built-ins left as stubs. 76 unit tests.
+A level-1 test on the game's data can't be a unit test (no game files in tests): `run` is that check.
+
 - Inventory pages: [docs/games/airstrike-3d.md](docs/games/airstrike-3d.md),
   [docs/games/airstrike-3d-ii.md](docs/games/airstrike-3d-ii.md),
   [docs/games/airstrike-3d-ii-gulf-thunder.md](docs/games/airstrike-3d-ii-gulf-thunder.md); side by side and the
@@ -243,13 +258,12 @@ advances; no gameplay stub is reached except EndLevel (one Gulf Thunder level). 
 
 ## Next steps
 
-1. **The slice's next steps** (level 1 headless, then drawn): G_KeepInView (0x41d4b0: the helicopter kept inside the
-   view, in G_UpdateCamera), CameraQuake's shake (0x414d80: position and field of view, so it moves the collisions
-   too), EndLevel / GameOver and the level's end; a test over level 1's first frames (entity counts, positions, the
-   helicopter flying and firing on `setPlayerAction`); then **H4**: the renderer (models, terrain, sprites) and the
-   app running a level, so the view is seen and checked against the sandbox.
+1. **H4: the level drawn** (the headless slice is complete): the renderer (models, terrain, sprites) and
+   `AirStrikeGame` running a level in the app, with the keys mapped to the `p_action` bits (the bindings' order in
+   docs/game/entities.md; set while held, not while actions are disabled), so the view is seen and checked against the
+   sandbox. Then the mouse (G_PlayerInput's cursor part) and the intermission camera (the level record's six values).
 2. The other games' starting-upgrade tables (Gulf Thunder's new-game code; AirStrike 3D's), passed by each game repo
-   to `World::newGame`; the mouse input (G_PlayerInput's cursor part) with the app's input.
+   to `World::newGame`.
 3. **The draw code** (models and terrain): which texture a skinless object uses, how `R_ModelNormalAxes` (0x411520)
    lights it, flat versus smooth normals, the shadows (`R_RegisterShadow` 0x415640), the terrain's texture orientation
    against a screenshot from the sandbox (the generated textures and tiles assume OpenGL's v from the bottom), AirStrike

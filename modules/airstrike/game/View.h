@@ -66,6 +66,9 @@ namespace hanatoka::airstrike
 	bool sphereInFrustum(const View& view, const Vector3& center, float radius);	// 0x41d310: inside every plane by more than -radius
 	bool boxInFrustum(const View& view, const Vector3& min, const Vector3& max);	// 0x41d360: some corner inside every plane
 
+	// G_KeepInView (0x41d4b0): x kept between the left and right planes (at the position's y and z) by the margin
+	void keepInView(const View& view, Vector3& position, float margin);
+
 	// The terrain's visible box (0x437c60): over the terrain tree's leaves (rows halved until at most 8 rows, from y 0 to
 	// the map's length × 40) whose box (x 0 … 1280, z hmin … hmax) is in the frustum: x 0 … 1280, their y range, z hmin
 	// … hmax; none visible: ±99,999 (nothing is within)

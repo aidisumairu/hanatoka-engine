@@ -62,6 +62,10 @@ Our names for functions and globals, per executable build. Behaviour in our word
 | 0x419be0 | `SL_Execute` | The virtual machine, the same code as AirStrike 3D II's 0x41eb10 except the entity's player field (+0x77 instead of +0x80) |
 | 0x455f70 | (table) | The built-in functions: name, function pairs (85) |
 | 0x456228 | (table) | The engine variables: name, player 1 address, player 2 address (24) |
+| 0x40c150 | `G_CameraQuake` | As AirStrike 3D II's 0x414d80 (timer 0x1fdb2d4, amplitude 0x1ebe5f0, clock 0x1ebe654) |
+| 0x41bb90 | `SL_CameraQuake` | As AirStrike 3D II's 0x420e20 |
+| 0x419b10 | `G_KeepInView` | As AirStrike 3D II's 0x41d4b0 (planes 0x1fa7d68); called from `G_UpdateCamera` (0x40c260) with 10 |
+| 0x407570 | `SL_EndLevel` | Two flags (0x4d52d6, 0x458eab) and 0x4269b0: the levels opened in the menus, the next screen (after level 20 the end); no player record values |
 
 ### Frame loop (in `WinMain`)
 

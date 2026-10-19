@@ -1,7 +1,7 @@
 /*
 *	The world: map objects spawned as the camera scrolls, the waiting / active / leaving states and the activation zone,
 *	removal and the pool, damage and the death item, attachments carried by their parent; the players' items, their
-*	input and the game over.
+*	input and the game over; the camera keeping the helicopter in view, its shake; the level's end.
 */
 
 #include "framework/Test.h"
@@ -28,7 +28,8 @@ namespace
 			"heli { type TYPE_MODEL player health 500 }\n"
 			"bullet { type TYPE_SPRITE flag FL_TEMPORARY damage 10 }\n"
 			"flash { type TYPE_SPRITE flag FL_TEMPORARY }\n"
-			"pickup { type TYPE_MODEL item touch TOUCH_PLAYER }\n", warnings);
+			"pickup { type TYPE_MODEL item touch TOUCH_PLAYER }\n"
+			"score_num { type TYPE_SPRITE flag FL_TEMPORARY }\n", warnings);
 		return table;
 	}
 
@@ -157,7 +158,20 @@ HANATOKA_TEST(world_damage_kills_and_drops_the_item)
 	world.damage(e, 10.0f, 0);
 	HANATOKA_CHECK_EQUAL(world.get(e, Field::DEAD), 1.0f);
 	HANATOKA_CHECK_EQUAL(countType(world, star), 1);						// at the tank's position
-	HANATOKA_CHECK_EQUAL(world.get(*world.entities().front(), Field::POSITION + 1), 380.0f);
+	auto it = world.entities().begin();
+	HANATOKA_CHECK_EQUAL(world.get(**std::next(it, 3), Field::POSITION + 1), 380.0f);
+
+	// Player 1's hit: the tank's score (155 → 150) to p_scores, and its digits 12 apart, centred on x 220, 8 above
+	HANATOKA_CHECK_EQUAL(world.machine().memory().getFloat(world.playerRecord(0) + PlayerRecord::SCORES), 150.0f);
+	HANATOKA_CHECK_EQUAL(countType(world, level.mObjects.find("score_num")), 3);
+	const float digits[3][2] = { { 0.0f, 232.0f }, { 5.0f, 220.0f }, { 1.0f, 208.0f } };	// newest first
+	for (const auto& [frame, x] : digits)
+	{
+		HANATOKA_CHECK_EQUAL(world.get(**it, Field::FRAME), frame);
+		HANATOKA_CHECK_EQUAL(world.get(**it, Field::POSITION), x);
+		HANATOKA_CHECK_EQUAL(world.get(**it, Field::POSITION + 2), world.get(e, Field::POSITION + 2) + 8.0f);
+		++it;
+	}
 	world.damage(e, 10.0f, 0);												// dead: nothing more
 	HANATOKA_CHECK_EQUAL(countType(world, star), 1);
 }
@@ -189,7 +203,7 @@ HANATOKA_TEST(world_players_cycle_their_items_as_the_original)
 {
 	Level level;
 	World world(level.mFiles, level.mObjects, EngineVersion::AirStrike3DII);
-	world.newGame({ 1, 0, 2, 0, 0, 0, 0, 0, 0 });
+	world.newGame(0, { 1, 0, 2, 0, 0, 0, 0, 0, 0 });
 	world.startLevel(level.mLevel, level.mMap, level.mTerrain, { "heli" });
 	ScriptMemory& memory = world.machine().memory();
 	const uint32 record = world.playerRecord(0);
@@ -238,7 +252,7 @@ HANATOKA_TEST(world_players_input_and_game_over)
 {
 	Level level;
 	World world(level.mFiles, level.mObjects, EngineVersion::AirStrike3DII);
-	world.newGame({ 1, 0, 0, 0, 0, 0, 0, 0, 0 });
+	world.newGame(0, { 1, 0, 0, 0, 0, 0, 0, 0, 0 });
 	world.startLevel(level.mLevel, level.mMap, level.mTerrain, { "heli" });
 	ScriptMemory& memory = world.machine().memory();
 	const uint32 accel = world.playerRecord(0) + PlayerRecord::ACCELERATION;
@@ -343,7 +357,7 @@ HANATOKA_TEST(world_touch_is_decided_on_the_screen)
 {
 	Level level;
 	World world(level.mFiles, level.mObjects, EngineVersion::AirStrike3DII);
-	world.newGame({ 1, 0, 0, 0, 0, 0, 0, 0, 0 });
+	world.newGame(0, { 1, 0, 0, 0, 0, 0, 0, 0, 0 });
 	world.startLevel(level.mLevel, level.mMap, level.mTerrain, { "heli" });
 	Entity& helicopter = *world.playerEntity(0);
 	world.setVector(helicopter, Field::POSITION, { 640.0f, 300.0f, 0.0f });
@@ -372,4 +386,79 @@ HANATOKA_TEST(world_touch_is_decided_on_the_screen)
 	world.runFrame(1.0f / 60.0f);
 	HANATOKA_CHECK(!(item.mFlags & EntityFlags::IN_VIEW));
 	HANATOKA_CHECK_EQUAL(vm.memory().getFloat(touched), 0.0f);
+}
+
+HANATOKA_TEST(world_camera_keeps_the_helicopter_in_view_and_shakes)
+{
+	Level level;
+	World world(level.mFiles, level.mObjects, EngineVersion::AirStrike3DII);
+	world.newGame(0, { 1, 0, 0, 0, 0, 0, 0, 0, 0 });
+	world.startLevel(level.mLevel, level.mMap, level.mTerrain, { "heli" });
+	Entity& heli = *world.playerEntity(0);
+	ScriptMemory& memory = world.machine().memory();
+
+	// Far left: x onto the left plane + 10 of the view the frame before, at the helicopter's y and z
+	world.set(heli, Field::POSITION, -500.0f);
+	Vector3 expected = world.getVector(heli, Field::POSITION);
+	keepInView(world.view(), expected, 10.0f);
+	HANATOKA_CHECK(expected[0] > -500.0f && expected[0] < 640.0f);
+	world.runFrame(1.0f / 60.0f);
+	HANATOKA_CHECK_EQUAL(world.get(heli, Field::POSITION), expected[0]);
+	Vector3 inside = { 640.0f, world.get(heli, Field::POSITION + 1), world.get(heli, Field::POSITION + 2) };
+	keepInView(world.view(), inside, 10.0f);
+	HANATOKA_CHECK_EQUAL(inside[0], 640.0f);									// the middle stays
+
+	// CameraQuake(2): yaw 2a·e^-2t·sin 24t, roll a·e^-2t·sin 12t, fov 60 + a·e^-2t·sin 18t, for 3 seconds
+	Call call{ world };
+	call(heli, "CameraQuake", { bits(2.0f) });
+	world.runFrame(1.0f / 60.0f);												// t = 0
+	HANATOKA_CHECK_EQUAL(world.view().mSettings.mAngles[1], 0.0f);
+	HANATOKA_CHECK_EQUAL(world.view().mSettings.mFieldOfView, 60.0f);
+	world.runFrame(1.0f / 60.0f);												// t = 1/60
+	const double t = 1.0 / 60.0, decay = std::exp(-2.0 * t);
+	HANATOKA_CHECK(std::fabs(world.view().mSettings.mAngles[1] - 4.0 * decay * std::sin(24.0 * t)) < 1e-5);
+	HANATOKA_CHECK(std::fabs(world.view().mSettings.mAngles[2] - 2.0 * decay * std::sin(12.0 * t)) < 1e-5);
+	HANATOKA_CHECK(std::fabs(world.view().mSettings.mFieldOfView - (60.0 + 2.0 * decay * std::sin(18.0 * t))) < 1e-4);
+	HANATOKA_CHECK_EQUAL(world.view().mSettings.mAngles[0], -45.0f);
+	runSeconds(world, 3.0f);
+	HANATOKA_CHECK_EQUAL(world.view().mSettings.mAngles[1], 0.0f);
+	HANATOKA_CHECK_EQUAL(world.view().mSettings.mFieldOfView, 60.0f);
+	HANATOKA_CHECK_EQUAL(memory.getFloat(world.playerRecord(0) + PlayerRecord::LIVES), 2.0f);
+}
+
+HANATOKA_TEST(world_end_level_keeps_the_players_totals_for_the_next)
+{
+	Level level;
+	level.mMap.mObjects = { makeObject(level.mObjects.find("tank"), 5, 26) };	// past the first view: its score counts
+	level.mMap.mStarCount = 4;
+	World world(level.mFiles, level.mObjects, EngineVersion::AirStrike3DII);
+	world.newGame(0, { 1, 0, 0, 0, 0, 0, 0, 0, 0 });
+	world.startLevel(level.mLevel, level.mMap, level.mTerrain, { "heli" });
+	runSeconds(world, 1.0f);
+	ScriptMemory& memory = world.machine().memory();
+	const uint32 record = world.playerRecord(0);
+	memory.setFloat(record + PlayerRecord::SCORES, 75.0f);						// of the level's 150
+	memory.setFloat(record + PlayerRecord::STARS, 1.0f);						// of 4
+
+	Call call{ world };
+	call(*world.playerEntity(0), "EndLevel", {});
+	HANATOKA_CHECK(world.levelEnded());
+	HANATOKA_CHECK_EQUAL(world.nextLevel(), 1);
+	const float stopped = world.mapPosition();
+	world.runFrame(1.0f / 60.0f);
+	HANATOKA_CHECK_EQUAL(world.mapPosition(), stopped);
+
+	// The next level carries on: lives, the score added up, the rating (75 / 150 × 0.5 + 1 / 4)
+	world.newGame(1, { 1, 0, 0, 0, 0, 0, 0, 0, 0 });
+	HANATOKA_CHECK_EQUAL(memory.getFloat(record + PlayerRecord::SAVED_LIVES), 2.0f);
+	HANATOKA_CHECK_EQUAL(int32(memory.at(record + PlayerRecord::SAVED_SCORE)), 75);
+	HANATOKA_CHECK_EQUAL(memory.getFloat(record + PlayerRecord::SAVED_RATING), 0.5f);
+	world.startLevel(level.mLevel, level.mMap, level.mTerrain, { "heli" });
+	HANATOKA_CHECK(!world.levelEnded());
+
+	// Any other start level: a new game
+	world.newGame(3, { 1, 0, 0, 0, 0, 0, 0, 0, 0 });
+	HANATOKA_CHECK_EQUAL(int32(memory.at(record + PlayerRecord::SAVED_SCORE)), 0);
+	HANATOKA_CHECK_EQUAL(memory.getFloat(record + PlayerRecord::SAVED_RATING), 0.0f);
+	HANATOKA_CHECK_EQUAL(world.nextLevel(), -1);
 }

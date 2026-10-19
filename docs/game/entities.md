@@ -175,7 +175,11 @@ light; enemies hit less than a second ago with max health > 150 get a health bar
 - **damage**: `G_Damage(amount, player)` (0x40b9e0, entity in EBX): not when dead or invulnerable, nor for a player
   entity whose player record +0xb8 is set (or 0x221913a); +0x74 = 0, health −= amount, the damage handler; at 0
   health or less: an enemy (not FL_NONTARGET) counts towards the player's kills (player record +0x148, capped at the
-  level's enemy count), dead = 1, the item is spawned, and for a player's hit the score popup (`G_ScorePopup`).
+  level's enemy count), dead = 1, the item is spawned, and for a player's hit the score popup (`G_ScorePopup`
+  0x414350, with the entity's score truncated): nothing for 0; else the player's `p_scores` += score (at most 10⁹),
+  and per digit of the score (`%i`) a `score_num` entity (the type G_Init looks up), spawned without activation (as
+  the death item) at x − (digits × 12 × 0.5 − 6) + 12 per digit, the same y, z + 8; its spawn handler run on its own,
+  then its `frame` (+0x108) = the digit (the character − '0').
 - **callback**: the `callback` built-in.
 
 ## Attachments
@@ -355,7 +359,8 @@ Player records at 0x20c5ad0 (0x164 bytes, 2; count at 0x49ded0):
 |---|---|
 | +0x00 | the helicopter entity |
 | +0x88 | helicopter choice (index into the name table 0x49ddf9, 33 bytes each) |
-| +0x8c | `p_action`: input bits (0x80 x + 1, 0x40 x − 1, 0x10 y + 1 (ahead), 0x20 y − 1; scripts set 0x100 next missile, 0x200 next power-up, 0x400 next weapon, done and cleared by the engine) |
+| +0x04 | 11 key bindings of 12 bytes: two key codes and the bit (set at 0x410bf0; binding 0 has none). The ten actions of the settings in their order: 0x1 primary attack, 0x400 switch weapon, 0x2 missile attack, 0x100 switch missiles, 0x4 use power-up, 0x200 switch power-up, 0x10 forward, 0x20 backward, 0x40 left, 0x80 right |
+| +0x8c | `p_action`: the bits of the keys held (the key handler sets and clears them, not while actions are disabled). The scripts read the attacks (the player's script: `p_action & 1` fires) and the directions (0x80 x + 1, 0x40 x − 1, 0x10 y + 1 (ahead), 0x20 y − 1); 0x100 / 0x200 / 0x400 are one-shot requests (the switch keys, or scripts setting them), taken and cleared by `G_PlayerInput` |
 | +0x90 … +0x94 | `p_maxHealth`, `p_scores` (0 at each level start) |
 | +0x98 | the lives carried into the next level start (2 at a new game; `p_lives` = it at each level start) |
 | +0x9c … +0xb4 | `p_lives` (< 0 = out of the game), `p_stars`, `p_counter1`, `p_counter2`, `p_counter3` (+0xac: 1 at each level start), `p_speedfactor` (+0xb0), `p_weapon` (+0xb4: the current upgrade's index, a float) |
@@ -364,10 +369,10 @@ Player records at 0x20c5ad0 (0x164 bytes, 2; count at 0x49ded0):
 | +0xc0 | power-up counts, 16 (int); +0x100 the current kind (−1 none) |
 | +0x104 | missile counts, 5 (int); +0x118 the current kind (−1 none) |
 | +0x11c | the upgrades, 9 (int: each weapon's level; `G_GetUpgrade` / `G_SetUpgrade`) |
-| +0x140, +0x144 | copied from +0x15c / +0x160 at a new game (0); meaning open |
+| +0x140, +0x144 | the score so far (int) and the rating so far (float), copied from +0x15c / +0x160 by `G_NewGame` |
 | +0x148 | kills (enemies destroyed, capped at the level's count; 0 at each level start) |
 | +0x14c | the movement input, x / y / z (`GetPlayerAccel`) |
-| +0x158 … +0x160 | a new game's lives (2) and the two values above |
+| +0x158 … +0x160 | what `EndLevel` leaves for the next level: lives (int), score so far (int), rating so far (float); 2, 0, 0 at a new game |
 
 **Items.** `G_AddPowerUp(kind, count)` / `G_AddMissiles` (0x421550 / 0x4216c0): kinds below 16 / 5; the count adds up
 to at most 99 (an unsigned compare: a negative total gives 99 too); with no current kind it becomes the current one.
@@ -384,8 +389,9 @@ the player's choice (+0x88 → the name table 0x49ddf9) by `G_InitObject` at the
 player, the `player1` / `player2` variable, freeze count and disabled byte 0; the spawn handler (which places it);
 in multiplayer then x − 100 (player 1) or + 100 (player 2).
 
-**New game and level start.** `G_NewGame` (0x410dc0): unless continuing the same start level: both players' +0x158 =
-2, +0x15c / +0x160 = 0; then +0x98 / +0x140 / +0x144 from them; the starting upgrades (0x4138f0): the 9 values of
+**New game and level start.** `G_NewGame` (0x410dc0): unless the start level is not 0 and is the one the last
+`EndLevel` led to (0x49ddf4): both players' +0x158 = 2, +0x15c / +0x160 = 0 and 0x49ddf4 = −1; then +0x98 / +0x140 /
++0x144 from them (so the next level carries on); the starting upgrades (0x4138f0): the 9 values of
 the row for the start level (0x2219140, clamped to 0 … 17) of a table at 0x48b3a8, **AirStrike 3D II only** (Gulf
 Thunder and AirStrike 3D have other tables), for both players, `p_weapon` = the last non-zero index (row 0 = the
 first weapon at level 1). `G_RestartLevel` (0x410cd0, each level start): the difficulty (0x49ded4, default 2, only
@@ -416,8 +422,16 @@ script (through `GetPlayerAccel`, which fills the vector only for a player's hel
 Other player built-ins: `IsMultiplayer`, `IsPlayerInGame(p)` (the record's helicopter is set), `GetMapPosOfs` (the
 camera mode's y offset), `GetPlayersDistance` (multiplayer with both players' lives ≥ 0: the caller's y minus the
 other's, else −1), `FreezeHealth(e, on)` (the entity's invulnerable flag), `SetModel(name)` (the caller's model; the
-radius stays), `ShowTutorialHint(text)` (0x42dd20, the HUD), `TerraMorph` (0x41a670), `CameraQuake(x)` (0x414d80: a
-shake of the camera's position and field of view while a timer runs).
+radius stays), `ShowTutorialHint(text)` (0x42dd20, the HUD), `TerraMorph` (0x41a670), `CameraQuake(x)` (0x420e20:
+the amplitude, a 3-second timer, the shake's clock 0; the shake below).
+
+**The level's end.** `EndLevel` (0x40e730): 0x49ddf4 = the start level (0x2219140) + 1; for both player records:
++0x158 = `p_lives` (truncated), +0x15c = +0x140 + `p_scores` (truncated), +0x160 = `p_scores` / the level's total
+score × 0.5 + +0x144 + `p_stars` / the map's star count (0x543294; the divisions unguarded); then a flag (0x54329b),
+the end-of-level screen (0x4234b0: the level's story page if any, else the stats) and the pause. AirStrike 3D's
+(0x407570) has no record values: it marks levels open in its menus (0x4269b0; after the last one the end screen) and
+pauses. `GameOver` (0x410e70, the sequels only): the game-over flag (0x543299), 0x54329b, the pause, the sound
+stopped, the game-over menu (as `G_PlayerInput`'s game over).
 
 ## AirStrike 3D (January 2007 build)
 
@@ -438,8 +452,21 @@ factor 1. Each frame in play: scroll speed = factor × 42; `g_map_pos` += frame 
 height, y offset; mode 1 by default: 60°, −45°, 270, 0); x follows player 1's helicopter beyond ±48 units, then is
 clamped to 578 … 702; viewNear = `g_map_pos` − 64, viewFar = `g_map_pos` + 1,000. **Scripts stop and start the scroll**
 through the camera's speed factor (field 9 of `camera`): AirStrike 3D II's mission 1 stops at 9,081 before its end.
-Intermission levels take the camera from the level record's six values with a slow sway (sin of the time). 0x41d4b0
-keeps the helicopter inside the view (a margin of 10).
+Intermission levels take the camera from the level record's six values with a slow sway (sin of the time). In play
+the mode also sets the camera's height, its field of view and pitch each frame, yaw and roll 0.
+
+**Kept in view.** Before x follows, `G_KeepInView` (0x41d4b0, position in ECX, margin 10) clamps each helicopter's x
+between the left and right frustum planes (w + x, w − x of the frame before), solved at its y and z: below left +
+10 it becomes that, else above right − 10 that. Single player: player 1's helicopter (not checked for null); in
+multiplayer each player's, written back only while their lives are ≥ 0. x then follows (in multiplayer: player 2's x
+if player 1's lives are below 0, else player 1's if player 2's are, else the two's middle).
+
+**The shake.** `G_CameraQuake` (0x414d80, after the view edges, before the view record is filled): while its timer
+(0x2219148) is above 0, with t its clock (camera + 0x60) and a the amplitude (0x20c5da4): yaw = 2a · e^(−2t) · sin 24t,
+roll = sin 12t · a · e^(−2t), field of view = the mode's + sin 18t · a · e^(−2t) (radians, each factor a float); then
+the timer −= the frame time, the clock += it. The level's teardown (0x40e6fa) zeroes the timer. The same in AirStrike
+3D (0x40c150, `CameraQuake` 0x41bb90; keep-in-view 0x419b10). `G_UpdateCamera` fills the view record itself (both
+paths), so what scripts change in the camera during the frame shows the next frame.
 
 ## The terrain height
 
@@ -456,7 +483,7 @@ engine variables; `EntityBuiltins.cpp`: create, remove, activate, deactivate, ge
 DetachEntity, AttachActivate / Deactivate / Callback, ParentCallback, move*, rotate*, TerrainHeight, WaterHeight,
 Damage, IsValidTarget; every other built-in a stub. `hanatoka-airstrike run <game> <level> [frames]` plays a level
 headless: every level of the three games runs 40 seconds without a fault. Not yet (shortcuts in the code): touch and
-the in-view tests (the projection), particle-system attachments, the water's waves and normals, the score popup,
+the in-view tests (the projection), particle-system attachments, the water's waves and normals,
 multiplayer.
 
 Then (2026-10-19): `modules/airstrike/game/Path.h` (the sampling and the position along a path), the paths on the
@@ -465,6 +492,12 @@ spawned map objects; MoveToNextWP, RotateToNextWP, GetWaypointDelay, LockTarget,
 IsMultiplayer, IsPlayerInGame, GetMapPosOfs, GetPlayersDistance); `World`: `G_PlayerInput` (the requests, game over,
 the direction bits; not the mouse), `G_SpawnPlayer`, `newGame` (the starting upgrades are the game's to give),
 `setDifficulty` and G_RestartLevel's part of the level start. Then RotateTo / RotateToClamp, Shoot (`World::setWeapons`, `tagPosition`, `findWeapon`). Then the view and collisions (`View.h`: R_SetupScene's matrices, the projection, the frustum, the terrain's visible box, the segment test; `World`: G_ClipEntity, R_InViewBounds for leaving entities, G_TouchEntities / G_TouchAll; the view set up after each frame's thinks, as drawn), RadialDamage, RadialDamagePlayer, PushPlayer.
+
+Then (2026-10-20): the camera's full in-play update (`World::updateCamera`: the mode's height, angles and field of
+view each frame, `keepInView` (View.h) on the helicopters, the multiplayer follow, the shake, the view record
+filled there), `CameraQuake`, `EndLevel` / `GameOver` (`World::endLevel`, `levelEnded`, `nextLevel`, `endGame`),
+`newGame(startLevel, …)` carrying on after `EndLevel`, `G_ScorePopup` (`World::scorePopup`), the `p_action` bits
+named (`PlayerAction`). `run` takes the held `p_action` bits (e.g. 0x11: ahead and firing).
 
 ## Open
 

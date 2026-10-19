@@ -92,7 +92,7 @@ matters for checking against the original (seed it the same, or record the value
 | 0x40bee0 | `G_ActivateEntity` | Activates an entity and its attached children, running the spawn handler |
 | 0x40b9e0 | `G_Damage` | Takes health off an entity, runs the damage handler; at 0 health, the kill (score popup 0x414350) |
 | 0x40c120 | `G_TouchEntities` | Collision of an entity with the players and other entities; runs the touch handler with `other` |
-| 0x414350 | `G_ScorePopup` | Adds score and spawns the digit entities (their spawn handler sets the digit) |
+| 0x414350 | `G_ScorePopup` | (EDX position; score, player): nothing for 0; `p_scores` += score (at most 10⁹); per digit a `score_num` entity (0x20c5d98) 12 apart, centred, 8 above; its spawn handler, then the digit in its `frame` (+0x108) |
 
 ### Entities ([../game/entities.md](../game/entities.md))
 
@@ -131,13 +131,17 @@ matters for checking against the original (seed it the same, or record the value
 | 0x413680 / 0x413780 / 0x413870 | `G_NextPowerUp` / `G_NextMissile` / `G_NextWeapon` | Cycle the player's current item to the next owned one |
 | 0x413710 / 0x413800 | `G_UsePowerUp` / `G_UseMissile` | One of the player's current kind (EDX / ECX the player): at 0 left, on to the next kind; 1, or 0 if none |
 | 0x4138f0 | `G_StartingUpgrades` | Both players' 9 upgrades from the row of the table at 0x48b3a8 for the start level (0x2219140, clamped 0 … 17); `p_weapon` = the last non-zero (AirStrike 3D II's table only) |
-| 0x410dc0 | `G_NewGame` | Unless continuing the same start level: both players' lives 2 (+0x158 → +0x98), +0x15c / +0x160 → +0x140 / +0x144; `G_StartingUpgrades`; then `G_RestartLevel` |
+| 0x410dc0 | `G_NewGame` | Unless the start level (not 0) is the one the last `EndLevel` led to (0x49ddf4): both players' +0x158 / +0x15c / +0x160 = 2, 0, 0 and 0x49ddf4 = −1; then +0x158 → +0x98, +0x15c / +0x160 → +0x140 / +0x144; `G_StartingUpgrades`; then `G_RestartLevel` |
+| 0x40e730 | `SL_EndLevel` | 0x49ddf4 = start level + 1; per player record: +0x158 lives, +0x15c score so far, +0x160 rating so far (score share × 0.5 + stars share); 0x54329b; the end-of-level screen (0x4234b0); pause |
+| 0x410e70 | `SL_GameOver` | The game-over flag 0x543299, 0x54329b, pause, the sound stopped (0x422880), the game-over menu (0x2111ac0) |
+| 0x420e20 | `SL_CameraQuake` | Amplitude (0x20c5da4) = the argument, timer (0x2219148) 3, the shake's clock (0x20df108, camera + 0x60) 0 |
+| 0x410bf0 | (in `G_Init`'s path) | The key bindings' bits in the player records (+0x04, 12 bytes each): 1, 0x400, 2, 0x100, 4, 0x200, 0x10, 0x20, 0x40, 0x80 for bindings 1 … 10 |
 | 0x410cd0 | `G_RestartLevel` | Each level start: the difficulty's factors (0x49ded4 → the table at 0x49dee8), pause off, `p_action` 0, the players' level values, `G_StartLevel`, then the level's enemy count and total score 0 |
 | 0x40da80 | `G_PathYaw` | The yaw from one point (EAX) towards another (ECX): acos of the normalised direction's x, mirrored for y < 0, − 90, into 0 … 360 |
 | 0x416e40 | `AngleMod` | An angle into 0 … 360 by whole turns |
 | 0x416dc0 | `VectorSetLength` | A vec3 (ESI) scaled to a length (argument) unless it is 0 |
 | 0x417010 | `VectorToAngles` | A direction (ESI) to angles (EDI): (−pitch, 0, yaw − 90), each 0 … 360 before |
-| 0x414d80 | `G_CameraQuake` | The camera's shake (position, field of view) while `CameraQuake`'s timer (0x2219148, 3 s) runs; amplitude 0x20c5da4 |
+| 0x414d80 | `G_CameraQuake` | While `CameraQuake`'s timer (0x2219148) runs: yaw 2a·e^(−2t)·sin 24t, roll a·e^(−2t)·sin 12t, field of view + a·e^(−2t)·sin 18t (a 0x20c5da4, t 0x20df108); the timer down and the clock up by the frame time |
 | 0x42f7c0 | `R_CreateDevice` (to confirm) | Direct3D 8's `CreateDevice` (0x42f971): software / hardware vertex processing, **no `FPU_PRESERVE`** (the FPU runs at 24 bits after it) |
 | 0x4209b0 / 0x420c20 | `SL_RotateTo` / `SL_RotateToClamp` | The built-ins: yaw / pitch towards an entity in the caller's own axes; the clamped variant ([../game/entities.md](../game/entities.md)) |
 | 0x420190 | `SL_Shoot` | The built-in: a weapon's missile from a tag, its flash attached there |
@@ -163,7 +167,7 @@ matters for checking against the original (seed it the same, or record the value
 | 0x417ef0 | `R_ModelTag` | A model tag's origin and axes by name (`origin`: the zero vector 0x221914c, identity); "Tag '%s' not found in model '%s'" |
 | 0x417170 | `MatrixMultiply` | 3 × 3 product (ECX × EAX into EDX) |
 | 0x416eb0 | `AnglesToAxis` | Axes from angles in degrees (EDI angles, ESI axes) |
-| 0x41d4b0 | `G_KeepInView` | Keeps a position inside the view with a margin |
+| 0x41d4b0 | `G_KeepInView` | (ECX position, margin): x clamped between the left (0x21061e8) and right (0x21061d8) frustum planes at its y and z, by the margin |
  The camera (0x20df0a8); viewNear (0x20df0fc) = `g_map_pos` − 64, viewFar (0x20df100) = `g_map_pos` + 1,000 |
 
 Entity globals: 0x4c2278 the pool (1,024), 0x5432c8 the map objects (0x20 bytes), 0x5c32c8 their count, 0x543278 /
