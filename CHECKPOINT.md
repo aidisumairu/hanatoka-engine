@@ -149,6 +149,12 @@ folder, shows the title's logo at 4:3 as a stand-in). **The three game repos** (
 checkout; their version lists from the local installs (all six identified: AirStrike 3D 1.70 and 1.70 with pak3 / pak4,
 II 2.51 and its other data release, Gulf Thunder 2.71). 61 unit tests.
 
+**2026-10-19, repos and Ghidra**: the game repos have the engine as the `hanatoka` submodule (`../hanatoka-engine`,
+pinned at the H2 commit; staged, the user commits) and a TASKS.md each (G0 – G4 after the engine's H4 – H7). Persistent
+Ghidra projects in `E:\RE\hanatoka\` (AirStrike 3D II, Gulf Thunder, AirStrike 3D's January build) with the docs/re/
+names and the script built-ins applied by tools/ghidra/ (rerun after new names). The rea sessions stay ephemeral: the
+docs remain the record.
+
 - Inventory pages: [docs/games/airstrike-3d.md](docs/games/airstrike-3d.md),
   [docs/games/airstrike-3d-ii.md](docs/games/airstrike-3d-ii.md),
   [docs/games/airstrike-3d-ii-gulf-thunder.md](docs/games/airstrike-3d-ii-gulf-thunder.md); side by side and the
@@ -183,20 +189,18 @@ II 2.51 and its other data release, Gulf Thunder 2.71). 61 unit tests.
 
 ## Next steps
 
-1. **The game repos' submodule**: once the engine's H2 work is committed, in each game repo
-   `git submodule add <engine URL or ../hanatoka-engine> hanatoka` (the CMake uses it when present).
-2. **The slice's next steps** (towards running level 1 headless): the entity pool and record in
+1. **The slice's next steps** (towards running level 1 headless): the entity pool and record in
    `modules/airstrike/game/` with their script blocks in the machine's memory (the script field numbers from
    docs/game/entities.md), `G_InitObject`, the map-object spawner, the states and activation zone, the think order,
    attachments, damage; the engine variables (players, level, camera); then the engine built-ins level 1 uses (66 in
    all, 15 of them done), simplest first; a headless runner and a test over the first frames (entity counts,
    positions). Touch needs the screen projection (the camera record 0x20df0a8).
-3. **The built-in functions**, grouped (maths, entity, movement, combat, world, player, game), each documented from its
+2. **The built-in functions**, grouped (maths, entity, movement, combat, world, player, game), each documented from its
    code; then the interpreter (`modules/airstrike/script/`), tested on the listings' behaviour.
-4. **The draw code** (models and terrain): which texture a skinless object uses, how `R_ModelNormalAxes` (0x411520)
+3. **The draw code** (models and terrain): which texture a skinless object uses, how `R_ModelNormalAxes` (0x411520)
    lights it, flat versus smooth normals, the shadows (`R_RegisterShadow` 0x415640), the terrain's texture orientation
    against a screenshot from the sandbox (the generated textures and tiles assume OpenGL's v from the bottom), AirStrike
    3D's water, the `water` value. With it: the 14 32-bit TGAs with 0 alpha bits in AirStrike 3D II.
-5. Name the rest of `Sys_Init` and `G_Frame` (docs/re/airstrike-3d-ii.md, "to name"); check AirStrike 3D's object,
+4. Name the rest of `Sys_Init` and `G_Frame` (docs/re/airstrike-3d-ii.md, "to name"); check AirStrike 3D's object,
    weapon and particle parsers against the sequels' (its level list, models, textures and terrain are compared).
-6. The design's open questions are all answered (2026-10-19); H4's renderer replaces H2's stand-in picture.
+5. The design's open questions are all answered (2026-10-19); H4's renderer replaces H2's stand-in picture.

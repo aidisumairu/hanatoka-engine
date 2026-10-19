@@ -16,8 +16,9 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
       parts and versions, sound and video libraries, CD audio), data files and their extensions; `docs/games/<title>.md` (2026-10-18)
 - [x] The three inventories side by side: the shared engine, the differences; `docs/engine.md` (2026-10-18: one engine)
 - [x] **Decision**: reimplementation (user, 2026-10-18); AirStrike 3D II first; full versions only
-- [ ] Ghidra projects per executable version (outside the repo), the first names: AirStrike 3D II first; for
-      AirStrike 3D the unmodified January 2007 build
+- [x] Ghidra projects per executable version (2026-10-19, `E:\RE\hanatoka\`, outside the repo): AirStrike 3D II, Gulf
+      Thunder, AirStrike 3D's unmodified January 2007 build; the docs/re/ names and the script built-ins applied by
+      tools/ghidra/ (HanatokaNames.java, names.py)
 
 ## H2 — Engine skeleton
 - [x] CMake project (2026-10-18: presets, compiler options as Hanuka's, core / modules / tools / tests), Hanuka's base

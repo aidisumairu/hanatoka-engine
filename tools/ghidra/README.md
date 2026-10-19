@@ -1,0 +1,30 @@
+# Ghidra projects with Hanatoka's names
+
+The games' Ghidra projects live outside the repo (`E:\RE\hanatoka\`, one per executable version; never committed).
+Their names come from the address lists in `docs/re/`, which stay the record: the `rea` MCP sessions are ephemeral,
+so a name found there is written into the docs first, then applied here.
+
+- `names.py`: a `docs/re/<title>.md` file's address rows as a names list (address, name, description; tab-separated)
+- `HanatokaNames.java`: a Ghidra script that applies such a list (a function, made if Ghidra has none, or a label per
+  address; the description as a plate comment) and names the script built-ins `SL_<name>` from the executable's own
+  table
+
+Projects (2026-10-19): `airstrike-3d-ii` (`AirStrike3D II.exe` 2.51), `airstrike-3d-ii-gulf-thunder`
+(`AirStrike3D II - Gulf.exe` 2.71: the built-ins only so far), `airstrike-3d` (`AirStrike3D.orig.exe`, the January 2007
+build).
+
+Create a project (PowerShell; Ghidra 12.1, JDK 21):
+
+    $env:JAVA_HOME = 'C:\Program Files\Eclipse Adoptium\jdk-21.0.12.101-hotspot'
+    python tools/ghidra/names.py docs/re/airstrike-3d-ii.md > E:\RE\hanatoka\airstrike-3d-ii.names
+    E:\Software\ghidra_12.1.4_PUBLIC\support\analyzeHeadless.bat E:\RE\hanatoka airstrike-3d-ii `
+        -import "games\AirStrike3DII\AirStrike3D II.exe" `
+        -scriptPath tools\ghidra -postScript HanatokaNames.java E:\RE\hanatoka\airstrike-3d-ii.names
+
+Update the names after the docs gained some (no new analysis; Ghidra closed):
+
+    E:\Software\ghidra_12.1.4_PUBLIC\support\analyzeHeadless.bat E:\RE\hanatoka airstrike-3d-ii `
+        -process "AirStrike3D II.exe" -noanalysis `
+        -scriptPath tools\ghidra -postScript HanatokaNames.java E:\RE\hanatoka\airstrike-3d-ii.names
+
+Open them in the Ghidra GUI: File > Open Project > `E:\RE\hanatoka\airstrike-3d-ii.gpr`.
