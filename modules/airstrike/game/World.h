@@ -22,6 +22,7 @@
 #include "airstrike/formats/LevelMap.h"
 #include "airstrike/formats/ModelFile.h"
 #include "airstrike/formats/ObjectDefinitions.h"
+#include "airstrike/formats/WeaponDefinitions.h"
 #include "airstrike/game/Path.h"
 #include "airstrike/script/ScriptMachine.h"
 #include "airstrike/world/Terrain.h"
@@ -123,6 +124,8 @@ namespace hanatoka::airstrike
 		// G_NewGame (0x410dc0): both players' lives 2, their starting upgrades and p_weapon the last one owned. The upgrades
 		// are game data: AirStrike 3D II's table (0x48b3a8) by the start level; Gulf Thunder's and AirStrike 3D's differ
 		void newGame(const std::array<int32, PlayerRecord::UPGRADE_KINDS>& upgrades);
+		// The weapons `Shoot` fires (G_LoadWeapons); kept by reference. None: Shoot finds none
+		void setWeapons(const WeaponTable& weapons)			{ mWeapons = &weapons; }
 		// 0 … 4 (the original's default 2): the factors G_RestartLevel sets at each level start (the table at 0x49dee8)
 		void setDifficulty(int difficulty)					{ mDifficulty = difficulty; }
 		// A player's p_action bits as the input holds them (the original's key handler sets and clears them)
@@ -158,6 +161,8 @@ namespace hanatoka::airstrike
 		void runEvent(Entity& e, ScriptEvent event);				// SL_RunEntity
 		int findScript(const std::string& path);					// SL_Load: loaded once; -1 if it can't be
 		const Model* findModel(const std::string& path);			// loaded once; null if it can't be
+		const WeaponDef* findWeapon(std::string_view name);			// G_FindWeapon (0x415630); null and a warning if none
+		Vector3 tagPosition(const Entity& e, std::string_view tag);	// G_TagPosition (0x40b580): a model tag in the world
 		int findObject(std::string_view name) const					{ return mObjects.find(name); }
 		const ObjectTable& objects() const							{ return mObjects; }
 		float terrainHeightAt(float x, float y) const;
@@ -194,6 +199,7 @@ namespace hanatoka::airstrike
 	private:
 		FileSystem& mFiles;
 		const ObjectTable& mObjects;
+		const WeaponTable* mWeapons = nullptr;
 		EngineVersion mVersion;
 		ScriptMachine mMachine;
 

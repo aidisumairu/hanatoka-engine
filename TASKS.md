@@ -57,8 +57,8 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
       `hanatoka-airstrike vm` runs every script on stub built-ins
 - [x] The entity system in code (2026-10-19): `World` (pool, record, spawner, states, think, attachments, damage,
       the camera's scroll), `hanatoka-airstrike run`; every level of the three games runs headless without a fault
-- [ ] The engine built-ins: 21 of 101 left as stubs (2026-10-19: the paths, LockTarget and the player built-ins done:
-      items, input, respawn, FreezeHealth, SetModel). Left: Shoot, RotateTo / RotateToClamp, RadialDamage(Player),
+- [ ] The engine built-ins: 16 of 101 left as stubs (2026-10-19: the paths, LockTarget, the player built-ins (items,
+      input, respawn, FreezeHealth, SetModel), RotateTo / RotateToClamp, Shoot done). Left: RadialDamage(Player),
       TraceLine(Damage), Lightning, PushPlayer, EndLevel, GameOver; the renderer's, HUD's and sound's (PlaceLight,
       CameraQuake, ShowTutorialHint, TerraMorph, StartSound, the looping sounds), debug
 - [x] The players (2026-10-19): G_PlayerInput (requests, game over, the direction bits; the mouse with the app's input),

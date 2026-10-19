@@ -84,6 +84,20 @@ namespace hanatoka::airstrike
 			-sr * sy - cy * spcr, cy * sr - sy * spcr, cp * cr };
 	}
 
+	// 0x417250: the inverse by cofactors over the determinant, in the sequels' single precision, **with the original's
+	// slip in element 7**: (a6·a1 - a0·a8) where the cofactor is (a6·a1 - a0·a7). Kept: RotateTo depends on it
+	inline Axes invertAxesAsTheOriginal(const Axes& a)
+	{
+		const float c0 = a[8] * a[4] - a[7] * a[5];
+		const float c1 = a[8] * a[3] - a[6] * a[5];
+		const float c2 = a[7] * a[3] - a[6] * a[4];
+		const float determinant = (a[0] * c0 - c1 * a[1]) + a[2] * c2;
+		const float inverse = 1.0f / determinant;
+		return { c0 * inverse, (a[2] * a[7] - a[8] * a[1]) * inverse, (a[5] * a[1] - a[2] * a[4]) * inverse,
+			(a[6] * a[5] - a[8] * a[3]) * inverse, (a[0] * a[8] - a[2] * a[6]) * inverse, (a[2] * a[3] - a[5] * a[0]) * inverse,
+			c2 * inverse, (a[6] * a[1] - a[0] * a[8]) * inverse, (a[0] * a[4] - a[3] * a[1]) * inverse };
+	}
+
 	// a × b, row by row; each element (a[i1]·b[1j] + a[i0]·b[0j]) + a[i2]·b[2j], the first (a0·b0 + a1·b3) + a2·b6
 	inline Axes multiplyAxes(const Axes& a, const Axes& b)
 	{

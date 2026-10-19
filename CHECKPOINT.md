@@ -178,6 +178,16 @@ has no `FPU_PRESERVE`, so they run at 24 bits, as the interpreter assumed. 21 of
 level of the three games still runs 40 seconds headless without a fault; level 1 now calls only PlaceLight, Shoot and
 RotateTo / RotateToClamp as stubs. 69 unit tests.
 
+**2026-10-19, RotateTo and Shoot**: `RotateTo` / `RotateToClamp` (0x4209b0, 0x420c20: the target's direction in the
+caller's own axes, yaw flag 1 / pitch flag 2 stepped at the turn speed, done when every axis asked is within 0.1°;
+the clamp takes (max, min)); the axes' inverse (0x417250) **has a slip in element 7 (a0·a8 for a0·a7), kept**
+(`invertAxesAsTheOriginal`). `Shoot` (0x420190): the missile at the tag (`World::tagPosition`, G_TagPosition) with
+side 4, the velocity × the weapon's speed, a model pushed forward by −min y, its spawn handlers and one think, the
+damage × g_damage_factor unless player 1 fired; the flash attached at the tag. `World::setWeapons` (the run tool
+loads them). 16 of 101 built-ins left as stubs; every level of the three games runs 40 seconds headless without a
+fault and **no level calls a gameplay stub in that time** except RadialDamage(Player) (4 levels); the rest are the
+renderer's, sound's and HUD's (PlaceLight, StartSound, CameraQuake, TerraMorph). 71 unit tests.
+
 - Inventory pages: [docs/games/airstrike-3d.md](docs/games/airstrike-3d.md),
   [docs/games/airstrike-3d-ii.md](docs/games/airstrike-3d-ii.md),
   [docs/games/airstrike-3d-ii-gulf-thunder.md](docs/games/airstrike-3d-ii-gulf-thunder.md); side by side and the
@@ -212,10 +222,11 @@ RotateTo / RotateToClamp as stubs. 69 unit tests.
 
 ## Next steps
 
-1. **The slice's next steps** (level 1 headless, then drawn): `Shoot` (0x420190, with the weapons: `WeaponTable`),
-   `RotateTo` / `RotateToClamp` (0x4209b0, 0x420c20; level 1 calls them), then the projection (the camera's matrices:
-   touch, the in-view tests, `R_InViewBounds`, CameraQuake's shake of the field of view) and `G_TouchAll`; a test over
-   level 1's first frames (entity counts, positions, the player's helicopter flying on `setPlayerAction`).
+1. **The slice's next steps** (level 1 headless, then drawn): the projection (the camera's matrices: touch, the in-view
+   tests, `R_InViewBounds`, CameraQuake's shake of the field of view) and `G_TouchAll`, so shots hit and the "in view"
+   flag (which Shoot and LockTarget test) is the original's; RadialDamage / RadialDamagePlayer (0x4206b0, 0x420840);
+   a test over level 1's first frames (entity counts, positions, the player's helicopter flying on `setPlayerAction`,
+   firing).
 2. The other games' starting-upgrade tables (Gulf Thunder's new-game code; AirStrike 3D's), passed by each game repo
    to `World::newGame`; the mouse input (G_PlayerInput's cursor part) with the app's input.
 3. **The draw code** (models and terrain): which texture a skinless object uses, how `R_ModelNormalAxes` (0x411520)

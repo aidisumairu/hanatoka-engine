@@ -813,6 +813,9 @@ namespace
 		ObjectTable objects;
 		if (!loadObjects(files, objects, scriptError))
 			return printError(scriptError);
+		WeaponTable weapons;
+		if (!loadWeapons(files, objects, weapons, scriptError))
+			return printError(scriptError);
 		const auto level = std::find_if(levels.begin(), levels.end(), [&](const LevelDef& l) { return l.mId == levelId; });
 		if (level == levels.end())
 		{
@@ -828,6 +831,7 @@ namespace
 		}
 		const Terrain terrain = buildTerrain(map, *level, version);
 		World world(files, objects, version);
+		world.setWeapons(weapons);
 		int failed = 0;
 		auto report = [&](int frame)
 		{

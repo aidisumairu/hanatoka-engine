@@ -139,6 +139,12 @@ matters for checking against the original (seed it the same, or record the value
 | 0x417010 | `VectorToAngles` | A direction (ESI) to angles (EDI): (−pitch, 0, yaw − 90), each 0 … 360 before |
 | 0x414d80 | `G_CameraQuake` | The camera's shake (position, field of view) while `CameraQuake`'s timer (0x2219148, 3 s) runs; amplitude 0x20c5da4 |
 | 0x42f7c0 | `R_CreateDevice` (to confirm) | Direct3D 8's `CreateDevice` (0x42f971): software / hardware vertex processing, **no `FPU_PRESERVE`** (the FPU runs at 24 bits after it) |
+| 0x4209b0 / 0x420c20 | `SL_RotateTo` / `SL_RotateToClamp` | The built-ins: yaw / pitch towards an entity in the caller's own axes; the clamped variant ([../game/entities.md](../game/entities.md)) |
+| 0x420190 | `SL_Shoot` | The built-in: a weapon's missile from a tag, its flash attached there |
+| 0x417250 | `AxisInverse` | A 3 × 3 inverse by cofactors (EAX into ECX), with a wrong element 7 (a6·a1 − a0·a8) |
+| 0x415630 | `G_FindWeapon` | A weapon record by name, else "ERROR: Unknown weapon '%s'." and null |
+| 0x4189e0 | `R_ModelBounds` | A model handle's (EAX) box: min into EDX, max into ECX; nothing for a handle out of range |
+| 0x40b260 | `G_CountAttached` | The root of an entity (EAX) gets one more attached child (+0x14) |
 | 0x41a1e0 | `G_TerrainHeight` | The terrain's z at (x, y): bilinear on the vertex grid (0x2102e5c, 12-byte vertices; columns 0x2102db8, rows 0x2102dbc, spacing 0x2102dc0) |
 | 0x415290 | `G_ResetCamera` | The level start's camera: `g_map_pos` 32 or a checkpoint's row × 40, the camera mode's values (0x49db28, mode 0x49db68), speed factor 1 |
 | 0x417ef0 | `R_ModelTag` | A model tag's origin and axes by name (`origin`: the zero vector 0x221914c, identity); "Tag '%s' not found in model '%s'" |

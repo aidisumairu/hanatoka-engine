@@ -140,6 +140,143 @@ namespace hanatoka::airstrike
 			return false;
 		}
 
+		// One axis of RotateTo: `change` (degrees, into ±180) towards the target; within 0.1° the angle reaches it (done),
+		// a step past it lands on it (not done yet), else the angle moves a step
+		bool turnAngle(World& world, const Entity& e, uint32 field, float change, float step)
+		{
+			if (change > 180.0f)
+				change = float(double(change) - 360.0);
+			if (change < -180.0f)
+				change = float(double(change) + 360.0);
+			const float angle = world.get(e, field);
+			const float size = std::fabs(change);
+			const bool done = double(size) < 0.1;
+			if (done || step > size)
+				world.set(e, field, change + angle);
+			else
+				world.set(e, field, (change < 0.0f) ? angle - step : step + angle);
+			return done;
+		}
+
+		// RotateTo (0x4209b0, latent): (target, flags) turns the yaw (flag 1) and the pitch (flag 2) towards the target at
+		// the turn speed (field 24), from the direction in the entity's own axes; done when every axis asked is
+		// (flags other than 1 and 2: never). A target or self of 0: not done, nothing moves
+		bool rotateTowards(World& world, ScriptMachine& m, int32 flags)
+		{
+			const uint32 target = m.argument(0);
+			const Entity* self = world.findEntity(m.self());
+			if (0 == target || nullptr == self)
+				return false;
+			ScriptMemory& memory = m.memory();
+			const float step = world.get(*self, Field::TURN_SPEED) * m.frameTime();
+			Axes axes;
+			for (uint32 i = 0; i < 9; ++i)
+				axes[i] = world.get(*self, Field::AXES + i);
+			const Axes inverse = invertAxesAsTheOriginal(axes);
+			Vector3 local = {};
+			for (uint32 k = 0; k < 3; ++k)
+			{
+				const float d = memory.getFloat(target + (Field::POSITION + k) * 4) - world.get(*self, Field::POSITION + k);
+				for (size_t j = 0; j < 3; ++j)
+					local[j] = (k == 0) ? inverse[j] * d + 0.0f : inverse[k * 3 + j] * d + local[j];
+			}
+			normalizeVectorSingle(local);
+			const Vector3 angles = vectorToAngles(local);
+			int32 done = 0;
+			if ((flags & 1) && turnAngle(world, *self, Field::ANGLES + 2, angles[2], step))
+				done = 1;
+			if ((flags & 2) && turnAngle(world, *self, Field::ANGLES, angles[0], step))
+				done |= 2;
+			return done == flags;
+		}
+
+		// RotateToClamp (0x420c20): (target, flags, max, min): RotateTo, then the angles turned clamped to max, then min
+		bool rotateTowardsClamped(World& world, ScriptMachine& m)
+		{
+			const int32 flags = scriptTruncate(m.argumentFloat(1));
+			const float high = m.argumentFloat(2), low = m.argumentFloat(3);
+			const bool done = rotateTowards(world, m, flags);
+			const Entity& self = world.scriptEntity(m.self());
+			for (const auto& [bit, field] : { std::pair { 1, Field::ANGLES + 2 }, std::pair { 2, Field::ANGLES } })
+			{
+				if (!(flags & bit))
+					continue;
+				if (world.get(self, field) > high)
+					world.set(self, field, high);
+				if (world.get(self, field) < low)
+					world.set(self, field, low);
+			}
+			return done;
+		}
+
+		// Shoot (0x420190): (weapon, tag, direction), only while in view, not leaving and alive. The weapon's missile at
+		// the tag (side 4, as old position too), its direction normalised as its angles, a model pushed forward by its
+		// box's -min y, the velocity × the weapon's speed; its spawn handler and its parts' (one level, not activated),
+		// one think; its damage × g_damage_factor unless a player's helicopter shot it. Then the weapon's flash, attached
+		// at the tag (oriented by it, counted)
+		void shoot(World& world, ScriptMachine& m)
+		{
+			Entity& self = world.scriptEntity(m.self());
+			if (!(self.mFlags & EntityFlags::IN_VIEW) || self.mState == EntityState::Leaving || world.get(self, Field::DEAD) != 0.0f)
+				return;
+			const std::string tag(m.string(m.argument(1)));
+			const Vector3 muzzle = world.tagPosition(self, tag);
+			const WeaponDef* weapon = world.findWeapon(m.string(m.argument(0)));
+			if (nullptr == weapon)
+				return;
+			if (Entity* shot = world.initObject(weapon->mMissile, { 0.0f, 0.0f, 0.0f }))
+			{
+				world.set(*shot, Field::SIDE, 4.0f);
+				world.setVector(*shot, Field::POSITION, muzzle);
+				world.setVector(*shot, Field::OLD_POSITION, muzzle);
+				const uint32 at = m.argument(2);
+				Vector3 velocity = { m.memory().getFloat(at), m.memory().getFloat(at + 4), m.memory().getFloat(at + 8) };
+				normalizeVectorSingle(velocity);
+				world.setVector(*shot, Field::ANGLES, vectorToAngles(velocity));
+				if (m.memory().at(shot->mBlock + Field::TYPE * 4) == 0)
+				{
+					// (no model: the original's bounds call writes nothing and the muzzle's y is read instead)
+					const float back = -((nullptr != shot->mModel) ? shot->mModel->mMins[1] : muzzle[1]);
+					Vector3 position = muzzle;
+					for (size_t i = 0; i < 3; ++i)
+						position[i] = velocity[i] * back + position[i];
+					world.setVector(*shot, Field::POSITION, position);
+				}
+				for (float& component : velocity)
+					component = component * weapon->mSpeed;
+				world.setVector(*shot, Field::VELOCITY, velocity);
+				world.runEvent(*shot, ScriptEvent::Spawn);
+				for (std::unique_ptr<Entity>& part : shot->mChildren)
+					world.runEvent(*part, ScriptEvent::Spawn);
+				world.think(*shot, true);
+
+				const Entity* one = world.playerEntity(0);
+				const Entity* two = world.playerEntity(1);
+				const bool byPlayer = (&self == one) || (world.multiplayer() && &self == two);
+				if (!byPlayer)
+					world.set(*shot, Field::DAMAGE, world.get(*shot, Field::DAMAGE) * world.damageFactor());
+				if (world.multiplayer())		// the shot's player: whose helicopter fired, else the shooter's
+				{
+					const int32 flags = scriptTruncate(world.get(*shot, Field::FLAGS));
+					if (&self == one)
+						world.set(*shot, Field::FLAGS, float(flags | 0x2000));
+					else if (&self == two)
+						world.set(*shot, Field::FLAGS, float(flags | 0x4000));
+					shot->mPlayer = (&self == one) ? 0 : (&self == two) ? 1 : self.mPlayer;
+				}
+			}
+			if (Entity* flash = world.initObject(weapon->mFlash, { 0.0f, 0.0f, 0.0f }))
+			{
+				flash->mParent = &self;
+				flash->mTag = tag;
+				flash->mFlags |= EntityFlags::ACTIVE;
+				flash->mRelative = true;
+				flash->mCounted = true;
+				++rootOf(self)->mAttachedCount;
+				world.runEvent(*flash, ScriptEvent::Spawn);
+			}
+		}
+
 		// G_FindTarget (0x414c50): of the living in-view enemies, the nearest to its player's helicopter (each enemy's own
 		// player) that lies ahead of it (the direction's y at least 0.3); flagged as targeted
 		Entity* findTarget(World& world)
@@ -285,6 +422,11 @@ namespace hanatoka::airstrike
 			{ m.setDone(moveAlongPath(*w, selfEntity(*w, m), scriptTruncate(m.argumentFloat(0)) != 0)); });
 		vm.defineFunction("RotateToNextWP", [w](ScriptMachine& m) { m.setDone(turnToNextWaypoint(*w, selfEntity(*w, m))); });
 		vm.defineFunction("lRotateToNextWP", [w](ScriptMachine& m) { m.setDone(turnToNextWaypoint(*w, selfEntity(*w, m))); });
+		for (const char* name : { "RotateTo", "lRotateTo" })
+			vm.defineFunction(name, [w](ScriptMachine& m) { m.setDone(rotateTowards(*w, m, scriptTruncate(m.argumentFloat(1)))); });
+		for (const char* name : { "RotateToClamp", "lRotateToClamp" })
+			vm.defineFunction(name, [w](ScriptMachine& m) { m.setDone(rotateTowardsClamped(*w, m)); });
+		vm.defineFunction("Shoot", [w](ScriptMachine& m) { shoot(*w, m); });
 		vm.defineFunction("GetWaypointDelay", [w](ScriptMachine& m)
 			{
 				const Path* path = selfEntity(*w, m).mPath;

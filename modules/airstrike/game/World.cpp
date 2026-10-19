@@ -169,6 +169,42 @@ namespace hanatoka::airstrike
 		return (mModels[key] = std::move(model)).get();
 	}
 
+	const WeaponDef* World::findWeapon(std::string_view name)
+	{
+		const WeaponDef* weapon = (nullptr != mWeapons) ? mWeapons->find(name) : nullptr;
+		if (nullptr == weapon)
+			warnOnce(std::format("ERROR: Unknown weapon '{}'.", name));
+		return weapon;
+	}
+
+	Vector3 World::tagPosition(const Entity& e, std::string_view tag)
+	{
+		// R_ModelTag: "origin" is the zero vector; a tag the model lacks too (logged). Shortcut: without a model the
+		// original leaves its variable as the stack holds it; zero here
+		Vector3 origin = {};
+		if (tag != "origin" && nullptr != e.mModel)
+		{
+			const auto found = std::find_if(e.mModel->mTags.begin(), e.mModel->mTags.end(),
+				[&](const ModelTag& t) { return t.mName == tag; });
+			if (found != e.mModel->mTags.end())
+				origin = { found->mOrigin[0], found->mOrigin[1], found->mOrigin[2] };
+			else
+				warnOnce(std::format("Tag '{}' not found in model '{}'", tag, mObjects.get(e.mType).mModel));
+		}
+		if (const float scale = get(e, Field::SCALE); double(scale) > 0.01)
+		{
+			for (float& component : origin)
+				component = scale * component;
+		}
+		Vector3 position = getVector(e, Field::WORLD_POSITION);
+		for (size_t i = 0; i < 3; ++i)
+		{
+			for (uint32 k = 0; k < 3; ++k)
+				position[i] = position[i] + get(e, Field::AXES + k * 3 + uint32(i)) * origin[k];
+		}
+		return position;
+	}
+
 	float World::terrainHeightAt(float x, float y) const
 	{
 		return (nullptr != mTerrain) ? terrainHeight(*mTerrain, x, y) : 0.0f;

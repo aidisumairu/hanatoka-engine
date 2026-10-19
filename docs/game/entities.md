@@ -247,6 +247,40 @@ difference sets the yaw to it too but is **not** done (done the next frame); els
 it. `GetWaypointDelay(i)`: point i mod the point count's delay (0 without a path; a negative i reads before the
 points in the original).
 
+## Turning towards an entity
+
+`RotateTo(target, flags)` (0x4209b0, latent; also `lRotateTo`): not done and nothing moves when the target or the
+caller is none. The direction to the target (its position minus the caller's) is taken into the caller's own axes
+through the axes' inverse (0x417250: cofactors over the determinant, **with a slip in element 7: a6·a1 − a0·a8 where
+the cofactor is a6·a1 − a0·a7**; a rotation's inverse is otherwise its transpose, so this only skews the local y by the
+height difference), normalised, then vectoangles (0x417010). Flag 1 turns the yaw (angle z) by the local yaw, flag 2
+the pitch (angle x) by the local −pitch, each difference first into ±180: within 0.1° the angle takes the whole
+difference (that axis is done); a step (turn speed +0xe4 × frame time) larger than it also lands on it, but not done;
+else the angle moves a step towards it. Done when the axes done equal `flags` (so other bits are never done).
+`RotateToClamp(target, flags, max, min)` (0x420c20, also `lRotateToClamp`): `RotateTo`, then each turned angle clamped
+to max, then to min (absolute angles).
+
+## Shooting
+
+`Shoot(weapon, tag, direction)` (0x420190): only for a caller in view (0x8), not leaving (state 2) and not dead. The
+muzzle is the tag's world position (`G_TagPosition` 0x40b580: the world position plus the axes × the tag's origin, ×
+the scale field (+0x104) when above 0.01; `R_ModelTag` 0x417ef0: "origin" is zero, a tag the model lacks is zero and
+logged "Tag '%s' not found in model '%s'", no model writes nothing). The weapon by name (`G_FindWeapon` 0x415630: the
+first with it, else "ERROR: Unknown weapon '%s'." and nothing). Then:
+
+- the **missile** (weapon +0x24) by `G_InitObject` at the origin (no shadow): side 4, position and old position the
+  muzzle, the velocity the direction normalised, the angles its vectoangles; a model (type 0) is pushed along it by its
+  box's −min y (`R_ModelBounds` 0x4189e0; without a model the call writes nothing and the muzzle's y is used); the
+  velocity × the weapon's speed (+0x28); its spawn handler and its `attach` parts' (one level; no `G_ActivateEntity`,
+  so no +0x74 = 2 and no player copied), one think (`G_RunEntity(e, 1)`); its damage × `g_damage_factor` unless player
+  1's helicopter (in multiplayer either player's) fired it; in multiplayer its player is the firing helicopter's (flag
+  bits 0x2000 / 0x4000 for player 1 / 2) or the caller's (+0x80); in single player it stays 0;
+- the **flash** (weapon +0x20) by `G_InitObject` (no shadow), attached to the caller at the tag: parent, tag, active,
+  relative and counted (0x40b260: the root's attached count + 1; not 0x20, so it's clipped through its parent); its
+  spawn handler.
+
+Shoot sets no return value and isn't latent.
+
 ## Targets
 
 `LockTarget` (0x414c50): over the live list (newest first), of the enemies not removed, side 2, not FL_NONTARGET, in
@@ -372,7 +406,7 @@ spawned map objects; MoveToNextWP, RotateToNextWP, GetWaypointDelay, LockTarget,
 `PlayerBuiltins.cpp` (the items, PlayerFreezeHealth, PlayerDisableAction, GetPlayerAccel, RespawnPlayer,
 IsMultiplayer, IsPlayerInGame, GetMapPosOfs, GetPlayersDistance); `World`: `G_PlayerInput` (the requests, game over,
 the direction bits; not the mouse), `G_SpawnPlayer`, `newGame` (the starting upgrades are the game's to give),
-`setDifficulty` and G_RestartLevel's part of the level start.
+`setDifficulty` and G_RestartLevel's part of the level start. Then RotateTo / RotateToClamp, Shoot (`World::setWeapons`, `tagPosition`, `findWeapon`).
 
 ## Open
 

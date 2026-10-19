@@ -7,7 +7,9 @@
 #include "framework/Test.h"
 #include "airstrike/formats/FileSystem.h"
 #include "airstrike/game/World.h"
+#include "airstrike/script/ScriptDisassembler.h"
 
+#include <bit>
 #include <cmath>
 
 
@@ -23,7 +25,9 @@ namespace
 			"tank { type TYPE_MODEL enemy health 10 score 155 }\n"
 			"star { type TYPE_MODEL item }\n"
 			"smoke { type TYPE_SPRITE flag FL_TEMPORARY }\n"
-			"heli { type TYPE_MODEL player }\n", warnings);
+			"heli { type TYPE_MODEL player }\n"
+			"bullet { type TYPE_SPRITE flag FL_TEMPORARY damage 10 }\n"
+			"flash { type TYPE_SPRITE flag FL_TEMPORARY }\n", warnings);
 		return table;
 	}
 
@@ -63,6 +67,36 @@ namespace
 			count += (e->mType == type) ? 1 : 0;
 		return count;
 	}
+
+	// Runs one built-in as `self` would from its script: arguments in s0 …, strings from the caller's pool; a latent
+	// call (CallWait) reports whether it's done
+	struct Call
+	{
+		World& mWorld;
+		std::string mStrings;
+
+		bool operator()(const Entity& self, const char* name, std::vector<uint32> arguments)
+		{
+			ScriptMachine& vm = mWorld.machine();
+			ScriptFile file;
+			file.mVersion = RCSL_VERSION;
+			file.mSlotCount = 20;
+			file.mEntries[size_t(ScriptEvent::Main)] = 0;
+			file.mCode = { { uint8(ScriptOpcode::CallWait), 0, { -1, 19, 0 } },		// done: stops past it, before the end
+				{ uint8(ScriptOpcode::Move), SCRIPT_FLAG_B_IMMEDIATE, { 18, 0, 0 } }, { uint8(ScriptOpcode::End), 0, { 0, 0, 0 } } };
+			file.mFunctions = { name };
+			file.mStrings.assign(mStrings.begin(), mStrings.end());
+			ScriptThread thread = vm.createThread(vm.loadScript(std::move(file), std::string(name) + ".scr"));
+			for (size_t i = 0; i < arguments.size(); ++i)
+				vm.memory().at(thread.mSlots + uint32(i) * 4) = arguments[i];
+			vm.run(thread, ScriptEvent::Main, self.mBlock, self.mPlayer);
+			const bool done = thread.mIp != 0;
+			vm.freeThread(thread);
+			return done;
+		}
+	};
+
+	uint32 bits(float value)	{ return std::bit_cast<uint32>(value); }
 
 	void runSeconds(World& world, float seconds)
 	{
@@ -229,4 +263,77 @@ HANATOKA_TEST(world_players_input_and_game_over)
 	const float stopped = world.mapPosition();
 	world.runFrame(1.0f / 60.0f);
 	HANATOKA_CHECK_EQUAL(world.mapPosition(), stopped);
+}
+
+HANATOKA_TEST(world_rotate_to_turns_at_the_turn_speed)
+{
+	Level level;
+	World world(level.mFiles, level.mObjects, EngineVersion::AirStrike3DII);
+	world.startLevel(level.mLevel, level.mMap, level.mTerrain);
+	Entity& turret = *world.spawnEntity(level.mObjects.find("tank"), { 100.0f, 100.0f, 0.0f });
+	const Entity& target = *world.spawnEntity(level.mObjects.find("star"), { 200.0f, 100.0f, 0.0f });
+	world.set(turret, Field::TURN_SPEED, 90.0f);
+	world.machine().setFrameTime(0.5f);
+	Call call { world, {} };
+
+	// +x from a yaw of 0 is -90 in the entity's own axes: two steps of 45, the second landing on it, then done
+	HANATOKA_CHECK(!call(turret, "RotateTo", { target.mBlock, bits(1.0f) }));
+	HANATOKA_CHECK_EQUAL(world.get(turret, Field::ANGLES + 2), -45.0f);
+	world.think(turret, false);											// the axes from the new angles
+	HANATOKA_CHECK(!call(turret, "RotateTo", { target.mBlock, bits(1.0f) }));
+	HANATOKA_CHECK(std::fabs(world.get(turret, Field::ANGLES + 2) + 90.0f) < 1e-3f);
+	world.think(turret, false);
+	HANATOKA_CHECK(call(turret, "RotateTo", { target.mBlock, bits(1.0f) }));
+	HANATOKA_CHECK(!call(turret, "RotateTo", { target.mBlock, bits(5.0f) }));	// another flag: never done
+	HANATOKA_CHECK(!call(turret, "RotateTo", { 0, bits(1.0f) }));				// no target: not done
+
+	// RotateToClamp (target, flags, max, min): the yaw kept within -30 … 30
+	world.set(turret, Field::ANGLES + 2, 0.0f);
+	world.think(turret, false);
+	call(turret, "RotateToClamp", { target.mBlock, bits(1.0f), bits(30.0f), bits(-30.0f) });
+	HANATOKA_CHECK_EQUAL(world.get(turret, Field::ANGLES + 2), -30.0f);
+}
+
+HANATOKA_TEST(world_shoot_fires_the_missile_and_the_flash)
+{
+	Level level;
+	std::vector<std::string> warnings;
+	WeaponTable weapons;
+	weapons.parse("t.wpn", "gun { missile \"bullet\" flash \"flash\" speed 100 }", level.mObjects, warnings);
+	World world(level.mFiles, level.mObjects, EngineVersion::AirStrike3DII);
+	world.setWeapons(weapons);
+	world.startLevel(level.mLevel, level.mMap, level.mTerrain);
+	Entity& tank = *world.spawnEntity(level.mObjects.find("tank"), { 100.0f, 300.0f, 5.0f });
+	world.think(tank, false);											// its world position
+	ScriptMemory& memory = world.machine().memory();
+	const uint32 direction = memory.allocate(3);
+	memory.setFloat(direction, 0.0f);
+	memory.setFloat(direction + 4, -3.0f);
+	memory.setFloat(direction + 8, 0.0f);
+	Call call { world, std::string("gun\0origin\0", 11) };				// strings at 0 and 4
+
+	tank.mFlags &= ~EntityFlags::IN_VIEW;
+	call(tank, "Shoot", { 0, 4, direction });
+	HANATOKA_CHECK_EQUAL(countType(world, level.mObjects.find("bullet")), 0);		// only while in view
+	tank.mFlags |= EntityFlags::IN_VIEW;
+	call(tank, "Shoot", { 0, 4, direction });
+	const int bullet = level.mObjects.find("bullet");
+	HANATOKA_CHECK_EQUAL(countType(world, bullet), 1);
+	const Entity* shot = nullptr;
+	const Entity* flash = nullptr;
+	for (const Entity* e : world.entities())
+	{
+		shot = (e->mType == bullet) ? e : shot;
+		flash = (e->mType == level.mObjects.find("flash")) ? e : flash;
+	}
+	HANATOKA_CHECK_EQUAL(world.get(*shot, Field::SIDE), 4.0f);
+	HANATOKA_CHECK_EQUAL(world.get(*shot, Field::POSITION + 1), 300.0f);		// the muzzle (no model: its origin)
+	HANATOKA_CHECK_EQUAL(world.get(*shot, Field::VELOCITY + 1), -100.0f);		// normalised × the speed
+	HANATOKA_CHECK_EQUAL(world.get(*shot, Field::ANGLES + 2), 180.0f);			// -y: 270, less 90
+	HANATOKA_CHECK_EQUAL(world.get(*shot, Field::DAMAGE), 8.0f);				// an enemy's: × 0.8 (difficulty 2)
+	HANATOKA_CHECK(nullptr != flash && flash->mParent == &tank && flash->mRelative);
+	HANATOKA_CHECK_EQUAL(tank.mAttachedCount, 1);
+
+	call(tank, "Shoot", { 1, 4, direction });										// "un": no such weapon
+	HANATOKA_CHECK_EQUAL(countType(world, bullet), 1);
 }
