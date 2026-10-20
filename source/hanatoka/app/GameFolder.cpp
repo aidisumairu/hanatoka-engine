@@ -1,7 +1,8 @@
 #include "hanatoka/app/GameFolder.h"
 
-#include "hanatoka/core/File.h"
-#include "hanatoka/core/Sha1.h"
+#include "hanatoka/Hanahanu.h"
+#include "hanahanu/core/File.h"
+#include "hanahanu/core/Sha1.h"
 
 #include <algorithm>
 #include <cctype>

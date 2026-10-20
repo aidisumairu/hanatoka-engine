@@ -11,8 +11,9 @@ Hanatoka is a native engine for Windows XP-era PC games (first: DivoGames' three
 ups, which share one engine; this repo is the engine core and the AirStrike engine module, each game has its own
 repo `hanatoka-airstrike3d*`),
 rebuilt from reverse engineering their executables. It is a sibling of **hanuka-engine** (`E:\Code\hanuka-engine`,
-Sega console games): its platform layer, app framework, dev mode and GPU backends are the model and may be shared; its
-console-specific parts (translators, VM, hardware models) don't apply here. Don't confuse the two repos.
+Sega console games): both build on **libhanahanu** (`E:\Code\libhanahanu`, a submodule of both: core, platform, the
+dev mode's shell; only what both engines can use goes there, its own CLAUDE.md); Hanuka's console-specific parts
+(translators, VM, hardware models) don't apply here. Don't confuse the repos.
 
 Short form of the standing rules (details in CHECKPOINT.md):
 

@@ -3,8 +3,9 @@
 */
 
 #include "hanatoka/app/Settings.h"
-#include "hanatoka/core/File.h"
-#include "hanatoka/core/Log.h"
+#include "hanatoka/Hanahanu.h"
+#include "hanahanu/core/File.h"
+#include "hanahanu/core/Log.h"
 
 #include <algorithm>
 
@@ -23,7 +24,7 @@ namespace hanatoka::app
 					return static_cast<Enum>(i);
 			}
 			if (!text.empty())
-				HANATOKA_LOG_WARNING("Settings: unknown value '{}'", text);
+				HANAHANU_LOG_WARNING("Settings: unknown value '{}'", text);
 			return fallback;
 		}
 
@@ -111,7 +112,7 @@ namespace hanatoka::app
 		{
 			std::filesystem::path badPath = path;
 			badPath += ".bad";
-			HANATOKA_LOG_WARNING("Settings file is broken ({}); using defaults, the file is kept as {}", error.empty() ? "not an object" : error, badPath.filename().string());
+			HANAHANU_LOG_WARNING("Settings file is broken ({}); using defaults, the file is kept as {}", error.empty() ? "not an object" : error, badPath.filename().string());
 			std::error_code renameError;
 			std::filesystem::rename(path, badPath, renameError);
 			return false;
@@ -124,7 +125,7 @@ namespace hanatoka::app
 	{
 		if (!file::writeText(path, json::write(toJson())))
 		{
-			HANATOKA_LOG_WARNING("Can't write the settings file");
+			HANAHANU_LOG_WARNING("Can't write the settings file");
 			return false;
 		}
 		return true;

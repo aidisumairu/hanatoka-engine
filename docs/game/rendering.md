@@ -6,11 +6,11 @@ read yet; the same module draws it for now.
 
 ## Hanatoka's side
 
-- `platform/gpu/Renderer.h`: Direct3D 8's fixed-function pipeline as an interface (matrices as rows, clip z 0 … 1,
+- `source/hanatoka/gpu/Renderer.h`: Direct3D 8's fixed-function pipeline as an interface (matrices as rows, clip z 0 … 1,
   `0xAARRGGBB` colours, culling by the winding on the screen, texture v = 0 at the top; the enums keep Direct3D's
   numbers). Per draw a `DrawState` (depth, z-bias, blending, alpha test, culling, flat or Gouraud shading, lighting,
   fog) with two texture stages (Direct3D's ops and arguments, texture coordinate sources and matrices).
-- `OpenGlRenderer` (the opengl backend's): one shader for it all, the frame drawn into a texture of the game's image
+- `OpenGlRenderer` (the opengl backend's extension, libhanahanu's `gpu::BackendExtension`): one shader for it all, the frame drawn into a texture of the game's image
   size with a depth buffer; the backend presents that texture instead of the uploaded image once the game draws with
   the renderer. The shader negates clip y (row 0 of the target is the image's top, as the uploaded image), so the
   screen's winding is OpenGL's reversed: Direct3D's counter-clockwise culling is OpenGL's back faces with

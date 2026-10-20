@@ -19,8 +19,9 @@
 
 #pragma once
 
-#include "hanatoka/core/Json.h"
-#include "hanatoka/platform/Window.h"
+#include "hanatoka/Hanahanu.h"
+#include "hanahanu/core/Json.h"
+#include "hanahanu/platform/Window.h"
 
 #include <array>
 #include <filesystem>

@@ -7,7 +7,7 @@
 *	  renderer.setLevel(level, map, terrain);
 *	  renderer.draw(*context.mRenderer, world, 1024, 768);		// each frame, after World::runFrame
 *
-*	Textures are made on the renderer as needed and made again when the backend changes (platform::gpu::getGeneration).
+*	Textures are made on the renderer as needed and made again when the backend changes (libhanahanu's gpu::getGeneration).
 */
 
 #pragma once
@@ -16,7 +16,7 @@
 #include "airstrike/formats/LevelList.h"
 #include "airstrike/formats/LevelMap.h"
 #include "airstrike/world/Terrain.h"
-#include "hanatoka/platform/gpu/Renderer.h"
+#include "hanatoka/gpu/Renderer.h"
 
 #include <array>
 #include <map>
@@ -39,7 +39,7 @@ namespace hanatoka::airstrike
 
 		// The level's terrain (kept by reference) and its textures' sources
 		void setLevel(const LevelDef& level, const LevelMap& map, const Terrain& terrain);
-		void draw(platform::gpu::Renderer& renderer, World& world, int width, int height);
+		void draw(gpu::Renderer& renderer, World& world, int width, int height);
 
 	private:
 		struct NormalAxes
@@ -49,25 +49,25 @@ namespace hanatoka::airstrike
 		};
 		struct ModelCache
 		{
-			std::vector<platform::gpu::Vertex> mVertices;	// per face corner
+			std::vector<gpu::Vertex> mVertices;	// per face corner
 			std::vector<uint32> mNormalIndices;			// per face corner
 			std::vector<NormalAxes> mNormalAxes;		// per normal
 		};
 
 		struct TerrainChunk
 		{
-			std::vector<platform::gpu::Vertex> mVertices;
+			std::vector<gpu::Vertex> mVertices;
 			std::vector<uint16> mIndices;
 			float mMinY = 0.0f;
 			float mMaxY = 0.0f;
 		};
 
-		void makeTextures(platform::gpu::Renderer& renderer);
-		platform::gpu::TextureId loadTexture(platform::gpu::Renderer& renderer, const std::string& name);
-		void drawTerrain(platform::gpu::Renderer& renderer, World& world);
-		void drawEntity(platform::gpu::Renderer& renderer, World& world, const Entity& e, int sortList);
-		void drawModel(platform::gpu::Renderer& renderer, World& world, const Entity& e, int sortList);
-		const std::vector<platform::gpu::Vertex>& modelVertices(const Model& model);
+		void makeTextures(gpu::Renderer& renderer);
+		gpu::TextureId loadTexture(gpu::Renderer& renderer, const std::string& name);
+		void drawTerrain(gpu::Renderer& renderer, World& world);
+		void drawEntity(gpu::Renderer& renderer, World& world, const Entity& e, int sortList);
+		void drawModel(gpu::Renderer& renderer, World& world, const Entity& e, int sortList);
+		const std::vector<gpu::Vertex>& modelVertices(const Model& model);
 
 	private:
 		FileSystem& mFiles;
@@ -77,12 +77,12 @@ namespace hanatoka::airstrike
 		const Terrain* mTerrain = nullptr;
 		std::vector<TerrainChunk> mChunks;
 
-		platform::gpu::Renderer* mRenderer = nullptr;	// the textures' renderer and generation
+		gpu::Renderer* mRenderer = nullptr;	// the textures' renderer and generation
 		uint32 mGeneration = 0;
 		bool mTexturesMade = false;
-		std::vector<platform::gpu::TextureId> mChunkTextures;
-		platform::gpu::TextureId mDetailTexture = platform::gpu::NO_TEXTURE;
-		std::map<std::string, platform::gpu::TextureId> mSkins;			// by name; NO_TEXTURE if it can't load
+		std::vector<gpu::TextureId> mChunkTextures;
+		gpu::TextureId mDetailTexture = gpu::NO_TEXTURE;
+		std::map<std::string, gpu::TextureId> mSkins;			// by name; NO_TEXTURE if it can't load
 		std::map<const Model*, ModelCache> mModels;
 	};
 

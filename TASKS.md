@@ -27,6 +27,9 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
       software backends, frame pacing, pad input); Hanatoka's own input (raw keys, mouse, gamepads) and app (variable
       frame time, no engine menus); the core / `modules/airstrike/` split; windowed and borderless fullscreen; an empty
       test game with a smoke test (2026-10-19)
+- [x] libhanahanu (user, 2026-10-20): the shared base in its own repo (`E:\Code\libhanahanu`: core, platform, the
+      dev mode's shell; backend extensions for the engines' own drawing), Hanatoka on it (the 3D renderer moved to
+      `source/hanatoka/gpu/` as the opengl backend's extension). Hanuka adopts it in its own session
 - [x] The game repos (`hanatoka-airstrike3d`, `-ii`, `-gulf-thunder`) set up on the engine (2026-10-19: `E:\Code\`,
       git init, nothing committed; the engine through the `hanatoka` submodule or the sibling checkout; `AirStrikeGame`
       in `modules/airstrike/game/`). Open: adding the submodule once the engine is committed; per-game docs move there
@@ -77,7 +80,7 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
 - [ ] Main loop and timing as the original; the player's helicopter, weapons, enemies, bullets, collision, scoring
       (2026-10-20: `AirStrikeGame` plays one level, `-level <id>`, with the original's default keys)
 - [ ] Rendering of the level as the original; sound effects and music. 2026-10-20: the renderer
-      (`platform/gpu/Renderer.h`, Direct3D 8's fixed-function pipeline; `OpenGlRenderer`), `LevelRenderer`: the
+      (`hanatoka/gpu/Renderer.h`, Direct3D 8's fixed-function pipeline; `OpenGlRenderer`), `LevelRenderer`: the
       device defaults, fog, the terrain (detail add signed), the models (render flags, blend modes, the CPU ambient
       cube lighting, parent before attachments). Left: sprites (0x4371e0), shadows, marks, tiles, water, environment
       maps, dynamic lights, the terrain tree's strips, the HUD; the renderer on vulkan (and d3d11)

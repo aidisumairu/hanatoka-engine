@@ -12,7 +12,7 @@
 
 #pragma once
 
-#include "hanatoka/core/Types.h"
+#include "hanatoka/Hanahanu.h"
 
 #include <array>
 #include <string>

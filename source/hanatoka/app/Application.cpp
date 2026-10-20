@@ -1,8 +1,9 @@
 #include "hanatoka/app/Application.h"
 
-#include "hanatoka/core/ImageFile.h"
-#include "hanatoka/core/Log.h"
-#include "hanatoka/platform/Platform.h"
+#include "hanatoka/Hanahanu.h"
+#include "hanahanu/core/ImageFile.h"
+#include "hanahanu/core/Log.h"
+#include "hanahanu/platform/Platform.h"
 
 #include <SDL3/SDL.h>
 
@@ -81,7 +82,7 @@ namespace hanatoka::app
 			std::filesystem::create_directories(mUserDataPath);
 			log::openFile(mUserDataPath / "log.txt");
 		}
-		HANATOKA_LOG_INFO("{} {} on Hanatoka Engine {}, {} (SDL {})", mInfo.mName, mInfo.mVersion, HANATOKA_VERSION_STRING,
+		HANAHANU_LOG_INFO("{} {} on Hanatoka Engine {}, {} (SDL {})", mInfo.mName, mInfo.mVersion, HANATOKA_VERSION_STRING,
 			platform::getPlatformName(), platform::getSdlVersion());
 		if (!mUserDataPath.empty())
 			mSettings.load(mUserDataPath / "settings.json");
@@ -98,8 +99,9 @@ namespace hanatoka::app
 			if (const std::optional<platform::gpu::BackendType> type = platform::gpu::findBackend(*renderer))
 				config.mBackend = *type;
 			else
-				HANATOKA_LOG_WARNING("Unknown renderer '{}' (opengl, vulkan)", *renderer);
+				HANAHANU_LOG_WARNING("Unknown renderer '{}' (opengl, vulkan)", *renderer);
 		}
+		mWindow.setExtensionFactory(gpu::createRenderer);		// the 3D renderer on every backend that has one
 		if (!mWindow.create(config))
 		{
 			platform::showErrorMessage(mInfo.mName, "The window couldn't be created (see log.txt).");
@@ -219,10 +221,10 @@ namespace hanatoka::app
 			version = identifyGameVersion(folder, mVersions);
 			if (nullptr == version)
 			{
-				HANATOKA_LOG_WARNING("Not a supported version of {}: {}", mInfo.mName, platform::pathToUtf8(folder));
+				HANAHANU_LOG_WARNING("Not a supported version of {}: {}", mInfo.mName, platform::pathToUtf8(folder));
 				return false;
 			}
-			HANATOKA_LOG_INFO("{} {} in {}", mInfo.mName, version->mName, platform::pathToUtf8(folder));
+			HANAHANU_LOG_INFO("{} {} in {}", mInfo.mName, version->mName, platform::pathToUtf8(folder));
 			if (remember)
 			{
 				mSettings.mGameFolder = platform::pathToUtf8(folder);
@@ -237,7 +239,7 @@ namespace hanatoka::app
 		}
 		mGameStarted = true;
 		for (const std::string& option : mCommandLine.getUnusedOptions())		// (after the game read its own)
-			HANATOKA_LOG_WARNING("Unknown option -{}", option);
+			HANAHANU_LOG_WARNING("Unknown option -{}", option);
 		return true;
 	}
 
@@ -265,7 +267,7 @@ namespace hanatoka::app
 			context.mSeconds = gameSeconds;
 			context.mInput = (mDevMode && mDevMode->wantsKeyboard()) ? nullptr : &mInput;
 			context.mImage = &mImage;
-			context.mRenderer = (nullptr != mWindow.getBackend()) ? mWindow.getBackend()->getRenderer() : nullptr;
+			context.mRenderer = gpu::getRenderer(mWindow.getBackend());
 			mAudioSamples.clear();
 			context.mAudio = &mAudioSamples;
 			context.mAudioSampleRate = mAudio.isOpen() ? mAudio.getSampleRate() : mSettings.mAudio.mSampleRate;
@@ -290,7 +292,7 @@ namespace hanatoka::app
 		{
 			Framebuffer shot;
 			if (!mWindow.readOutput(shot) || !image::writePng(platform::pathFromUtf8(mWindowShot), shot))
-				HANATOKA_LOG_WARNING("Can't save the window to {}", mWindowShot);
+				HANAHANU_LOG_WARNING("Can't save the window to {}", mWindowShot);
 		}
 		mWindow.present();
 	}

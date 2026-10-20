@@ -3,7 +3,8 @@
 */
 
 #include "hanatoka/app/CommandLine.h"
-#include "hanatoka/core/Log.h"
+#include "hanatoka/Hanahanu.h"
+#include "hanahanu/core/Log.h"
 
 #include <charconv>
 
@@ -75,7 +76,7 @@ namespace hanatoka::app
 		const auto [pointer, error] = std::from_chars(begin, end, result);
 		if (error != std::errc() || pointer != end)
 		{
-			HANATOKA_LOG_WARNING("Option -{}: '{}' is no number, using {}", name, *value, defaultValue);
+			HANAHANU_LOG_WARNING("Option -{}: '{}' is no number, using {}", name, *value, defaultValue);
 			return defaultValue;
 		}
 		return result;

@@ -1,6 +1,7 @@
 #	Hanatoka Engine
 #
-#	Top level: the core libraries (hanatoka::core, ::platform, ::dev, ::app), the engine modules (modules/:
+#	Top level: libhanahanu (the base shared with Hanuka: hanahanu::core, ::platform, ::dev; the `libhanahanu` submodule,
+#	else the sibling checkout ../libhanahanu, HANAHANU_DIR), Hanatoka's own libraries (hanatoka::gpu, ::app), the engine modules (modules/:
 #	hanatoka::airstrike, ...), the `hanatoka_add_game()` helper for game repos and, when Hanatoka is built on its own, the
 #	offline tools, the unit tests and the empty test game.
 #
@@ -16,18 +17,25 @@ project(HanatokaEngine
 
 option(HANATOKA_BUILD_TESTS "Build the unit tests" ${PROJECT_IS_TOP_LEVEL})
 option(HANATOKA_BUILD_TOOLS "Build the offline tools (tools/: hanatoka-airstrike, ...)" ${PROJECT_IS_TOP_LEVEL})
-option(HANATOKA_WARNINGS_AS_ERRORS "Treat compiler warnings in Hanatoka's own targets as errors" OFF)
-option(HANATOKA_USE_SYSTEM_SDL3 "Use an installed SDL3 (find_package) instead of fetching the pinned release" OFF)
 
 # MSVC: the static C / C++ runtime (packages run without the Visual C++ Redistributable); for everything built in this
-# folder (Hanatoka, SDL3, ImGui) and, through hanatoka_add_game(), the games
+# folder (Hanatoka, libhanahanu, SDL3, ImGui) and, through hanatoka_add_game(), the games
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+
+# libhanahanu: its options are HANAHANU_WARNINGS_AS_ERRORS, HANAHANU_USE_SYSTEM_SDL3, HANAHANU_BUILD_SHADERS
+if (EXISTS "${CMAKE_CURRENT_LIST_DIR}/libhanahanu/CMakeLists.txt")
+	set(HANAHANU_DEFAULT_DIR "${CMAKE_CURRENT_LIST_DIR}/libhanahanu")
+else()
+	set(HANAHANU_DEFAULT_DIR "${CMAKE_CURRENT_LIST_DIR}/../libhanahanu")
+endif()
+set(HANAHANU_DIR "${HANAHANU_DEFAULT_DIR}" CACHE PATH "libhanahanu checkout")
+if (NOT EXISTS "${HANAHANU_DIR}/CMakeLists.txt")
+	message(FATAL_ERROR "libhanahanu not found at ${HANAHANU_DIR}: `git submodule update --init`, or set HANAHANU_DIR")
+endif()
+add_subdirectory("${HANAHANU_DIR}" libhanahanu)
 
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_LIST_DIR}/cmake")
 include(HanatokaCompilerOptions)
-include(HanatokaSDL3)
-include(HanatokaVulkan)
-include(HanatokaImGui)
 include(HanatokaAddGame)
 
 # Executables of the top-level build in one folder (tools, test runner)

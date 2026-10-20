@@ -1,7 +1,8 @@
 /*
 *	The 3D renderer the games draw with (docs/game/rendering.md): the fixed-function pipeline of the originals' Direct3D 8 /
-*	OpenGL 1.x, so a game module sets states and draws as its original does. A backend implements it (OpenGL first;
-*	GpuBackend::getRenderer, null where a backend has none yet) and presents what was drawn as the game's image.
+*	OpenGL 1.x, so a game module sets states and draws as its original does. Made on each graphics backend as its
+*	extension (libhanahanu's gpu::BackendExtension; createRenderer, on opengl so far), it presents what was drawn as the
+*	game's image.
 *
 *	  renderer.beginFrame(640, 480);
 *	  renderer.clear(true, 0xff000000, true);
@@ -17,12 +18,14 @@
 
 #pragma once
 
-#include "hanatoka/core/Types.h"
+#include "hanatoka/Hanahanu.h"
+#include "hanahanu/platform/gpu/GpuBackend.h"
 
 #include <array>
+#include <memory>
 
 
-namespace hanatoka::platform::gpu
+namespace hanatoka::gpu
 {
 
 	using Matrix = std::array<float, 16>;
@@ -114,10 +117,9 @@ namespace hanatoka::platform::gpu
 		std::array<float, 2> mTexCoords1 = {};
 	};
 
-	class Renderer
+	class Renderer : public platform::gpu::BackendExtension
 	{
 	public:
-		virtual ~Renderer() = default;
 
 		// RGBA texels 0xAARRGGBB, row 0 the image's top; mipmaps made from it when asked. NO_TEXTURE if it can't
 		virtual TextureId createTexture(int width, int height, const uint32* pixels, bool mipmaps) = 0;
@@ -135,5 +137,12 @@ namespace hanatoka::platform::gpu
 			const uint16* indices = nullptr, uint32 indexCount = 0) = 0;
 		virtual void endFrame() = 0;
 	};
+
+	// The renderer for a backend that has one (opengl so far; logged and null if it can't start), as the backend's
+	// extension: platform::Window::setExtensionFactory(createRenderer)
+	std::unique_ptr<platform::gpu::BackendExtension> createRenderer(platform::gpu::GpuBackend& backend);
+
+	// The backend's renderer; null without a backend or a renderer on it
+	Renderer* getRenderer(platform::gpu::GpuBackend* backend);
 
 }

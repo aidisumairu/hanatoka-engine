@@ -12,9 +12,9 @@ engine); each game has its own repo (`hanatoka-airstrike3d`, `hanatoka-airstrike
 `hanatoka-airstrike3d-gulf-thunder`). Graphics run on OpenGL and Vulkan; a Direct3D 11 backend is planned for the
 Windows build.
 
-Hanatoka is a sibling of [Hanuka Engine](../hanuka-engine) (Sega console games): a separate engine whose core, platform
-layer (window, input, audio, the OpenGL and Vulkan backends) and dev mode are a copy of Hanuka's that drifts; the
-application framework is its own (no engine menus: options live in each game's own menus; decisions in
+Hanatoka is a sibling of [Hanuka Engine](../hanuka-engine) (Sega console games): a separate engine that shares its core,
+platform layer (window, input, audio, the OpenGL and Vulkan backends) and dev mode's shell with Hanuka through
+[libhanahanu](../libhanahanu) (a git submodule of both); the application framework is its own (no engine menus: options live in each game's own menus; decisions in
 [docs/design.md](docs/design.md)).
 
 Status (2026-10-19): the inventory of the three executables ([docs/engine.md](docs/engine.md)); the AirStrike archive
@@ -23,7 +23,8 @@ textures, the terrain built from them, the compiled scripts (a disassembler and 
 `hanatoka-airstrike` tool; the engine skeleton (H2): window, input, audio, settings, dev mode, the first start (the game
 folder identified by its archives' SHA-1), an empty test game; the three game repos run on it.
 
-Building (CMake 3.28+, a C++20 compiler):
+Building (CMake 3.28+, a C++20 compiler; libhanahanu as the `libhanahanu` submodule, `git submodule update --init`, or
+the sibling checkout `../libhanahanu`):
 
 ```
 cmake --preset msvc                    # or: linux

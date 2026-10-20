@@ -26,7 +26,7 @@ add_executable(hanatoka_tests
 	airstrike/WorldTests.cpp)
 hanatoka_target_options(hanatoka_tests)
 target_include_directories(hanatoka_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
-target_link_libraries(hanatoka_tests PRIVATE hanatoka::core hanatoka::app hanatoka::airstrike)
+target_link_libraries(hanatoka_tests PRIVATE hanahanu::core hanatoka::app hanatoka::airstrike)
 
 add_test(NAME unit_tests COMMAND hanatoka_tests)
 

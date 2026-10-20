@@ -14,6 +14,7 @@
 #pragma once
 
 #include "hanatoka/app/Application.h"
-#include "hanatoka/platform/HighPerformanceGpu.h"		// the discrete GPU on laptops with two
+#include "hanatoka/Hanahanu.h"
+#include "hanahanu/platform/HighPerformanceGpu.h"		// the discrete GPU on laptops with two
 
 #include <SDL3/SDL_main.h>

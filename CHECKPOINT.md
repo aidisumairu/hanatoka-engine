@@ -47,8 +47,10 @@ Start here each session. Then [docs/design.md](docs/design.md), [TASKS.md](TASKS
 - **Display: windowed and borderless fullscreen only, 32-bit colour only** (no exclusive fullscreen, no mode changes).
 - **Widescreen enhancement that doesn't stretch the UI**: the 3D view widens, the HUD / menus / full-screen images
   keep their original proportions (proposal: HUD anchored to the edges, menus and images centred at 4:3).
-- **Sharing with Hanuka: a copy that drifts** (user, 2026-10-19, option (c)): Hanuka's `core`, `platform`, `app`
-  and `dev` are copied in when needed and evolve here on their own.
+- **Sharing with Hanuka: libhanahanu** (user, 2026-10-20; replaces "a copy that drifts" of 2026-10-19): a shared base
+  repo (`E:\Code\libhanahanu`), a submodule of both engines, with **only what both can use** (core, platform, the dev
+  mode's shell); apps, renderers, input mappings and dev viewers stay in each engine. Started from Hanatoka's copy;
+  Hanatoka switched first; Hanuka adopts it in its own session (a task and next step in Hanuka's repo).
 - **Options in the game's own menus** (user, 2026-10-19): no Hanuka-style Esc pause menu; options and enhancements
   appear in each game's original options screens, drawn as the game draws its menus (a native feel).
 - **No full / trial check** (user, 2026-10-19): a trial copy whose data is identical to the full version's runs as the
@@ -227,7 +229,7 @@ A level-1 test on the game's data can't be a unit test (no game files in tests):
 **2026-10-20, H4 started: the level drawn** ([docs/game/rendering.md](docs/game/rendering.md)): the sequels' Direct3D 8
 pass reverse engineered (R_SetupScene's order, the device defaults, blend modes, the terrain's stages, the model draw
 record and lighting; addresses in docs/re/airstrike-3d-ii.md, "Renderer"). **The renderer**
-(`platform/gpu/Renderer.h`): Direct3D 8's fixed-function pipeline as an interface (Direct3D's conventions and enum
+(`hanatoka/gpu/Renderer.h`): Direct3D 8's fixed-function pipeline as an interface (Direct3D's conventions and enum
 numbers), so the module sets states and draws as the original; `OpenGlRenderer` (one shader: the ambient / one light,
 two texture stages with Direct3D's ops, alpha test, vertex / table fog, flat shading with Direct3D's first vertex; the
 frame into a texture with depth, presented instead of the uploaded image); `GpuBackend::getRenderer`,
@@ -241,6 +243,18 @@ attachments). **`AirStrikeGame`** plays a level (`-level <id>`, else the first) 
 Seen in screenshots of mission 1 (AirStrike 3D II built against this checkout, its repo untouched): terrain, trees,
 rocks, pickups, the rotor blurs translucent; the player's camouflage skin matches the ground (the original's glitter
 and shadow make it stand out: not yet). 77 unit tests.
+
+**2026-10-20, libhanahanu** (user): the base shared with Hanuka moved to its own repo, `E:\Code\libhanahanu`
+(namespace `hanahanu`, macros `HANAHANU_`, targets `hanahanu::core` / `::platform` / `::dev`, the SDL3 / ImGui / Vulkan
+CMake; its README and CLAUDE.md), started from Hanatoka's copy. Only what both engines can use: the frame pacer,
+Hanuka's frame renderer and software backends, pad mapping and console viewers stay in Hanuka. New in it: **backend
+extensions** (`gpu::BackendExtension`, `Window::setExtensionFactory`, `OpenGlBackend::getGl` / `isEs` /
+`setGameTexture`): an engine's own drawing on a backend. Hanatoka on it: `source/hanatoka/Hanahanu.h` reads the
+library's names as Hanatoka's (a using-directive in namespace hanatoka), the 3D renderer moved to
+`source/hanatoka/gpu/` (`hanatoka::gpu`, the opengl backend's extension: `createRenderer`, `getRenderer`), the
+app sets the factory. Found as the `libhanahanu` submodule, else `../libhanahanu` (`HANAHANU_DIR`). The library has
+no commit yet, so it isn't a submodule yet (next steps). Debug build clean, 77 unit tests and the smoke test pass;
+AirStrike 3D II's mission 1 draws as before.
 
 - Inventory pages: [docs/games/airstrike-3d.md](docs/games/airstrike-3d.md),
   [docs/games/airstrike-3d-ii.md](docs/games/airstrike-3d-ii.md),
@@ -276,6 +290,8 @@ and shadow make it stand out: not yet). 77 unit tests.
 
 ## Next steps
 
+0. **libhanahanu as a submodule** once the user has committed it: in hanatoka-engine `git submodule add
+   ../libhanahanu libhanahanu` (relative, as the game repos' `hanatoka`); the game repos then clone recursively.
 1. **H4, the rest of the 3D pass** (docs/game/rendering.md, "to read"): the sprites (`R_DrawSprite` 0x4371e0: bullets
    and explosions are sprites, so firing shows nothing yet), the shadows (0x430440), the marks (0x42ff70), the tiles
    (0x4377d0), the water (0x438860), the environment maps (0x433e60 / 0x435e70: the player's glitter), the dynamic

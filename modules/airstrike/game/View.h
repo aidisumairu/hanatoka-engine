@@ -14,7 +14,7 @@
 #pragma once
 
 #include "airstrike/Vector.h"
-#include "hanatoka/core/Types.h"
+#include "hanatoka/Hanahanu.h"
 
 #include <array>
 

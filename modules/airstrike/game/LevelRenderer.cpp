@@ -5,8 +5,9 @@
 #include "airstrike/formats/Texture.h"
 #include "airstrike/formats/TgaImage.h"
 #include "airstrike/game/World.h"
-#include "hanatoka/core/Log.h"
-#include "hanatoka/platform/gpu/GpuBackend.h"
+#include "hanatoka/Hanahanu.h"
+#include "hanahanu/core/Log.h"
+#include "hanahanu/platform/gpu/GpuBackend.h"
 
 #include <algorithm>
 #include <cmath>
@@ -15,7 +16,7 @@
 namespace hanatoka::airstrike
 {
 
-	using namespace platform::gpu;
+	using namespace gpu;
 
 	namespace
 	{
@@ -111,7 +112,7 @@ namespace hanatoka::airstrike
 			texture = renderer.createTexture(int(image.mWidth), int(image.mHeight), texels.data(), true);
 		}
 		else
-			HANATOKA_LOG_WARNING("texture '{}': {}", name, error);
+			HANAHANU_LOG_WARNING("texture '{}': {}", name, error);
 		mSkins[name] = texture;
 		return texture;
 	}
@@ -119,14 +120,14 @@ namespace hanatoka::airstrike
 	void LevelRenderer::makeTextures(Renderer& renderer)
 	{
 		// The renderer's textures went with an older backend: only forget them
-		if (mRenderer != &renderer || mGeneration != getGeneration())
+		if (mRenderer != &renderer || mGeneration != platform::gpu::getGeneration())
 		{
 			mSkins.clear();
 			mChunkTextures.clear();
 			mDetailTexture = NO_TEXTURE;
 			mTexturesMade = false;
 			mRenderer = &renderer;
-			mGeneration = getGeneration();
+			mGeneration = platform::gpu::getGeneration();
 		}
 		if (mTexturesMade || nullptr == mLevel)
 			return;
@@ -145,7 +146,7 @@ namespace hanatoka::airstrike
 			if (data && parseTga(path, *data, layers[i], error))
 				sources[i] = &layers[i];
 			else
-				HANATOKA_LOG_WARNING("terrain texture '{}': {}", path, data ? error : std::string("not found"));
+				HANAHANU_LOG_WARNING("terrain texture '{}': {}", path, data ? error : std::string("not found"));
 		}
 		for (uint32 chunk = 0; chunk < terrainTextureCount(*mMap); ++chunk)
 		{

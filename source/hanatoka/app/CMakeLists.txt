@@ -14,5 +14,5 @@ add_library(hanatoka_app STATIC
 	Settings.h)
 add_library(hanatoka::app ALIAS hanatoka_app)
 hanatoka_target_options(hanatoka_app)
-target_link_libraries(hanatoka_app PUBLIC hanatoka::core hanatoka::platform hanatoka::dev)
+target_link_libraries(hanatoka_app PUBLIC hanahanu::core hanahanu::platform hanahanu::dev hanatoka::gpu)
 target_compile_definitions(hanatoka_app PUBLIC HANATOKA_VERSION_STRING="${PROJECT_VERSION}")

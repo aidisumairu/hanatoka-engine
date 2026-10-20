@@ -2,7 +2,7 @@
 *	The 3D renderer on OpenGL (see OpenGlRenderer.h).
 */
 
-#include "hanatoka/platform/gpu/OpenGlRenderer.h"
+#include "hanatoka/gpu/OpenGlRenderer.h"
 
 #include <algorithm>
 #include <bit>
@@ -11,8 +11,10 @@
 #include <vector>
 
 
-namespace hanatoka::platform::gpu
+namespace hanatoka::gpu
 {
+
+	using namespace platform::gpu;
 
 	namespace
 	{
@@ -311,8 +313,10 @@ void main()
 		}
 	}
 
-	bool OpenGlRenderer::create(GlFunctions& gl, bool es, std::string* outError)
+	bool OpenGlRenderer::create(std::string* outError)
 	{
+		GlFunctions& gl = mBackend.getGl();
+		const bool es = mBackend.isEs();
 		mGl = &gl;
 		// The vertex colour's bytes (0xAARRGGBB in memory order) to RGBA
 		const bool little = (std::endian::native == std::endian::little);
@@ -411,6 +415,7 @@ void main()
 			gl.DeleteVertexArrays(1, &mVertexArray);
 		if (0 != mProgram)
 			gl.DeleteProgram(mProgram);
+		mBackend.setGameTexture(0, 0, 0);
 		mFramebuffer = mColor = mDepth = mVertexBuffer = mIndexBuffer = mVertexArray = mProgram = 0;
 		mWidth = mHeight = 0;
 		mGl = nullptr;
@@ -692,6 +697,7 @@ void main()
 		gl.Disable(GL_POLYGON_OFFSET_FILL);
 		gl.BindFramebuffer(GL_FRAMEBUFFER, 0);
 		mInFrame = false;
+		mBackend.setGameTexture(mColor, mWidth, mHeight);
 	}
 
 }

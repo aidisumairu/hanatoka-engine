@@ -22,12 +22,13 @@
 #include "hanatoka/app/CommandLine.h"
 #include "hanatoka/app/Game.h"
 #include "hanatoka/app/Settings.h"
-#include "hanatoka/core/Framebuffer.h"
-#include "hanatoka/dev/DevMode.h"
-#include "hanatoka/platform/AudioOutput.h"
-#include "hanatoka/platform/FileDialog.h"
-#include "hanatoka/platform/Input.h"
-#include "hanatoka/platform/Window.h"
+#include "hanatoka/Hanahanu.h"
+#include "hanahanu/core/Framebuffer.h"
+#include "hanahanu/dev/DevMode.h"
+#include "hanahanu/platform/AudioOutput.h"
+#include "hanahanu/platform/FileDialog.h"
+#include "hanahanu/platform/Input.h"
+#include "hanahanu/platform/Window.h"
 
 #include <filesystem>
 #include <memory>

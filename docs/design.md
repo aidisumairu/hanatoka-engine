@@ -18,7 +18,7 @@
 | Separate engine | **Hanatoka is its own engine, not part of Hanuka** (user, 2026-10-18, following the recommendation): Hanuka's core is translating console CPU code onto a frame-based hardware model, which doesn't fit compiled x86 Windows programs; what fits is shared (below) |
 | Method | **Reverse engineering the games' executables** (user, 2026-10-18): the engine's behaviour, the game logic, the file formats and the Windows / DirectX use come from the executables (Ghidra) |
 | Assets | **Loaded from the player's own game folder** (user, 2026-10-18): the engine reads the original files where the game installed them; nothing of a game ships, no conversion step that writes game data elsewhere |
-| Sharing with Hanuka | **A copy that drifts** (user, 2026-10-19, option (c)): Hanuka's game-agnostic `core`, `platform`, `app` and `dev` are copied into Hanatoka and evolve here on their own; no submodule, no shared library, no change to Hanuka |
+| Sharing with Hanuka | **libhanahanu, a shared base repo as a submodule of both engines** (user, 2026-10-20; replaces "a copy that drifts", 2026-10-19): only what both engines can use (core, platform, the dev mode's shell); each engine keeps its app, renderers, input mappings and dev viewers. Started from Hanatoka's copy; Hanatoka switched first, Hanuka adopts it in its own session |
 | Trial data | **No full / trial check** (user, 2026-10-19): if a trial copy's data turns out identical to the full version's, it runs as the full game (the games are abandonware); the data hashes stay the supported list |
 | Game repos | **Use hanatoka-engine as a git submodule** (user, 2026-10-19) |
 | Dev mode | **In every build, off by default** (user, 2026-10-19) |
@@ -65,17 +65,20 @@ Decided after the inventory (2026-10-18): **reimplementation** (decisions table;
 Three layers: the game-agnostic core, engine modules (one per original engine), game repos.
 
 ```
+libhanahanu/                   the base shared with Hanuka (its own repo, a submodule of both engines; its README):
+  source/hanahanu/core/        logging, JSON, files, SHA-1, images, the framebuffer, state archives
+  source/hanahanu/platform/    SDL3 window and presentation, input (raw keys, mouse, gamepads), audio output, user data
+                               paths, file and folder dialogs; gpu/: the opengl and vulkan backends (present an image,
+                               the dev UI; the d3d11 backend on Windows planned), on which an engine adds its own
+                               drawing (gpu::BackendExtension)
+  source/hanahanu/dev/         the dev mode's shell with Dear ImGui: overlay, log, performance, time control
+
 hanatoka-engine/               this repo
-  source/hanatoka/             the core, game-agnostic
-    core/        (from Hanuka) logging, JSON, files, SHA-1, images, serialization
-    platform/    (from Hanuka) SDL3 window, presentation, input (raw keys, mouse, gamepads), audio output, user data
-                 paths, file and folder dialogs; gpu/: the opengl and vulkan backends (present an image, the dev UI),
-                 the d3d11 backend on Windows (planned), and the 3D renderer the games draw with (gpu/Renderer.h:
-                 Direct3D 8's fixed-function pipeline as an interface; on opengl so far, docs/game/rendering.md)
+  source/hanatoka/             Hanatoka's own core on libhanahanu (Hanahanu.h reads its names as Hanatoka's own)
+    gpu/         the 3D renderer the games draw with (Renderer.h: Direct3D 8's fixed-function pipeline as an
+                 interface), each backend's extension; on opengl so far (docs/game/rendering.md)
     app/         application framework (Hanatoka's own: variable frame time, no engine menus): first start (find the
                  game folder), settings, command line, the main loop
-    dev/         (from Hanuka) dev mode with Dear ImGui: overlay, log, time control, viewers for the game's state
-    (gpu/        H4's 3D renderer lives in platform/gpu/ beside the backends that implement it: Renderer.h)
     audio/       mixer, 3D positioned samples, music players (tracker modules for the AirStrike games)
   modules/airstrike/           the AirStrike engine (DivoGames), shared by the three games
     formats/     `.apk` archives, MDL models, TGA, levels, object definitions; docs/formats/
@@ -93,8 +96,9 @@ hanatoka-airstrike3d/, hanatoka-airstrike3d-ii/, hanatoka-airstrike3d-gulf-thund
 The `games/` folder of this repo is ignored by git and holds local copies of the games for the reverse engineering;
 it is not part of the layout.
 
-**Sharing with Hanuka** (decided 2026-10-19: a copy that drifts, decisions table): Hanuka's `core`, `platform`, `app`
-and `dev` are copied in when Hanatoka needs them and are Hanatoka's own from then on.
+**Sharing with Hanuka** (decided 2026-10-20, decisions table): libhanahanu (`E:\Code\libhanahanu`) holds what both
+engines use; Hanatoka finds it as its `libhanahanu` submodule, else the sibling checkout `../libhanahanu`
+(`HANAHANU_DIR`). Something moves there only when both engines can use it.
 
 ## First start (bring your own game)
 

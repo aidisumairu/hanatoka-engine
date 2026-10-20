@@ -1,7 +1,8 @@
 /*
-*	The 3D renderer on OpenGL 3.3 core / OpenGL ES 3.0 (Renderer.h): Direct3D 8's fixed-function pipeline as one shader
-*	(lighting, fog, two texture stages and their ops, the alpha test), the vertices streamed per draw, the frame drawn
-*	into a texture of the game's image size with a depth buffer, which the backend presents.
+*	The 3D renderer on OpenGL 3.3 core / OpenGL ES 3.0 (Renderer.h), the opengl backend's extension: Direct3D 8's
+*	fixed-function pipeline as one shader (lighting, fog, two texture stages and their ops, the alpha test), the vertices
+*	streamed per draw, the frame drawn into a texture of the game's image size with a depth buffer, which the backend
+*	presents (OpenGlBackend::setGameTexture).
 *
 *	Direct3D's conventions are kept by the shader: clip y is negated so the target's row 0 is the image's top row (as the
 *	uploaded image), so the winding seen on the screen is the reverse of OpenGL's window winding; clip z goes from 0 … 1
@@ -10,21 +11,25 @@
 
 #pragma once
 
-#include "hanatoka/platform/gpu/GlFunctions.h"
-#include "hanatoka/platform/gpu/Renderer.h"
+#include "hanatoka/Hanahanu.h"
+#include "hanahanu/platform/gpu/OpenGlBackend.h"
+#include "hanatoka/gpu/Renderer.h"
 
 #include <string>
 #include <unordered_map>
 
 
-namespace hanatoka::platform::gpu
+namespace hanatoka::gpu
 {
 
 	class OpenGlRenderer : public Renderer
 	{
 	public:
+		explicit OpenGlRenderer(platform::gpu::OpenGlBackend& backend) : mBackend(backend) {}
+		~OpenGlRenderer() override						{ destroy(); }
+
 		// With the backend's context current
-		bool create(GlFunctions& gl, bool es, std::string* outError);
+		bool create(std::string* outError);
 		void destroy();
 
 		TextureId createTexture(int width, int height, const uint32* pixels, bool mipmaps) override;
@@ -40,15 +45,10 @@ namespace hanatoka::platform::gpu
 			const uint16* indices, uint32 indexCount) override;
 		void endFrame() override;
 
-		// For the presentation: the last frame's image (0 before the first) and its size
-		GLuint getImage() const						{ return mColor; }
-		int getWidth() const						{ return mWidth; }
-		int getHeight() const						{ return mHeight; }
-
 	private:
 		struct TextureInfo
 		{
-			GLuint mName = 0;
+			platform::gpu::GLuint mName = 0;
 			bool mMipmaps = false;
 		};
 
@@ -56,14 +56,15 @@ namespace hanatoka::platform::gpu
 		void applyStage(int stage, const TextureStage& textureStage);
 
 	private:
-		GlFunctions* mGl = nullptr;
-		GLuint mProgram = 0;
-		GLuint mVertexArray = 0;
-		GLuint mVertexBuffer = 0;
-		GLuint mIndexBuffer = 0;
-		GLuint mFramebuffer = 0;
-		GLuint mColor = 0;
-		GLuint mDepth = 0;
+		platform::gpu::OpenGlBackend& mBackend;
+		platform::gpu::GlFunctions* mGl = nullptr;
+		platform::gpu::GLuint mProgram = 0;
+		platform::gpu::GLuint mVertexArray = 0;
+		platform::gpu::GLuint mVertexBuffer = 0;
+		platform::gpu::GLuint mIndexBuffer = 0;
+		platform::gpu::GLuint mFramebuffer = 0;
+		platform::gpu::GLuint mColor = 0;
+		platform::gpu::GLuint mDepth = 0;
 		int mWidth = 0;
 		int mHeight = 0;
 		std::array<int, 4> mViewport = {};
@@ -82,7 +83,7 @@ namespace hanatoka::platform::gpu
 		float mFogEnd = 1.0f;
 
 		// Uniform locations
-		GLint mWorldViewProjection = -1, mWorldView = -1, mNormalMatrix = -1, mLightingOn = -1, mLightDirection = -1,
+		platform::gpu::GLint mWorldViewProjection = -1, mWorldView = -1, mNormalMatrix = -1, mLightingOn = -1, mLightDirection = -1,
 			mLightDiffuse = -1, mLightAmbient = -1, mMaterialDiffuse = -1, mMaterialAmbient = -1, mMaterialEmissive = -1,
 			mMaterialSources = -1, mFogParameters = -1, mFogColorLocation = -1, mStageOps = -1, mStageArgs = -1,
 			mStageCoords = -1, mTextureMatrix0 = -1, mTextureMatrix1 = -1, mTextureFactor = -1, mAlphaTest = -1,

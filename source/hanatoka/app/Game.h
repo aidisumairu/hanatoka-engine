@@ -10,9 +10,10 @@
 #pragma once
 
 #include "hanatoka/app/GameFolder.h"
-#include "hanatoka/core/Framebuffer.h"
-#include "hanatoka/platform/Input.h"
-#include "hanatoka/platform/gpu/Renderer.h"
+#include "hanatoka/Hanahanu.h"
+#include "hanahanu/core/Framebuffer.h"
+#include "hanahanu/platform/Input.h"
+#include "hanatoka/gpu/Renderer.h"
 
 #include <filesystem>
 #include <string>
@@ -40,9 +41,9 @@ namespace hanatoka::app
 		double mSeconds = 0.0;						// since the last frame (dev mode's speed applied)
 		const platform::Input* mInput = nullptr;	// null while the dev UI has the keyboard
 		Framebuffer* mImage = nullptr;				// the game draws its image (kept between frames)
-		// Or draws it in 3D (platform/gpu/Renderer.h): null where the backend has no renderer. Its textures are gone
+		// Or draws it in 3D (hanatoka/gpu/Renderer.h): null where the backend has no renderer. Its textures are gone
 		// when the generation changes (the backend switched: platform::gpu::getGeneration)
-		platform::gpu::Renderer* mRenderer = nullptr;
+		gpu::Renderer* mRenderer = nullptr;
 		std::vector<int16>* mAudio = nullptr;		// the game appends interleaved stereo samples
 		int mAudioSampleRate = 48000;				// ... at this rate (also when audio output is off)
 	};

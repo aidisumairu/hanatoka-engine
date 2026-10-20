@@ -2,8 +2,9 @@
 
 #include "airstrike/formats/TgaImage.h"
 #include "hanatoka/app/Application.h"
-#include "hanatoka/core/Log.h"
-#include "hanatoka/platform/Platform.h"
+#include "hanatoka/Hanahanu.h"
+#include "hanahanu/core/Log.h"
+#include "hanahanu/platform/Platform.h"
 
 #include <SDL3/SDL.h>
 
@@ -18,11 +19,11 @@ namespace hanatoka::airstrike
 		if (!mFiles.mount(gameFolder))
 		{
 			for (const std::string& error : mFiles.getErrors())
-				HANATOKA_LOG_ERROR("{}", error);
+				HANAHANU_LOG_ERROR("{}", error);
 			platform::showErrorMessage(mTitle.mInfo.mName, "The game's archives couldn't be read (see log.txt).");
 			return false;
 		}
-		HANATOKA_LOG_INFO("{} {}: the game's files mounted from {}", mTitle.mInfo.mName, (nullptr != version) ? version->mName : "?",
+		HANAHANU_LOG_INFO("{} {}: the game's files mounted from {}", mTitle.mInfo.mName, (nullptr != version) ? version->mName : "?",
 			platform::pathToUtf8(gameFolder));
 
 		if (!mTitle.mLogoImage.empty())
@@ -31,7 +32,7 @@ namespace hanatoka::airstrike
 			std::string error;
 			const std::optional<std::vector<uint8>> data = mFiles.read(mTitle.mLogoImage);
 			if (!data || !parseTga(mTitle.mLogoImage, *data, image, error))
-				HANATOKA_LOG_WARNING("{}: {}", mTitle.mLogoImage, data ? error : std::string("not found"));
+				HANAHANU_LOG_WARNING("{}: {}", mTitle.mLogoImage, data ? error : std::string("not found"));
 			else
 			{
 				mLogo.resize(int(image.mWidth), int(image.mHeight));
@@ -75,20 +76,20 @@ namespace hanatoka::airstrike
 		if (!loadLevelList(mFiles, mTitle.mEngine, mLevels, scriptError) || !loadObjects(mFiles, mObjects, scriptError)
 			|| !loadWeapons(mFiles, mObjects, mWeapons, scriptError))
 		{
-			HANATOKA_LOG_ERROR("{}({}): {}", scriptError.mFile, scriptError.mLine, scriptError.mMessage);
+			HANAHANU_LOG_ERROR("{}({}): {}", scriptError.mFile, scriptError.mLine, scriptError.mMessage);
 			return false;
 		}
 		const auto level = id.empty() ? mLevels.begin()
 			: std::find_if(mLevels.begin(), mLevels.end(), [&](const LevelDef& l) { return l.mId == id; });
 		if (level == mLevels.end())
 		{
-			HANATOKA_LOG_ERROR("No level '{}' in the level list", id);
+			HANAHANU_LOG_ERROR("No level '{}' in the level list", id);
 			return false;
 		}
 		std::string error;
 		if (!loadLevelMap(mFiles, level->mMap, mObjects, mMap, error))
 		{
-			HANATOKA_LOG_ERROR("{}: {}", level->mMap, error);
+			HANAHANU_LOG_ERROR("{}: {}", level->mMap, error);
 			return false;
 		}
 		mTerrain = buildTerrain(mMap, *level, mTitle.mEngine);
@@ -101,7 +102,7 @@ namespace hanatoka::airstrike
 		mWorld->startLevel(*level, mMap, mTerrain, { (mTitle.mEngine == EngineVersion::AirStrike3D) ? "p_apache" : "player_1" });
 		mRenderer = std::make_unique<LevelRenderer>(mFiles, mTitle.mEngine);
 		mRenderer->setLevel(*level, mMap, mTerrain);
-		HANATOKA_LOG_INFO("Level '{}' ({}) started", level->mId, level->mName);
+		HANAHANU_LOG_INFO("Level '{}' ({}) started", level->mId, level->mName);
 		return true;
 	}
 
