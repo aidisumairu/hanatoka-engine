@@ -138,6 +138,9 @@ namespace hanatoka::airstrike
 		void setDifficulty(int difficulty)					{ mDifficulty = difficulty; }
 		// A player's p_action bits as the input holds them (the original's key handler sets and clears them)
 		void setPlayerAction(int player, uint32 bits);
+		// The key handler (0x415f70 …): a binding's bit set when its key goes down, cleared when it goes up; neither while
+		// the player's actions are disabled
+		void keyAction(int player, uint32 bit, bool down);
 		bool gameOver() const								{ return mGameOver; }
 		void endGame()										{ mGameOver = true; }	// GameOver (0x410e70): the game-over menu
 		// EndLevel (0x40e730): the world stops; the sequels keep each player's lives, score and rating for the next level

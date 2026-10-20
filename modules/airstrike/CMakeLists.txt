@@ -57,7 +57,9 @@ target_link_libraries(hanatoka_airstrike PUBLIC hanatoka::core)
 #	link; a separate library so the formats and the tools don't need the platform layer.
 add_library(hanatoka_airstrike_game STATIC
 	game/AirStrikeGame.cpp
-	game/AirStrikeGame.h)
+	game/AirStrikeGame.h
+	game/LevelRenderer.cpp
+	game/LevelRenderer.h)
 add_library(hanatoka::airstrike_game ALIAS hanatoka_airstrike_game)
 hanatoka_target_options(hanatoka_airstrike_game)
 target_link_libraries(hanatoka_airstrike_game PUBLIC hanatoka::airstrike hanatoka::app)

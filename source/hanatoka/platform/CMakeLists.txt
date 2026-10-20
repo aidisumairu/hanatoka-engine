@@ -1,5 +1,6 @@
 #	hanatoka::platform (from Hanuka's, a copy that drifts): everything that talks to SDL3: start-up, paths, window and
-#	presentation, input, audio output, the file and folder dialogs; the graphics backends (gpu/: opengl, vulkan).
+#	presentation, input, audio output, the file and folder dialogs; the graphics backends (gpu/: opengl, vulkan) and
+#	the 3D renderer the games draw with (gpu/Renderer.h; on opengl so far).
 
 add_library(hanatoka_platform STATIC
 	AudioOutput.cpp
@@ -21,6 +22,9 @@ add_library(hanatoka_platform STATIC
 	gpu/GpuBackend.h
 	gpu/OpenGlBackend.cpp
 	gpu/OpenGlBackend.h
+	gpu/OpenGlRenderer.cpp
+	gpu/OpenGlRenderer.h
+	gpu/Renderer.h
 	gpu/VulkanBackend.cpp
 	gpu/VulkanBackend.h
 	gpu/VulkanFunctions.cpp

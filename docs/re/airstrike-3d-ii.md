@@ -181,6 +181,28 @@ pointer (the thread's slots), 0x210632c the return value, 0x2106330 the latent d
 functions (0x41f290 … 0x421ba0), not named one by one here.
 | 0x416d40 | `VectorNormalize` | Normalises a vec3 (ESI) |
 
+### Renderer ([../game/rendering.md](../game/rendering.md))
+
+| Address | Our name | What it does |
+|---|---|---|
+| 0x42f620 | `R_DeviceDefaults` | Lighting off, solid fill, cull clockwise, per stage linear min / mag and point mip filters; with fog (0x211289c): table linear fog, colour 0x22191bc, start 0x2112fdc, end 0x2113494 |
+| 0x430e00 | `R_BeginFrame` | Empties the eight draw lists; clears the depth only |
+| 0x430740 | `R_AddEntity` | A 0xa8-byte record (EAX) into its list by type and sort: models sort 2 → 0x2168420 (128), sort 3 → 0x219d388 (256), else 0x2182820 (512); sprites → 0x216d820 (512); marks → 0x2197ea0 (128) |
+| 0x42fb50 | `R_SetBlendMode` | ESI 0 … 4, cached in 0x49e6fc: none; alpha; one / one (fog black); dest colour / one (fog white); dest colour / src colour |
+| 0x4359d0 | `R_SetTexture` | A texture handle (EAX; 0 none; records of 0x8c bytes at 0x21d31c0, the Direct3D texture at +0) on stage EDX |
+| 0x435ad0 | `R_StageTexture` | Stage 0 texture × diffuse for colour and alpha, coordinates set 0; stage 1 off |
+| 0x435a30 | `R_StageColor` | Stage 0 the diffuse colour alone (SELECTARG2), alpha off |
+| 0x437f80 | `R_DrawTerrain` | Fog colour, blending off, Gouraud, the terrain tree (0x437c60), flat again |
+| 0x437c60 | `R_DrawTerrainNode` | The terrain tree: leaves in the frustum (0x41d360) widen the visible box (0x2113794 …); per leaf its chunk's textures (0x41a7d0), stages (0x4362a0), strips streamed as 32-byte vertices; then 0x4377d0 |
+| 0x4362a0 | `R_TerrainStages` | Stage 0 texture × diffuse; stage 1 detail with ADDSIGNED / MODULATE2X / MODULATE by the caps' TextureOpCaps (0x219d340), coordinates set 1 |
+| 0x433f40 | `R_DrawModel` | A model record ([../game/rendering.md](../game/rendering.md), Models); 0x1000 → 0x433260, 0x4000 → 0x4336f0 |
+| 0x433800 | `R_LightModel` | The ambient cube (six colours from the ambient 0x2103c98, the sun's colour 0x2103c8c × its direction 0x2103c80 in the model's axes, the dynamic lights) and each normal's colour into 0x21cef34 |
+| 0x4180a0 | `R_ModelNormalAxes` | Per normal (model +0xc0, count +0xbc) three cube faces and weights into +0xc4 |
+| 0x42ff70 | `R_DrawMarks` | Depth writes off, z-bias 2, each mark record (0x4331f0) |
+| 0x430440 | `R_DrawShadows` | Blend mode 3, depth writes off, z-bias 4, the main and sort-2 lists' shadow records (+0x9c) |
+| 0x42fe80 | `R_DrawSprites` | The view matrix's columns as the sprites' axes (0x21a7b88), cull none, `R_DrawSprite` (0x4371e0) per sprite record |
+| 0x219d2b0 | (global) | The device's caps (D3DCAPS8); 0x219d344 MaxTextureBlendStages |
+
 ### Globals
 
 | Address | Our name | What it is |

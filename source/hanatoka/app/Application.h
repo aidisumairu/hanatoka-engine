@@ -11,6 +11,7 @@
 *		-renderer=<name>      opengl or vulkan for this run
 *		-gamefolder=<path>    the game folder for this run (not remembered)
 *		-frames=<n>           quit after n frames (smoke tests)
+*		-windowshot=<file>    with -frames: the window as a PNG after the last frame (checks)
 *		-portable             the user data in a `user` folder next to the executable
 *		-version              prints the version and quits
 *	Always: F11 / Alt+Enter fullscreen.
@@ -46,6 +47,7 @@ namespace hanatoka::app
 		int run(int argc, char* argv[]);
 
 		platform::Window& getWindow()						{ return mWindow; }
+		const CommandLine& getCommandLine() const			{ return mCommandLine; }	// the game reads its own options
 		const Settings& getSettings() const					{ return mSettings; }
 		Settings& getSettings()								{ return mSettings; }
 		void saveSettings();
@@ -78,6 +80,7 @@ namespace hanatoka::app
 		bool mQuit = false;
 		bool mFailed = false;						// exit code 1: the game folder or the game's start-up failed
 		int64 mFrameLimit = -1;
+		std::string mWindowShot;						// -windowshot=FILE: the window as PNG after the last of -frames
 		uint64 mFrameNumber = 0;
 		Framebuffer mImage;
 		std::vector<int16> mAudioSamples;

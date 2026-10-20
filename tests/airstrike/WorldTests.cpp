@@ -462,3 +462,23 @@ HANATOKA_TEST(world_end_level_keeps_the_players_totals_for_the_next)
 	HANATOKA_CHECK_EQUAL(memory.getFloat(record + PlayerRecord::SAVED_RATING), 0.0f);
 	HANATOKA_CHECK_EQUAL(world.nextLevel(), -1);
 }
+
+HANATOKA_TEST(world_keys_set_and_clear_their_bits_unless_actions_are_disabled)
+{
+	Level level;
+	World world(level.mFiles, level.mObjects, EngineVersion::AirStrike3DII);
+	world.newGame(0, { 1, 0, 0, 0, 0, 0, 0, 0, 0 });
+	world.startLevel(level.mLevel, level.mMap, level.mTerrain, { "heli" });
+	ScriptMemory& memory = world.machine().memory();
+	const uint32 action = world.playerRecord(0) + PlayerRecord::ACTION;
+
+	world.keyAction(0, PlayerAction::FIRE, true);
+	world.keyAction(0, PlayerAction::AHEAD, true);
+	HANATOKA_CHECK_EQUAL(memory.getFloat(action), float(PlayerAction::FIRE | PlayerAction::AHEAD));
+	world.keyAction(0, PlayerAction::FIRE, false);
+	HANATOKA_CHECK_EQUAL(memory.getFloat(action), float(PlayerAction::AHEAD));
+	memory.at(world.playerRecord(0) + PlayerRecord::ACTIONS_DISABLED) = 1;			// neither down nor up
+	world.keyAction(0, PlayerAction::MISSILE, true);
+	world.keyAction(0, PlayerAction::AHEAD, false);
+	HANATOKA_CHECK_EQUAL(memory.getFloat(action), float(PlayerAction::AHEAD));
+}

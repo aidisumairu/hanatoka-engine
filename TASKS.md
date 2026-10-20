@@ -75,7 +75,12 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
 
 ## H4 — First playable level (the first game)
 - [ ] Main loop and timing as the original; the player's helicopter, weapons, enemies, bullets, collision, scoring
-- [ ] Rendering of the level as the original; sound effects and music
+      (2026-10-20: `AirStrikeGame` plays one level, `-level <id>`, with the original's default keys)
+- [ ] Rendering of the level as the original; sound effects and music. 2026-10-20: the renderer
+      (`platform/gpu/Renderer.h`, Direct3D 8's fixed-function pipeline; `OpenGlRenderer`), `LevelRenderer`: the
+      device defaults, fog, the terrain (detail add signed), the models (render flags, blend modes, the CPU ambient
+      cube lighting, parent before attachments). Left: sprites (0x4371e0), shadows, marks, tiles, water, environment
+      maps, dynamic lights, the terrain tree's strips, the HUD; the renderer on vulkan (and d3d11)
 - [ ] A Direct3D 11 backend for the Windows build (user, 2026-10-19), beside OpenGL and Vulkan: presenting the image
       and the dev UI as the other two (`platform/gpu/`), then the 3D renderer on it; chosen with `-renderer`
 - [ ] Checking against the original (input recordings, state captures)

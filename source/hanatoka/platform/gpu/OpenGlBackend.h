@@ -12,6 +12,7 @@
 
 #include "hanatoka/platform/gpu/GlFunctions.h"
 #include "hanatoka/platform/gpu/GpuBackend.h"
+#include "hanatoka/platform/gpu/OpenGlRenderer.h"
 
 
 namespace hanatoka::platform::gpu
@@ -36,6 +37,7 @@ namespace hanatoka::platform::gpu
 		void present() override;
 		bool readOutput(Framebuffer& image) override;
 
+		Renderer* getRenderer() override				{ return (nullptr != mContext) ? &mRenderer : nullptr; }
 		void uploadOverlay(const Framebuffer* overlay) override;
 		double getGpuMs() const override				{ return mGpuMs; }
 
@@ -74,6 +76,7 @@ namespace hanatoka::platform::gpu
 		bool mOverlayOn = false;
 		GLint mOverlayOnLocation = -1;
 		bool mImGui = false;
+		OpenGlRenderer mRenderer;
 
 		// GPU time: timer queries (GL_TIME_ELAPSED), one per pass, read when done
 		static constexpr int QUERY_COUNT = 4;

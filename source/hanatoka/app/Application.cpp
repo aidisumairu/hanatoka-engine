@@ -1,5 +1,6 @@
 #include "hanatoka/app/Application.h"
 
+#include "hanatoka/core/ImageFile.h"
 #include "hanatoka/core/Log.h"
 #include "hanatoka/platform/Platform.h"
 
@@ -124,13 +125,9 @@ namespace hanatoka::app
 		}
 
 		mFrameLimit = mCommandLine.getInt("frames", -1);
+		mWindowShot = mCommandLine.getString("windowshot").value_or("");
 		mVersions = mGame.getSupportedVersions();
 		mImage.resize(mInfo.mImageWidth, mInfo.mImageHeight);
-		for (const std::string& option : mCommandLine.getUnusedOptions())
-		{
-			if (option != "gamefolder")			// read by prepareGame
-				HANATOKA_LOG_WARNING("Unknown option -{}", option);
-		}
 		return true;
 	}
 
@@ -239,6 +236,8 @@ namespace hanatoka::app
 			return false;
 		}
 		mGameStarted = true;
+		for (const std::string& option : mCommandLine.getUnusedOptions())		// (after the game read its own)
+			HANATOKA_LOG_WARNING("Unknown option -{}", option);
 		return true;
 	}
 
@@ -266,6 +265,7 @@ namespace hanatoka::app
 			context.mSeconds = gameSeconds;
 			context.mInput = (mDevMode && mDevMode->wantsKeyboard()) ? nullptr : &mInput;
 			context.mImage = &mImage;
+			context.mRenderer = (nullptr != mWindow.getBackend()) ? mWindow.getBackend()->getRenderer() : nullptr;
 			mAudioSamples.clear();
 			context.mAudio = &mAudioSamples;
 			context.mAudioSampleRate = mAudio.isOpen() ? mAudio.getSampleRate() : mSettings.mAudio.mSampleRate;
@@ -285,6 +285,12 @@ namespace hanatoka::app
 		{
 			mDevMode->recordPass(seconds, framesRun, gameMs / 1000.0, mFrameNumber);
 			mDevMode->draw();
+		}
+		if (!mWindowShot.empty() && mFrameLimit >= 0 && mFrameNumber >= uint64(mFrameLimit))
+		{
+			Framebuffer shot;
+			if (!mWindow.readOutput(shot) || !image::writePng(platform::pathFromUtf8(mWindowShot), shot))
+				HANATOKA_LOG_WARNING("Can't save the window to {}", mWindowShot);
 		}
 		mWindow.present();
 	}

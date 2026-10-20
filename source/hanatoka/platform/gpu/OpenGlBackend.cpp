@@ -110,7 +110,7 @@ void main()
 		mContext = context;
 		SDL_GL_MakeCurrent(window, context);
 		std::string error;
-		if (!mGl.load(&error) || !buildProgram(&error))
+		if (!mGl.load(&error) || !buildProgram(&error) || !mRenderer.create(mGl, mEs, &error))
 		{
 			HANATOKA_LOG_WARNING("{} backend: {}", getBackendName(BackendType::OpenGl), error);
 			destroy();
@@ -175,6 +175,7 @@ void main()
 		SDL_GL_MakeCurrent(mWindow, static_cast<SDL_GLContext>(mContext));
 		if (mImGui)
 			stopImGui();
+		mRenderer.destroy();
 		if (0 != mQueries[0])
 			mGl.DeleteQueries(QUERY_COUNT, mQueries);
 		for (int i = 0; i < QUERY_COUNT; ++i)
@@ -247,8 +248,8 @@ void main()
 
 	void OpenGlBackend::upload(const Framebuffer& image)
 	{
-		if (nullptr == mContext || image.getWidth() <= 0 || image.getHeight() <= 0)
-			return;
+		if (nullptr == mContext || image.getWidth() <= 0 || image.getHeight() <= 0 || 0 != mRenderer.getImage())
+			return;				// (once the game draws with the renderer, its frame is the image)
 		startTiming();
 		if (image.getWidth() != mTextureWidth || image.getHeight() != mTextureHeight)
 		{
@@ -277,9 +278,10 @@ void main()
 		mGl.Viewport(0, 0, outputWidth, outputHeight);
 		mGl.ClearColor(0.0f, 0.0f, 0.0f, 1.0f);
 		mGl.Clear(GL_COLOR_BUFFER_BIT);
-		const GLuint source = mTexture;
-		const int sourceWidth = mTextureWidth;
-		const int sourceHeight = mTextureHeight;
+		const bool rendered = (0 != mRenderer.getImage());
+		const GLuint source = rendered ? mRenderer.getImage() : mTexture;
+		const int sourceWidth = rendered ? mRenderer.getWidth() : mTextureWidth;
+		const int sourceHeight = rendered ? mRenderer.getHeight() : mTextureHeight;
 		if (0 == source)
 			return;
 

@@ -1,4 +1,4 @@
-# Checkpoint — 2026-10-20 (formats, entities, the script interpreter, H2, the world, players, the camera, the level's end)
+# Checkpoint — 2026-10-20 (formats, entities, the script interpreter, H2, the world, the level's end, H4: the level drawn)
 
 Start here each session. Then [docs/design.md](docs/design.md), [TASKS.md](TASKS.md) and
 [docs/reverse-engineering.md](docs/reverse-engineering.md).
@@ -224,6 +224,24 @@ view), fired for 2 minutes it scores 7,270. Every level of the three games runs 
 mission 11 ends itself at 31 s; missions 20 / 21 reach game over idle). 10 built-ins left as stubs. 76 unit tests.
 A level-1 test on the game's data can't be a unit test (no game files in tests): `run` is that check.
 
+**2026-10-20, H4 started: the level drawn** ([docs/game/rendering.md](docs/game/rendering.md)): the sequels' Direct3D 8
+pass reverse engineered (R_SetupScene's order, the device defaults, blend modes, the terrain's stages, the model draw
+record and lighting; addresses in docs/re/airstrike-3d-ii.md, "Renderer"). **The renderer**
+(`platform/gpu/Renderer.h`): Direct3D 8's fixed-function pipeline as an interface (Direct3D's conventions and enum
+numbers), so the module sets states and draws as the original; `OpenGlRenderer` (one shader: the ambient / one light,
+two texture stages with Direct3D's ops, alpha test, vertex / table fog, flat shading with Direct3D's first vertex; the
+frame into a texture with depth, presented instead of the uploaded image); `GpuBackend::getRenderer`,
+`FrameContext::mRenderer` (null on vulkan: the logo shows). **`LevelRenderer`**: fog, the terrain (generated textures,
+detail **add signed** as on every card: the caps' TextureOpCaps), the models (the entity's own draw record: render
+flags, the definition's blend with its fog colour swaps, Gouraud only for smooth normals, the record scale, the CPU
+ambient-cube lighting (R_LightModel 0x433800 with R_ModelNormalAxes' weights), three sort lists, a parent before its
+attachments). **`AirStrikeGame`** plays a level (`-level <id>`, else the first) with the original's default keys
+(arrows, Ctrl, Shift, Space, Z / X / C; mouse buttons; `World::keyAction` as the key handler). The app: `-windowshot=FILE`
+(with `-frames`, the window as PNG), unknown options warned after the game's startup, `Application::getCommandLine`.
+Seen in screenshots of mission 1 (AirStrike 3D II built against this checkout, its repo untouched): terrain, trees,
+rocks, pickups, the rotor blurs translucent; the player's camouflage skin matches the ground (the original's glitter
+and shadow make it stand out: not yet). 77 unit tests.
+
 - Inventory pages: [docs/games/airstrike-3d.md](docs/games/airstrike-3d.md),
   [docs/games/airstrike-3d-ii.md](docs/games/airstrike-3d-ii.md),
   [docs/games/airstrike-3d-ii-gulf-thunder.md](docs/games/airstrike-3d-ii-gulf-thunder.md); side by side and the
@@ -258,16 +276,17 @@ A level-1 test on the game's data can't be a unit test (no game files in tests):
 
 ## Next steps
 
-1. **H4: the level drawn** (the headless slice is complete): the renderer (models, terrain, sprites) and
-   `AirStrikeGame` running a level in the app, with the keys mapped to the `p_action` bits (the bindings' order in
-   docs/game/entities.md; set while held, not while actions are disabled), so the view is seen and checked against the
-   sandbox. Then the mouse (G_PlayerInput's cursor part) and the intermission camera (the level record's six values).
+1. **H4, the rest of the 3D pass** (docs/game/rendering.md, "to read"): the sprites (`R_DrawSprite` 0x4371e0: bullets
+   and explosions are sprites, so firing shows nothing yet), the shadows (0x430440), the marks (0x42ff70), the tiles
+   (0x4377d0), the water (0x438860), the environment maps (0x433e60 / 0x435e70: the player's glitter), the dynamic
+   lights (PlaceLight, R_LightModel's second part), the terrain tree's strips; then the HUD (0x40aa40, 0x42b3c0). The
+   user checks screenshots against the sandbox. Then the renderer on vulkan; the mouse (G_PlayerInput's cursor part);
+   the intermission camera (the level record's six values).
 2. The other games' starting-upgrade tables (Gulf Thunder's new-game code; AirStrike 3D's), passed by each game repo
    to `World::newGame`.
-3. **The draw code** (models and terrain): which texture a skinless object uses, how `R_ModelNormalAxes` (0x411520)
-   lights it, flat versus smooth normals, the shadows (`R_RegisterShadow` 0x415640), the terrain's texture orientation
-   against a screenshot from the sandbox (the generated textures and tiles assume OpenGL's v from the bottom), AirStrike
-   3D's water, the `water` value. With it: the 14 32-bit TGAs with 0 alpha bits in AirStrike 3D II; PlaceLight.
+3. **The draw code, open points**: the shadows' records (`R_RegisterShadow` 0x415640), the terrain's texture
+   orientation against a screenshot from the sandbox, AirStrike 3D's OpenGL renderer and its water, the `water`
+   value, the 14 32-bit TGAs with 0 alpha bits in AirStrike 3D II (D3DX would load them opaque).
 4. Name the rest of `Sys_Init` and `G_Frame` (docs/re/airstrike-3d-ii.md, "to name"); check AirStrike 3D's object,
    weapon and particle parsers against the sequels' (its level list, models, textures and terrain are compared).
 5. Rerun tools/ghidra (names.py, HanatokaNames.java) for the new docs/re names when the Ghidra projects are next used.

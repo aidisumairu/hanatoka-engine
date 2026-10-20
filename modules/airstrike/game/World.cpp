@@ -570,6 +570,16 @@ namespace hanatoka::airstrike
 		mMachine.memory().setFloat(playerRecord(player) + PlayerRecord::ACTION, float(int32(bits)));
 	}
 
+	void World::keyAction(int player, uint32 bit, bool down)
+	{
+		ScriptMemory& memory = mMachine.memory();
+		const uint32 record = playerRecord(player);
+		if (memory.at(record + PlayerRecord::ACTIONS_DISABLED) != 0)
+			return;
+		const uint32 bits = uint32(scriptTruncate(memory.getFloat(record + PlayerRecord::ACTION)));
+		setPlayerAction(player, down ? (bits | bit) : (bits & ~bit));
+	}
+
 	void World::spawnPlayer(int player)
 	{
 		ScriptMemory& memory = mMachine.memory();

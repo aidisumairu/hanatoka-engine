@@ -6,7 +6,7 @@
 *	  vulkan            Vulkan 1.1
 *
 *	The Window owns the SDL window and one backend; vulkan falls back to opengl if it can't start (Window::create,
-*	setBackend). The 3D renderer the games need comes with H4.
+*	setBackend). The 3D renderer the games draw with: getRenderer (Renderer.h; the opengl backend's so far).
 */
 
 #pragma once
@@ -33,6 +33,8 @@ namespace hanatoka::platform
 
 namespace hanatoka::platform::gpu
 {
+
+	class Renderer;
 
 	enum class BackendType : uint8 { OpenGl, Vulkan };
 	inline constexpr int BACKEND_COUNT = 2;
@@ -78,6 +80,10 @@ namespace hanatoka::platform::gpu
 		virtual void present() = 0;
 		// What was drawn since drawGame (before present), as 0x00RRGGBB at the output's size (checks, -windowshot)
 		virtual bool readOutput(Framebuffer& image) = 0;
+
+		// The 3D renderer; null where the backend has none yet. Once the game has drawn a frame with it, that frame is
+		// presented instead of the uploaded image. Its textures go with the backend (getGeneration)
+		virtual Renderer* getRenderer()									{ return nullptr; }
 
 		// Drawn over the game's image at its size (alpha in the top byte; on-screen messages); null: none
 		virtual void uploadOverlay(const Framebuffer* overlay)			{ (void)overlay; }

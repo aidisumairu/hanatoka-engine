@@ -1,0 +1,80 @@
+# Rendering (AirStrike engine)
+
+What the sequels' Direct3D 8 renderer does each frame, and how Hanatoka draws it. Evidence: AirStrike 3D II 2.51
+(addresses in [../re/airstrike-3d-ii.md](../re/airstrike-3d-ii.md), "Renderer"). AirStrike 3D's OpenGL 1.x renderer is not
+read yet; the same module draws it for now.
+
+## Hanatoka's side
+
+- `platform/gpu/Renderer.h`: Direct3D 8's fixed-function pipeline as an interface (matrices as rows, clip z 0 … 1,
+  `0xAARRGGBB` colours, culling by the winding on the screen, texture v = 0 at the top; the enums keep Direct3D's
+  numbers). Per draw a `DrawState` (depth, z-bias, blending, alpha test, culling, flat or Gouraud shading, lighting,
+  fog) with two texture stages (Direct3D's ops and arguments, texture coordinate sources and matrices).
+- `OpenGlRenderer` (the opengl backend's): one shader for it all, the frame drawn into a texture of the game's image
+  size with a depth buffer; the backend presents that texture instead of the uploaded image once the game draws with
+  the renderer. The shader negates clip y (row 0 of the target is the image's top, as the uploaded image), so the
+  screen's winding is OpenGL's reversed: Direct3D's counter-clockwise culling is OpenGL's back faces with
+  counter-clockwise front faces. Flat shading: Direct3D takes a triangle's first vertex, OpenGL its last: lists are
+  rotated (strips and fans not). Z-bias as a polygon offset. The vulkan backend has no renderer yet (the game shows
+  its logo there).
+- `modules/airstrike/game/LevelRenderer`: the original's pass, on the renderer.
+
+## The frame (`R_SetupScene` 0x430a20)
+
+At the frame's start (0x430e00) the draw lists are emptied and **only the depth is cleared** (the terrain covers
+the view). Then, with the view record: the viewport, the projection (FovRH) and the view (see
+[entities.md](entities.md), "The view"); the view matrix's rows are kept for the sprites' axes. Unless the level is an
+intermission: the terrain (0x437f80), the frustum, the marks (0x42ff70), 0x430280 (to read), the shadows
+(0x430440); then the main model list, the water (0x438860), the sort-2 list, the sort-3 list, 0x435970 (to read), the
+sprites (0x42fe80), 0x4309b0 (fog off, then a list drawn by 0x42e1c0: to read).
+
+The device's defaults (0x42f620): lighting off (models are lit on the CPU), solid fill, **clockwise faces culled**,
+linear minification and magnification with point mip filtering, and with fog: table (per pixel) linear fog from the
+level's near to its far distance in its colour. The device's caps are kept at 0x219d2b0 (its TextureOpCaps decide the
+terrain's detail op).
+
+**Blend modes** (`R_SetBlendMode` 0x42fb50, cached): 0 none; 1 alpha (source alpha, 1 − source alpha); 2 additive
+(one, one; the fog colour black while it lasts); 3 filter (destination colour, one; the fog white); 4 destination
+colour, source colour. Object definitions' `blend` gives 0 … 3; the shadows use 3.
+
+## Terrain (0x437f80, 0x437c60)
+
+Gouraud shading around it (flat again after). The terrain tree's visible leaves (also the box the leaving entities are
+kept in), per leaf its 32-row chunk: stage 0 the chunk's generated texture × the vertex colour (the baked sunlight,
+alpha 255), stage 1 (0x4362a0) the detail texture (texture coordinates set 1) **added signed** to that (where the card
+has ADDSIGNED: every card; else modulate 2×, else modulate), no alpha. Vertices are streamed per strip (32 bytes:
+position, colour, two coordinate sets). Then 0x4377d0 (z-bias, depth writes off: the tiles; to read).
+
+Hanatoka: the chunks drawn whole (a chunk in the frustum), cells split as AirStrike 3D's normals assume (the tree's
+strips not read yet); no tiles or water yet.
+
+## Models
+
+The entity's draw record is part of the entity (+0x11c, 0xa8 bytes: script fields 38 on): +0x00 type, +0x04 render
+flags, +0x08 sort, +0x0c world position, +0x18 axes, +0x3c scale, +0x40 model, +0x44 skin, +0x48 blend, +0x4c
+environment map, +0x50 env mode, +0x54 … +0x60 colour (R, G, B, A: the entity's colour, clamped). `G_RunEntity`
+submits it after the think unless FL_NODRAW (`R_AddEntity` 0x430740: models by sort into three lists of 512 / 128 /
+256: sort 2, sort 3, the rest; sprites and marks into their own), so **a parent is submitted before its attachments**.
+
+The model draw (0x433f40): render flag 0x1000 and 0x4000 other paths (to read); the world matrix is a uniform scale
+(the record's, when above 0.001) × the axes and the position. Render flags: 0x2 no culling, 0x4 no depth test, 0x8 no
+depth writes, then the blend mode, 0x80 no texture (the colour alone, 0x435a30), else the skin (the record's, else the
+model's own) × the colour, alpha too (0x435ad0); Gouraud for a model with smooth normals, else flat; 0x20 the
+environment map (0x433e60, 0x435e70: to read). The vertices are built on the CPU each draw (position, colour, the
+model's coordinates, a second set for the environment map).
+
+**Model lighting** (0x433800, without RF_NOLIGHTING; with it every vertex has the record's colour): an ambient cube.
+Six colours, one per ±x, ±y, ±z of the model's own axes, start at the level's ambient; the sun's direction (the
+terrain's, normalised) dotted with each axis adds the sun's colour × that amount to the + face (or × its negative to
+the − face); then the dynamic lights (PlaceLight; with a 0.7 / 0.3 wrap; to read). Per normal, `R_ModelNormalAxes`
+(0x4180a0, at model load) keeps three faces (each axis, + 3 for a negative component; the normals made absolute in
+place) and their weights from a = acos |x| / 90°, c = acos |z| / 90°: x c (1 − a), y a c, z 1 − c. A vertex's colour:
+per channel the weighted sum of its three faces, at most 1, × 255 truncated; alpha 255.
+
+## Sprites, shadows, marks (to read)
+
+- The sprite pass (0x42fe80): culling off; per record `R_DrawSprite` (0x4371e0): depth flags, the blend, the skin
+  (0x435ad0); a frame grid (+0x8c frames, +0x90 columns, +0x94 the frame) sets the texture rectangle (+0x70 … +0x88);
+  type 1 billboards turned by +0x98 degrees and scaled by +0x3c, 3 and 4 the horizontal and vertical sprites.
+- The shadows (0x430440): blend mode 3, z-bias 4, depth writes off, over the main and sort-2 lists (the record's +0x9c).
+- The marks (0x42ff70): depth writes off, z-bias 2, a coloured record each (0x4331f0).

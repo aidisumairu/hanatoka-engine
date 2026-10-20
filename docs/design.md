@@ -70,12 +70,12 @@ hanatoka-engine/               this repo
     core/        (from Hanuka) logging, JSON, files, SHA-1, images, serialization
     platform/    (from Hanuka) SDL3 window, presentation, input (raw keys, mouse, gamepads), audio output, user data
                  paths, file and folder dialogs; gpu/: the opengl and vulkan backends (present an image, the dev UI),
-                 the d3d11 backend on Windows (planned)
+                 the d3d11 backend on Windows (planned), and the 3D renderer the games draw with (gpu/Renderer.h:
+                 Direct3D 8's fixed-function pipeline as an interface; on opengl so far, docs/game/rendering.md)
     app/         application framework (Hanatoka's own: variable frame time, no engine menus): first start (find the
                  game folder), settings, command line, the main loop
     dev/         (from Hanuka) dev mode with Dear ImGui: overlay, log, time control, viewers for the game's state
-    gpu/         (H4) the 3D renderer on the opengl, vulkan and (Windows) d3d11 backends (meshes, sprites, the fixed-function
-                 features the games used: blending, fog, environment maps, multitexture)
+    (gpu/        H4's 3D renderer lives in platform/gpu/ beside the backends that implement it: Renderer.h)
     audio/       mixer, 3D positioned samples, music players (tracker modules for the AirStrike games)
   modules/airstrike/           the AirStrike engine (DivoGames), shared by the three games
     formats/     `.apk` archives, MDL models, TGA, levels, object definitions; docs/formats/

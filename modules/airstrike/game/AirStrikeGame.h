@@ -2,8 +2,10 @@
 *	The AirStrike games on hanatoka::app: what the three game repos share. A repo describes its title (name, supported
 *	versions by their archives' SHA-1, engine branch) and runs AirStrikeGame.
 *
-*	H2: the first start (the game folder identified and mounted as the game mounts it) and a stand-in picture (the
-*	title's logo image centred at 4:3 on black, or black). The game itself follows from H4.
+*	H2: the first start (the game folder identified and mounted as the game mounts it). H4 so far: one level played
+*	(`-level <id>`, else the list's first) with the original's default keys, drawn through the renderer
+*	(LevelRenderer); without a renderer (a backend that has none yet) the title's logo at 4:3 on black. The menus, the
+*	HUD and the level's end follow.
 *
 *	  int main(int argc, char* argv[])
 *	  {
@@ -16,8 +18,17 @@
 
 #include "airstrike/EngineVersion.h"
 #include "airstrike/formats/FileSystem.h"
+#include "airstrike/formats/LevelList.h"
+#include "airstrike/formats/LevelMap.h"
+#include "airstrike/formats/ObjectDefinitions.h"
+#include "airstrike/formats/WeaponDefinitions.h"
+#include "airstrike/game/LevelRenderer.h"
+#include "airstrike/game/World.h"
+#include "airstrike/world/Terrain.h"
 #include "hanatoka/app/Game.h"
 
+#include <array>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -45,10 +56,24 @@ namespace hanatoka::airstrike
 		void runFrame(app::FrameContext& context) override;
 
 	private:
+		bool loadLevel(const std::string& id);
+		void drawLogo(Framebuffer& image);
+		void readKeys(const platform::Input& input);
+
+	private:
 		AirStrikeTitle mTitle;
 		FileSystem mFiles;
 		Framebuffer mLogo;							// 0x00RRGGBB, alpha blended over black
 		bool mDrawn = false;
+
+		std::vector<LevelDef> mLevels;
+		ObjectTable mObjects;
+		WeaponTable mWeapons;
+		LevelMap mMap;
+		Terrain mTerrain;
+		std::unique_ptr<World> mWorld;
+		std::unique_ptr<LevelRenderer> mRenderer;
+		std::array<bool, 10> mKeysHeld = {};		// per binding (the ten actions of the settings)
 	};
 
 }

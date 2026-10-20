@@ -1,8 +1,11 @@
 #include "airstrike/game/AirStrikeGame.h"
 
 #include "airstrike/formats/TgaImage.h"
+#include "hanatoka/app/Application.h"
 #include "hanatoka/core/Log.h"
 #include "hanatoka/platform/Platform.h"
+
+#include <SDL3/SDL.h>
 
 #include <algorithm>
 
@@ -12,7 +15,6 @@ namespace hanatoka::airstrike
 
 	bool AirStrikeGame::startup(app::Application& application, const std::filesystem::path& gameFolder, const app::GameVersion* version)
 	{
-		(void)application;
 		if (!mFiles.mount(gameFolder))
 		{
 			for (const std::string& error : mFiles.getErrors())
@@ -45,12 +47,99 @@ namespace hanatoka::airstrike
 				}
 			}
 		}
+		if (!loadLevel(application.getCommandLine().getString("level", "")))
+			platform::showErrorMessage(mTitle.mInfo.mName, "The level couldn't be started (see log.txt).");
 		return true;
 	}
 
 	void AirStrikeGame::runFrame(app::FrameContext& context)
 	{
-		Framebuffer& image = *context.mImage;
+		if (nullptr == mWorld || nullptr == context.mRenderer)
+		{
+			drawLogo(*context.mImage);
+			return;
+		}
+		if (nullptr != context.mInput)
+			readKeys(*context.mInput);
+		// The original's frame loop caps the step at 100 ms
+		mWorld->runFrame(float(std::min(context.mSeconds, 0.1)));
+		const int width = context.mImage->getWidth();
+		const int height = context.mImage->getHeight();
+		mWorld->setScreenSize(width, height);
+		mRenderer->draw(*context.mRenderer, *mWorld, width, height);
+	}
+
+	bool AirStrikeGame::loadLevel(const std::string& id)
+	{
+		ScriptError scriptError;
+		if (!loadLevelList(mFiles, mTitle.mEngine, mLevels, scriptError) || !loadObjects(mFiles, mObjects, scriptError)
+			|| !loadWeapons(mFiles, mObjects, mWeapons, scriptError))
+		{
+			HANATOKA_LOG_ERROR("{}({}): {}", scriptError.mFile, scriptError.mLine, scriptError.mMessage);
+			return false;
+		}
+		const auto level = id.empty() ? mLevels.begin()
+			: std::find_if(mLevels.begin(), mLevels.end(), [&](const LevelDef& l) { return l.mId == id; });
+		if (level == mLevels.end())
+		{
+			HANATOKA_LOG_ERROR("No level '{}' in the level list", id);
+			return false;
+		}
+		std::string error;
+		if (!loadLevelMap(mFiles, level->mMap, mObjects, mMap, error))
+		{
+			HANATOKA_LOG_ERROR("{}: {}", level->mMap, error);
+			return false;
+		}
+		mTerrain = buildTerrain(mMap, *level, mTitle.mEngine);
+		mWorld = std::make_unique<World>(mFiles, mObjects, mTitle.mEngine);
+		mWorld->setWeapons(mWeapons);
+		// A new game at this level. Shortcut: AirStrike 3D II's first starting upgrades (the first weapon) for every
+		// level and game until the menus pass each game's table
+		mWorld->newGame(int(level - mLevels.begin()), { 1, 0, 0, 0, 0, 0, 0, 0, 0 });
+		// The first helicopter (AirStrike 3D 0x456661, the sequels 0x49ddf9)
+		mWorld->startLevel(*level, mMap, mTerrain, { (mTitle.mEngine == EngineVersion::AirStrike3D) ? "p_apache" : "player_1" });
+		mRenderer = std::make_unique<LevelRenderer>(mFiles, mTitle.mEngine);
+		mRenderer->setLevel(*level, mMap, mTerrain);
+		HANATOKA_LOG_INFO("Level '{}' ({}) started", level->mId, level->mName);
+		return true;
+	}
+
+	void AirStrikeGame::readKeys(const platform::Input& input)
+	{
+		// The settings' ten actions with the original's default keys (its config.ini: arrows, Ctrl, Z, Shift, X, Space,
+		// C) and the mouse buttons (codes 200 …: left, right, middle as guessed). Shortcut: no key settings yet, no joystick, no mouse movement
+		struct Binding
+		{
+			uint32 mBit;
+			std::array<int, 2> mKeys;
+			int mMouseButton;					// -1: none
+		};
+		static constexpr std::array<Binding, 10> BINDINGS = { {
+			{ PlayerAction::FIRE, { SDL_SCANCODE_LCTRL, SDL_SCANCODE_RCTRL }, 0 },
+			{ PlayerAction::NEXT_WEAPON, { SDL_SCANCODE_Z, -1 }, -1 },
+			{ PlayerAction::MISSILE, { SDL_SCANCODE_LSHIFT, SDL_SCANCODE_RSHIFT }, 2 },
+			{ PlayerAction::NEXT_MISSILE, { SDL_SCANCODE_X, -1 }, -1 },
+			{ PlayerAction::POWER_UP, { SDL_SCANCODE_SPACE, -1 }, 1 },
+			{ PlayerAction::NEXT_POWER_UP, { SDL_SCANCODE_C, -1 }, -1 },
+			{ PlayerAction::AHEAD, { SDL_SCANCODE_UP, -1 }, -1 },
+			{ PlayerAction::BACK, { SDL_SCANCODE_DOWN, -1 }, -1 },
+			{ PlayerAction::LEFT, { SDL_SCANCODE_LEFT, -1 }, -1 },
+			{ PlayerAction::RIGHT, { SDL_SCANCODE_RIGHT, -1 }, -1 } } };
+		for (size_t i = 0; i < BINDINGS.size(); ++i)
+		{
+			const Binding& binding = BINDINGS[i];
+			const bool held = std::any_of(binding.mKeys.begin(), binding.mKeys.end(), [&](int key) { return key >= 0 && input.isKeyDown(key); })
+				|| (binding.mMouseButton >= 0 && input.isMouseDown(binding.mMouseButton));
+			// Down every frame while held (as Windows' key repeat sends it again), up once
+			if (held || mKeysHeld[i])
+				mWorld->keyAction(0, binding.mBit, held);
+			mKeysHeld[i] = held;
+		}
+	}
+
+	void AirStrikeGame::drawLogo(Framebuffer& image)
+	{
 		if (mDrawn)
 			return;
 		image.fill(0);

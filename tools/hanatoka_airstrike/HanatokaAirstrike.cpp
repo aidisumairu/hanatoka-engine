@@ -858,11 +858,12 @@ namespace
 			report(0);
 			for (int frame = 1; frame <= frames; ++frame)
 			{
-				// The keys held: their bits set again each frame, unless actions are disabled (as the key handler, 0x415f70)
-				ScriptMemory& memory = world.machine().memory();
-				const uint32 record = world.playerRecord(0);
-				if (memory.at(record + PlayerRecord::ACTIONS_DISABLED) == 0)
-					world.setPlayerAction(0, uint32(scriptTruncate(memory.getFloat(record + PlayerRecord::ACTION))) | action);
+				// The keys held: their bits set again each frame (as the key handler, 0x415f70, with the key's repeat)
+				for (uint32 bit = 1; bit != 0 && bit <= action; bit <<= 1)
+				{
+					if (action & bit)
+						world.keyAction(0, bit, true);
+				}
 				world.runFrame(1.0f / 60.0f);
 				const bool stopped = world.levelEnded() || world.gameOver();
 				if (frame % 60 == 0 || frame == frames || stopped)

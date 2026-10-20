@@ -34,8 +34,30 @@ namespace hanatoka::platform::gpu
 	using GLuint64 = unsigned long long;
 
 	inline constexpr GLenum GL_NO_ERROR = 0;
+	inline constexpr GLenum GL_ZERO = 0;
 	inline constexpr GLenum GL_ONE = 1;
+	inline constexpr GLboolean GL_FALSE = 0;
+	inline constexpr GLboolean GL_TRUE = 1;
+	inline constexpr GLenum GL_POINTS = 0x0000;
+	inline constexpr GLenum GL_LINES = 0x0001;
+	inline constexpr GLenum GL_LINE_STRIP = 0x0003;
+	inline constexpr GLenum GL_TRIANGLES = 0x0004;
 	inline constexpr GLenum GL_TRIANGLE_STRIP = 0x0005;
+	inline constexpr GLenum GL_TRIANGLE_FAN = 0x0006;
+	inline constexpr GLenum GL_DEPTH_BUFFER_BIT = 0x0100;
+	inline constexpr GLenum GL_NEVER = 0x0200;			// … GL_ALWAYS 0x0207, Direct3D's compare order
+	inline constexpr GLenum GL_SRC_COLOR = 0x0300;
+	inline constexpr GLenum GL_ONE_MINUS_SRC_COLOR = 0x0301;
+	inline constexpr GLenum GL_SRC_ALPHA = 0x0302;
+	inline constexpr GLenum GL_ONE_MINUS_SRC_ALPHA = 0x0303;
+	inline constexpr GLenum GL_DST_ALPHA = 0x0304;
+	inline constexpr GLenum GL_ONE_MINUS_DST_ALPHA = 0x0305;
+	inline constexpr GLenum GL_DST_COLOR = 0x0306;
+	inline constexpr GLenum GL_ONE_MINUS_DST_COLOR = 0x0307;
+	inline constexpr GLenum GL_SRC_ALPHA_SATURATE = 0x0308;
+	inline constexpr GLenum GL_FRONT = 0x0404;
+	inline constexpr GLenum GL_BACK = 0x0405;
+	inline constexpr GLenum GL_CCW = 0x0901;
 	inline constexpr GLenum GL_CULL_FACE = 0x0B44;
 	inline constexpr GLenum GL_DEPTH_TEST = 0x0B71;
 	inline constexpr GLenum GL_BLEND = 0x0BE2;
@@ -45,6 +67,8 @@ namespace hanatoka::platform::gpu
 	inline constexpr GLenum GL_PACK_ALIGNMENT = 0x0D05;
 	inline constexpr GLenum GL_TEXTURE_2D = 0x0DE1;
 	inline constexpr GLenum GL_UNSIGNED_BYTE = 0x1401;
+	inline constexpr GLenum GL_UNSIGNED_SHORT = 0x1403;
+	inline constexpr GLenum GL_FLOAT = 0x1406;
 	inline constexpr GLenum GL_INT = 0x1404;
 	inline constexpr GLenum GL_RED = 0x1903;
 	inline constexpr GLenum GL_GREEN = 0x1904;
@@ -56,16 +80,29 @@ namespace hanatoka::platform::gpu
 	inline constexpr GLenum GL_VERSION = 0x1F02;
 	inline constexpr GLenum GL_NEAREST = 0x2600;
 	inline constexpr GLenum GL_LINEAR = 0x2601;
+	inline constexpr GLenum GL_LINEAR_MIPMAP_LINEAR = 0x2703;
 	inline constexpr GLenum GL_TEXTURE_MAG_FILTER = 0x2800;
 	inline constexpr GLenum GL_TEXTURE_MIN_FILTER = 0x2801;
 	inline constexpr GLenum GL_TEXTURE_WRAP_S = 0x2802;
 	inline constexpr GLenum GL_TEXTURE_WRAP_T = 0x2803;
+	inline constexpr GLenum GL_REPEAT = 0x2901;
 	inline constexpr GLenum GL_COLOR_BUFFER_BIT = 0x4000;
+	inline constexpr GLenum GL_FUNC_ADD = 0x8006;
+	inline constexpr GLenum GL_MIN = 0x8007;
+	inline constexpr GLenum GL_MAX = 0x8008;
+	inline constexpr GLenum GL_FUNC_SUBTRACT = 0x800A;
+	inline constexpr GLenum GL_FUNC_REVERSE_SUBTRACT = 0x800B;
+	inline constexpr GLenum GL_POLYGON_OFFSET_FILL = 0x8037;
 	inline constexpr GLenum GL_RGBA8 = 0x8058;
 	inline constexpr GLenum GL_QUERY_RESULT = 0x8866;
 	inline constexpr GLenum GL_QUERY_RESULT_AVAILABLE = 0x8867;
 	inline constexpr GLenum GL_TIME_ELAPSED = 0x88BF;
 	inline constexpr GLenum GL_CLAMP_TO_EDGE = 0x812F;
+	inline constexpr GLenum GL_DEPTH_COMPONENT24 = 0x81A6;
+	inline constexpr GLenum GL_MIRRORED_REPEAT = 0x8370;
+	inline constexpr GLenum GL_ARRAY_BUFFER = 0x8892;
+	inline constexpr GLenum GL_ELEMENT_ARRAY_BUFFER = 0x8893;
+	inline constexpr GLenum GL_STREAM_DRAW = 0x88E0;
 	inline constexpr GLenum GL_TEXTURE0 = 0x84C0;
 	inline constexpr GLenum GL_R8UI = 0x8232;
 	inline constexpr GLenum GL_R32I = 0x8235;
@@ -81,7 +118,9 @@ namespace hanatoka::platform::gpu
 	inline constexpr GLenum GL_SHADING_LANGUAGE_VERSION = 0x8B8C;
 	inline constexpr GLenum GL_FRAMEBUFFER_COMPLETE = 0x8CD5;
 	inline constexpr GLenum GL_COLOR_ATTACHMENT0 = 0x8CE0;
+	inline constexpr GLenum GL_DEPTH_ATTACHMENT = 0x8D00;
 	inline constexpr GLenum GL_FRAMEBUFFER = 0x8D40;
+	inline constexpr GLenum GL_RENDERBUFFER = 0x8D41;
 	inline constexpr GLenum GL_RGBA32I = 0x8D82;
 	inline constexpr GLenum GL_RED_INTEGER = 0x8D94;
 	inline constexpr GLenum GL_RGBA_INTEGER = 0x8D99;
@@ -128,7 +167,7 @@ namespace hanatoka::platform::gpu
 		X(DeleteFramebuffers, void, (GLsizei count, const GLuint* framebuffers)) \
 		X(FramebufferTexture2D, void, (GLenum target, GLenum attachment, GLenum textarget, GLuint texture, GLint level)) \
 		X(CheckFramebufferStatus, GLenum, (GLenum target)) \
-		X(DrawArrays, void, (GLenum mode, GLint first, GLsizei count)) \
+		X(DrawArrays, void, (GLenum mode, GLint first, GLsizei count)) 		X(DrawElements, void, (GLenum mode, GLsizei count, GLenum type, const void* indices)) 		X(Scissor, void, (GLint x, GLint y, GLsizei width, GLsizei height)) 		X(BlendFunc, void, (GLenum source, GLenum destination)) 		X(BlendEquation, void, (GLenum mode)) 		X(DepthFunc, void, (GLenum function)) 		X(DepthMask, void, (GLboolean flag)) 		X(CullFace, void, (GLenum mode)) 		X(FrontFace, void, (GLenum mode)) 		X(PolygonOffset, void, (GLfloat factor, GLfloat units)) 		X(GenBuffers, void, (GLsizei count, GLuint* buffers)) 		X(DeleteBuffers, void, (GLsizei count, const GLuint* buffers)) 		X(BindBuffer, void, (GLenum target, GLuint buffer)) 		X(BufferData, void, (GLenum target, ptrdiff_t size, const void* data, GLenum usage)) 		X(VertexAttribPointer, void, (GLuint index, GLint size, GLenum type, GLboolean normalized, GLsizei stride, const void* pointer)) 		X(EnableVertexAttribArray, void, (GLuint index)) 		X(GenRenderbuffers, void, (GLsizei count, GLuint* renderbuffers)) 		X(DeleteRenderbuffers, void, (GLsizei count, const GLuint* renderbuffers)) 		X(BindRenderbuffer, void, (GLenum target, GLuint renderbuffer)) 		X(RenderbufferStorage, void, (GLenum target, GLenum format, GLsizei width, GLsizei height)) 		X(FramebufferRenderbuffer, void, (GLenum target, GLenum attachment, GLenum renderbufferTarget, GLuint renderbuffer)) 		X(GenerateMipmap, void, (GLenum target)) 		X(Uniform1f, void, (GLint location, GLfloat x)) 		X(Uniform4f, void, (GLint location, GLfloat x, GLfloat y, GLfloat z, GLfloat w)) 		X(Uniform1iv, void, (GLint location, GLsizei count, const GLint* values)) 		X(UniformMatrix4fv, void, (GLint location, GLsizei count, GLboolean transpose, const GLfloat* values)) \
 		X(ReadPixels, void, (GLint x, GLint y, GLsizei width, GLsizei height, GLenum format, GLenum type, void* pixels))
 
 	// Optional: timer queries (OpenGL 3.3; not in OpenGL ES 3.0), null where missing
