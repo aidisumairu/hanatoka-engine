@@ -1,0 +1,3 @@
+[submodule "libhanahanu"]
+	path = libhanahanu
+	url = ../libhanahanu
