@@ -334,7 +334,7 @@ namespace hanatoka::airstrike
 				const int type = w->findObject(m.string(m.argument(0)));
 				const uint32 at = m.argument(1);
 				const Vector3 position = { m.memory().getFloat(at), m.memory().getFloat(at + 4), m.memory().getFloat(at + 8) };
-				Entity* e = w->spawnEntity(type, position);
+				Entity* e = w->spawnEntity(type, position, true);
 				if (nullptr == e)
 				{
 					m.setReturn(0.0f);
@@ -344,6 +344,7 @@ namespace hanatoka::airstrike
 				w->setVector(*e, Field::ANGLES, w->getVector(self, Field::ANGLES));
 				e->mPlayer = self.mPlayer;
 				w->activate(*e);
+				w->turnShadow(*e);
 				const uint32 flags = uint32(scriptTruncate(w->get(*e, Field::FLAGS)));
 				if (w->get(*e, Field::SIDE) == 2.0f && !(flags & ObjectFlags::NON_TARGET))
 					w->countEnemy();

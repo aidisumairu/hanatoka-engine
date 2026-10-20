@@ -46,6 +46,10 @@ add_library(hanatoka_airstrike STATIC
 	script/ScriptMachine.cpp
 	script/ScriptMachine.h
 	script/ScriptMathBuiltins.cpp
+	world/Marks.cpp
+	world/Marks.h
+	world/ShadowMap.cpp
+	world/ShadowMap.h
 	world/Terrain.cpp
 	world/Terrain.h)
 add_library(hanatoka::airstrike ALIAS hanatoka_airstrike)

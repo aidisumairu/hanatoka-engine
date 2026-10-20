@@ -838,13 +838,21 @@ namespace
 		auto report = [&](int frame)
 		{
 			int states[3] = {};
+			int planar = 0, projected = 0, marks = 0;		// shadows drawn: planar, projected with a mark; marks
 			for (const Entity* e : world.entities())
+			{
 				++states[int(e->mState)];
+				const int kind = (nullptr != e->mShadow) ? e->mShadow->mShape.mKind : 0;
+				planar += (kind == 7) ? 1 : 0;
+				projected += (kind == 1 && !e->mShadowMark.empty()) ? 1 : 0;
+				marks += e->mMark.empty() ? 0 : 1;
+			}
 			const Entity* helicopter = world.playerEntity(0);
 			ScriptMemory& memory = world.machine().memory();
 			const uint32 record = world.playerRecord(0);
-			printf("frame %5d  map %7.1f  entities %4zu (active %d, waiting %d, leaving %d)  player x %g health %g lives %g score %g\n",
-				frame, world.mapPosition(), world.entities().size(), states[0], states[1], states[2],
+			printf("frame %5d  map %7.1f  entities %4zu (active %d, waiting %d, leaving %d; shadows %d planar, %d projected; marks %d)"
+				"  player x %g health %g lives %g score %g\n",
+				frame, world.mapPosition(), world.entities().size(), states[0], states[1], states[2], planar, projected, marks,
 				(nullptr != helicopter) ? world.get(*helicopter, Field::POSITION) : 0.0f,
 				(nullptr != helicopter) ? world.get(*helicopter, Field::HEALTH) : 0.0f, memory.getFloat(record + PlayerRecord::LIVES),
 				memory.getFloat(record + PlayerRecord::SCORES));

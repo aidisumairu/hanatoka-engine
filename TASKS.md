@@ -83,8 +83,8 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
 - [ ] Rendering of the level as the original; sound effects and music. 2026-10-20: the renderer
       (`hanatoka/gpu/Renderer.h`, Direct3D 8's fixed-function pipeline; `OpenGlRenderer`), `LevelRenderer`: the
       device defaults, fog, the terrain (detail add signed), the models (render flags, blend modes, the CPU ambient
-      cube lighting, parent before attachments), the sprites (billboards, horizontal / vertical, frame grids). Left:
-      shadows, marks, tiles, water, environment maps, dynamic lights, the terrain tree's strips, the HUD; the renderer on vulkan (and d3d11)
+      cube lighting, parent before attachments), the sprites (billboards, horizontal / vertical, frame grids), marks
+      and shadows (shadow maps rasterised on the CPU). Left: tiles, water, environment maps, dynamic lights, the terrain tree's strips, the HUD; the renderer on vulkan (and d3d11)
 - [ ] A Direct3D 11 backend for the Windows build (user, 2026-10-19), beside OpenGL and Vulkan: presenting the image
       and the dev UI as the other two (`platform/gpu/`), then the 3D renderer on it; chosen with `-renderer`
 - [ ] Checking against the original (input recordings, state captures)

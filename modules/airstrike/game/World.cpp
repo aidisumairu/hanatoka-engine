@@ -240,7 +240,7 @@ namespace hanatoka::airstrike
 		auto part = std::make_unique<Entity>();
 		part->mPooled = false;
 		part->mBlock = mMachine.memory().allocate(ENTITY_BLOCK_CELLS);
-		fill(*part, type, tag, { 0.0f, 0.0f, 0.0f });		// parts are made at the origin (0x221914c)
+		fill(*part, type, tag, { 0.0f, 0.0f, 0.0f }, false);		// parts are made at the origin (0x221914c), no shadow
 		return part;
 	}
 
@@ -259,17 +259,61 @@ namespace hanatoka::airstrike
 			mMachine.memory().release(e.mBlock, ENTITY_BLOCK_CELLS);
 	}
 
-	Entity* World::initObject(int type, const Vector3& position)
+	Entity* World::initObject(int type, const Vector3& position, bool withShadow)
 	{
 		if (type <= 0 || size_t(type) > mObjects.size())
 			return nullptr;
 		Entity* e = allocate();
 		if (nullptr != e)
-			fill(*e, type, {}, position);
+			fill(*e, type, {}, position, withShadow);
 		return e;
 	}
 
-	void World::fill(Entity& e, int type, const std::string& tag, const Vector3& position)
+	const Shadow* World::registerShadow(ShadowMode mode, const Model* model, const std::string& skin, int angle)
+	{
+		// R_RegisterShadow (0x41a0f0): none without a mode; the angle kept for the projected modes only; an existing
+		// one by model, skin and angle (whatever its mode)
+		if (mode == ShadowMode::None)
+			return nullptr;
+		if (mode != ShadowMode::Projected && mode != ShadowMode::ProjectedLow && mode != ShadowMode::ProjectedHigh)
+			angle = 0;
+		for (const std::unique_ptr<Shadow>& shadow : mShadows)
+		{
+			if (shadow->mModel == model && shadow->mSkin == skin && shadow->mAngle == angle)
+				return shadow.get();
+		}
+		auto shadow = std::make_unique<Shadow>();
+		shadow->mModel = model;
+		shadow->mSkin = skin;
+		shadow->mAngle = angle;
+		if (nullptr != model && nullptr != mLevel)		// (no model: a record without a map)
+			shadow->mShape = shadowShape(*model, int(mode), angle, { mLevel->mSun[3], mLevel->mSun[4], mLevel->mSun[5] });
+		mShadows.push_back(std::move(shadow));
+		return mShadows.back().get();
+	}
+
+	void World::buildShadowMark(Entity& e)
+	{
+		// 0x432120 for a projected shadow (kind 1): the shadow's box at the position, on the terrain
+		e.mShadowMark.clear();
+		if (nullptr == e.mShadow || e.mShadow->mShape.mKind != 1 || nullptr == mTerrain)
+			return;
+		const ShadowShape& s = e.mShadow->mShape;
+		const Vector3 p = getVector(e, Field::POSITION);
+		e.mShadowMark = buildMark(*mTerrain, s.mMinX + p[0], s.mMinY + p[1], s.mMaxX + p[0], s.mMaxY + p[1]);
+	}
+
+	void World::turnShadow(Entity& e)
+	{
+		if (nullptr == e.mShadow || mMachine.memory().at(e.mBlock + Field::TYPE * 4) != uint32(ObjectType::Model))
+			return;
+		const ObjectDef& def = mObjects.get(e.mType);
+		e.mShadow = registerShadow(def.mShadow, e.mModel, def.mSkin, scriptTruncate(get(e, Field::ANGLES + 2)));
+		setVector(e, Field::WORLD_POSITION, getVector(e, Field::POSITION));
+		buildShadowMark(e);
+	}
+
+	void World::fill(Entity& e, int type, const std::string& tag, const Vector3& position, bool withShadow)
 	{
 		const ObjectDef& def = mObjects.get(type);
 		ScriptMemory& memory = mMachine.memory();
@@ -309,6 +353,8 @@ namespace hanatoka::airstrike
 			set(e, Field::AXES + i, IDENTITY_AXES[i]);
 		if (!def.mModel.empty())
 			e.mModel = findModel(def.mModel);
+		if (withShadow)		// the skin, else the model's own texture (0x418080)
+			e.mShadow = registerShadow(def.mShadow, e.mModel, !def.mSkin.empty() ? def.mSkin : (nullptr != e.mModel) ? e.mModel->mTexture : std::string(), 0);
 		// `min` / `max` as the parser stores them (x, y, an unparsed 0, u, v) and `frames` (columns, rows): the sprites'
 		// rectangle and frame grid (+0x180 … +0x1ac)
 		const std::array<float, 5> spriteMin = { def.mMin[0], def.mMin[1], 0.0f, def.mMin[2], def.mMin[3] };
@@ -344,9 +390,9 @@ namespace hanatoka::airstrike
 		}
 	}
 
-	Entity* World::spawnEntity(int type, const Vector3& position)
+	Entity* World::spawnEntity(int type, const Vector3& position, bool withShadow)
 	{
-		Entity* e = initObject(type, position);
+		Entity* e = initObject(type, position, withShadow);
 		if (nullptr == e)
 			return nullptr;
 		const uint32 flags = uint32(scriptTruncate(get(*e, Field::FLAGS)));
@@ -354,6 +400,10 @@ namespace hanatoka::airstrike
 			set(*e, Field::POSITION + 2, terrainHeightAt(get(*e, Field::POSITION), get(*e, Field::POSITION + 1)));
 		if (flags & ObjectFlags::ON_WATER)
 			set(*e, Field::POSITION + 2, waterHeight());
+		// A mark: its box (the record's min / max, x and y) at the position given, on the terrain (0x431ef0)
+		if (mMachine.memory().at(e->mBlock + Field::TYPE * 4) == uint32(ObjectType::Mark) && nullptr != mTerrain)
+			e->mMark = buildMark(*mTerrain, get(*e, Field::SPRITE_MIN) + position[0], get(*e, Field::SPRITE_MIN + 1) + position[1],
+				get(*e, Field::SPRITE_MAX) + position[0], get(*e, Field::SPRITE_MAX + 1) + position[1]);
 		return e;
 	}
 
@@ -513,6 +563,18 @@ namespace hanatoka::airstrike
 			if (map.mObjects[i].mHasPath)
 				samplePath(map.mObjects[i].mPath, map.mObjects[i].mPathFlag, mPaths[i]);
 		}
+		// The shadows (R_FreeShadows, then per map object its type's shadow at the object's direction)
+		mShadows.clear();
+		mMapShadows.assign(map.mObjects.size(), nullptr);
+		for (size_t i = 0; i < map.mObjects.size(); ++i)
+		{
+			const int type = map.mObjects[i].mType;
+			if (type <= 0 || size_t(type) > mObjects.size())
+				continue;
+			const ObjectDef& def = mObjects.get(type);
+			const Model* model = def.mModel.empty() ? nullptr : findModel(def.mModel);
+			mMapShadows[i] = registerShadow(def.mShadow, model, def.mSkin, map.mObjects[i].mDirection);
+		}
 
 		memory.setFloat(mLevelCells, level.mNight ? 1.0f : 0.0f);
 		memory.setFloat(mLevelCells + 4, level.mWaterTexture.empty() ? 0.0f : 1.0f);
@@ -608,7 +670,7 @@ namespace hanatoka::airstrike
 			recordInt(memory, record + PlayerRecord::MISSILE) = -1;
 		}
 		const std::string& name = mHelicopters[size_t(player)];
-		Entity* e = initObject(findObject(name), { 0.0f, 0.0f, 0.0f });		// the spawn handler places it
+		Entity* e = initObject(findObject(name), { 0.0f, 0.0f, 0.0f }, true);		// the spawn handler places it
 		if (nullptr == e)
 		{
 			warnOnce(std::format("The player's helicopter '{}' isn't defined", name));
@@ -959,6 +1021,10 @@ namespace hanatoka::airstrike
 				}
 			}
 			e->mPlayer = 0;			// shortcut: multiplayer gives the object to a random player still in the game
+			// The shadow registered for it at the level start; a projected one's mark here (0x432120)
+			e->mShadow = mMapShadows[mNextMapObject];
+			setVector(*e, Field::WORLD_POSITION, getVector(*e, Field::POSITION));
+			buildShadowMark(*e);
 			set(*e, Field::ANGLES + 2, float(object.mDirection * 30));
 			if (Path& path = mPaths[mNextMapObject]; !path.mParameters.empty())	// (none: the original would crash on it)
 			{

@@ -188,7 +188,7 @@ functions (0x41f290 … 0x421ba0), not named one by one here.
 | 0x42f620 | `R_DeviceDefaults` | Lighting off, solid fill, cull clockwise, per stage linear min / mag and point mip filters; with fog (0x211289c): table linear fog, colour 0x22191bc, start 0x2112fdc, end 0x2113494 |
 | 0x430e00 | `R_BeginFrame` | Empties the eight draw lists; clears the depth only |
 | 0x430740 | `R_AddEntity` | A 0xa8-byte record (EAX) into its list by type and sort: models sort 2 → 0x2168420 (128), sort 3 → 0x219d388 (256), else 0x2182820 (512); sprites → 0x216d820 (512); marks → 0x2197ea0 (128) |
-| 0x42fb50 | `R_SetBlendMode` | ESI 0 … 4, cached in 0x49e6fc: none; alpha; one / one (fog black); dest colour / one (fog white); dest colour / src colour |
+| 0x42fb50 | `R_SetBlendMode` | ESI 0 … 4, cached in 0x49e6fc: none; alpha; one / one (fog black); dest colour / zero, a multiply (fog white); dest colour / src colour (Direct3D's blend 1 is ZERO, 2 ONE) |
 | 0x4359d0 | `R_SetTexture` | A texture handle (EAX; 0 none; records of 0x8c bytes at 0x21d31c0, the Direct3D texture at +0) on stage EDX |
 | 0x435ad0 | `R_StageTexture` | Stage 0 texture × diffuse for colour and alpha, coordinates set 0; stage 1 off |
 | 0x435a30 | `R_StageColor` | Stage 0 the diffuse colour alone (SELECTARG2), alpha off |
@@ -198,8 +198,20 @@ functions (0x41f290 … 0x421ba0), not named one by one here.
 | 0x433f40 | `R_DrawModel` | A model record ([../game/rendering.md](../game/rendering.md), Models); 0x1000 → 0x433260, 0x4000 → 0x4336f0 |
 | 0x433800 | `R_LightModel` | The ambient cube (six colours from the ambient 0x2103c98, the sun's colour 0x2103c8c × its direction 0x2103c80 in the model's axes, the dynamic lights) and each normal's colour into 0x21cef34 |
 | 0x4180a0 | `R_ModelNormalAxes` | Per normal (model +0xc0, count +0xbc) three cube faces and weights into +0xc4 |
-| 0x42ff70 | `R_DrawMarks` | Depth writes off, z-bias 2, each mark record (0x4331f0) |
-| 0x430440 | `R_DrawShadows` | Blend mode 3, depth writes off, z-bias 4, the main and sort-2 lists' shadow records (+0x9c) |
+| 0x42ff70 | `R_DrawMarks` | Depth writes off, z-bias 2, each mark record: its blend, skin, 0x4331f0 with its colour |
+| 0x430440 | `R_DrawShadows` | Blend mode 3, depth writes off, z-bias 4, the main (with a model) and sort-2 lists' shadows (+0x9c): kind 4 0x430340, 7 0x433180 / 0x432b80, else the mark at +0xa0 |
+| 0x4331f0 | `R_DrawMarkRecord` | A mark record (EDI) with one colour (EBX) into the streamed buffer, a triangle list |
+| 0x4311e0 | `R_AllocMark` | A mark record |
+| 0x431ef0 | `R_BuildMark` | A mark from an axis-aligned box over the terrain's cells (0x431240 per triangle); the cell ranges' row-end clamp sets the column end (a slip) |
+| 0x431240 | `R_ClipMarkTriangle` | A terrain triangle (EAX) clipped to the box, fanned into 0x21c0f08 with u, v across it |
+| 0x432120 | `R_ShadowMark` | A projected shadow's mark: the shadow's box + the record's position (0x431ef0) into the record's +0xa0 |
+| 0x432b80 | `R_DrawPlanarShadow` | The shadow's box turned by the yaw at the position, its edge planes, the cells (0x432180 per triangle), drawn |
+| 0x432180 | `R_ClipShadowTriangle` | A terrain triangle clipped to the four edge planes (0x21c6f08), u, v from the edges |
+| 0x433180 | `R_DrawShadowPlanar` | The map's texture and 0x432b80 for a main-list record |
+| 0x430340 | `R_ShadowTextureMatrix` | Kind 4: a texture matrix from the record; draws nothing |
+| 0x41a0f0 | `R_RegisterShadow` | (mode, model, skin; angle in EAX for modes 1 … 3): found by model, skin, angle, else made (0x4366f0); "Too many shadowmaps." past 0x1000 |
+| 0x41a1a0 | `R_FreeShadows` | The level's shadow records and textures freed (count 0x20fedb0) |
+| 0x4366f0 | `R_MakeShadowMap` | The silhouette along the sun or straight down into the render target, + 0x99 grey, filtered into the map ([../game/rendering.md](../game/rendering.md), Shadows) |
 | 0x42fe80 | `R_DrawSprites` | The view matrix's columns as the sprites' axes (0x21a7b88), cull none, `R_DrawSprite` (0x4371e0) per sprite record |
 | 0x4371e0 | `R_DrawSprite` | One sprite record ([../game/rendering.md](../game/rendering.md), Sprites): depth flags, blend, skin, the frame grid's cell, the world matrix by type, a 4-vertex strip |
 | 0x42f0f0 | `R_DrawStream` | Unlocks the streamed vertex buffer (0x22191a8), sets its format (0x242) and stream, draws by the primitive kind (0x22191ac: 0 points … 3 list, 4 strip, 5 fan) from the vertex count (0x2112af4) |

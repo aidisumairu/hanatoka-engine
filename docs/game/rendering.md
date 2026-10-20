@@ -34,8 +34,8 @@ level's near to its far distance in its colour. The device's caps are kept at 0x
 terrain's detail op).
 
 **Blend modes** (`R_SetBlendMode` 0x42fb50, cached): 0 none; 1 alpha (source alpha, 1 − source alpha); 2 additive
-(one, one; the fog colour black while it lasts); 3 filter (destination colour, one; the fog white); 4 destination
-colour, source colour. Object definitions' `blend` gives 0 … 3; the shadows use 3.
+(one, one; the fog colour black while it lasts); 3 filter (destination colour, zero: a multiply; the fog white); 4
+destination colour, source colour (Direct3D's blend numbers: 1 is ZERO, 2 ONE). Object definitions' `blend` gives 0 … 3; the shadows use 3.
 
 ## Terrain (0x437f80, 0x437c60)
 
@@ -104,7 +104,73 @@ a triangle strip: (x0, y0), (x1, y0), (x0, y1), (x1, y1) in the xy plane (types 
 texture (u, 1 − v) of the matching corner; one colour, the record's (+0x54 … +0x60, each × 255 truncated, ARGB).
 Not scaled for types 3 and 4. The world matrix restored after. Hanatoka: `LevelRenderer::drawSprite`.
 
-## Shadows, marks (to read)
+## Marks
 
-- The shadows (0x430440): blend mode 3, z-bias 4, depth writes off, over the main and sort-2 lists (the record's +0x9c).
-- The marks (0x42ff70): depth writes off, z-bias 2, a coloured record each (0x4331f0).
+A **mark** is a textured patch on the terrain: the terrain's triangles under a rectangle, clipped to it. A mark record
+(0x4311e0) holds a vertex count (+0x08) and 32-byte vertices (+0x0c): position, colour, texture coordinates.
+
+- **Building** (0x431ef0, an axis-aligned rectangle): the cells from floor(min / 40) to ceil(max / 40) in x and y
+  (the starts at least 0; the column end at most the vertex columns; the row end's clamp **sets the column end
+  instead**, a slip kept), columns outer, rows inner; per cell its two triangles (v, v + 1, v + W + 1) and
+  (v, v + W + 1, v + W) (W the vertex columns, as the terrain's own split), each clipped (0x431240) against
+  x ≥ min x, y ≥ min y, x ≤ max x, y ≤ max y in turn: points with d > 0 kept, d < 0 dropped, d = 0 kept; where the
+  next point is on the other side (not on the plane) the crossing, interpolated, its coordinate on the plane set
+  exactly; all points outside: nothing. The polygon fanned (0, i, i + 1) into the list with u = (x − min x) /
+  (max x − min x), v = (y − min y) / (max y − min y) (each × the reciprocal); a polygon is skipped once the count
+  plus its points would reach 0x300.
+- **Type 2 objects** (`TYPE_MARK`): `G_SpawnEntity` builds one from the record's min / max (x, y) + the position
+  given and keeps it in the model slot (+0x15c); marks made otherwise (`G_InitObject` alone) have none. Static: built
+  once where they spawn.
+- **Drawing** (`R_DrawMarks` 0x42ff70, after the terrain and the frustum): depth writes off, z-bias 2; per record its
+  blend, its skin, and 0x4331f0: the vertices copied with the record's colour (ARGB, × 255 truncated) into the
+  streamed buffer (fewer than 0x1000), a triangle list. Culling stays clockwise.
+
+## Shadows
+
+**Registration** (`R_RegisterShadow` 0x41a0f0, at most 0x1000 per level; freed at each level start, 0x41a1a0):
+(mode, model, skin, angle) with the angle (EAX) kept only for modes 1 … 3, else 0; an existing record with the same
+model, skin and angle is returned **whatever its mode**. A new one (0x3c bytes: +0x00 mode, +0x04 model, +0x08 skin,
++0x0c angle, +0x10 texture, +0x14 / +0x18 min x, y, +0x28 / +0x2c max x, y) gets its map at once (0x4366f0). Callers:
+
+- `G_StartLevel`, per map object: its type's shadow with its skin (or none) at the object's **direction**; kept in
+  the map object's record (+0x1c). `G_SpawnMapObjects` gives it to the entity (+0x1b8) and, for kind 1, builds its
+  mark (0x432120: the shadow's box + the position, 0x431ef0) into +0x1bc, once.
+- `G_InitObject` with its shadow flag: the skin, else the model's own texture (0x418080), angle 0. Asked by the
+  player's helicopter and the `create` built-in only (not attach parts, items, score digits, the map spawner, `Shoot`).
+- `create` (0x41f8f0) then, for a model: registered again with the definition's skin (no fallback) at the angle
+  ftol(yaw): **degrees, which the map reads as 30° steps** (the original's slip, kept), and a kind-1 mark at the
+  position.
+
+**The map** (0x4366f0): with the light L = the level's sun direction (modes 1 … 3) or (0, 0, 1), each face corner of
+the model turned about z by angle × π / 6 (x' = x c − y s, y' = c y + x s) and moved by its height:
+x'' = z · (−Lx / Lz) + x', y'' likewise. The box over them (from ±9,999) widened to whole units (floor, ceil). The size
+per axis: the extent truncated, e = log2 of it (8 from 256 on), size = 1 << ftol(e + 0.5); halved for modes 2, 5, 8,
+doubled for 3, 6, 9; halved while twice it exceeds 512. Then, into the 512 × 512 render target (viewport 512 × 512,
+cleared white with depth 1; orthographic off-centre 0 … 512 × 512 … 0, z ±99,999; view identity; blend mode 1;
+culling off; world = Translation(−min x · sx, −min y · sy, 0) with sx = 2 · width / extent): each face as
+(x'' · sx, y'' · sy, z), colour black, the model's texture coordinates as stored (not flipped), the skin (else the
+model's texture) × the colour, alpha too: the target × (1 − the skin's alpha) where the depth test passes. Then the
+colour alone, blend mode 2 (additive), depth test off, a quad over the box in 0xff999999: everything + 0x99,
+saturating (the silhouette 0x99, the rest white). The 2 width × 2 height corner is filtered (linear: 2 × 2 averages)
+into a managed texture of the size, one level (`D3DXLoadSurfaceFromSurface`). The mode reduced: 2, 3 → 1; 5, 6 → 4;
+8, 9 → 7.
+
+**Drawing** (`R_DrawShadows` 0x430440, after the marks, before the models): depth writes off, z-bias 4, blend mode 3
+(a multiply: the ground × the map; fog white), over the main list (records with a model) then the sort-2 list:
+
+- kind 7 (planar): 0x433180 / inline: the map × the vertex colour (white), and 0x432b80 builds a mark each frame:
+  the box's corners (max, max), (min, max), (min, min), (max, min) turned by the record's yaw (+0xa4 = the entity's
+  +0x1c0, its third angle; × π / 180) and moved to the record's position; the four edges as planes (normals along the
+  box's sides, ÷ its width or length) clipped in that order (0x432180, as above without the exact plane values); u, v
+  measured from the (min, min) corner along the sides, ÷ width / length; the cells under the corners' box (the same
+  ranges and slip); every vertex white;
+- kind 4: 0x430340 (a texture matrix from the record's axes and position, the map; nothing drawn; no mode gives it);
+- else (kind 1) with a mark (+0x1bc): the map, 0x4331f0 in white. A kind-1 shadow of anything but a map object or a
+  `create`d model has none: not drawn.
+
+The shadows are faint: the darkest grey is 0x99 (the ground × 0.6), and leaves are mostly partly transparent.
+
+Hanatoka: `world/Marks` (the two builders), `world/ShadowMap` (the shape; the map rasterised on the CPU instead of a
+render target: pixel centres on whole coordinates, the top-left rule, depth ≤, the skin's alpha bilinear from the base
+level: shortcut, Direct3D picks a mip level), `World` (the registry, the marks at spawn), `LevelRenderer::drawMark` /
+`drawShadow`. Shortcut: cells past the terrain's last column or row are skipped (the original reads past its rows).

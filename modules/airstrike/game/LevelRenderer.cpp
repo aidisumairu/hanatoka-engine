@@ -52,11 +52,12 @@ namespace hanatoka::airstrike
 			return state;
 		}
 
-		constexpr int SPRITE_LIST = 1;
+		// R_AddEntity's lists: the models' main one and sorts 2 and 3, the sprites', the marks'
+		constexpr int MAIN_LIST = 0, SPRITE_LIST = 1, SORT2_LIST = 2, SORT3_LIST = 3, MARK_LIST = 4, LIST_COUNT = 5;
 
 		// R_AddEntity (0x430740): the list an entity's draw record goes into when G_RunEntity submits it (not FL_NODRAW):
-		// models by sort (2 and 3 their own lists, the rest the main one 0), sprites (types 1, 3, 4) theirs; -1 none.
-		// Shortcut: marks (type 2) not yet; the lists' caps (512 / 128 / 256 models, 512 sprites) not kept
+		// models by sort (2 and 3 their own lists, the rest the main one), sprites (types 1, 3, 4) theirs, marks theirs;
+		// -1 none. Shortcut: the lists' caps (512 / 128 / 256 models, 512 sprites, 128 marks) not kept
 		int recordList(World& world, const Entity& e)
 		{
 			if ((e.mFlags & EntityFlags::REMOVED) || (uint32(scriptTruncate(world.get(e, Field::FLAGS))) & ObjectFlags::NO_DRAW))
@@ -73,6 +74,8 @@ namespace hanatoka::airstrike
 			case ObjectType::HSprite:
 			case ObjectType::VSprite:
 				return SPRITE_LIST;
+			case ObjectType::Mark:
+				return MARK_LIST;
 			default:
 				return -1;
 			}
@@ -171,6 +174,7 @@ namespace hanatoka::airstrike
 		if (mRenderer != &renderer || mGeneration != platform::gpu::getGeneration())
 		{
 			mSkins.clear();
+			mShadowTextures.clear();
 			mChunkTextures.clear();
 			mDetailTexture = NO_TEXTURE;
 			mTexturesMade = false;
@@ -182,6 +186,12 @@ namespace hanatoka::airstrike
 		for (TextureId texture : mChunkTextures)
 			renderer.destroyTexture(texture);
 		mChunkTextures.clear();
+		for (const auto& [shadow, texture] : mShadowTextures)
+		{
+			if (NO_TEXTURE != texture)
+				renderer.destroyTexture(texture);
+		}
+		mShadowTextures.clear();
 
 		// The generated textures from the level's texture1 … 4 (read through the file system, the game's TGA reader)
 		std::array<TgaImage, TERRAIN_TEXTURE_LAYERS> layers;
@@ -226,17 +236,42 @@ namespace hanatoka::airstrike
 		// The fog (0x42f620): linear per pixel from the level's near to its far distance
 		renderer.setFog(fog ? Fog::Table : Fog::None, fogColor, fog ? mLevel->mFogNear : 0.0f, fog ? mLevel->mFogFar : 1.0f);
 
+		// The records as G_RunEntity submits them this frame: each entity before its attachments
+		std::array<std::vector<const Entity*>, LIST_COUNT> lists;
+		const auto submit = [&](const auto& self, const Entity& e) -> void
+		{
+			if (const int list = recordList(world, e); list >= 0)
+				lists[size_t(list)].push_back(&e);
+			for (const std::unique_ptr<Entity>& child : e.mChildren)
+				self(self, *child);
+		};
+		for (const Entity* e : world.entities())
+			submit(submit, *e);
+
+		// R_SetupScene's order: the terrain, the marks, (0x430280: shortcut, not read yet) the shadows; the model lists:
+		// the main one, (the water: shortcut, not yet), sort 2, sort 3; (0x435970: not read yet) the sprites
 		if (nullptr != mTerrain)
 			drawTerrain(renderer, world);
-		// The model lists in R_SetupScene's order: the main one, (the water: shortcut, not yet), sort 2, sort 3
-		for (int sortList : { 0, 2, 3 })
+		renderer.setTransform(Transform::World, IDENTITY_MATRIX);
+		for (const Entity* e : lists[MARK_LIST])
+			drawMark(renderer, world, *e);
+		if (nullptr != mTerrain)
 		{
-			for (const Entity* e : world.entities())
-				drawEntity(renderer, world, *e, sortList);
+			for (const Entity* e : lists[MAIN_LIST])
+			{
+				if (nullptr != e->mModel)
+					drawShadow(renderer, world, *e);
+			}
+			for (const Entity* e : lists[SORT2_LIST])
+				drawShadow(renderer, world, *e);
 		}
-		// Then the sprites (0x42fe80; shortcut: 0x435970 before them not read yet)
-		for (const Entity* e : world.entities())
-			drawEntity(renderer, world, *e, SPRITE_LIST);
+		for (int list : { MAIN_LIST, SORT2_LIST, SORT3_LIST })
+		{
+			for (const Entity* e : lists[size_t(list)])
+				drawModel(renderer, world, *e);
+		}
+		for (const Entity* e : lists[SPRITE_LIST])
+			drawSprite(renderer, world, *e);
 		renderer.endFrame();
 	}
 
@@ -319,23 +354,85 @@ namespace hanatoka::airstrike
 		return cache.mVertices;
 	}
 
-	void LevelRenderer::drawEntity(Renderer& renderer, World& world, const Entity& e, int list)
+	void LevelRenderer::drawMarkVertices(Renderer& renderer, const DrawState& state, const std::vector<MarkVertex>& mark, uint32 color)
 	{
-		// The entity before its attachments (submitted as they think: the parent first)
-		if (recordList(world, e) == list)
+		// 0x4331f0: the mark's vertices with one colour, a triangle list (fewer than 0x1000 vertices)
+		if (mark.empty() || mark.size() >= 0x1000)
+			return;
+		std::vector<Vertex> vertices(mark.size());
+		for (size_t i = 0; i < mark.size(); ++i)
 		{
-			if (list == SPRITE_LIST)
-				drawSprite(renderer, world, e);
-			else
-				drawModel(renderer, world, e);
+			vertices[i].mPosition = mark[i].mPosition;
+			vertices[i].mColor = color;
+			vertices[i].mTexCoords0 = mark[i].mTexCoords;
 		}
-		for (const std::unique_ptr<Entity>& child : e.mChildren)
-			drawEntity(renderer, world, *child, list);
+		renderer.draw(state, Primitive::TriangleList, vertices.data(), uint32(vertices.size()));
+	}
+
+	void LevelRenderer::drawMark(Renderer& renderer, World& world, const Entity& e)
+	{
+		// R_DrawMarks (0x42ff70): depth writes off, z-bias 2; per mark its blend, its skin × the record's colour
+		const ObjectDef& def = world.objects().get(e.mType);
+		DrawState state = defaultState(nullptr != mLevel && mLevel->mFog);
+		state.mDepthWrite = false;
+		state.mDepthBias = 2;
+		setBlend(renderer, state, def.mBlend);
+		setSkinStage(state.mStages[0], def.mSkin.empty() ? NO_TEXTURE : loadTexture(renderer, def.mSkin));
+		drawMarkVertices(renderer, state, e.mMark, recordColor(world, e));
+	}
+
+	TextureId LevelRenderer::shadowTexture(Renderer& renderer, const Shadow& shadow)
+	{
+		if (const auto it = mShadowTextures.find(&shadow); it != mShadowTextures.end())
+			return it->second;
+		// The silhouette masked by the shadow's skin, else the model's own texture (0x4366f0); one level, no mipmaps
+		TextureId texture = NO_TEXTURE;
+		if (nullptr != shadow.mModel)
+		{
+			const std::string& name = !shadow.mSkin.empty() ? shadow.mSkin : shadow.mModel->mTexture;
+			TgaImage skin;
+			std::string path, error;
+			const bool masked = !name.empty() && airstrike::loadTexture(mFiles, name, mVersion, skin, path, error);
+			const std::vector<uint32> texels = renderShadowMap(*shadow.mModel, shadow.mShape, masked ? &skin : nullptr);
+			if (!texels.empty())
+				texture = renderer.createTexture(shadow.mShape.mWidth, shadow.mShape.mHeight, texels.data(), false);
+		}
+		mShadowTextures[&shadow] = texture;
+		return texture;
+	}
+
+	void LevelRenderer::drawShadow(Renderer& renderer, World& world, const Entity& e)
+	{
+		// R_DrawShadows (0x430440): blend 3 (a multiply, the fog white), z-bias 4, depth writes off; the shadow map × white
+		// on a mark: a planar shadow's (kind 7) built each frame under the entity, turned by its yaw; a projected one's
+		// (kind 1) where it spawned. Kind 4 (0x430340) sets a texture matrix and draws nothing
+		if (nullptr == e.mShadow)
+			return;
+		const ShadowShape& shape = e.mShadow->mShape;
+		std::vector<MarkVertex> planar;
+		const std::vector<MarkVertex>* mark = &e.mShadowMark;
+		if (shape.mKind == 7)
+		{
+			planar = buildTurnedMark(*mTerrain, shape.mMinX, shape.mMinY, shape.mMaxX, shape.mMaxY,
+				world.getVector(e, Field::WORLD_POSITION), world.get(e, Field::ANGLES + 2));
+			mark = &planar;
+		}
+		else if (shape.mKind != 1)
+			return;
+		if (mark->empty())
+			return;
+		DrawState state = defaultState(nullptr != mLevel && mLevel->mFog);
+		state.mDepthWrite = false;
+		state.mDepthBias = 4;
+		setBlend(renderer, state, BlendMode::Filter);
+		setSkinStage(state.mStages[0], shadowTexture(renderer, *e.mShadow));
+		drawMarkVertices(renderer, state, *mark, 0xffffffffu);
 	}
 
 	void LevelRenderer::setBlend(Renderer& renderer, DrawState& state, BlendMode blend)
 	{
-		// R_SetBlendMode (0x42fb50): additive draws with the fog black, filter with it white
+		// R_SetBlendMode (0x42fb50): alpha; additive (one, one) with the fog black; filter, a multiply (destination colour,
+		// zero), with it white
 		switch (blend)
 		{
 		case BlendMode::Alpha:
@@ -351,7 +448,7 @@ namespace hanatoka::airstrike
 		case BlendMode::Filter:
 			state.mBlend = true;
 			state.mSrcBlend = Blend::DestColor;
-			state.mDestBlend = Blend::One;
+			state.mDestBlend = Blend::Zero;
 			break;
 		default:
 			break;

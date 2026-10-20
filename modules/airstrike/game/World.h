@@ -27,6 +27,8 @@
 #include "airstrike/game/Path.h"
 #include "airstrike/game/View.h"
 #include "airstrike/script/ScriptMachine.h"
+#include "airstrike/world/Marks.h"
+#include "airstrike/world/ShadowMap.h"
 #include "airstrike/world/Terrain.h"
 
 #include <array>
@@ -85,6 +87,16 @@ namespace hanatoka::airstrike
 
 	enum class EntityState : int32 { Active = 0, Waiting = 1, Leaving = 2 };
 
+	// A registered shadow (R_RegisterShadow 0x41a0f0): one per model, skin and angle in a level (the first mode asked
+	// for wins); its map is the renderer's (renderShadowMap)
+	struct Shadow
+	{
+		const Model* mModel = nullptr;
+		std::string mSkin;							// the definition's skin, else the model's own texture
+		int mAngle = 0;
+		ShadowShape mShape;
+	};
+
 	struct Entity
 	{
 		uint32 mBlock = 0;							// the script block in the machine's memory
@@ -115,6 +127,9 @@ namespace hanatoka::airstrike
 		Vector3 mScreenMin = {};					// +0x1cc: a box's window rectangle; a point: this frame's point
 		Vector3 mScreenMax = {};					// +0x1d8: … or the last frame's point
 		std::vector<std::unique_ptr<Entity>> mChildren;		// the definition's attach parts
+		const Shadow* mShadow = nullptr;			// +0x1b8
+		std::vector<MarkVertex> mShadowMark;		// +0x1bc: a projected shadow's mark, where a map object spawned
+		std::vector<MarkVertex> mMark;				// a TYPE_MARK's mark (the model slot), where it spawned
 	};
 
 	class World
@@ -173,8 +188,15 @@ namespace hanatoka::airstrike
 		void setVector(const Entity& e, uint32 field, const Vector3& v)	{ for (uint32 i = 0; i < 3; ++i) set(e, field + i, v[i]); }
 
 		// The engine's entity functions (the built-ins call them)
-		Entity* initObject(int type, const Vector3& position);	// G_InitObject (a pool entity); null if none
-		Entity* spawnEntity(int type, const Vector3& position);		// G_SpawnEntity: ground / water height
+		// G_InitObject (a pool entity; with its shadow when asked); null if none
+		Entity* initObject(int type, const Vector3& position, bool withShadow = false);
+		// G_SpawnEntity: ground / water height; a mark's mark
+		Entity* spawnEntity(int type, const Vector3& position, bool withShadow = false);
+		// The `create` built-in's shadow (0x41f8f0): a model's shadow registered again at its yaw (truncated, read as
+		// 30° steps by the shadow maps: the original's slip, kept); a projected one's mark where it is
+		void turnShadow(Entity& e);
+		const Terrain* terrain() const								{ return mTerrain; }
+		const LevelDef* level() const								{ return mLevel; }
 		void activate(Entity& e);									// G_ActivateEntity: the spawn handler, down the tree
 		void remove(Entity& e);										// G_RemoveEntity
 		void setActive(Entity& e, bool active);						// activate / deactivate built-ins
@@ -207,7 +229,9 @@ namespace hanatoka::airstrike
 
 	private:
 		void defineVariables();
-		void fill(Entity& e, int type, const std::string& tag, const Vector3& position);	// G_InitObject's body
+		void fill(Entity& e, int type, const std::string& tag, const Vector3& position, bool withShadow);	// G_InitObject's body
+		const Shadow* registerShadow(ShadowMode mode, const Model* model, const std::string& skin, int angle);
+		void buildShadowMark(Entity& e);					// 0x432120: the shadow's box on the terrain at the position
 		std::unique_ptr<Entity> createPart(int type, const std::string& tag);			// an `attach` part
 		Entity* allocate();
 		void free(Entity& e);
@@ -246,6 +270,8 @@ namespace hanatoka::airstrike
 		int mLevelEnemies = 0;
 		int mLevelScore = 0;
 		std::vector<Path> mPaths;						// per map object (G_InitPath at the level start)
+		std::vector<std::unique_ptr<Shadow>> mShadows;	// the level's (freed at each level start)
+		std::vector<const Shadow*> mMapShadows;			// per map object, registered at the level start
 		std::vector<Entity*> mPlayers;
 		std::vector<std::string> mHelicopters;			// per player: the helicopter's object name
 		int mDifficulty = 2;

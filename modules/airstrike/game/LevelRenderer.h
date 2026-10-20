@@ -1,13 +1,14 @@
 /*
 *	The AirStrike engine's 3D pass on the renderer (AirStrike 3D II's R_SetupScene 0x430a20 and what it calls;
 *	docs/game/rendering.md): the device's defaults, the view and projection the world's camera set, the terrain, the
-*	entities' models and sprites.
+*	entities' marks, shadows, models and sprites.
 *
 *	  LevelRenderer renderer(files, version);
 *	  renderer.setLevel(level, map, terrain);
 *	  renderer.draw(*context.mRenderer, world, 1024, 768);		// each frame, after World::runFrame
 *
 *	Textures are made on the renderer as needed and made again when the backend changes (libhanahanu's gpu::getGeneration).
+*	setLevel follows each World::startLevel (the shadow maps belong to the world's level).
 */
 
 #pragma once
@@ -16,6 +17,7 @@
 #include "airstrike/formats/LevelList.h"
 #include "airstrike/formats/LevelMap.h"
 #include "airstrike/formats/ObjectDefinitions.h"
+#include "airstrike/world/Marks.h"
 #include "airstrike/world/Terrain.h"
 #include "hanatoka/gpu/Renderer.h"
 
@@ -32,6 +34,7 @@ namespace hanatoka::airstrike
 	class World;
 	struct Entity;
 	struct Model;
+	struct Shadow;
 
 	class LevelRenderer
 	{
@@ -66,7 +69,10 @@ namespace hanatoka::airstrike
 		void makeTextures(gpu::Renderer& renderer);
 		gpu::TextureId loadTexture(gpu::Renderer& renderer, const std::string& name);
 		void drawTerrain(gpu::Renderer& renderer, World& world);
-		void drawEntity(gpu::Renderer& renderer, World& world, const Entity& e, int list);
+		void drawMark(gpu::Renderer& renderer, World& world, const Entity& e);
+		void drawShadow(gpu::Renderer& renderer, World& world, const Entity& e);
+		void drawMarkVertices(gpu::Renderer& renderer, const gpu::DrawState& state, const std::vector<MarkVertex>& mark, uint32 color);
+		gpu::TextureId shadowTexture(gpu::Renderer& renderer, const Shadow& shadow);
 		void drawModel(gpu::Renderer& renderer, World& world, const Entity& e);
 		void drawSprite(gpu::Renderer& renderer, World& world, const Entity& e);
 		void setBlend(gpu::Renderer& renderer, gpu::DrawState& state, BlendMode blend);
@@ -86,6 +92,7 @@ namespace hanatoka::airstrike
 		std::vector<gpu::TextureId> mChunkTextures;
 		gpu::TextureId mDetailTexture = gpu::NO_TEXTURE;
 		std::map<std::string, gpu::TextureId> mSkins;			// by name; NO_TEXTURE if it can't load
+		std::map<const Shadow*, gpu::TextureId> mShadowTextures;	// the level's shadow maps; NO_TEXTURE if none
 		std::map<const Model*, ModelCache> mModels;
 	};
 

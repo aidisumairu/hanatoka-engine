@@ -270,6 +270,19 @@ a 4-vertex strip. `World` keeps the record's min / max / frames in the entity bl
 `R_AddEntity`'s lists as `recordList`. View's `multiply` / `toRadians` public. Mission 1 shows the pickups' glows and
 the helicopter's navigation lights. 77 unit tests.
 
+**2026-10-20, marks and shadows** (docs/game/rendering.md, Marks, Shadows): reverse engineered and built. **Marks**: the
+terrain's cell triangles under a rectangle, clipped (Sutherland–Hodgman, the original's sides and crossings), fanned,
+u / v across it (`world/Marks`: `buildMark`, `buildTurnedMark`); `TYPE_MARK` objects get theirs where they spawn;
+`R_DrawMarks` (z-bias 2, depth writes off, the record's colour). **Shadows**: `R_RegisterShadow` keyed by model, skin
+and angle (the first mode wins), per level; the map: the silhouette along the sun (modes 1 … 3) or straight down
+(7 … 9), + 0x99 grey, 2 × 2 filtered; **rasterised on the CPU** (`world/ShadowMap`; no render targets needed);
+projected shadows (map objects at their direction, `create`d models) as a mark built once, planar ones (the
+helicopters) each frame under the entity turned by its yaw; drawn multiplied (z-bias 4) before the models. Slips kept:
+the cell ranges' row-end clamp sets the column end; `create` registers its yaw in degrees as 30° steps. **A fix**:
+blend mode 3 is (destination colour, **zero**), a multiply, not (…, one) (Direct3D's blend 1 is ZERO): `blend 3`
+models were drawn too bright. `R_AddEntity`'s lists now gathered once per frame. `run` reports the shadows and marks.
+The shadows are faint by design (0x99 at most; leaves partly transparent): to compare with the sandbox. 80 unit tests.
+
 - Inventory pages: [docs/games/airstrike-3d.md](docs/games/airstrike-3d.md),
   [docs/games/airstrike-3d-ii.md](docs/games/airstrike-3d-ii.md),
   [docs/games/airstrike-3d-ii-gulf-thunder.md](docs/games/airstrike-3d-ii-gulf-thunder.md); side by side and the
@@ -304,14 +317,14 @@ the helicopter's navigation lights. 77 unit tests.
 
 ## Next steps
 
-1. **H4, the rest of the 3D pass** (docs/game/rendering.md, "to read"): the shadows (0x430440), the marks (0x42ff70), the tiles
+1. **H4, the rest of the 3D pass** (docs/game/rendering.md, "to read"): 0x430280 and 0x435970 (passes not read), the tiles
    (0x4377d0), the water (0x438860), the environment maps (0x433e60 / 0x435e70: the player's glitter), the dynamic
    lights (PlaceLight, R_LightModel's second part), the terrain tree's strips; then the HUD (0x40aa40, 0x42b3c0). The
    user checks screenshots against the sandbox. Then the renderer on vulkan; the mouse (G_PlayerInput's cursor part);
    the intermission camera (the level record's six values).
 2. The other games' starting-upgrade tables (Gulf Thunder's new-game code; AirStrike 3D's), passed by each game repo
    to `World::newGame`.
-3. **The draw code, open points**: the shadows' records (`R_RegisterShadow` 0x415640), the terrain's texture
+3. **The draw code, open points**: whether the shadows are as faint as the original's (a sandbox screenshot), the terrain's texture
    orientation against a screenshot from the sandbox, AirStrike 3D's OpenGL renderer and its water, the `water`
    value, the 14 32-bit TGAs with 0 alpha bits in AirStrike 3D II (D3DX would load them opaque).
 4. Name the rest of `Sys_Init` and `G_Frame` (docs/re/airstrike-3d-ii.md, "to name"); check AirStrike 3D's object,
