@@ -71,10 +71,40 @@ the − face); then the dynamic lights (PlaceLight; with a 0.7 / 0.3 wrap; to re
 place) and their weights from a = acos |x| / 90°, c = acos |z| / 90°: x c (1 − a), y a c, z 1 − c. A vertex's colour:
 per channel the weighted sum of its three faces, at most 1, × 255 truncated; alpha 255.
 
-## Sprites, shadows, marks (to read)
+## Sprites
 
-- The sprite pass (0x42fe80): culling off; per record `R_DrawSprite` (0x4371e0): depth flags, the blend, the skin
-  (0x435ad0); a frame grid (+0x8c frames, +0x90 columns, +0x94 the frame) sets the texture rectangle (+0x70 … +0x88);
-  type 1 billboards turned by +0x98 degrees and scaled by +0x3c, 3 and 4 the horizontal and vertical sprites.
+`R_AddEntity` puts the records of types 1 (sprite), 3 (hsprite) and 4 (vsprite) into the sprite list (512). The pass
+(`R_DrawSprites` 0x42fe80, after the sort-3 models and 0x435970) turns culling off, takes the view matrix's columns
+as the sprites' axes (0x21a7b88: rows = the view's columns 0, 1, 2, i.e. its rotation inverted) and draws each record
+with `R_DrawSprite` (0x4371e0); culling back to clockwise after.
+
+The record's sprite fields (from `G_InitObject`; the parser stores `min` / `max` as x, y, an unparsed 0, u, v):
+
+| Record | Entity | What |
+|---|---|---|
+| +0x64 … +0x74 | +0x180 | `min`: x0, y0, (0), u0, v0 |
+| +0x78 … +0x88 | +0x194 | `max`: x1, y1, (0), u1, v1 |
+| +0x8c, +0x90 | +0x1a8 | `frames`: columns, rows (integers) |
+| +0x94 | +0x1b0 | the frame: the entity's `frame` (+0x108) truncated, each frame (`G_EntityPhysics`) |
+| +0x98 | +0x1b4 | the angle: the entity's third angle (+0xc4, degrees), each frame, for types 1 / 3 / 4 only |
+
+`R_DrawSprite`: render flag 0x4 depth test off, 0x8 depth writes off (both back on after); `R_SetBlendMode` with the
+record's blend; the skin as the models' stage (texture × diffuse, alpha too). With columns ≠ 0 the frame's cell
+replaces the texture rectangle (in the submitted copy): w = 1 / columns, h = 1 / rows, u0 = w · (frame % columns),
+v0 = (1 − h) − (frame / columns) · h, u1 = u0 + w, v1 = v0 + h (v up, so frame 0 is the top-left cell). The world
+matrix starts from the current one (identity) and is, with D3DX's row vectors:
+
+- type 1: RotationZ(angle) × Scaling(s, s, 0) (s = the record's scale +0x3c, only when above 0.001) × the sprites'
+  axes with the position as the translation: a billboard facing the camera;
+- types 3 and 4: Translation(position) × RotationZ(angle): **placed, then turned about the world's z axis**, so a
+  non-zero angle moves the sprite around the world's origin (the original's order; kept).
+
+Four vertices into the streamed buffer (32 bytes: position, colour, two coordinate sets, the second unset) drawn as
+a triangle strip: (x0, y0), (x1, y0), (x0, y1), (x1, y1) in the xy plane (types 1 and 3) or as (x, 0, y) (type 4);
+texture (u, 1 − v) of the matching corner; one colour, the record's (+0x54 … +0x60, each × 255 truncated, ARGB).
+Not scaled for types 3 and 4. The world matrix restored after. Hanatoka: `LevelRenderer::drawSprite`.
+
+## Shadows, marks (to read)
+
 - The shadows (0x430440): blend mode 3, z-bias 4, depth writes off, over the main and sort-2 lists (the record's +0x9c).
 - The marks (0x42ff70): depth writes off, z-bias 2, a coloured record each (0x4331f0).

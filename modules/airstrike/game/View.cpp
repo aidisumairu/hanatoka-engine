@@ -15,25 +15,7 @@ namespace hanatoka::airstrike
 		constexpr float TERRAIN_LEAF_LENGTH = 8.0f * 40.0f;		// 8 rows of the 40-unit spacing
 		constexpr float NO_BOUND = 9999.0f;
 
-		float toRadians(float degrees)		{ return float(double(float(double(degrees) * PI)) / 180.0); }
-
 		Matrix4 identity()					{ return { 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 }; }
-
-		// a × b (0x41c800): ((a_r0·b_0c + a_r1·b_1c) + a_r2·b_2c) + a_r3·b_3c
-		Matrix4 multiply(const Matrix4& a, const Matrix4& b)
-		{
-			Matrix4 out;
-			for (int r = 0; r < 4; ++r)
-			{
-				for (int c = 0; c < 4; ++c)
-				{
-					float sum = a[size_t(r * 4)] * b[size_t(c)] + a[size_t(r * 4 + 1)] * b[size_t(4 + c)];
-					sum = sum + a[size_t(r * 4 + 2)] * b[size_t(8 + c)];
-					out[size_t(r * 4 + c)] = sum + a[size_t(r * 4 + 3)] * b[size_t(12 + c)];
-				}
-			}
-			return out;
-		}
 
 		// D3DXMatrixRotationYawPitchRoll: roll about z, then pitch about x, then yaw about y
 		Matrix4 rotationYawPitchRoll(float yaw, float pitch, float roll)
@@ -116,6 +98,23 @@ namespace hanatoka::airstrike
 			if (bounds.mMax[2] < heightMax)
 				bounds.mMax[2] = heightMax;
 		}
+	}
+
+	float toRadians(float degrees)			{ return float(double(float(double(degrees) * PI)) / 180.0); }
+
+	Matrix4 multiply(const Matrix4& a, const Matrix4& b)
+	{
+		Matrix4 out;
+		for (int r = 0; r < 4; ++r)
+		{
+			for (int c = 0; c < 4; ++c)
+			{
+				float sum = a[size_t(r * 4)] * b[size_t(c)] + a[size_t(r * 4 + 1)] * b[size_t(4 + c)];
+				sum = sum + a[size_t(r * 4 + 2)] * b[size_t(8 + c)];
+				out[size_t(r * 4 + c)] = sum + a[size_t(r * 4 + 3)] * b[size_t(12 + c)];
+			}
+		}
+		return out;
 	}
 
 	View setupView(const ViewSettings& settings)

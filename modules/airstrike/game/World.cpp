@@ -309,9 +309,20 @@ namespace hanatoka::airstrike
 			set(e, Field::AXES + i, IDENTITY_AXES[i]);
 		if (!def.mModel.empty())
 			e.mModel = findModel(def.mModel);
+		// `min` / `max` as the parser stores them (x, y, an unparsed 0, u, v) and `frames` (columns, rows): the sprites'
+		// rectangle and frame grid (+0x180 … +0x1ac)
+		const std::array<float, 5> spriteMin = { def.mMin[0], def.mMin[1], 0.0f, def.mMin[2], def.mMin[3] };
+		const std::array<float, 5> spriteMax = { def.mMax[0], def.mMax[1], 0.0f, def.mMax[2], def.mMax[3] };
+		for (uint32 i = 0; i < 5; ++i)
+		{
+			set(e, Field::SPRITE_MIN + i, spriteMin[i]);
+			set(e, Field::SPRITE_MAX + i, spriteMax[i]);
+		}
+		memory.at(e.mBlock + Field::FRAME_COLUMNS * 4) = uint32(def.mFrames[0]);
+		memory.at(e.mBlock + Field::FRAME_ROWS * 4) = uint32(def.mFrames[1]);
 		if (def.mType == ObjectType::Model)
 			e.mRadius = (nullptr != e.mModel) ? e.mModel->mRadius : 0.0f;
-		else		// shortcut: the box as the parser stores `min` / `max` (its 3rd number past z): flat; check R_ModelRadius's input
+		else		// R_ModelRadius on the record's min / max (z 0)
 			e.mRadius = computeModelRadius({ def.mMin[0], def.mMin[1], 0.0f }, { def.mMax[0], def.mMax[1], 0.0f });
 		mByBlock[e.mBlock] = &e;
 

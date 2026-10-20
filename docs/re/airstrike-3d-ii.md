@@ -201,6 +201,10 @@ functions (0x41f290 … 0x421ba0), not named one by one here.
 | 0x42ff70 | `R_DrawMarks` | Depth writes off, z-bias 2, each mark record (0x4331f0) |
 | 0x430440 | `R_DrawShadows` | Blend mode 3, depth writes off, z-bias 4, the main and sort-2 lists' shadow records (+0x9c) |
 | 0x42fe80 | `R_DrawSprites` | The view matrix's columns as the sprites' axes (0x21a7b88), cull none, `R_DrawSprite` (0x4371e0) per sprite record |
+| 0x4371e0 | `R_DrawSprite` | One sprite record ([../game/rendering.md](../game/rendering.md), Sprites): depth flags, blend, skin, the frame grid's cell, the world matrix by type, a 4-vertex strip |
+| 0x42f0f0 | `R_DrawStream` | Unlocks the streamed vertex buffer (0x22191a8), sets its format (0x242) and stream, draws by the primitive kind (0x22191ac: 0 points … 3 list, 4 strip, 5 fan) from the vertex count (0x2112af4) |
+| 0x44ce6d / 0x44cc32 | `D3DXMatrixRotationZ` / `D3DXMatrixScaling` | (statically linked D3DX; through its processor dispatch 0x450485, defaults at 0x4995e8) |
+| 0x20e4510 | (global) | The view matrix's 3 × 3 columns as rows, set by `R_SetupScene` (the sprites' axes) |
 | 0x219d2b0 | (global) | The device's caps (D3DCAPS8); 0x219d344 MaxTextureBlendStages |
 
 ### Globals

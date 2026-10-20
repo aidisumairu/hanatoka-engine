@@ -4,6 +4,7 @@
 #include "airstrike/formats/ModelFile.h"
 #include "airstrike/formats/Texture.h"
 #include "airstrike/formats/TgaImage.h"
+#include "airstrike/game/View.h"
 #include "airstrike/game/World.h"
 #include "hanatoka/Hanahanu.h"
 #include "hanahanu/core/Log.h"
@@ -49,6 +50,53 @@ namespace hanatoka::airstrike
 			state.mFlatShading = true;			// SHADEMODE flat outside the terrain (0x437f80 sets Gouraud around it)
 			state.mFog = fog;
 			return state;
+		}
+
+		constexpr int SPRITE_LIST = 1;
+
+		// R_AddEntity (0x430740): the list an entity's draw record goes into when G_RunEntity submits it (not FL_NODRAW):
+		// models by sort (2 and 3 their own lists, the rest the main one 0), sprites (types 1, 3, 4) theirs; -1 none.
+		// Shortcut: marks (type 2) not yet; the lists' caps (512 / 128 / 256 models, 512 sprites) not kept
+		int recordList(World& world, const Entity& e)
+		{
+			if ((e.mFlags & EntityFlags::REMOVED) || (uint32(scriptTruncate(world.get(e, Field::FLAGS))) & ObjectFlags::NO_DRAW))
+				return -1;
+			ScriptMemory& memory = world.machine().memory();
+			switch (ObjectType(memory.at(e.mBlock + Field::TYPE * 4)))
+			{
+			case ObjectType::Model:
+			{
+				const uint32 sort = memory.at(e.mBlock + Field::SORT * 4);
+				return (sort == 2 || sort == 3) ? int(sort) : 0;
+			}
+			case ObjectType::Sprite:
+			case ObjectType::HSprite:
+			case ObjectType::VSprite:
+				return SPRITE_LIST;
+			default:
+				return -1;
+			}
+		}
+
+		// The record's colour (the entity's, clamped) as 0xAARRGGBB, each channel × 255 truncated
+		uint32 recordColor(World& world, const Entity& e)
+		{
+			std::array<uint32, 4> c = {};
+			for (uint32 i = 0; i < 4; ++i)
+				c[i] = uint32(std::clamp(world.get(e, Field::COLOR + i), 0.0f, 1.0f) * 255.0f);
+			return (c[3] << 24) | (c[0] << 16) | (c[1] << 8) | c[2];
+		}
+
+		// The texture stage of models and sprites (0x435ad0): the skin × the vertex colour, alpha too
+		void setSkinStage(TextureStage& stage, TextureId skin)
+		{
+			stage.mTexture = skin;
+			stage.mColorOp = TextureOp::Modulate;
+			stage.mColorArg1 = TextureArg::Texture;
+			stage.mColorArg2 = TextureArg::Diffuse;
+			stage.mAlphaOp = TextureOp::Modulate;
+			stage.mAlphaArg1 = TextureArg::Texture;
+			stage.mAlphaArg2 = TextureArg::Diffuse;
 		}
 	}
 
@@ -186,6 +234,9 @@ namespace hanatoka::airstrike
 			for (const Entity* e : world.entities())
 				drawEntity(renderer, world, *e, sortList);
 		}
+		// Then the sprites (0x42fe80; shortcut: 0x435970 before them not read yet)
+		for (const Entity* e : world.entities())
+			drawEntity(renderer, world, *e, SPRITE_LIST);
 		renderer.endFrame();
 	}
 
@@ -268,25 +319,55 @@ namespace hanatoka::airstrike
 		return cache.mVertices;
 	}
 
-	void LevelRenderer::drawEntity(Renderer& renderer, World& world, const Entity& e, int sortList)
+	void LevelRenderer::drawEntity(Renderer& renderer, World& world, const Entity& e, int list)
 	{
 		// The entity before its attachments (submitted as they think: the parent first)
-		drawModel(renderer, world, e, sortList);
+		if (recordList(world, e) == list)
+		{
+			if (list == SPRITE_LIST)
+				drawSprite(renderer, world, e);
+			else
+				drawModel(renderer, world, e);
+		}
 		for (const std::unique_ptr<Entity>& child : e.mChildren)
-			drawEntity(renderer, world, *child, sortList);
+			drawEntity(renderer, world, *child, list);
 	}
 
-	void LevelRenderer::drawModel(Renderer& renderer, World& world, const Entity& e, int sortList)
+	void LevelRenderer::setBlend(Renderer& renderer, DrawState& state, BlendMode blend)
+	{
+		// R_SetBlendMode (0x42fb50): additive draws with the fog black, filter with it white
+		switch (blend)
+		{
+		case BlendMode::Alpha:
+			state.mBlend = true;
+			state.mSrcBlend = Blend::SrcAlpha;
+			state.mDestBlend = Blend::InvSrcAlpha;
+			break;
+		case BlendMode::Add:
+			state.mBlend = true;
+			state.mSrcBlend = Blend::One;
+			state.mDestBlend = Blend::One;
+			break;
+		case BlendMode::Filter:
+			state.mBlend = true;
+			state.mSrcBlend = Blend::DestColor;
+			state.mDestBlend = Blend::One;
+			break;
+		default:
+			break;
+		}
+		if (nullptr != mLevel && mLevel->mFog)
+		{
+			const uint32 fogColor = (blend == BlendMode::Add) ? 0xff000000u : (blend == BlendMode::Filter) ? 0xffffffffu
+				: packColor(mLevel->mFogColor[0], mLevel->mFogColor[1], mLevel->mFogColor[2]);
+			renderer.setFog(Fog::Table, fogColor, mLevel->mFogNear, mLevel->mFogFar);
+		}
+	}
+
+	void LevelRenderer::drawModel(Renderer& renderer, World& world, const Entity& e)
 	{
 		ScriptMemory& memory = world.machine().memory();
-		// G_RunEntity's submit (0x40cc67): not FL_NODRAW; the record (+0x11c, field 38 on) into its sort's list (R_AddEntity
-		// 0x430740: sorts 2 and 3 their own lists, the rest the main one). Shortcut: models only (sprites and marks later)
-		if (nullptr == e.mModel || (e.mFlags & EntityFlags::REMOVED)
-			|| (uint32(scriptTruncate(world.get(e, Field::FLAGS))) & ObjectFlags::NO_DRAW)
-			|| memory.at(e.mBlock + Field::TYPE * 4) != uint32(ObjectType::Model))
-			return;
-		const uint32 sort = memory.at(e.mBlock + Field::SORT * 4);
-		if (int((sort == 2 || sort == 3) ? sort : 0) != sortList)
+		if (nullptr == e.mModel)
 			return;
 		const uint32 flags = memory.at(e.mBlock + Field::RENDER_FLAGS * 4);
 		const ObjectDef& def = world.objects().get(e.mType);
@@ -311,33 +392,7 @@ namespace hanatoka::airstrike
 		state.mDepthTest = !(flags & RenderFlags::NO_DEPTH_TEST);
 		state.mDepthWrite = !(flags & RenderFlags::NO_DEPTH_WRITE);
 		state.mFlatShading = !e.mModel->mSmoothNormals;		// Gouraud for a model with smooth normals
-		// R_SetBlendMode (0x42fb50): the definition's blend; additive draws with the fog black, filter with it white
-		switch (def.mBlend)
-		{
-		case BlendMode::Alpha:
-			state.mBlend = true;
-			state.mSrcBlend = Blend::SrcAlpha;
-			state.mDestBlend = Blend::InvSrcAlpha;
-			break;
-		case BlendMode::Add:
-			state.mBlend = true;
-			state.mSrcBlend = Blend::One;
-			state.mDestBlend = Blend::One;
-			break;
-		case BlendMode::Filter:
-			state.mBlend = true;
-			state.mSrcBlend = Blend::DestColor;
-			state.mDestBlend = Blend::One;
-			break;
-		default:
-			break;
-		}
-		if (fog)
-		{
-			const uint32 fogColor = (def.mBlend == BlendMode::Add) ? 0xff000000u : (def.mBlend == BlendMode::Filter) ? 0xffffffffu
-				: packColor(mLevel->mFogColor[0], mLevel->mFogColor[1], mLevel->mFogColor[2]);
-			renderer.setFog(Fog::Table, fogColor, mLevel->mFogNear, mLevel->mFogFar);
-		}
+		setBlend(renderer, state, def.mBlend);
 
 		// The texture stage (0x435ad0: texture × colour, alpha too; render flag 0x80: the colour alone, 0x435a30).
 		// Shortcut: the environment map (render flag 0x20, 0x433e60 / 0x435e70) not yet
@@ -350,13 +405,7 @@ namespace hanatoka::airstrike
 		else
 		{
 			const std::string& skin = !def.mSkin.empty() ? def.mSkin : e.mModel->mTexture;
-			stage.mTexture = skin.empty() ? NO_TEXTURE : loadTexture(renderer, skin);
-			stage.mColorOp = TextureOp::Modulate;
-			stage.mColorArg1 = TextureArg::Texture;
-			stage.mColorArg2 = TextureArg::Diffuse;
-			stage.mAlphaOp = TextureOp::Modulate;
-			stage.mAlphaArg1 = TextureArg::Texture;
-			stage.mAlphaArg2 = TextureArg::Diffuse;
+			setSkinStage(stage, skin.empty() ? NO_TEXTURE : loadTexture(renderer, skin));
 		}
 
 		// The vertex colours: with RF_NOLIGHTING the record's colour (the entity's colour, clamped), else R_LightModel
@@ -367,10 +416,7 @@ namespace hanatoka::airstrike
 		const ModelCache& cache = mModels[e.mModel];
 		if (flags & RenderFlags::NO_LIGHTING)
 		{
-			std::array<uint32, 4> c = {};
-			for (uint32 i = 0; i < 4; ++i)
-				c[i] = uint32(std::clamp(world.get(e, Field::COLOR + i), 0.0f, 1.0f) * 255.0f);
-			const uint32 color = (c[3] << 24) | (c[0] << 16) | (c[1] << 8) | c[2];
+			const uint32 color = recordColor(world, e);
 			for (Vertex& v : vertices)
 				v.mColor = color;
 		}
@@ -411,6 +457,77 @@ namespace hanatoka::airstrike
 			}
 		}
 		renderer.draw(state, Primitive::TriangleList, vertices.data(), uint32(vertices.size()));
+	}
+
+	void LevelRenderer::drawSprite(Renderer& renderer, World& world, const Entity& e)
+	{
+		// R_DrawSprite (0x4371e0) in the sprite pass (0x42fe80: culling off): render flags 0x4 / 0x8 the depth test /
+		// writes off, the blend, the skin × the record's colour
+		ScriptMemory& memory = world.machine().memory();
+		const uint32 flags = memory.at(e.mBlock + Field::RENDER_FLAGS * 4);
+		const ObjectType type = ObjectType(memory.at(e.mBlock + Field::TYPE * 4));
+		const ObjectDef& def = world.objects().get(e.mType);
+		DrawState state = defaultState(nullptr != mLevel && mLevel->mFog);
+		state.mCull = Cull::None;
+		state.mDepthTest = !(flags & RenderFlags::NO_DEPTH_TEST);
+		state.mDepthWrite = !(flags & RenderFlags::NO_DEPTH_WRITE);
+		setBlend(renderer, state, def.mBlend);
+		setSkinStage(state.mStages[0], def.mSkin.empty() ? NO_TEXTURE : loadTexture(renderer, def.mSkin));
+
+		// The rectangle (min x, y to max x, y) and its texture's (min u, v to max u, v; v up). With a frame grid the
+		// frame's cell instead: frame % columns across, frame / columns down from the top
+		const float x0 = world.get(e, Field::SPRITE_MIN), y0 = world.get(e, Field::SPRITE_MIN + 1);
+		const float x1 = world.get(e, Field::SPRITE_MAX), y1 = world.get(e, Field::SPRITE_MAX + 1);
+		float u0 = world.get(e, Field::SPRITE_MIN + 3), v0 = world.get(e, Field::SPRITE_MIN + 4);
+		float u1 = world.get(e, Field::SPRITE_MAX + 3), v1 = world.get(e, Field::SPRITE_MAX + 4);
+		const int32 columns = int32(memory.at(e.mBlock + Field::FRAME_COLUMNS * 4));
+		if (columns != 0)
+		{
+			const int32 frame = scriptTruncate(world.get(e, Field::FRAME));
+			const float width = 1.0f / float(columns);
+			const float height = 1.0f / float(int32(memory.at(e.mBlock + Field::FRAME_ROWS * 4)));
+			u0 = width * float(frame % columns);
+			v0 = (1.0f - height) - float(frame / columns) * height;
+			u1 = u0 + width;
+			v1 = v0 + height;
+		}
+
+		// The world matrix: turned about z by the record's angle (the entity's third angle, degrees). A sprite (type 1)
+		// faces the camera: × the scale in x and y (when above 0.001), × the view's columns as its axes, at the position.
+		// The horizontal / vertical sprites (3 / 4) are placed, then turned about the world's z axis (the original's
+		// order, kept)
+		const float angle = toRadians(world.get(e, Field::ANGLES + 2));
+		const float c = float(std::cos(double(angle))), s = float(std::sin(double(angle)));
+		const Matrix rotation = { c, s, 0, 0, -s, c, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 };
+		const Vector3 position = world.getVector(e, Field::WORLD_POSITION);
+		Matrix matrix;
+		if (type == ObjectType::Sprite)
+		{
+			matrix = rotation;
+			const float scale = world.get(e, Field::DEFINITION_SCALE);
+			if (double(scale) > 0.001)
+				matrix = multiply(matrix, { scale, 0, 0, 0, 0, scale, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1 });
+			const Matrix& v = world.view().mView;
+			matrix = multiply(matrix, { v[0], v[4], v[8], 0, v[1], v[5], v[9], 0, v[2], v[6], v[10], 0,
+				position[0], position[1], position[2], 1 });
+		}
+		else
+			matrix = multiply({ 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, position[0], position[1], position[2], 1 }, rotation);
+		renderer.setTransform(Transform::World, matrix);
+
+		// Four corners as a strip (types 1 and 3 in the xy plane, 4 in xz); Direct3D's v down
+		const uint32 color = recordColor(world, e);
+		const auto corner = [&](float x, float y, float u, float v)
+		{
+			Vertex out;
+			out.mPosition = (type == ObjectType::VSprite) ? std::array<float, 3>{ x, 0.0f, y } : std::array<float, 3>{ x, y, 0.0f };
+			out.mColor = color;
+			out.mTexCoords0 = { u, 1.0f - v };
+			return out;
+		};
+		const std::array<Vertex, 4> vertices = { corner(x0, y0, u0, v0), corner(x1, y0, u1, v0), corner(x0, y1, u0, v1),
+			corner(x1, y1, u1, v1) };
+		renderer.draw(state, Primitive::TriangleStrip, vertices.data(), uint32(vertices.size()));
 	}
 
 }

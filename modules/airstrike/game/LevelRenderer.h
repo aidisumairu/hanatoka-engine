@@ -1,7 +1,7 @@
 /*
 *	The AirStrike engine's 3D pass on the renderer (AirStrike 3D II's R_SetupScene 0x430a20 and what it calls;
 *	docs/game/rendering.md): the device's defaults, the view and projection the world's camera set, the terrain, the
-*	entities' models.
+*	entities' models and sprites.
 *
 *	  LevelRenderer renderer(files, version);
 *	  renderer.setLevel(level, map, terrain);
@@ -15,6 +15,7 @@
 #include "airstrike/EngineVersion.h"
 #include "airstrike/formats/LevelList.h"
 #include "airstrike/formats/LevelMap.h"
+#include "airstrike/formats/ObjectDefinitions.h"
 #include "airstrike/world/Terrain.h"
 #include "hanatoka/gpu/Renderer.h"
 
@@ -65,8 +66,10 @@ namespace hanatoka::airstrike
 		void makeTextures(gpu::Renderer& renderer);
 		gpu::TextureId loadTexture(gpu::Renderer& renderer, const std::string& name);
 		void drawTerrain(gpu::Renderer& renderer, World& world);
-		void drawEntity(gpu::Renderer& renderer, World& world, const Entity& e, int sortList);
-		void drawModel(gpu::Renderer& renderer, World& world, const Entity& e, int sortList);
+		void drawEntity(gpu::Renderer& renderer, World& world, const Entity& e, int list);
+		void drawModel(gpu::Renderer& renderer, World& world, const Entity& e);
+		void drawSprite(gpu::Renderer& renderer, World& world, const Entity& e);
+		void setBlend(gpu::Renderer& renderer, gpu::DrawState& state, BlendMode blend);
 		const std::vector<gpu::Vertex>& modelVertices(const Model& model);
 
 	private:

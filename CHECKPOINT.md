@@ -1,4 +1,4 @@
-# Checkpoint — 2026-10-20 (formats, entities, the script interpreter, H2, the world, the level's end, H4: the level drawn)
+# Checkpoint — 2026-10-20 (formats, entities, the script interpreter, H2, the world, the level's end, H4: the level drawn, sprites)
 
 Start here each session. Then [docs/design.md](docs/design.md), [TASKS.md](TASKS.md) and
 [docs/reverse-engineering.md](docs/reverse-engineering.md).
@@ -256,6 +256,20 @@ app sets the factory. Found as the `libhanahanu` submodule, else `../libhanahanu
 no commit yet, so it isn't a submodule yet (next steps). Debug build clean, 77 unit tests and the smoke test pass;
 AirStrike 3D II's mission 1 draws as before.
 
+**2026-10-20, on GitHub** (user): every repo pushed to `github.com/aidisumairu/`; submodule URLs are the GitHub ones
+(hanatoka-engine's `libhanahanu`, the game repos' `hanatoka`); the game repos' `hanatoka` pinned at the libhanahanu
+commit (a8c89c2), cloned with `--recursive`. AirStrike 3D II's repo builds on it without warnings.
+
+**2026-10-20, the sprites** (docs/game/rendering.md, Sprites; rea didn't connect this session: Ghidra headless with a
+scratch decompile script and the capstone helper instead): `R_DrawSprites` / `R_DrawSprite` reverse engineered and
+built (`LevelRenderer::drawSprite`, after the sort-3 models): `min` / `max` are the sprite's rectangle and texture
+corners (x, y, u, v; the parser stores an unparsed 0 as the third), `frames` the grid (columns, rows; frame 0 top
+left); type 1 billboards (RotationZ(angle) × Scaling(s, s, 0) × the view's columns, at the position), types 3 / 4
+placed then turned about the world's z (the original's order, kept); depth flags, blend, skin × the record's colour,
+a 4-vertex strip. `World` keeps the record's min / max / frames in the entity block (+0x180 … +0x1ac) as the original;
+`R_AddEntity`'s lists as `recordList`. View's `multiply` / `toRadians` public. Mission 1 shows the pickups' glows and
+the helicopter's navigation lights. 77 unit tests.
+
 - Inventory pages: [docs/games/airstrike-3d.md](docs/games/airstrike-3d.md),
   [docs/games/airstrike-3d-ii.md](docs/games/airstrike-3d-ii.md),
   [docs/games/airstrike-3d-ii-gulf-thunder.md](docs/games/airstrike-3d-ii-gulf-thunder.md); side by side and the
@@ -290,10 +304,7 @@ AirStrike 3D II's mission 1 draws as before.
 
 ## Next steps
 
-0. **libhanahanu as a submodule** once the user has committed it: in hanatoka-engine `git submodule add
-   ../libhanahanu libhanahanu` (relative, as the game repos' `hanatoka`); the game repos then clone recursively.
-1. **H4, the rest of the 3D pass** (docs/game/rendering.md, "to read"): the sprites (`R_DrawSprite` 0x4371e0: bullets
-   and explosions are sprites, so firing shows nothing yet), the shadows (0x430440), the marks (0x42ff70), the tiles
+1. **H4, the rest of the 3D pass** (docs/game/rendering.md, "to read"): the shadows (0x430440), the marks (0x42ff70), the tiles
    (0x4377d0), the water (0x438860), the environment maps (0x433e60 / 0x435e70: the player's glitter), the dynamic
    lights (PlaceLight, R_LightModel's second part), the terrain tree's strips; then the HUD (0x40aa40, 0x42b3c0). The
    user checks screenshots against the sandbox. Then the renderer on vulkan; the mouse (G_PlayerInput's cursor part);

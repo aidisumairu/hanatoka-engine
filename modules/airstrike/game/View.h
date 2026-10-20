@@ -51,6 +51,12 @@ namespace hanatoka::airstrike
 
 	View setupView(const ViewSettings& settings);
 
+	// Degrees to radians as the originals' x87 at 24 bits rounds them: × π, then / 180
+	float toRadians(float degrees);
+
+	// a × b (0x41c800, D3DXMatrixMultiply alike): ((a_r0·b_0c + a_r1·b_1c) + a_r2·b_2c) + a_r3·b_3c
+	Matrix4 multiply(const Matrix4& a, const Matrix4& b);
+
 	// R_ProjectPoint: window pixels (x right, y up), the view-space z
 	Vector3 projectPoint(const View& view, const Vector3& point);
 

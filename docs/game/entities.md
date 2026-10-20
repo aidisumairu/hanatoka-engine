@@ -82,9 +82,9 @@ the entity), and `index(e, n)` reaches cell n = +0x84 + 4n. Field numbers are th
 | +0x168 | | environment map | registered `envmap` |
 | +0x16c | | env mode | definition `envmode` |
 | +0x170 | | render colour | clamped +0xf4 |
-| +0x180 … +0x190 | | min | definition `min` (4 numbers; the first 3 are the box minimum) |
-| +0x194 … +0x1ac | | max, frames | definition `max`, `frames` |
-| +0x1b0, +0x1b4 | | frame, sprite angle | from +0x108; the yaw for sprites |
+| +0x180 … +0x190 | | min | definition `min` as stored: x, y, 0 (not parsed), u, v (a sprite's rectangle and texture corner; x, y, 0 the box minimum) |
+| +0x194 … +0x1ac | | max, frames | definition `max` (as `min`), `frames` (columns, rows) |
+| +0x1b0, +0x1b4 | | frame, sprite angle | +0x108 truncated; +0xc4 (the third angle) for sprite types 1 / 3 / 4, each frame |
 | +0x1b8, +0x1bc | | shadow | shadow record (map objects: made at level start) |
 | +0x1c0 | | yaw | copy of +0xc4 |
 | +0x1c4 | | particle system | an emitter, for `attach`ed particle systems |

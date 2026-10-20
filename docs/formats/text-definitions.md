@@ -86,8 +86,8 @@ Defaults: everything zero or empty, except the bounding-box scale (0.7 0.7 0.7) 
 | `skid_mark` | 3 numbers, texture | no | tracks left on the ground; no limit in the original (more than 8 would overrun its record) |
 | `scale` | number | no | |
 | `bbox_scale` | 3 numbers | no | |
-| `frames` | 2 integers | no | |
-| `min`, `max` | 4 numbers each | no | meaning to find in the game code |
+| `frames` | 2 integers | no | a sprite's frame grid: columns, rows (frame 0 the top-left cell) |
+| `min`, `max` | 4 numbers each | no | a sprite's rectangle and its texture's: x, y, u, v (v up); the box's x, y for the radius (docs/game/rendering.md, Sprites) |
 | `script` | path | no | the compiled script (`RCSL`), loaded on parse |
 
 Unknown constants after a known key (e.g. a misspelt `BLEND_` name) change nothing, silently.
