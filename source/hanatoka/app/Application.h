@@ -8,7 +8,7 @@
 *	Command line:
 *		-dev                  dev mode for this run (or the "DevMode" setting; in every build, off by default)
 *		-devopen=<names>      dev windows to open ("Performance,Log")
-*		-renderer=<name>      opengl or vulkan for this run
+*		-renderer=<name>      software, opengl-software, opengl or vulkan for this run (3D on opengl only)
 *		-gamefolder=<path>    the game folder for this run (not remembered)
 *		-frames=<n>           quit after n frames (smoke tests)
 *		-windowshot=<file>    with -frames: the window as a PNG after the last frame (checks)

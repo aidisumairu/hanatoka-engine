@@ -266,6 +266,13 @@ vulkan -> opengl -> opengl-software -> software; Vulkan accessors for extensions
 nothing there); `OpenGlRenderer::beginFrame` now calls the public `OpenGlBackend::startTiming`, so the 3D pass counts in
 the GPU time. Debug build clean, tests pass. A Direct3D backend is planned in libhanahanu (its CLAUDE.md).
 
+**2026-10-22, the tiles** (rea worked this session): `R_DrawTerrainTiles` (0x4377d0) read and built
+(`LevelRenderer::makeTiles` with the textures, drawn after each chunk: alpha blend, depth writes off, z-bias 1,
+triangles (i2, i3, i0), (i0, i1, i2) with the terrain's colours). Checked with `-windowshot` from a scratch build of
+the AirStrike 3D II repo against this checkout (`-DHANATOKA_DIR`): mission 2's road tracks appear, absent before.
+First reads of the trails (0x430280 / 0x4300e0), the particle systems (0x435970 / 0x435070) and the 2D layer
+(0x4309b0 / 0x430880 / 0x42e1c0) in docs/game/rendering.md and docs/re.
+
 **2026-10-20, the sprites** (docs/game/rendering.md, Sprites; rea didn't connect this session: Ghidra headless with a
 scratch decompile script and the capstone helper instead): `R_DrawSprites` / `R_DrawSprite` reverse engineered and
 built (`LevelRenderer::drawSprite`, after the sort-3 models): `min` / `max` are the sprite's rectangle and texture
@@ -323,8 +330,9 @@ The shadows are faint by design (0x99 at most; leaves partly transparent): to co
 
 ## Next steps
 
-1. **H4, the rest of the 3D pass** (docs/game/rendering.md, "to read"): 0x430280 and 0x435970 (passes not read), the tiles
-   (0x4377d0), the water (0x438860), the environment maps (0x433e60 / 0x435e70: the player's glitter), the dynamic
+1. **H4, the rest of the 3D pass** (docs/game/rendering.md, "to read"): the trails (0x430280: read, what makes them
+   not), the particle systems' quads (0x435070's body, in the assembly) and the 2D layer (0x4309b0 / 0x42e1c0: read in
+   part; who fills its records: the HUD), the water (0x438860), the environment maps (0x433e60 / 0x435e70: the player's glitter), the dynamic
    lights (PlaceLight, R_LightModel's second part), the terrain tree's strips; then the HUD (0x40aa40, 0x42b3c0). The
    user checks screenshots against the sandbox. Then the renderer on vulkan; the mouse (G_PlayerInput's cursor part);
    the intermission camera (the level record's six values).

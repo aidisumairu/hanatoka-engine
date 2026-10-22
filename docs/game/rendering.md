@@ -24,9 +24,9 @@ read yet; the same module draws it for now.
 At the frame's start (0x430e00) the draw lists are emptied and **only the depth is cleared** (the terrain covers
 the view). Then, with the view record: the viewport, the projection (FovRH) and the view (see
 [entities.md](entities.md), "The view"); the view matrix's rows are kept for the sprites' axes. Unless the level is an
-intermission: the terrain (0x437f80), the frustum, the marks (0x42ff70), 0x430280 (to read), the shadows
-(0x430440); then the main model list, the water (0x438860), the sort-2 list, the sort-3 list, 0x435970 (to read), the
-sprites (0x42fe80), 0x4309b0 (fog off, then a list drawn by 0x42e1c0: to read).
+intermission: the terrain (0x437f80), the frustum, the marks (0x42ff70), the trails (0x430280, below), the shadows
+(0x430440); then the main model list, the water (0x438860), the sort-2 list, the sort-3 list, the particle systems
+(0x435970, below), the sprites (0x42fe80), the 2D layer (0x4309b0, below).
 
 The device's defaults (0x42f620): lighting off (models are lit on the CPU), solid fill, **clockwise faces culled**,
 linear minification and magnification with point mip filtering, and with fog: table (per pixel) linear fog from the
@@ -43,10 +43,15 @@ Gouraud shading around it (flat again after). The terrain tree's visible leaves 
 kept in), per leaf its 32-row chunk: stage 0 the chunk's generated texture × the vertex colour (the baked sunlight,
 alpha 255), stage 1 (0x4362a0) the detail texture (texture coordinates set 1) **added signed** to that (where the card
 has ADDSIGNED: every card; else modulate 2×, else modulate), no alpha. Vertices are streamed per strip (32 bytes:
-position, colour, two coordinate sets). Then 0x4377d0 (z-bias, depth writes off: the tiles; to read).
+position, colour, two coordinate sets). Then the leaf's **tiles** (0x4377d0; built by 0x41b780 / 0x41b020,
+[../formats/terrain.md](../formats/terrain.md), Tiles): blend mode 1 (alpha), depth writes off, z-bias 1, still Gouraud;
+per run of records with one texture the sheet × the vertex colour (alpha too) as a triangle list: per tile, with its
+corners i0 = (x, y), i1 = (x + 1, y), i2 = (x + 1, y + 1), i3 = (x, y + 1), the triangles (i2, i3, i0) and (i0, i1, i2)
+with the terrain vertices' positions and colours (alpha 255) and the tile's coordinates, v flipped (1 − v); depth
+writes back on, z-bias 0.
 
 Hanatoka: the chunks drawn whole (a chunk in the frustum), cells split as AirStrike 3D's normals assume (the tree's
-strips not read yet); no tiles or water yet.
+strips not read yet), each chunk's tiles after it (`LevelRenderer::makeTiles`, per sheet); no water yet.
 
 ## Models
 
@@ -70,6 +75,22 @@ the − face); then the dynamic lights (PlaceLight; with a 0.7 / 0.3 wrap; to re
 (0x4180a0, at model load) keeps three faces (each axis, + 3 for a negative component; the normals made absolute in
 place) and their weights from a = acos |x| / 90°, c = acos |z| / 90°: x c (1 − a), y a c, z 1 − c. A vertex's colour:
 per channel the weighted sum of its three faces, at most 1, × 255 truncated; alpha 255.
+
+## Trails, particles, the 2D layer (read in part)
+
+- **Trails** (0x430280, our name; what makes them is not read): with any records (count 0x2113074): depth writes off,
+  z-bias 3, Gouraud; per record (0x4300e0) a strip of two vertices per point (each point: an age, a distance along it,
+  two positions), white with alpha 1 − (age − 5) / 5 clamped to 0 … 1 (none past 10), u 0 and 1, v = distance /
+  the record's length; the texture by `R_StageTexture`. Depth writes on, z-bias 0, flat after.
+- **Particle systems** (0x435970): depth writes off; per instance of the running systems (the list 0x419cd0 updates)
+  with any live particle (age ≤ the definition's life, +0x8c): its blend, definition flag 4 (+0x7c) depth test off,
+  mode 3 (+0x78) stage 0's colour op ADD instead of MODULATE; the particles' quads are in the part Ghidra drops (to read
+  in the assembly).
+- **The 2D layer** (0x4309b0, after the sprites; the HUD's quads and the text likely land here): viewport the screen,
+  orthographic 0 … 800 × 600 … 0 (z ±99,999), view and world identity, depth test off, fog off; per record (0x54 bytes)
+  `R_Draw2DQuad` (0x42e1c0): x, y moved by −0.5 (pixel centres), w × h, a texture rectangle (v flipped), an optional
+  second one (both stages), a colour, an angle (degrees, turned about the quad's centre), kinds below 1 for untextured
+  lines and outlines. Fog back on with the level's.
 
 ## Sprites
 

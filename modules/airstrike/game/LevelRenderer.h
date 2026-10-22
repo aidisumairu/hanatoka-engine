@@ -1,7 +1,7 @@
 /*
 *	The AirStrike engine's 3D pass on the renderer (AirStrike 3D II's R_SetupScene 0x430a20 and what it calls;
-*	docs/game/rendering.md): the device's defaults, the view and projection the world's camera set, the terrain, the
-*	entities' marks, shadows, models and sprites.
+*	docs/game/rendering.md): the device's defaults, the view and projection the world's camera set, the terrain, its
+*	tiles, the entities' marks, shadows, models and sprites.
 *
 *	  LevelRenderer renderer(files, version);
 *	  renderer.setLevel(level, map, terrain);
@@ -65,9 +65,21 @@ namespace hanatoka::airstrike
 			float mMinY = 0.0f;
 			float mMaxY = 0.0f;
 		};
+		struct TileSheet
+		{
+			gpu::TextureId mTexture = gpu::NO_TEXTURE;	// NO_TEXTURE if it can't load
+			uint32 mWidth = 0;
+			uint32 mHeight = 0;
+		};
+		struct TileBatch								// a chunk's tiles of one sheet
+		{
+			gpu::TextureId mTexture = gpu::NO_TEXTURE;
+			std::vector<gpu::Vertex> mVertices;			// two triangles per tile
+		};
 
 		void makeTextures(gpu::Renderer& renderer);
 		gpu::TextureId loadTexture(gpu::Renderer& renderer, const std::string& name);
+		void makeTiles(gpu::Renderer& renderer);
 		void drawTerrain(gpu::Renderer& renderer, World& world);
 		void drawMark(gpu::Renderer& renderer, World& world, const Entity& e);
 		void drawShadow(gpu::Renderer& renderer, World& world, const Entity& e);
@@ -91,6 +103,8 @@ namespace hanatoka::airstrike
 		bool mTexturesMade = false;
 		std::vector<gpu::TextureId> mChunkTextures;
 		gpu::TextureId mDetailTexture = gpu::NO_TEXTURE;
+		std::map<uint8, TileSheet> mTileSheets;		// by set, kept like the skins
+		std::vector<std::vector<TileBatch>> mChunkTiles;		// per chunk
 		std::map<std::string, gpu::TextureId> mSkins;			// by name; NO_TEXTURE if it can't load
 		std::map<const Shadow*, gpu::TextureId> mShadowTextures;	// the level's shadow maps; NO_TEXTURE if none
 		std::map<const Model*, ModelCache> mModels;

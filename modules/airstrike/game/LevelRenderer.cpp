@@ -176,6 +176,8 @@ namespace hanatoka::airstrike
 			mSkins.clear();
 			mShadowTextures.clear();
 			mChunkTextures.clear();
+			mChunkTiles.clear();
+			mTileSheets.clear();
 			mDetailTexture = NO_TEXTURE;
 			mTexturesMade = false;
 			mRenderer = &renderer;
@@ -215,7 +217,63 @@ namespace hanatoka::airstrike
 			mChunkTextures.push_back(renderer.createTexture(int(TERRAIN_TEXTURE_SIZE), int(TERRAIN_TEXTURE_SIZE), texels.data(), true));
 		}
 		mDetailTexture = loadTexture(renderer, terrainDetailPath(*mLevel));
+		makeTiles(renderer);
 		mTexturesMade = true;
+	}
+
+	void LevelRenderer::makeTiles(Renderer& renderer)
+	{
+		// R_BuildTerrainBlocks (0x41b780) / R_TerrainTile (0x41b020): per cell with a tile its corners i0 = (x, y),
+		// i1 = (x + 1, y), i2 = (x + 1, y + 1), i3 = (x, y + 1) with the sheet's coordinates; drawn (0x4377d0) as the
+		// triangles (i2, i3, i0), (i0, i1, i2) with the terrain's positions and colours (alpha 255) and v flipped. The
+		// original batches by texture per 8-row block; one tile per cell, so the order doesn't show
+		mChunkTiles.assign(mChunks.size(), {});
+		if (nullptr == mTerrain || mTerrain->mColumns < 2)
+			return;
+		const uint32 width = mTerrain->mColumns - 1;
+		for (size_t cell = 0; cell < mMap->mTiles.size(); ++cell)
+		{
+			const MapTile& tile = mMap->mTiles[cell];
+			if (tile.mSet == 0)
+				continue;
+			auto [it, added] = mTileSheets.try_emplace(tile.mSet);
+			if (added)
+			{
+				TgaImage image;
+				std::string path, error;
+				const std::string name = tileSheetPath(tile.mSet);
+				if (airstrike::loadTexture(mFiles, name, mVersion, image, path, error))
+				{
+					const std::vector<uint32> texels = texelsOf(image);
+					it->second = { renderer.createTexture(int(image.mWidth), int(image.mHeight), texels.data(), true), image.mWidth, image.mHeight };
+				}
+				else
+					HANAHANU_LOG_WARNING("tile sheet '{}': {}", name, error);
+			}
+			const TileSheet& sheet = it->second;
+			const uint32 x = uint32(cell % width), y = uint32(cell / width);
+			const size_t chunk = y / TERRAIN_TEXTURE_ROWS;
+			const std::optional<TileTexCoords> coords = (NO_TEXTURE != sheet.mTexture)
+				? computeTileTexCoords(tile, sheet.mWidth, sheet.mHeight, mVersion) : std::nullopt;
+			if (!coords || y + 1 >= mTerrain->mRows || chunk >= mChunkTiles.size())
+				continue;
+			std::vector<TileBatch>& batches = mChunkTiles[chunk];
+			auto batch = std::find_if(batches.begin(), batches.end(), [&](const TileBatch& b) { return b.mTexture == sheet.mTexture; });
+			if (batch == batches.end())
+				batch = batches.insert(batches.end(), TileBatch { sheet.mTexture, {} });
+			const size_t v = size_t(y) * mTerrain->mColumns + x;
+			const std::array<size_t, 4> corners = { v, v + 1, v + mTerrain->mColumns + 1, v + mTerrain->mColumns };
+			for (int corner : { 2, 3, 0, 0, 1, 2 })
+			{
+				const size_t i = corners[size_t(corner)];
+				Vertex out;
+				out.mPosition = { mTerrain->mPositions[i][0], mTerrain->mPositions[i][1], mTerrain->mPositions[i][2] };
+				const std::array<uint8, 3>& c = mTerrain->mColors[i];
+				out.mColor = 0xff000000u | (uint32(c[0]) << 16) | (uint32(c[1]) << 8) | c[2];
+				out.mTexCoords0 = { (*coords)[size_t(corner)][0], 1.0f - (*coords)[size_t(corner)][1] };
+				batch->mVertices.push_back(out);
+			}
+		}
 	}
 
 	void LevelRenderer::draw(Renderer& renderer, World& world, int width, int height)
@@ -293,6 +351,22 @@ namespace hanatoka::airstrike
 		detail.mColorArg2 = TextureArg::Current;
 		detail.mTexCoords = TexCoordSource::Set1;
 
+		// The tiles (0x4377d0, after the terrain under them): Gouraud, blend mode 1 (alpha), depth writes off, z-bias 1;
+		// the sheet × the vertex colour, alpha too
+		DrawState tileState = defaultState(nullptr != mLevel && mLevel->mFog);
+		tileState.mFlatShading = false;
+		tileState.mDepthWrite = false;
+		tileState.mDepthBias = 1;
+		const auto drawTiles = [&](const std::vector<TileBatch>& batches)
+		{
+			setBlend(renderer, tileState, BlendMode::Alpha);
+			for (const TileBatch& batch : batches)
+			{
+				setSkinStage(tileState.mStages[0], batch.mTexture);
+				renderer.draw(tileState, Primitive::TriangleList, batch.mVertices.data(), uint32(batch.mVertices.size()));
+			}
+		};
+
 		const View& view = world.view();
 		renderer.setTransform(Transform::World, IDENTITY_MATRIX);
 		for (size_t chunk = 0; chunk < mChunks.size(); ++chunk)
@@ -305,6 +379,8 @@ namespace hanatoka::airstrike
 			base.mTexture = (chunk < mChunkTextures.size()) ? mChunkTextures[chunk] : NO_TEXTURE;
 			renderer.draw(state, Primitive::TriangleList, c.mVertices.data(), uint32(c.mVertices.size()), c.mIndices.data(),
 				uint32(c.mIndices.size()));
+			if (chunk < mChunkTiles.size() && !mChunkTiles[chunk].empty())
+				drawTiles(mChunkTiles[chunk]);
 		}
 	}
 

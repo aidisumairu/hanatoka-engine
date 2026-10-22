@@ -193,7 +193,15 @@ functions (0x41f290 … 0x421ba0), not named one by one here.
 | 0x435ad0 | `R_StageTexture` | Stage 0 texture × diffuse for colour and alpha, coordinates set 0; stage 1 off |
 | 0x435a30 | `R_StageColor` | Stage 0 the diffuse colour alone (SELECTARG2), alpha off |
 | 0x437f80 | `R_DrawTerrain` | Fog colour, blending off, Gouraud, the terrain tree (0x437c60), flat again |
-| 0x437c60 | `R_DrawTerrainNode` | The terrain tree: leaves in the frustum (0x41d360) widen the visible box (0x2113794 …); per leaf its chunk's textures (0x41a7d0), stages (0x4362a0), strips streamed as 32-byte vertices; then 0x4377d0 |
+| 0x437c60 | `R_DrawTerrainNode` | The terrain tree: leaves in the frustum (0x41d360) widen the visible box (0x2113794 …); per leaf its chunk's textures (0x41a7d0), stages (0x4362a0), strips streamed as 32-byte vertices; then the leaf's tiles (0x4377d0) |
+| 0x4377d0 | `R_DrawTerrainTiles` | A terrain block's tiles (+0x14 count, +0x18 records of 0x34 bytes): blend mode 1, depth writes off, z-bias 1; per run of one texture `R_StageTexture` and a triangle list, (i2, i3, i0), (i0, i1, i2) per tile with the terrain's positions (0x2102e5c) and colours (0x2102e60, alpha 255), v flipped; depth writes on, z-bias 0 after |
+| 0x430280 | `R_DrawTrails` | (our name; to confirm) Depth writes off, z-bias 3, Gouraud; 0x4300e0 per record (count 0x2113074) |
+| 0x4300e0 | `R_DrawTrail` | A record (EDI): +0x30 points of 0x3c bytes from +0x34 (+0x00 age, +0x04 distance, +0x14 and +0x28 two positions), +0x28 length: a strip (kind 4) of two vertices per point, white with alpha 1 − (age − 5) / 5 clamped (0 past 10), u 0 / 1, v distance / length |
+| 0x435970 | `R_DrawParticleSystems` | Depth writes off; the particle system instances' list (sentinel 0x20e5550, next at +4, definition index +8 into 0x20e55b0, 0x138 bytes each): 0x435070 each |
+| 0x435070 | `R_DrawParticleSystem` | Counts the live particles (+0x58 count, +0x5c records of 0x38 bytes; +0x00 age ≤ the definition's +0x8c); with any: blend, definition +0x7c bit 4 depth test off, +0x78 = 3 stage 0's colour op ADD (7) instead of MODULATE; the particles' quads (the body: Ghidra drops it as unreachable, to read in the assembly) |
+| 0x4309b0 | `R_Draw2D` | The 2D layer: 0x430880, fog off, each record of 0x54 bytes at 0x2114420 (count 0x21133fc) by 0x42e1c0; fog on again with the level's |
+| 0x430880 | `R_Setup2D` | Viewport 0, 0, 0x49f878 × 0x49f87c, depth 0 … 1; projection orthographic off-centre 0 … 800 × 600 … 0, z ±99,999; view and world identity; depth test off |
+| 0x42e1c0 | `R_Draw2DQuad` | A 2D record: x, y (−0.5 each: pixel centres), w, h, two texture rectangles (+0x10, +0x20), +0x30 kind (below 1: untextured variants: a line, a rectangle outline, a filled quad), +0x34 second texture (both stages), +0x38 … +0x44 colour, +0x48 angle (degrees, about the centre through the world matrix); a 4-vertex strip |
 | 0x4362a0 | `R_TerrainStages` | Stage 0 texture × diffuse; stage 1 detail with ADDSIGNED / MODULATE2X / MODULATE by the caps' TextureOpCaps (0x219d340), coordinates set 1 |
 | 0x433f40 | `R_DrawModel` | A model record ([../game/rendering.md](../game/rendering.md), Models); 0x1000 → 0x433260, 0x4000 → 0x4336f0 |
 | 0x433800 | `R_LightModel` | The ambient cube (six colours from the ambient 0x2103c98, the sun's colour 0x2103c8c × its direction 0x2103c80 in the model's axes, the dynamic lights) and each normal's colour into 0x21cef34 |
@@ -214,6 +222,7 @@ functions (0x41f290 … 0x421ba0), not named one by one here.
 | 0x4366f0 | `R_MakeShadowMap` | The silhouette along the sun or straight down into the render target, + 0x99 grey, filtered into the map ([../game/rendering.md](../game/rendering.md), Shadows) |
 | 0x42fe80 | `R_DrawSprites` | The view matrix's columns as the sprites' axes (0x21a7b88), cull none, `R_DrawSprite` (0x4371e0) per sprite record |
 | 0x4371e0 | `R_DrawSprite` | One sprite record ([../game/rendering.md](../game/rendering.md), Sprites): depth flags, blend, skin, the frame grid's cell, the world matrix by type, a 4-vertex strip |
+| 0x42f070 | `R_LockStream` | Locks room in the streamed vertex buffer (count, primitive kind: 3 list, 4 strip, 5 fan), discarding when full |
 | 0x42f0f0 | `R_DrawStream` | Unlocks the streamed vertex buffer (0x22191a8), sets its format (0x242) and stream, draws by the primitive kind (0x22191ac: 0 points … 3 list, 4 strip, 5 fan) from the vertex count (0x2112af4) |
 | 0x44ce6d / 0x44cc32 | `D3DXMatrixRotationZ` / `D3DXMatrixScaling` | (statically linked D3DX; through its processor dispatch 0x450485, defaults at 0x4995e8) |
 | 0x20e4510 | (global) | The view matrix's 3 × 3 columns as rows, set by `R_SetupScene` (the sprites' axes) |
