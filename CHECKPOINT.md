@@ -260,6 +260,12 @@ AirStrike 3D II's mission 1 draws as before.
 (hanatoka-engine's `libhanahanu`, the game repos' `hanatoka`); the game repos' `hanatoka` pinned at the libhanahanu
 commit (a8c89c2), cloned with `--recursive`. AirStrike 3D II's repo builds on it without warnings.
 
+**2026-10-22, libhanahanu 68beeb5**: submodule moved to it (backends software and opengl-software, falling back
+vulkan -> opengl -> opengl-software -> software; Vulkan accessors for extensions; dev window hooks `mDraw*`,
+`isPanelShown`). The 3D renderer stays an extension of `opengl` only (no 3D on the other three: the game draws
+nothing there); `OpenGlRenderer::beginFrame` now calls the public `OpenGlBackend::startTiming`, so the 3D pass counts in
+the GPU time. Debug build clean, tests pass. A Direct3D backend is planned in libhanahanu (its CLAUDE.md).
+
 **2026-10-20, the sprites** (docs/game/rendering.md, Sprites; rea didn't connect this session: Ghidra headless with a
 scratch decompile script and the capstone helper instead): `R_DrawSprites` / `R_DrawSprite` reverse engineered and
 built (`LevelRenderer::drawSprite`, after the sort-3 models): `min` / `max` are the sprite's rectangle and texture

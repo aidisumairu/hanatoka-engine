@@ -458,6 +458,7 @@ void main()
 	{
 		if (nullptr == mGl || width <= 0 || height <= 0)
 			return;
+		mBackend.startTiming();		// the 3D pass counted in the GPU time
 		GlFunctions& gl = *mGl;
 		if (width != mWidth || height != mHeight)
 		{
