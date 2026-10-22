@@ -382,6 +382,15 @@ input (not with the dev UI, after the level's end or the game over). Shortcut: M
 settings are read. Checked: Debug build clean, tests and the smoke test pass. To test: steering with the mouse in
 mission 1 (no key held), keys taking over, the cursor freed with the dev UI.
 
+**2026-10-23, the intermission camera** (user: "continue"): G_UpdateCamera's intermission branch read (0x414e90, the
+x87 arguments from the assembly; 0x47c990 is the CRT's `sin`). Built: `World::intermissionCamera` (the record's x, y, z,
+pitch, yaw, roll; pitch + sin(time / 2) / 2, roll + 1.4 sin(0.75 time), fov 60, no scroll), `updateCamera` split into
+the two branches and the shared tail (view edges, quake); no players spawned at an intermission (G_StartLevel); the
+mouse not captured there. AirStrike 3D II's `intro1` / `intro2` are the intermissions (150 256 200, −60 0 30).
+Checked: Debug build clean, 98 tests (new: the intermission camera) and the smoke test pass; a window shot of
+`-level=intro1` from the game build shows the menu background (rain, the plane, no HUD). To test: `-level=intro1`,
+the camera's slow sway against the original's main menu.
+
 - Inventory pages: [docs/games/airstrike-3d.md](docs/games/airstrike-3d.md),
   [docs/games/airstrike-3d-ii.md](docs/games/airstrike-3d-ii.md),
   [docs/games/airstrike-3d-ii-gulf-thunder.md](docs/games/airstrike-3d-ii-gulf-thunder.md); side by side and the
@@ -419,8 +428,7 @@ mission 1 (no key held), keys taking over, the cursor freed with the dev UI.
 1. **H4: the user checks the 3D pass and the HUD against the sandbox** (particles, skid marks, water, env maps,
    lights; the HUD's layout and the level name's timing; the lightning gun / lightning bomb's beams and the particles'
    damage once a level gives them; **the sound effects**: the weapons', explosions', pickups' and the level name's
-   typing, and **the music**: its loudness against the effects, as in the sandbox). Then the renderer on vulkan; the intermission
-   camera (the level record's six values); multiplayer's panels (0x408b00).
+   typing, and **the music**: its loudness against the effects, as in the sandbox). Then the renderer on vulkan; multiplayer's panels (0x408b00).
 2. The other games' starting-upgrade tables (Gulf Thunder's new-game code; AirStrike 3D's), passed by each game repo
    to `World::newGame`.
 3. **The draw code, open points**: whether the shadows are as faint as the original's (a sandbox screenshot), the terrain's texture

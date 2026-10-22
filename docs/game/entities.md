@@ -480,7 +480,9 @@ factor 1. Each frame in play: scroll speed = factor × 42; `g_map_pos` += frame 
 height, y offset; mode 1 by default: 60°, −45°, 270, 0); x follows player 1's helicopter beyond ±48 units, then is
 clamped to 578 … 702; viewNear = `g_map_pos` − 64, viewFar = `g_map_pos` + 1,000. **Scripts stop and start the scroll**
 through the camera's speed factor (field 9 of `camera`): AirStrike 3D II's mission 1 stops at 9,081 before its end.
-Intermission levels take the camera from the level record's six values with a slow sway (sin of the time). In play
+Intermission levels take the camera from the level record's six values (x, y, z, pitch, yaw, roll: +0x1e8 … +0x1fc)
+with a slow sway from the clock `time` (0x49f924): pitch + sin(time × 0.5) × 0.5, roll + sin(time × 0.75) × 1.4 (the
+CRT's `sin`, 0x47c990), field of view 60; no scroll, no follow; the view edges and the shake as in play. In play
 the mode also sets the camera's height, its field of view and pitch each frame, yaw and roll 0.
 
 **Kept in view.** Before x follows, `G_KeepInView` (0x41d4b0, position in ECX, margin 10) clamps each helicopter's x

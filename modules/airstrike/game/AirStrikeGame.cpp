@@ -68,8 +68,8 @@ namespace hanatoka::airstrike
 			// motion since the last frame as the offset (y up)
 			mWorld->setCursorOffset(context.mInput->getMouseDeltaX(), -context.mInput->getMouseDeltaY());
 		}
-		// The cursor captured while the game has the input (the dev UI keeps it otherwise)
-		const bool captured = nullptr != context.mInput && !mWorld->gameOver() && !mWorld->levelEnded();
+		// The cursor captured while the game has the input and a player to steer (the dev UI keeps it otherwise)
+		const bool captured = nullptr != context.mInput && !mWorld->level()->mIntermission && !mWorld->gameOver() && !mWorld->levelEnded();
 		if (captured != mCursorCaptured && nullptr != mWindow)
 		{
 			SDL_SetWindowRelativeMouseMode(mWindow, captured);

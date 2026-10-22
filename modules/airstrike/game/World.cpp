@@ -772,13 +772,18 @@ namespace hanatoka::airstrike
 		memory.setFloat(mCamera + CAMERA_FAR_CELL * 4, MAP_START + VIEW_FAR_OFFSET);
 		// shortcut: the original's first think projects through the matrices the frame before (a menu's) left; here the
 		// level's own camera
+		if (level.mIntermission)
+			intermissionCamera();
 		updateViewRecord();
 		setupView();
 
-		// Player 2 first in multiplayer
-		mPlayers.assign(mHelicopters.size(), nullptr);
-		for (int player = int(mHelicopters.size()) - 1; player >= 0; --player)
-			spawnPlayer(player);
+		// Player 2 first in multiplayer; none at an intermission
+		if (!level.mIntermission)
+		{
+			mPlayers.assign(mHelicopters.size(), nullptr);
+			for (int player = int(mHelicopters.size()) - 1; player >= 0; --player)
+				spawnPlayer(player);
+		}
 
 		mMachine.setFrameTime(0.0f);
 		spawnMapObjects();
@@ -1044,7 +1049,33 @@ namespace hanatoka::airstrike
 
 	void World::updateCamera(float seconds)
 	{
-		// The scroll and the camera from its mode. Shortcut: intermission levels' camera (the level record's six values)
+		ScriptMemory& memory = mMachine.memory();
+		if (mLevel->mIntermission)
+			intermissionCamera();
+		else
+			playCamera(seconds);
+		const float mapPos = mapPosition();
+		memory.setFloat(mCamera + CAMERA_NEAR_CELL * 4, mapPos - VIEW_NEAR_OFFSET);
+		memory.setFloat(mCamera + CAMERA_FAR_CELL * 4, mapPos + VIEW_FAR_OFFSET);
+
+		// G_CameraQuake (0x414d80): yaw, roll and field of view shaken, dying away (e^-2t), while the timer runs
+		if (0.0f < mQuakeTime)
+		{
+			const auto wave = [this](float rate) { return float(std::sin(double(mQuakeClock * rate))); };
+			const float decay = float(std::exp(double(mQuakeClock * -2.0f)));
+			const float amplitude = mQuakeAmplitude * decay;
+			memory.setFloat(mCamera + CAMERA_YAW_CELL * 4, (mQuakeAmplitude + mQuakeAmplitude) * decay * wave(24.0f));
+			memory.setFloat(mCamera + CAMERA_ROLL_CELL * 4, wave(12.0f) * amplitude);
+			memory.setFloat(mCamera + CAMERA_FOV_CELL * 4, wave(18.0f) * amplitude + CAMERA_MODE[0]);
+			mQuakeTime -= seconds;
+			mQuakeClock += seconds;
+		}
+		updateViewRecord();
+	}
+
+	void World::playCamera(float seconds)
+	{
+		// The scroll and the camera from its mode
 		ScriptMemory& memory = mMachine.memory();
 		memory.setFloat(mCamera + CAMERA_PITCH_CELL * 4, CAMERA_MODE[1]);
 		memory.setFloat(mCamera + CAMERA_YAW_CELL * 4, 0.0f);
@@ -1095,22 +1126,21 @@ namespace hanatoka::airstrike
 		cameraX = std::clamp(cameraX, CAMERA_X_MIN, CAMERA_X_MAX);
 		memory.setFloat(mCamera + CAMERA_X_CELL * 4, cameraX);
 		memory.setFloat(mCamera + CAMERA_FOV_CELL * 4, CAMERA_MODE[0]);
-		memory.setFloat(mCamera + CAMERA_NEAR_CELL * 4, mapPos - VIEW_NEAR_OFFSET);
-		memory.setFloat(mCamera + CAMERA_FAR_CELL * 4, mapPos + VIEW_FAR_OFFSET);
+	}
 
-		// G_CameraQuake (0x414d80): yaw, roll and field of view shaken, dying away (e^-2t), while the timer runs
-		if (0.0f < mQuakeTime)
-		{
-			const auto wave = [this](float rate) { return float(std::sin(double(mQuakeClock * rate))); };
-			const float decay = float(std::exp(double(mQuakeClock * -2.0f)));
-			const float amplitude = mQuakeAmplitude * decay;
-			memory.setFloat(mCamera + CAMERA_YAW_CELL * 4, (mQuakeAmplitude + mQuakeAmplitude) * decay * wave(24.0f));
-			memory.setFloat(mCamera + CAMERA_ROLL_CELL * 4, wave(12.0f) * amplitude);
-			memory.setFloat(mCamera + CAMERA_FOV_CELL * 4, wave(18.0f) * amplitude + CAMERA_MODE[0]);
-			mQuakeTime -= seconds;
-			mQuakeClock += seconds;
-		}
-		updateViewRecord();
+	void World::intermissionCamera()
+	{
+		// G_UpdateCamera's intermission part: the level record's position and angles (pitch, yaw, roll), pitch and roll
+		// swaying with the clock, a 60° field of view; no scroll
+		ScriptMemory& memory = mMachine.memory();
+		const std::array<float, 6>& values = mLevel->mIntermissionValues;
+		const double time = double(clock());
+		for (uint32 i = 0; i < 3; ++i)
+			memory.setFloat(mCamera + (CAMERA_X_CELL + i) * 4, values[i]);
+		memory.setFloat(mCamera + CAMERA_PITCH_CELL * 4, float(std::sin(time * 0.5) * 0.5 + double(values[3])));
+		memory.setFloat(mCamera + CAMERA_YAW_CELL * 4, values[4]);
+		memory.setFloat(mCamera + CAMERA_ROLL_CELL * 4, float(std::sin(time * 0.75) * 1.4 + double(values[5])));
+		memory.setFloat(mCamera + CAMERA_FOV_CELL * 4, CAMERA_MODE[0]);
 	}
 
 	void World::cameraQuake(float amplitude)

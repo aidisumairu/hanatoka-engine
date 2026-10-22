@@ -288,7 +288,9 @@ namespace hanatoka::airstrike
 		void spawnMapObjects();
 		void playerInput();
 		void runEntities();
-		void updateCamera(float seconds);					// G_UpdateCamera (0x414e90) in play
+		void updateCamera(float seconds);					// G_UpdateCamera (0x414e90)
+		void playCamera(float seconds);						// ... in play: the scroll, the mode, x after the helicopter
+		void intermissionCamera();							// ... at an intermission: the level record's six values
 		void updateViewRecord();							// G_UpdateCamera's end: the camera to its view record
 		void setupView();									// R_SetupScene's part: the view record to the view
 		void clip(Entity& e);								// G_ClipEntity

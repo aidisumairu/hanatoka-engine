@@ -475,6 +475,32 @@ HANATOKA_TEST(world_camera_keeps_the_helicopter_in_view_and_shakes)
 	HANATOKA_CHECK_EQUAL(memory.getFloat(world.playerRecord(0) + PlayerRecord::LIVES), 2.0f);
 }
 
+HANATOKA_TEST(world_intermission_camera_from_the_level_record_and_no_players)
+{
+	Level level;
+	level.mLevel.mIntermission = true;
+	level.mLevel.mIntermissionValues = { 500.0f, 300.0f, 200.0f, -30.0f, 10.0f, 5.0f };
+	World world(level.mFiles, level.mObjects, EngineVersion::AirStrike3DII);
+	world.newGame(0, { 1, 0, 0, 0, 0, 0, 0, 0, 0 });
+	world.startLevel(level.mLevel, level.mMap, level.mTerrain, { "heli" });
+	HANATOKA_CHECK(nullptr == world.playerEntity(0));
+
+	// Pitch + sin(t / 2) / 2, yaw as given, roll + 1.4 sin(3t / 4), fov 60; no scroll
+	const float mapPos = world.mapPosition();
+	runSeconds(world, 2.0f);
+	const double t = double(world.clock());
+	const ViewSettings& view = world.view().mSettings;
+	HANATOKA_CHECK_EQUAL(view.mPosition[0], 500.0f);
+	HANATOKA_CHECK_EQUAL(view.mPosition[1], 300.0f);
+	HANATOKA_CHECK_EQUAL(view.mPosition[2], 200.0f);
+	HANATOKA_CHECK(std::fabs(view.mAngles[0] - (std::sin(t * 0.5) * 0.5 - 30.0)) < 1e-4);
+	HANATOKA_CHECK_EQUAL(view.mAngles[1], 10.0f);
+	HANATOKA_CHECK(std::fabs(view.mAngles[2] - (std::sin(t * 0.75) * 1.4 + 5.0)) < 1e-4);
+	HANATOKA_CHECK_EQUAL(view.mFieldOfView, 60.0f);
+	HANATOKA_CHECK_EQUAL(world.mapPosition(), mapPos);
+	HANATOKA_CHECK(!world.gameOver());
+}
+
 HANATOKA_TEST(world_end_level_keeps_the_players_totals_for_the_next)
 {
 	Level level;
