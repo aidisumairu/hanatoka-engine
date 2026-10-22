@@ -216,7 +216,7 @@ functions (0x41f290 … 0x421ba0), not named one by one here.
 | 0x417120 | `VectorByAxes` | A vector (ECX) through axes (EAX) into EDX: x · row 0 + y · row 1 + z · row 2 |
 | 0x4309b0 | `R_Draw2D` | The 2D layer: 0x430880, fog off, each record of 0x54 bytes at 0x2114420 (count 0x21133fc) by 0x42e1c0; fog on again with the level's |
 | 0x430880 | `R_Setup2D` | Viewport 0, 0, 0x49f878 × 0x49f87c, depth 0 … 1; projection orthographic off-centre 0 … 800 × 600 … 0, z ±99,999; view and world identity; depth test off |
-| 0x42e1c0 | `R_Draw2DQuad` | A 2D record: x, y (−0.5 each: pixel centres), w, h, two texture rectangles (+0x10, +0x20), +0x30 kind (below 1: untextured variants: a line, a rectangle outline, a filled quad), +0x34 second texture (both stages), +0x38 … +0x44 colour, +0x48 angle (degrees, about the centre through the world matrix); a 4-vertex strip |
+| 0x42e1c0 | `R_Draw2DQuad` | A 2D record: x, y (−0.5 each: pixel centres), w, h, two texture rectangles (+0x10, +0x20; v up), +0x30 the texture handle (−1 a line from x, y to w, h; −2 a rectangle outline; 0 a filled quad), +0x34 a second texture (both stages, 0x435bf0), +0x38 … +0x44 colour (r, g, b, a), +0x48 angle (degrees, about the centre through the world matrix), +0x4c blend mode; a 4-vertex strip ([../game/hud.md](../game/hud.md)) |
 | 0x4362a0 | `R_TerrainStages` | Stage 0 texture × diffuse; stage 1 detail with ADDSIGNED / MODULATE2X / MODULATE by the caps' TextureOpCaps (0x219d340), coordinates set 1 |
 | 0x433f40 | `R_DrawModel` | A model record ([../game/rendering.md](../game/rendering.md), Models); 0x1000 → 0x433260, 0x4000 → 0x4336f0 |
 | 0x433800 | `R_LightModel` | The ambient cube (six colours from the ambient 0x2103c98, the sun's colour 0x2103c8c × its direction 0x2103c80 in the model's axes, the dynamic lights) and each normal's colour into 0x21cef34 |
@@ -242,6 +242,30 @@ functions (0x41f290 … 0x421ba0), not named one by one here.
 | 0x44ce6d / 0x44cc32 | `D3DXMatrixRotationZ` / `D3DXMatrixScaling` | (statically linked D3DX; through its processor dispatch 0x450485, defaults at 0x4995e8) |
 | 0x20e4510 | (global) | The view matrix's 3 × 3 columns as rows, set by `R_SetupScene` (the sprites' axes) |
 | 0x219d2b0 | (global) | The device's caps (D3DCAPS8); 0x219d344 MaxTextureBlendStages |
+
+### HUD ([../game/hud.md](../game/hud.md))
+
+| Address | Our name | What it does |
+|---|---|---|
+| 0x40ac80 | `HUD_Draw` | In `G_Frame` after the updates: unless an intermission (0x54329a) or the level's end / game over (0x54329b): 0x407ab0, then 0x408b00 in multiplayer (0x2219145) else 0x407d20, then 0x406f80 |
+| 0x407ab0 | `HUD_DrawLevelName` | From the level clock 0x49f90c ≥ 1: the level's name (record 0x543288 + 0x10) typed at 8 a second (0x2219424 the last typed; `sounds\type.wav` 0x4c2040 per character but a space), shown 3 s more, faded in the next; centred at y 500, shadow at + 2, 502 |
+| 0x407d20 | `HUD_DrawPanels` | Player 1's lives (at most 10), health bar (clamps the helicopter's health to +0x70), weapon panel, missile panels, score, power-up panels |
+| 0x408b00 | | Multiplayer's panels (not read) |
+| 0x406f80 | `HUD_DrawMessage` | The message 0x49f9fc for 3 s (timer 0x4c2024), faded in the last; centred at y 555, shadow 557. Set only by the cheat codes (0x407130 …: `invulnerability`, `igonnaliveforever`, `showmetheweapons`, `moremoreweapons`, `glitteringprizes`, …) |
+| 0x40b1c0 | `HUD_DrawFade` | A full-screen quad in 0x4c2030 with alpha 0x4c204c while it is above 0: nothing sets it (dead) |
+| 0x40aa40 | `HUD_DrawStats` | Developer counters (FPS and the draw lists' counts) under the flags 0x49f8d8 … 0x49f8e4 |
+| 0x42b3c0 | `UI_Frame` | With a menu open (0x2111e5c): its fades, the cursor, the menu's draw (+0x120, else 0x426570), then `R_Draw2D` and the lists emptied |
+| 0x4077b0 | `HUD_Init` | Loads `menu\cursor_1.tga` / `cursor_2.tga`, `gfx\ui\mainbar2.tga` (0x4c202c), `life.tga` (0x4c2074), `weapons.tga` (0x4c203c), `missiles.tga` (0x4c2044), `items.tga` (0x4c2028), `gfx\mc_cur.tga` (0x4c2048) with 0x438550; `gfx\lightning2.tga`; `sounds\type.wav` |
+| 0x42b1d0 | `UI_Init` | Among the menus' textures `gfx\ui\font.tga` (0x21115e4) and `font_alpha.tga` (0x2111864); the sheet for characters from 0x80 (0x2111c94) is never loaded |
+| 0x438550 | `R_RegisterTextureNoMips` | `R_RegisterTexture` with one mip level |
+| 0x417970 | `R_SetColor` | The current 2D colour (0x20e4500, four floats) from EAX (0xAABBGGRR); the stack byte 0: alpha 1 |
+| 0x417910 | `R_ColorToFloats` | EAX (0xAABBGGRR) into four floats at ECX |
+| 0x4179f0 | `R_Add2DQuad` | A record (texture EDX; x, y, w, h, u0, v0, u1, v1, blend, angle on the stack) in the current colour; at most 4,096 |
+| 0x417c60 | `R_Add2DPicture` | A record at x, y (stack, int) of the texture's size (EDX, its record's +0x80 / +0x84), its rectangle inset by half a texel; the blend |
+| 0x417d50 | `R_Add2DFill` | A filled record (texture 0): x, y, w, h, colour, blend |
+| 0x425d50 | `R_DrawText` | Text (EAX, flags ECX: 0x4000 centred, 0x2000 right-aligned, 0x10000 `{` `}` white markup): x, y, colour (alpha 1); 30 × 15 cells of font.tga, additive, the advance from 0x49cc50 |
+| 0x426230 | `R_DrawTextShadow` | The same layout on font_alpha.tga, alpha-blended in the colour's alpha |
+| 0x4263e0 | `R_DrawDigits` | Text (EAX) at x, y, scale: whole 32 × 16 cells × scale of font.tga, additive, 14 × scale apart |
 
 ### Globals
 

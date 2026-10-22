@@ -4,8 +4,8 @@
 *
 *	H2: the first start (the game folder identified and mounted as the game mounts it). H4 so far: one level played
 *	(`-level <id>`, else the list's first) with the original's default keys, drawn through the renderer
-*	(LevelRenderer); without a renderer (a backend that has none yet) the title's logo at 4:3 on black. The menus, the
-*	HUD and the level's end follow.
+*	(LevelRenderer) with its HUD (Hud); without a renderer (a backend that has none yet) the title's logo at 4:3 on
+*	black. The menus and the level's end follow.
 *
 *	  int main(int argc, char* argv[])
 *	  {
@@ -23,6 +23,7 @@
 #include "airstrike/formats/ObjectDefinitions.h"
 #include "airstrike/formats/ParticleDefinitions.h"
 #include "airstrike/formats/WeaponDefinitions.h"
+#include "airstrike/game/Hud.h"
 #include "airstrike/game/LevelRenderer.h"
 #include "airstrike/game/World.h"
 #include "airstrike/world/Terrain.h"
@@ -75,6 +76,7 @@ namespace hanatoka::airstrike
 		Terrain mTerrain;
 		std::unique_ptr<World> mWorld;
 		std::unique_ptr<LevelRenderer> mRenderer;
+		Hud mHud;
 		std::array<bool, 10> mKeysHeld = {};		// per binding (the ten actions of the settings)
 	};
 

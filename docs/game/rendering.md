@@ -118,13 +118,14 @@ mode 1, depth writes off, z-bias 3, Gouraud; per mark with points its texture ×
 (0 past 10) × 255 rounded, u 0 and 1, v = the point's length / the mark's width. Depth writes on, z-bias 0, flat after.
 Hanatoka: `LevelRenderer::drawSkidMarks`.
 
-## The 2D layer (0x4309b0, read in part)
+## The 2D layer (0x4309b0)
 
-After the sprites (the HUD's quads and the text likely land here): viewport the screen, orthographic 0 … 800 × 600 … 0
-(z ±99,999), view and world identity, depth test off, fog off; per record (0x54 bytes) `R_Draw2DQuad` (0x42e1c0): x, y
-moved by −0.5 (pixel centres), w × h, a texture rectangle (v flipped), an optional second one (both stages), a colour,
-an angle (degrees, turned about the quad's centre), kinds below 1 for untextured lines and outlines. Fog back on with
-the level's. Who fills the records: the HUD (0x40aa40, 0x42b3c0; next).
+After the sprites, the HUD's records ([hud.md](hud.md)): viewport the screen, orthographic 0 … 800 × 600 … 0
+(z ±99,999), view and world identity, depth test off, fog off; the culling stays the device's (clockwise faces), so a
+record of negative width is culled. Per record (0x54 bytes) `R_Draw2DQuad` (0x42e1c0): its blend; x, y moved by −0.5
+(pixel centres), w × h, a texture rectangle (v flipped) × the colour (no texture: the colour alone), an optional second
+texture (both stages), an angle (degrees, turned about the quad's centre), texture −1 a line, −2 an outline. Fog back
+on with the level's. Hanatoka: `LevelRenderer::draw2D` (textured and filled quads; no second texture, angle, lines).
 
 ## Sprites
 

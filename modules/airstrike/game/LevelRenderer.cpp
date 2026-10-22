@@ -197,6 +197,7 @@ namespace hanatoka::airstrike
 		if (mRenderer != &renderer || mGeneration != platform::gpu::getGeneration())
 		{
 			mSkins.clear();
+			mHudTextures.clear();
 			mShadowTextures.clear();
 			mChunkTextures.clear();
 			mChunkTiles.clear();
@@ -299,7 +300,7 @@ namespace hanatoka::airstrike
 		}
 	}
 
-	void LevelRenderer::draw(Renderer& renderer, World& world, int width, int height)
+	void LevelRenderer::draw(Renderer& renderer, World& world, const std::vector<Quad2D>& quads, int width, int height)
 	{
 		makeTextures(renderer);
 		const View& view = world.view();
@@ -362,7 +363,85 @@ namespace hanatoka::airstrike
 			drawParticleSystem(renderer, world, system);
 		for (const Entity* e : lists[SPRITE_LIST])
 			drawSprite(renderer, world, *e);
+		draw2D(renderer, quads, width, height);
 		renderer.endFrame();
+	}
+
+	const LevelRenderer::TileSheet& LevelRenderer::hudTexture(Renderer& renderer, HudTexture texture)
+	{
+		const auto [it, added] = mHudTextures.try_emplace(texture);
+		if (added && texture != HudTexture::None)
+		{
+			const HudTextureFile file = hudTextureFile(texture);
+			TgaImage image;
+			std::string path, error;
+			if (airstrike::loadTexture(mFiles, file.mPath, mVersion, image, path, error))
+			{
+				const std::vector<uint32> texels = texelsOf(image);
+				it->second = { renderer.createTexture(int(image.mWidth), int(image.mHeight), texels.data(), file.mMipmaps),
+					image.mWidth, image.mHeight };
+			}
+			else
+				HANAHANU_LOG_WARNING("texture '{}': {}", file.mPath, error);
+		}
+		return it->second;
+	}
+
+	void LevelRenderer::draw2D(Renderer& renderer, const std::vector<Quad2D>& quads, int width, int height)
+	{
+		// R_Setup2D (0x430880): the viewport the whole screen, an orthographic projection of 800 × 600 with y down
+		// (D3DXMatrixOrthoOffCenterLH, z ±99,999), view and world identity, no depth; fog off. The culling stays the
+		// device's (clockwise faces): a quad of negative width is mirrored to clockwise and culled, as the original's
+		renderer.setViewport(0, 0, width, height);
+		constexpr float Z_RANGE = 99999.0f;
+		renderer.setTransform(Transform::Projection, { 2.0f / SCREEN_2D_WIDTH, 0, 0, 0, 0, -2.0f / SCREEN_2D_HEIGHT, 0, 0,
+			0, 0, 1.0f / (2.0f * Z_RANGE), 0, -1.0f, 1.0f, 0.5f, 1 });
+		renderer.setTransform(Transform::View, IDENTITY_MATRIX);
+		renderer.setTransform(Transform::World, IDENTITY_MATRIX);
+
+		for (const Quad2D& quad : quads)
+		{
+			// R_Draw2DQuad (0x42e1c0): the blend, the texture × the colour (none: the colour alone, 0x435a30), the corners
+			// moved by half a pixel to the pixels' centres, a strip of four with the texture's rectangle (v flipped)
+			DrawState state = defaultState(false);
+			state.mDepthTest = false;
+			state.mDepthWrite = false;
+			setBlend(renderer, state, quad.mBlend);
+			TextureStage& stage = state.mStages[0];
+			float w = quad.mWidth, h = quad.mHeight;
+			std::array<float, 4> rect = quad.mTexRect;
+			if (quad.mTexture == HudTexture::None)
+			{
+				stage.mColorOp = TextureOp::SelectArg2;
+				stage.mColorArg2 = TextureArg::Diffuse;
+			}
+			else
+			{
+				const TileSheet& sheet = hudTexture(renderer, quad.mTexture);
+				setSkinStage(stage, sheet.mTexture);
+				if (quad.mTextureSize && sheet.mWidth > 0 && sheet.mHeight > 0)
+				{
+					// 0x417c60: the texture's size, its rectangle inset by half a texel
+					w = float(sheet.mWidth);
+					h = float(sheet.mHeight);
+					rect = { 0.5f / w, 0.5f / h, 1.0f - 0.5f / w, 1.0f - 0.5f / h };
+				}
+			}
+			const auto channel = [&](size_t i) { return uint32(std::clamp(int(quad.mColor[i] * 255.0f), 0, 255)); };
+			const uint32 color = (channel(3) << 24) | (channel(0) << 16) | (channel(1) << 8) | channel(2);
+			const float x = quad.mX - 0.5f, y = quad.mY - 0.5f;
+			const auto corner = [&](float cx, float cy, float u, float v)
+			{
+				Vertex out;
+				out.mPosition = { cx, cy, 0.0f };
+				out.mColor = color;
+				out.mTexCoords0 = { u, 1.0f - v };
+				return out;
+			};
+			const std::array<Vertex, 4> vertices = { corner(x, y, rect[0], rect[3]), corner(x, y + h, rect[0], rect[1]),
+				corner(x + w, y, rect[2], rect[3]), corner(x + w, y + h, rect[2], rect[1]) };
+			renderer.draw(state, Primitive::TriangleStrip, vertices.data(), uint32(vertices.size()));
+		}
 	}
 
 	void LevelRenderer::drawTerrain(Renderer& renderer, World& world)

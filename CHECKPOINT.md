@@ -1,4 +1,4 @@
-# Checkpoint — 2026-10-20 (formats, entities, the script interpreter, H2, the world, the level's end, H4: the level drawn, sprites)
+# Checkpoint — 2026-10-23 (formats, entities, the script interpreter, H2, the world, the level's end, H4: the level drawn, the HUD)
 
 Start here each session. Then [docs/design.md](docs/design.md), [TASKS.md](TASKS.md) and
 [docs/reverse-engineering.md](docs/reverse-engineering.md).
@@ -296,6 +296,21 @@ game build of missions 1, 2, 3, 4: pickups' and fires' particles, the river with
 The player's helicopter looks orange in mission 4's daylight: its fuselage parts' own skin (the base model with the
 glitter is only the pods and wingtips; checked by painting that stage red).
 
+**2026-10-23, the HUD** (user: "continue"; rea plus the capstone helper, read in the assembly where the decompiler
+drops x87 and register arguments; docs/game/hud.md, docs/re "HUD"): `HUD_Draw` (0x40ac80) and what it calls. **Built**:
+`game/Hud` fills the original's 2D records after `World::runFrame` (none at intermissions, after the level's end or the
+game over): the level's name typed at 8 a second from the level clock's first second, shown 3 s, faded (shadow on
+font_alpha.tga, text additive on font.tga, the glyph widths 0x49cc50); the panels (0x407d20): lives, the health bar
+(it clamps the helicopter's health to its maximum, as the original), the weapon's levels and icon, the missiles, the
+score, the power-ups (the icon table from the switch, read case by case). `LevelRenderer::draw2D` (R_Setup2D /
+R_Draw2DQuad: 800 × 600 orthographic, half-pixel shift, v flipped; the HUD textures with or without mipmaps as the
+original loads them). `World::levelTime` (0x49f90c). Read, not built: multiplayer's panels (0x408b00, not read),
+the message (0x406f80: only the cheat codes set it), the fade (0x40b1c0: nothing sets its value), the developer
+counters (0x40aa40), the typing sound. **Open, for the sandbox**: R_Setup2D keeps clockwise culling, so the mirrored
+(negative-width) power-up panels and underlines come out culled; kept as read. Checked: Debug build clean, 90 tests
+(new: HUD) and the smoke test pass; a window shot of mission 1 at ~3 s shows the health bar, the weapon panel, the
+score frame, two lives and "Mission 1: Tutorial" typed at the bottom.
+
 **2026-10-20, the sprites** (docs/game/rendering.md, Sprites; rea didn't connect this session: Ghidra headless with a
 scratch decompile script and the capstone helper instead): `R_DrawSprites` / `R_DrawSprite` reverse engineered and
 built (`LevelRenderer::drawSprite`, after the sort-3 models): `min` / `max` are the sprite's rectangle and texture
@@ -353,10 +368,11 @@ The shadows are faint by design (0x99 at most; leaves partly transparent): to co
 
 ## Next steps
 
-1. **H4: the user checks the 3D pass against the sandbox** (particles, skid marks, water, env maps, lights). Then the
-   **HUD**: the 2D layer (0x4309b0 / 0x42e1c0, read in part) and who fills it (0x40aa40, 0x42b3c0); the particles'
-   damage (0x40bbc0); the model draw's 0x1000 / 0x4000 paths. Then the renderer on vulkan; the mouse (G_PlayerInput's cursor part);
-   the intermission camera (the level record's six values).
+1. **H4: the user checks the 3D pass and the HUD against the sandbox** (particles, skid marks, water, env maps,
+   lights; the HUD's layout, the level name's timing, and whether the power-ups' mirrored panels show in the original:
+   docs/game/hud.md). Then the particles' damage (0x40bbc0); the model draw's 0x1000 / 0x4000 paths; sound (the HUD's
+   typing sound waits for it). Then the renderer on vulkan; the mouse (G_PlayerInput's cursor part); the intermission
+   camera (the level record's six values); multiplayer's panels (0x408b00).
 2. The other games' starting-upgrade tables (Gulf Thunder's new-game code; AirStrike 3D's), passed by each game repo
    to `World::newGame`.
 3. **The draw code, open points**: whether the shadows are as faint as the original's (a sandbox screenshot), the terrain's texture

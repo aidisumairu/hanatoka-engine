@@ -67,7 +67,8 @@ namespace hanatoka::airstrike
 		const int width = context.mImage->getWidth();
 		const int height = context.mImage->getHeight();
 		mWorld->setScreenSize(width, height);
-		mRenderer->draw(*context.mRenderer, *mWorld, width, height);
+		mHud.update(*mWorld);
+		mRenderer->draw(*context.mRenderer, *mWorld, mHud.quads(), width, height);
 	}
 
 	bool AirStrikeGame::loadLevel(const std::string& id)

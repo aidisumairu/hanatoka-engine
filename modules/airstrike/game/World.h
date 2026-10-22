@@ -197,6 +197,7 @@ namespace hanatoka::airstrike
 		void runFrame(float seconds);
 
 		float clock()										{ return mMachine.memory().getFloat(mClockCell); }	// `time` (0x49f924)
+		float levelTime() const								{ return mLevelTime; }		// 0x49f90c: since the level started
 		ScriptMachine& machine()							{ return mMachine; }
 		const std::list<Entity*>& entities() const			{ return mEntities; }	// newest first, as the original
 		Entity* findEntity(uint32 block) const;				// by its script block (what scripts hold); null if none
@@ -318,6 +319,7 @@ namespace hanatoka::airstrike
 		float mQuakeTime = 0.0f;						// CameraQuake: its timer (0x2219148), amplitude, clock (camera + 0x60)
 		float mQuakeAmplitude = 0.0f;
 		float mQuakeClock = 0.0f;
+		float mLevelTime = 0.0f;
 		int32 mScreenWidth = 640;
 		int32 mScreenHeight = 480;
 		View mView;

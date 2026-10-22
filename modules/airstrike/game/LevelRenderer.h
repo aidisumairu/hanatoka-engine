@@ -1,11 +1,12 @@
 /*
 *	The AirStrike engine's 3D pass on the renderer (AirStrike 3D II's R_SetupScene 0x430a20 and what it calls;
 *	docs/game/rendering.md): the device's defaults, the view and projection the world's camera set, the terrain, its
-*	tiles, the entities' marks, skid marks, shadows, models, the water, particle systems and sprites.
+*	tiles, the entities' marks, skid marks, shadows, models, the water, particle systems and sprites; then the 2D layer
+*	(R_Draw2D 0x4309b0: the HUD's records).
 *
 *	  LevelRenderer renderer(files, version);
 *	  renderer.setLevel(level, map, terrain);
-*	  renderer.draw(*context.mRenderer, world, 1024, 768);		// each frame, after World::runFrame
+*	  renderer.draw(*context.mRenderer, world, hud.quads(), 1024, 768);		// each frame, after World::runFrame and Hud::update
 *
 *	Textures are made on the renderer as needed and made again when the backend changes (libhanahanu's gpu::getGeneration).
 *	setLevel follows each World::startLevel (the shadow maps belong to the world's level).
@@ -17,6 +18,7 @@
 #include "airstrike/formats/LevelList.h"
 #include "airstrike/formats/LevelMap.h"
 #include "airstrike/formats/ObjectDefinitions.h"
+#include "airstrike/game/Hud.h"
 #include "airstrike/world/Marks.h"
 #include "airstrike/world/Terrain.h"
 #include "hanatoka/gpu/Renderer.h"
@@ -44,7 +46,7 @@ namespace hanatoka::airstrike
 
 		// The level's terrain (kept by reference) and its textures' sources
 		void setLevel(const LevelDef& level, const LevelMap& map, const Terrain& terrain);
-		void draw(gpu::Renderer& renderer, World& world, int width, int height);
+		void draw(gpu::Renderer& renderer, World& world, const std::vector<Quad2D>& quads, int width, int height);
 
 	private:
 		struct NormalAxes
@@ -66,7 +68,7 @@ namespace hanatoka::airstrike
 			float mMinY = 0.0f;
 			float mMaxY = 0.0f;
 		};
-		struct TileSheet
+		struct TileSheet								// also the HUD's textures
 		{
 			gpu::TextureId mTexture = gpu::NO_TEXTURE;	// NO_TEXTURE if it can't load
 			uint32 mWidth = 0;
@@ -91,6 +93,8 @@ namespace hanatoka::airstrike
 		void drawModel(gpu::Renderer& renderer, World& world, const Entity& e);
 		void drawSprite(gpu::Renderer& renderer, World& world, const Entity& e);
 		void drawParticleSystem(gpu::Renderer& renderer, World& world, const ParticleSystem& system);
+		void draw2D(gpu::Renderer& renderer, const std::vector<Quad2D>& quads, int width, int height);
+		const TileSheet& hudTexture(gpu::Renderer& renderer, HudTexture texture);
 		void setBlend(gpu::Renderer& renderer, gpu::DrawState& state, BlendMode blend);
 		const std::vector<gpu::Vertex>& modelVertices(const Model& model);
 
@@ -112,6 +116,7 @@ namespace hanatoka::airstrike
 		std::map<uint8, TileSheet> mTileSheets;		// by set, kept like the skins
 		std::vector<std::vector<TileBatch>> mChunkTiles;		// per chunk
 		std::map<std::string, gpu::TextureId> mSkins;			// by name; NO_TEXTURE if it can't load
+		std::map<HudTexture, TileSheet> mHudTextures;
 		std::map<const Shadow*, gpu::TextureId> mShadowTextures;	// the level's shadow maps; NO_TEXTURE if none
 		std::map<const Model*, ModelCache> mModels;
 	};

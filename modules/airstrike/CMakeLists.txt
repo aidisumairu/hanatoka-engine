@@ -30,6 +30,8 @@ add_library(hanatoka_airstrike STATIC
 	formats/WeaponDefinitions.cpp
 	formats/WeaponDefinitions.h
 	game/EntityBuiltins.cpp
+	game/Hud.cpp
+	game/Hud.h
 	game/Particles.cpp
 	game/Particles.h
 	game/Path.cpp

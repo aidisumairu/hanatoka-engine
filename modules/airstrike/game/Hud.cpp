@@ -1,0 +1,322 @@
+#include "airstrike/game/Hud.h"
+
+#include "airstrike/game/World.h"
+
+#include <string>
+
+
+namespace hanatoka::airstrike
+{
+
+	namespace
+	{
+		using Rect = std::array<float, 4>;
+
+		constexpr std::array<int, 256> GLYPH_ADVANCE = {
+			 0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,
+			 8, 17, 17, 12, 14, 14, 11, 19, 19,  9,  9, 20, 21, 21, 12,  0,
+			10,  3,  7, 12, 14, 19, 16,  4,  5,  5,  9, 12,  3,  7,  4, 15,
+			14,  8, 12, 13, 14, 13, 13, 13, 13, 13,  3,  3, 11, 11, 11, 11,
+			18, 15, 13, 13, 14, 11, 11, 14, 14,  3, 11, 13, 11, 17, 15, 13,
+			13, 15, 13, 13, 13, 13, 15, 23, 15, 14, 13,  5,  8,  5, 11, 12,
+			 5, 11, 11, 11, 11, 11,  7, 11, 10,  3,  4, 10,  3, 18, 10, 11,
+			11, 11,  9, 11,  9, 10, 11, 16, 10, 10, 10,  6,  3,  6, 11,  0,
+			 0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,
+			 0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,
+			 0,  0,  0,  0,  0,  0,  0,  0, 12,  0,  0,  0,  0,  0,  0,  0,
+			 0,  0,  0,  0,  0,  0,  0,  0, 12,  0,  0,  0,  0,  0,  0,  0,
+			15, 13, 12, 14, 13, 12, 14, 12, 14, 14, 13, 14, 15, 13, 13, 13,
+			11, 13, 12, 13, 12, 12, 12, 12, 15, 15, 15, 14, 12, 12, 15, 14,
+			11, 12, 11, 11, 13, 11, 14, 11, 13, 13, 13, 13, 15, 13, 12, 13,
+			13, 12, 12, 14, 12, 12, 13, 13, 13, 14, 14, 14, 11, 11, 14, 11 };
+
+		// The sheets' rectangles (mainbar2.tga, 256 × 256; v up)
+		constexpr Rect HEALTH_FRAME = { 0.0f, 0.734375f, 0.90625f, 0.8671875f };
+		constexpr Rect SCORE_FRAME = { 0.90625f, 0.6015625f, 0.0f, 0.734375f };		// mirrored
+		constexpr Rect PANEL = { 0.0f, 0.3671875f, 0.33984375f, 0.6015625f };
+		constexpr Rect SELECTION = { 0.08203125f, 0.2578125f, 0.2890625f, 0.2578125f };
+
+		// Per weapon: the upgrade levels it has (0x49e1c4), its icon in weapons.tga (0x49e1e8)
+		constexpr std::array<int, PlayerRecord::UPGRADE_KINDS> UPGRADE_LEVELS = { 4, 5, 7, 8, 5, 5, 4, 5, 3 };
+		constexpr std::array<Rect, PlayerRecord::UPGRADE_KINDS> WEAPON_ICONS = { {
+			{ 0.0f, 0.727f, 0.258f, 1.0f }, { 0.516f, 0.727f, 0.774f, 1.0f }, { 0.774f, 0.453f, 1.0f, 0.727f },
+			{ 0.0f, 0.453f, 0.258f, 0.727f }, { 0.258f, 0.453f, 0.516f, 0.727f }, { 0.516f, 0.453f, 0.774f, 0.727f },
+			{ 0.258f, 0.727f, 0.516f, 1.0f }, { 0.774f, 0.727f, 1.0f, 1.0f }, { 0.0f, 0.18f, 0.258f, 0.453f } } };
+		// missiles.tga (0x49e278)
+		constexpr std::array<Rect, PlayerRecord::MISSILE_KINDS> MISSILE_ICONS = { {
+			{ 0.0f, 0.727f, 0.258f, 1.0f }, { 0.516f, 0.727f, 0.774f, 1.0f }, { 0.258f, 0.727f, 0.516f, 1.0f },
+			{ 0.774f, 0.727f, 0.998f, 1.0f }, { 0.0f, 0.501f, 0.258f, 0.727f } } };
+
+		// items.tga, power-ups 0 … 9 (0x407d20's switch); 6, 7 and 9 always opaque white, 0 grey while not the current
+		// one; 10 … 15 have none
+		struct PowerUpIcon
+		{
+			Rect mRect;
+			BlendMode mBlend;
+			bool mWhite;
+		};
+		constexpr std::array<PowerUpIcon, 10> POWER_UP_ICONS = { {
+			{ { 0.0f, 0.453f, 0.258f, 0.727f }, BlendMode::Add, false },
+			{ { 0.774f, 0.727f, 0.998f, 1.0f }, BlendMode::Alpha, false },
+			{ { 0.258f, 0.727f, 0.516f, 1.0f }, BlendMode::Alpha, false },
+			{ { 0.516f, 0.727f, 0.774f, 1.0f }, BlendMode::Alpha, false },
+			{ { 0.258f, 0.453f, 0.516f, 0.727f }, BlendMode::Alpha, false },
+			{ { 0.516f, 0.453f, 0.774f, 0.727f }, BlendMode::Alpha, false },
+			{ { 0.0f, 0.727f, 0.258f, 1.0f }, BlendMode::Alpha, true },
+			{ { 0.0f, 0.18f, 0.258f, 0.453f }, BlendMode::Alpha, true },
+			{ { 0.774f, 0.453f, 0.998f, 0.727f }, BlendMode::Alpha, false },
+			{ { 0.258f, 0.18f, 0.516f, 0.453f }, BlendMode::Alpha, true } } };
+
+		// A character's cell in a font sheet: 8 columns of 0.125, 16 rows of 0.0625 from the top (the original's signed
+		// division and remainder)
+		Rect glyphCell(int character, float width, float height)
+		{
+			const float u = float(character % 8) * 0.125f;
+			const float v = 0.9375f - float(character / 8) * 0.0625f;
+			return { u, v, u + width, v + height };
+		}
+
+		// The selected item's count colour and the others'
+		constexpr std::array<float, 4> SELECTED_COUNT = { 0.8156863f, 0.2509804f, 0.0f, 1.0f };
+		constexpr std::array<float, 4> COUNT = { 0.5019608f, 0.03137255f, 0.0f, 1.0f };
+		constexpr uint32 SELECTED = 0xffffffffu, NOT_SELECTED = 0x40ffffffu;		// white, a quarter opaque
+	}
+
+	HudTextureFile hudTextureFile(HudTexture texture)
+	{
+		switch (texture)
+		{
+		case HudTexture::MainBar:	return { "gfx\\ui\\mainbar2.tga", false };
+		case HudTexture::Life:		return { "gfx\\ui\\life.tga", false };
+		case HudTexture::Weapons:	return { "gfx\\ui\\weapons.tga", false };
+		case HudTexture::Missiles:	return { "gfx\\ui\\missiles.tga", false };
+		case HudTexture::Items:		return { "gfx\\ui\\items.tga", false };
+		case HudTexture::Font:		return { "gfx\\ui\\font.tga", true };
+		case HudTexture::FontAlpha:	return { "gfx\\ui\\font_alpha.tga", true };
+		default:					return { "", false };
+		}
+	}
+
+	int glyphAdvance(uint8 character)
+	{
+		return GLYPH_ADVANCE[character];
+	}
+
+	int textWidth(std::string_view text)
+	{
+		int width = 0;
+		for (char c : text)
+		{
+			if (c != '{' && c != '}')
+				width += glyphAdvance(uint8(c));
+		}
+		return width;
+	}
+
+	void Hud::update(World& world)
+	{
+		// (the original empties the records after drawing them)
+		mQuads.clear();
+		const LevelDef* level = world.level();
+		if (nullptr == level || level->mIntermission || world.levelEnded() || world.gameOver())
+			return;
+		addTitle(world);
+		// Shortcut: multiplayer's panels (0x408b00) not read
+		if (!world.multiplayer())
+			addPanels(world);
+	}
+
+	void Hud::addTitle(World& world)
+	{
+		// From the level's first second: its name typed out at 8 characters a second (each but a space with a sound;
+		// shortcut: not played), shown 3 seconds more, faded out in the next, centred at y 500 over a shadow 2 lower
+		// and right
+		const float time = world.levelTime();
+		if (time < 1.0f)
+			return;
+		std::string text = world.level()->mName;
+		const int width = textWidth(text);
+		const float length = float(text.size()) * 0.125f;		// in seconds
+		const float shown = time - 1.0f;
+		if (length + 4.0f < shown)
+			return;
+		if (length > shown)
+			text.resize(size_t(int32(shown * 8.0f)) + 1);
+		const double x = 400.0 - double(width) * 0.5;
+		uint32 alpha = 0xff;
+		if (length + 3.0f < shown)
+			alpha = uint32(int32(255.0f - (shown - length - 3.0f) * 255.0f)) & 0xff;
+		addTextShadow(text, int32(x + 2.0), 502, alpha << 24);
+		addText(text, int32(x), 500, (alpha << 16) | (alpha << 8) | alpha);
+	}
+
+	void Hud::addPanels(World& world)
+	{
+		ScriptMemory& memory = world.machine().memory();
+		const uint32 record = world.playerRecord(0);
+		const auto count = [&](uint32 field, int kind) { return int32(memory.at(record + field + uint32(kind) * 4)); };
+
+		// The lives (at most 10) along the bottom, grey
+		setColor(0.627451f, 0.627451f, 0.627451f, 1.0f);
+		float lives = memory.getFloat(record + PlayerRecord::LIVES);
+		if (lives > 10.0f)
+			lives = 10.0f;
+		for (int i = 0; i < int32(lives); ++i)
+			addPicture(HudTexture::Life, 15 + i * 32, 555, BlendMode::Add);
+
+		// The health bar: its frame, then 17 + 5 pixels per 42nd of the maximum
+		setColor(1.0f, 1.0f, 1.0f, 1.0f);
+		addQuad(HudTexture::MainBar, 0.0f, 6.0f, 232.0f, 34.0f, HEALTH_FRAME, BlendMode::Alpha);
+		if (Entity* helicopter = world.playerEntity(0); nullptr != helicopter && helicopter->mMaxHealth > 0.0f)
+		{
+			float health = world.get(*helicopter, Field::HEALTH);
+			if (health > helicopter->mMaxHealth)
+			{
+				health = helicopter->mMaxHealth;
+				world.set(*helicopter, Field::HEALTH, health);
+			}
+			const float width = float(int32(health / helicopter->mMaxHealth * 42.0f)) * 5.0f + 17.0f;
+			addQuad(HudTexture::MainBar, 0.0f, 6.0f, width, 34.0f, { 0.0f, 0.8671875f, width * 0.00390625f, 1.0f }, BlendMode::Alpha);
+		}
+
+		// The weapon: its panel, the upgrade levels it has and its own (7 pixels each), its icon
+		addQuad(HudTexture::MainBar, 0.0f, 40.0f, 87.0f, 60.0f, PANEL, BlendMode::Alpha);
+		const int32 weapon = int32(memory.getFloat(record + PlayerRecord::WEAPON));
+		if (uint32(weapon) < uint32(PlayerRecord::UPGRADE_KINDS))
+		{
+			for (const auto& [level, v0, v1] : { std::array<float, 3>{ float(UPGRADE_LEVELS[size_t(weapon)]), 0.2890625f, 0.3125f },
+				std::array<float, 3>{ float(count(PlayerRecord::UPGRADES, weapon)), 0.3359375f, 0.359375f } })
+			{
+				const float width = level * 7.0f;
+				addQuad(HudTexture::MainBar, 18.0f, 51.0f, width, 6.0f, { 0.0625f, v0, (width + 16.0f) * 0.00390625f, v1 }, BlendMode::Add);
+			}
+			addQuad(HudTexture::Weapons, 15.0f, 57.0f, 66.0f, 35.0f, WEAPON_ICONS[size_t(weapon)], BlendMode::Add);
+		}
+
+		// The missiles held, a panel each down the left: the icon (the current one opaque and underlined), the count
+		const int32 missile = int32(memory.at(record + PlayerRecord::MISSILE));
+		int y = 105;
+		for (int kind = 0; kind < PlayerRecord::MISSILE_KINDS; ++kind)
+		{
+			const int32 held = count(PlayerRecord::MISSILES, kind);
+			if (held == 0)
+				continue;
+			setColor(1.0f, 1.0f, 1.0f, 1.0f);
+			addQuad(HudTexture::MainBar, 0.0f, float(y - 5), 87.0f, 60.0f, PANEL, BlendMode::Alpha);
+			setColor(missile == kind ? SELECTED : NOT_SELECTED, true);
+			addQuad(HudTexture::Missiles, 15.0f, float(y + 12), 66.0f, 35.0f, MISSILE_ICONS[size_t(kind)], BlendMode::Alpha);
+			if (missile == kind)
+				addQuad(HudTexture::MainBar, 22.0f, float(y), 53.0f, 1.0f, SELECTION, BlendMode::Add);
+			mColor = (missile == kind) ? SELECTED_COUNT : COUNT;
+			const std::string text = std::to_string(held);
+			addDigits(text, int32(80.0 - double(text.size() * 14) * 0.75), y + 8, 0.75f);
+			y += 60;
+		}
+
+		// The score (this level's and the levels' before), right of the top
+		setColor(1.0f, 1.0f, 1.0f, 1.0f);
+		addQuad(HudTexture::MainBar, 568.0f, 6.0f, 232.0f, 34.0f, SCORE_FRAME, BlendMode::Alpha);
+		setColor(0.7529412f, 0.1882353f, 0.0f, 1.0f);
+		const int32 score = int32(memory.getFloat(record + PlayerRecord::SCORES)) + int32(memory.at(record + PlayerRecord::SAVED_SCORE));
+		addDigits(std::to_string(score), 600, 17, 1.0f);
+
+		// The power-ups held, a mirrored panel each down the right (a negative count: no count, no underline)
+		const int32 powerUp = int32(memory.at(record + PlayerRecord::POWER_UP));
+		y = 61;
+		for (int kind = 0; kind < PlayerRecord::POWER_UP_KINDS; ++kind)
+		{
+			const int32 held = count(PlayerRecord::POWER_UPS, kind);
+			if (held == 0)
+				continue;
+			setColor(1.0f, 1.0f, 1.0f, 1.0f);
+			addQuad(HudTexture::MainBar, 800.0f, float(y - 17), -87.0f, 60.0f, PANEL, BlendMode::Alpha);
+			if (held > 0)
+			{
+				if (powerUp == kind)
+					addQuad(HudTexture::MainBar, 778.0f, float(y - 12), -53.0f, 1.0f, SELECTION, BlendMode::Add);
+				mColor = (powerUp == kind) ? SELECTED_COUNT : COUNT;
+				const std::string text = std::to_string(held);
+				addDigits(text, int32(782.0 - double(text.size() * 14) * 0.75), y - 4, 0.75f);
+			}
+			setColor(powerUp == kind ? SELECTED : NOT_SELECTED, true);
+			if (size_t(kind) < POWER_UP_ICONS.size())
+			{
+				const PowerUpIcon& icon = POWER_UP_ICONS[size_t(kind)];
+				if (icon.mWhite)
+					setColor(1.0f, 1.0f, 1.0f, 1.0f);
+				else if (kind == 0 && powerUp != 0)
+					setColor(0.2509804f, 0.2509804f, 0.2509804f, 1.0f);
+				addQuad(HudTexture::Items, 721.0f, float(y), 66.0f, 35.0f, icon.mRect, icon.mBlend);
+			}
+			y += 60;
+		}
+	}
+
+	Quad2D* Hud::addQuad(HudTexture texture, float x, float y, float width, float height, const Rect& rect, BlendMode blend)
+	{
+		if (mQuads.size() >= MAX_2D_QUADS)
+			return nullptr;
+		Quad2D& quad = mQuads.emplace_back();
+		quad.mX = x;
+		quad.mY = y;
+		quad.mWidth = width;
+		quad.mHeight = height;
+		quad.mTexRect = rect;
+		quad.mTexture = texture;
+		quad.mColor = mColor;
+		quad.mBlend = blend;
+		return &quad;
+	}
+
+	void Hud::addPicture(HudTexture texture, int x, int y, BlendMode blend)
+	{
+		if (Quad2D* quad = addQuad(texture, float(x), float(y), 0.0f, 0.0f, {}, blend))
+			quad->mTextureSize = true;
+	}
+
+	void Hud::addText(std::string_view text, int x, int y, uint32 color)
+	{
+		// Additive, 30 × 15 cells of font.tga; characters from 0x80 from a sheet never loaded (filled quads)
+		setColor(color, false);
+		for (char c : text)
+		{
+			const uint8 character = uint8(c);
+			const bool low = character < 0x80;
+			addQuad(low ? HudTexture::Font : HudTexture::None, float(x), float(y), 30.0f, 15.0f,
+				glyphCell(low ? character : character - 0x80, 0.1171875f, 0.05859375f), BlendMode::Add);
+			x += glyphAdvance(character);
+		}
+	}
+
+	void Hud::addTextShadow(std::string_view text, int x, int y, uint32 color)
+	{
+		// Blended by its alpha, the same cells of font_alpha.tga. Shortcut: characters from 0x80 (the original reads them
+		// signed, before its tables) not drawn
+		setColor(color, true);
+		for (char c : text)
+		{
+			const uint8 character = uint8(c);
+			if (character >= 0x80)
+				continue;
+			addQuad(HudTexture::FontAlpha, float(x), float(y), 30.0f, 15.0f, glyphCell(character, 0.1171875f, 0.05859375f), BlendMode::Alpha);
+			x += glyphAdvance(character);
+		}
+	}
+
+	void Hud::addDigits(std::string_view text, int x, int y, float scale)
+	{
+		// Additive whole cells of font.tga scaled (32 × 16 at 1), 14 pixels apart, in the current colour
+		for (char c : text)
+		{
+			addQuad(HudTexture::Font, float(x), float(y), scale * 32.0f, scale * 16.0f, glyphCell(c, 0.125f, 0.0625f), BlendMode::Add);
+			x = int32(float(x) + 14.0f * scale);
+		}
+	}
+
+	void Hud::setColor(uint32 color, bool keepAlpha)
+	{
+		mColor = { float(color & 0xff) / 255.0f, float((color >> 8) & 0xff) / 255.0f, float((color >> 16) & 0xff) / 255.0f,
+			keepAlpha ? float(color >> 24) / 255.0f : 1.0f };
+	}
+
+}

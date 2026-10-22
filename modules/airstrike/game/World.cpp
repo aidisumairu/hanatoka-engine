@@ -688,6 +688,7 @@ namespace hanatoka::airstrike
 		memory.setFloat(mLevelCells + 4, level.mWaterTexture.empty() ? 0.0f : 1.0f);
 		memory.setFloat(mLevelCells + 8, level.mWaterHeight);
 		memory.setFloat(mClockCell, 0.0f);
+		mLevelTime = 0.0f;
 		for (uint32 i = 0; i < CAMERA_CELLS; ++i)
 			memory.at(mCamera + i * 4) = 0;
 		memory.setFloat(mGlobals + 4, MAP_START);
@@ -950,6 +951,7 @@ namespace hanatoka::airstrike
 		ScriptMemory& memory = mMachine.memory();
 		mMachine.setFrameTime(seconds);
 		memory.setFloat(mClockCell, memory.getFloat(mClockCell) + seconds);
+		mLevelTime += seconds;
 
 		mLights.clear();			// (R_BeginFrame, 0x430e00)
 		updateCamera(seconds);
