@@ -285,6 +285,14 @@ multiplayer unless the caller's flags have 0x2000. `RadialDamagePlayer` (0x42084
 helicopters. `PushPlayer()` (0x4214a0): the caller's player's helicopter's velocity += the x / y direction from the
 caller to it, normalised, × frame time × 4,000.
 
+**Lightning.** `Lightning(radius)` (0x421310): from the caller's position, every entity on the live list (newest first)
+not dead, in view, of side 2, within the radius **in x and y only** (√(dx² + dy²) ≤ radius): a draw record from the
+caller's position to the entity's (a model record with render flag 0x1000 and sort 3, its two points in the record's
+first two axis rows; drawn as a beam, [rendering.md](rendering.md), Models), damage = the caller's `damage` × frame
+time × `g_damage_factor` with no player credited, and when the entity's effect timer (+0x78) is at least 0.2 s it
+restarts at 0 and `wavegun_hit` (the type G_Init looks up beside `score_num`, 0x2106334) spawns at the entity's
+position. The original leaves one x87 register on the FPU's stack per entity struck (a leak; not reproduced).
+
 ## Paths
 
 A map object's path record (0x1c bytes, made by `G_LoadMap`, sampled by `G_InitPath` 0x40db10 at level start for

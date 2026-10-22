@@ -39,6 +39,29 @@ namespace hanatoka::airstrike
 		return length;
 	}
 
+	// PerpendicularVector (0x416c50) of a unit vector: the axis of its smallest component under 1 in size (x unless y
+	// or z is smaller), less its part along the vector, normalised; in float as the FPU runs
+	inline Vector3 perpendicularVector(const Vector3& v)
+	{
+		size_t axis = 0;
+		float smallest = 1.0f;
+		for (size_t i = 0; i < 3; ++i)
+		{
+			if (std::fabs(v[i]) < smallest)
+			{
+				smallest = std::fabs(v[i]);
+				axis = i;
+			}
+		}
+		Vector3 result = {};
+		result[axis] = 1.0f;
+		const float along = (result[0] * v[0] + result[1] * v[1]) + result[2] * v[2];
+		for (size_t i = 0; i < 3; ++i)
+			result[i] = result[i] - along * v[i];
+		normalizeVectorSingle(result);
+		return result;
+	}
+
 	inline float toDegrees(double radians)		{ return float(double(float(double(float(radians)) * 180.0)) / 3.141592653589793); }
 	inline float positiveDegrees(float degrees)	{ return (degrees < 0.0f) ? float(double(degrees) + 360.0) : degrees; }
 

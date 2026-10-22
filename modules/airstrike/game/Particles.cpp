@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 
 
 namespace hanatoka::airstrike
@@ -104,7 +105,8 @@ namespace hanatoka::airstrike
 		}
 	}
 
-	bool runParticleSystem(ParticleSystem& system, const ParticleDef& def, float seconds, const ParticleRandom& random)
+	bool runParticleSystem(ParticleSystem& system, const ParticleDef& def, float seconds, const ParticleRandom& random,
+		const ParticleHurt& hurt)
 	{
 		system.mTime += seconds;
 		const int32 count = int32(system.mParticles.size());
@@ -130,14 +132,25 @@ namespace hanatoka::airstrike
 			}
 		}
 
+		// `damage`: every k-th slot hurts, k = trunc(100 / amount); an amount of 0 makes k INT32_MIN (the original's
+		// conversion of infinity: slot 0 only); above 100 k is 0, a division by zero in the original (none in the data):
+		// no damage
+		int32 every = 0;
+		if (0 != def.mDamageTouch && hurt)
+			every = (def.mDamageAmount == 0) ? std::numeric_limits<int32>::min() : int32(100.0 / double(def.mDamageAmount));
+
 		int dead = 0;
-		for (Particle& p : system.mParticles)
+		for (int32 slot = 0; slot < count; ++slot)
 		{
+			Particle& p = system.mParticles[size_t(slot)];
 			if (!particleAlive(p, def))
 			{
 				++dead;
 				continue;
 			}
+			// The amount from the first value to the second over the particle's life
+			if (every != 0 && slot % every == 0)
+				hurt(p.mPosition, (def.mDamageValues[1] - def.mDamageValues[0]) * (p.mAge / def.mLifeTime) + def.mDamageValues[0]);
 			p.mSize = def.mSize * seconds + p.mSize;
 			p.mAngle = def.mSpin * seconds + p.mAngle;
 			for (size_t i = 0; i < 3; ++i)

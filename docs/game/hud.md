@@ -48,8 +48,8 @@ and faded out in the next: the alpha 255 − (t − typing time − 3) × 255 tr
 
 **The mirrored panels**: a negative width turns the quad clockwise on the screen and the device culls clockwise faces
 (the sprite pass restores it before the 2D layer; `R_Setup2D` doesn't change it), so as read the power-ups' panels and
-underlines are culled and only their icons and counts show. Hanatoka keeps the original's culling: **to check against
-the sandbox**.
+underlines are culled and only their icons and counts show. Hanatoka keeps the original's culling (user, 2026-10-23: the
+original's behaviour as read).
 
 ## Also there, not drawn yet
 

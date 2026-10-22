@@ -113,6 +113,13 @@ namespace hanatoka::airstrike
 		float mCosInner = 0.0f;						// +0x30: cos(angle × 0.4°)
 	};
 
+	// A lightning beam this frame (`Lightning`'s draw record: render flag 0x1000, sort 3; drawn by 0x433260)
+	struct Beam
+	{
+		Vector3 mFrom = {};							// the caster's position
+		Vector3 mTo = {};							// the target's
+	};
+
 	struct Entity
 	{
 		uint32 mBlock = 0;							// the script block in the machine's memory
@@ -175,6 +182,7 @@ namespace hanatoka::airstrike
 		// The skid marks as this frame's update left them before extending them (the original's draw list), at most 64
 		const std::vector<SkidMark>& skidMarksToDraw() const	{ return mSkidMarksToDraw; }
 		const std::vector<DynamicLight>& lights() const		{ return mLights; }		// this frame's, as the thinks added them
+		const std::vector<Beam>& beams() const				{ return mBeams; }		// this frame's, as `Lightning` added them
 		// 0 … 4 (the original's default 2): the factors G_RestartLevel sets at each level start (the table at 0x49dee8)
 		void setDifficulty(int difficulty)					{ mDifficulty = difficulty; }
 		// A player's p_action bits as the input holds them (the original's key handler sets and clears them)
@@ -228,6 +236,8 @@ namespace hanatoka::airstrike
 		void remove(Entity& e);										// G_RemoveEntity
 		void setActive(Entity& e, bool active);						// activate / deactivate built-ins
 		void damage(Entity& e, float amount, int player);			// G_Damage
+		// Lightning (0x421310): a beam to, and damage × the frame's time to, each enemy in view within the radius in x, y
+		void lightning(Entity& self, float radius);
 		// G_ScorePopup (0x414350): the player's score (at most 10^9) and the score's digits as `score_num` entities
 		void scorePopup(const Vector3& position, int32 score, int player);
 		void runEvent(Entity& e, ScriptEvent event);				// SL_RunEntity
@@ -264,6 +274,7 @@ namespace hanatoka::airstrike
 		void stopEmitter(Entity& e);						// the holder removed or freed: emission stops
 		void runParticleSystems(float seconds);
 		void runSkidMarks(float seconds);					// 0x414850
+		void particleDamage(uint32 touch, const Vector3& position, float amount);	// 0x40bbc0
 		Entity* allocate();
 		void free(Entity& e);
 		void spawnMapObjects();
@@ -285,12 +296,14 @@ namespace hanatoka::airstrike
 		FileSystem& mFiles;
 		const ObjectTable& mObjects;
 		int mScoreNumber = -1;							// the `score_num` type (G_Init); -1: none
+		int mWavegunHit = -1;							// the `wavegun_hit` type (G_Init, 0x2106334): Lightning's hit
 		const WeaponTable* mWeapons = nullptr;
 		const ParticleTable* mParticles = nullptr;
 		std::list<ParticleSystem> mParticleSystems;		// at most MAX_PARTICLE_SYSTEMS
 		std::list<SkidMark> mSkidMarks;					// newest first; at most MAX_SKID_MARKS
 		std::vector<SkidMark> mSkidMarksToDraw;
 		std::vector<DynamicLight> mLights;
+		std::vector<Beam> mBeams;
 		EngineVersion mVersion;
 		ScriptMachine mMachine;
 

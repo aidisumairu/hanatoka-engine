@@ -29,7 +29,8 @@ namespace
 			"bullet { type TYPE_SPRITE flag FL_TEMPORARY damage 10 }\n"
 			"flash { type TYPE_SPRITE flag FL_TEMPORARY }\n"
 			"pickup { type TYPE_MODEL item touch TOUCH_PLAYER }\n"
-			"score_num { type TYPE_SPRITE flag FL_TEMPORARY }\n", warnings);
+			"score_num { type TYPE_SPRITE flag FL_TEMPORARY }\n"
+			"wavegun_hit { type TYPE_SPRITE flag FL_TEMPORARY }\n", warnings);
 		return table;
 	}
 
@@ -386,6 +387,43 @@ HANATOKA_TEST(world_touch_is_decided_on_the_screen)
 	world.runFrame(1.0f / 60.0f);
 	HANATOKA_CHECK(!(item.mFlags & EntityFlags::IN_VIEW));
 	HANATOKA_CHECK_EQUAL(vm.memory().getFloat(touched), 0.0f);
+}
+
+HANATOKA_TEST(world_lightning_strikes_enemies_in_view_within_the_radius)
+{
+	Level level;
+	World world(level.mFiles, level.mObjects, EngineVersion::AirStrike3DII);
+	world.newGame(0, { 1, 0, 0, 0, 0, 0, 0, 0, 0 });
+	world.startLevel(level.mLevel, level.mMap, level.mTerrain, { "heli" });
+	Entity& helicopter = *world.playerEntity(0);
+	world.setVector(helicopter, Field::POSITION, { 640.0f, 300.0f, 0.0f });
+	const int tank = level.mObjects.find("tank");
+	Entity& near = *world.spawnEntity(tank, { 640.0f, 380.0f, 0.0f });		// 80 away in y
+	Entity& far = *world.spawnEntity(tank, { 760.0f, 380.0f, 0.0f });		// 144 away
+	world.runFrame(1.0f / 60.0f);
+	HANATOKA_CHECK(near.mFlags & EntityFlags::IN_VIEW);
+	HANATOKA_CHECK(far.mFlags & EntityFlags::IN_VIEW);
+
+	world.set(helicopter, Field::DAMAGE, 60.0f);
+	const float health = world.get(near, Field::HEALTH);
+	near.mEffectTimer = 0.25f;
+	world.lightning(helicopter, 100.0f);
+	HANATOKA_CHECK_EQUAL(world.beams().size(), size_t(1));
+	HANATOKA_CHECK_EQUAL(world.beams()[0].mFrom[1], 300.0f);
+	HANATOKA_CHECK_EQUAL(world.beams()[0].mTo[1], 380.0f);
+	// 60 × 1/60 × g_damage_factor
+	HANATOKA_CHECK(std::fabs(health - world.get(near, Field::HEALTH) - world.damageFactor()) < 1e-4f);
+	HANATOKA_CHECK_EQUAL(world.get(far, Field::HEALTH), health);
+	HANATOKA_CHECK_EQUAL(near.mEffectTimer, 0.0f);			// its hit effect spawned
+	HANATOKA_CHECK_EQUAL(countType(world, level.mObjects.find("wavegun_hit")), 1);
+
+	// Only x and y count: high above, still within the radius
+	world.setVector(far, Field::POSITION, { 700.0f, 300.0f, 0.0f });
+	world.runFrame(1.0f / 60.0f);
+	HANATOKA_CHECK(world.beams().empty());					// a frame's
+	world.setVector(far, Field::POSITION, { 700.0f, 300.0f, 40.0f });
+	world.lightning(helicopter, 100.0f);
+	HANATOKA_CHECK_EQUAL(world.beams().size(), size_t(2));
 }
 
 HANATOKA_TEST(world_camera_keeps_the_helicopter_in_view_and_shakes)

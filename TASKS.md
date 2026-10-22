@@ -86,7 +86,7 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
       cube lighting, parent before attachments), the sprites (billboards, horizontal / vertical, frame grids), marks
       and shadows (shadow maps rasterised on the CPU); 2026-10-22: the terrain's tiles, particle systems, skid marks, water,
       environment maps, dynamic lights (the 3D pass complete); 2026-10-23: the HUD (`game/Hud`, the 2D layer; not
-      multiplayer's panels). Left: the particles' damage; the renderer on vulkan (and d3d11)
+      multiplayer's panels), the particles' damage, `Lightning`'s beams. Left: sound; the renderer on vulkan (and d3d11)
 - [ ] A Direct3D 11 backend for the Windows build (user, 2026-10-19), beside OpenGL and Vulkan: presenting the image
       and the dev UI as the other two (in libhanahanu's `platform/gpu/` since 2026-10-21), then the 3D renderer on it; chosen with `-renderer`
 - [ ] Checking against the original (input recordings, state captures)

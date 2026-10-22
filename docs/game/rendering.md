@@ -79,7 +79,9 @@ environment map, +0x50 env mode, +0x54 … +0x60 colour (R, G, B, A: the entity'
 submits it after the think unless FL_NODRAW (`R_AddEntity` 0x430740: models by sort into three lists of 512 / 128 /
 256: sort 2, sort 3, the rest; sprites and marks into their own), so **a parent is submitted before its attachments**.
 
-The model draw (0x433f40): render flags 0x1000 and 0x4000 other paths (to read); the world matrix is a uniform scale
+The model draw (0x433f40): render flag 0x1000 draws **a lightning beam** instead (0x433260, below) and 0x4000 a white
+line between the same two points (0x4336f0, depth test off; nothing sets that flag in either sequel's code or scripts);
+both read the record's first two axis rows (+0x18, +0x24) as the start and the end. Otherwise the world matrix is a uniform scale
 (the record's, when above 0.001) × the axes and the position. Render flags: 0x2 no culling, 0x4 no depth test, 0x8 no
 depth writes, then the blend mode, 0x80 no texture (the colour alone, 0x435a30), else the skin (the record's, else the
 model's own) × the colour, alpha too (0x435ad0); Gouraud for a model with smooth normals, else flat. The vertices are
@@ -92,6 +94,15 @@ the skin × colour, stage 1 the map **added** (coordinates set 1), alpha passed 
 (set 1) × colour with the colour's alpha, stage 1 the skin (set 0) blended over it by its alpha, alpha × the skin's;
 **ENV_QUAD** (3) the map (set 1) × colour alone, its coordinates turned about (0, 0) by `time` × 30°; any other mode
 keeps the skin. (Without a second texture stage: the skin alone.)
+
+**Lightning beams** (0x433260, the records `Lightning` adds, [entities.md](entities.md)): depth test off, culling off,
+additive, `gfx\lightning2.tga` × white. With d the direction from the start A to the end B (normalised, `VectorNormalize`
+returns the length L), p a vector perpendicular to it (0x416c50, Quake's `PerpendicularVector`: the axis of d's smallest
+component under 1 in size, less its part along d, normalised) and q = p × d: two crossed quads A − 8p, A + 8p, B + 8p,
+B − 8p and the same with q, an indexed list (0, 1, 2), (2, 3, 0), (4, 5, 6), (6, 7, 4); u = `time` × 3 at A and that +
+L / 96 at B (the texture scrolls and repeats every 96 units), v 1 on the − side and 0 on the + side. Hanatoka:
+`World::lightning` keeps the frame's beams, `LevelRenderer::drawBeam` draws them after the sort-3 list (in the original
+each sits in that list just before its caster's own record: shortcut).
 
 **Model lighting** (0x433800, without RF_NOLIGHTING; with it every vertex has the record's colour): an ambient cube.
 Six colours, one per ±x, ±y, ±z of the model's own axes, start at the level's ambient; the sun's direction (the

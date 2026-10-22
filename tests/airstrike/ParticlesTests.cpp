@@ -1,12 +1,14 @@
 /*
 *	Particle systems: the instance's ring and EMIT_ONCE start, the emission's timing and path, the linear fade, the
-*	texture_set pick, stopping and freeing, the sine table.
+*	texture_set pick, stopping and freeing, the damage's slots and amount, the sine table.
 */
 
 #include "framework/Test.h"
+#include "airstrike/formats/ObjectDefinitions.h"
 #include "airstrike/game/Particles.h"
 
 #include <cmath>
+#include <vector>
 
 
 using namespace hanatoka::airstrike;
@@ -104,4 +106,31 @@ HANATOKA_TEST(particles_texture_set_pick_and_sine_table)
 	HANATOKA_CHECK(std::fabs(tableSin(90.9f) - 1.0f) < 1e-6f);
 	HANATOKA_CHECK(std::fabs(tableCos(-90.0f)) < 1e-6f);
 	HANATOKA_CHECK(std::fabs(tableSin(-30.0f) + 0.5f) < 1e-6f);
+}
+
+HANATOKA_TEST(particles_damage_every_kth_slot_ramping_over_the_life)
+{
+	ParticleDef def = smoke();
+	def.mEmitMode = 1;			// EMIT_ONCE: 12 living particles
+	def.mEmitRate = 12;
+	def.mDamageTouch = TouchFlags::ENEMIES;
+	def.mDamageAmount = 25;		// every 100 / 25 = 4th slot
+	def.mDamageValues = { 10.0f, 0.0f };
+	ParticleSystem system = startParticleSystem(def, 0, {}, false, fixedRandom(0));
+	std::vector<float> amounts;
+	const ParticleHurt hurt = [&](const Vector3&, float amount) { amounts.push_back(amount); };
+	HANATOKA_CHECK(runParticleSystem(system, def, 0.5f, fixedRandom(0), hurt));
+	HANATOKA_CHECK_EQUAL(amounts.size(), size_t(3));			// slots 0, 4, 8
+	HANATOKA_CHECK_EQUAL(amounts[0], 10.0f);					// age 0: the first value
+	amounts.clear();
+	runParticleSystem(system, def, 0.1f, fixedRandom(0), hurt);
+	HANATOKA_CHECK_EQUAL(amounts.size(), size_t(3));
+	HANATOKA_CHECK_EQUAL(amounts[0], 5.0f);						// half its life: halfway to the second
+
+	// An amount of 0: only slot 0 (the original's k is INT32_MIN)
+	def.mDamageAmount = 0;
+	system = startParticleSystem(def, 0, {}, false, fixedRandom(0));
+	amounts.clear();
+	runParticleSystem(system, def, 0.1f, fixedRandom(0), hurt);
+	HANATOKA_CHECK_EQUAL(amounts.size(), size_t(1));
 }

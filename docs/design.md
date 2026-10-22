@@ -24,6 +24,7 @@
 | Dev mode | **In every build, off by default** (user, 2026-10-19) |
 | Libraries | **All the proposed third-party libraries are allowed** (user, 2026-10-19): SDL3, Dear ImGui, the Vulkan SDK (as Hanuka), libopenmpt (tracker music and `.mo3`), stb_image or libjpeg / libpng, zlib |
 | Options UI | **The game's own menus, no engine menu** (user, 2026-10-19): unlike Hanuka's Esc pause menu, Hanatoka's options and enhancements appear in each game's original options screens, drawn as the game draws its menus, so a port feels native; the engine only keeps the settings behind them (and the dev mode for development) |
+| Original behaviour | **What the code does is kept, quirks included** (user, 2026-10-23): when the reading shows a behaviour that looks unintended (e.g. the HUD's mirrored power-up panels culled by the 2D layer's clockwise culling), the engine does the same; changes only as an option (H6) |
 | Name | **hanatoka-engine** (user, 2026-10-18) |
 | License | MIT, by aidisumairu (as Hanuka) |
 

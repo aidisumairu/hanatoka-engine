@@ -57,7 +57,8 @@ namespace hanatoka::airstrike
 	}
 
 	World::World(FileSystem& files, const ObjectTable& objects, EngineVersion version)
-		: mFiles(files), mObjects(objects), mScoreNumber(objects.find("score_num")), mVersion(version)
+		: mFiles(files), mObjects(objects), mScoreNumber(objects.find("score_num")),
+		  mWavegunHit(objects.find("wavegun_hit")), mVersion(version)
 	{
 		mPool.resize(ENTITY_POOL_SIZE);
 		for (std::unique_ptr<Entity>& e : mPool)
@@ -276,10 +277,72 @@ namespace hanatoka::airstrike
 		// G_Frame (0x410fd0): each instance after the entities (0x419cd0); one done with is freed
 		for (auto it = mParticleSystems.begin(); it != mParticleSystems.end();)
 		{
-			if (runParticleSystem(*it, mParticles->get(size_t(it->mDefinition)), seconds, [this] { return mMachine.random(); }))
+			const ParticleDef& def = mParticles->get(size_t(it->mDefinition));
+			const auto hurt = [this, &def](const Vector3& position, float amount) { particleDamage(def.mDamageTouch, position, amount); };
+			if (runParticleSystem(*it, def, seconds, [this] { return mMachine.random(); }, hurt))
 				++it;
 			else
 				it = mParticleSystems.erase(it);
+		}
+	}
+
+	void World::lightning(Entity& self, float radius)
+	{
+		// Each live entity (newest first) not dead, in view, of side 2, within the radius in x and y of the caster's
+		// position: a beam between their positions, damage = the caster's `damage` × the frame's time × g_damage_factor
+		// (no player credited), and its hit effect (`wavegun_hit` at its position) once its effect timer reaches 0.2 s,
+		// which restarts it. (The original leaves one x87 register on the FPU's stack per hit: not reproduced)
+		const Vector3 from = getVector(self, Field::POSITION);
+		for (Entity* e : mEntities)
+		{
+			if (get(*e, Field::DEAD) != 0.0f || !(e->mFlags & EntityFlags::IN_VIEW) || get(*e, Field::SIDE) != 2.0f)
+				continue;
+			const Vector3 to = getVector(*e, Field::POSITION);
+			const float dx = to[0] - from[0], dy = to[1] - from[1];
+			if (!(float(std::sqrt(double(dx * dx + dy * dy))) <= radius))
+				continue;
+			mBeams.push_back({ from, to });
+			damage(*e, get(self, Field::DAMAGE) * mMachine.frameTime() * damageFactor(), -1);
+			if (double(e->mEffectTimer) >= 0.2)
+			{
+				e->mEffectTimer = 0.0f;
+				spawnEntity(mWavegunHit, to);
+			}
+		}
+	}
+
+	void World::particleDamage(uint32 touch, const Vector3& position, float amount)
+	{
+		// The particle's place on the window (through the view the frame before left), strictly inside a screen box:
+		// TOUCH_PLAYER every helicopter's; else the first live entity's (newest first) in view, with health, of side 2
+		// (TOUCH_ENEMIES) or 5 (TOUCH_CIVILIAN). No player is credited
+		const Vector3 point = projectPoint(mView, position);
+		const auto inside = [&](const Entity& e)
+		{
+			return e.mScreenMin[0] < point[0] && e.mScreenMin[1] < point[1] && point[0] < e.mScreenMax[0] && point[1] < e.mScreenMax[1];
+		};
+		if (touch & TouchFlags::PLAYER)
+		{
+			for (int player = 0; player < int(mPlayers.size()); ++player)
+			{
+				if (Entity* helicopter = playerEntity(player); nullptr != helicopter && inside(*helicopter))
+					damage(*helicopter, amount, -1);
+			}
+			return;
+		}
+		for (Entity* e : mEntities)
+		{
+			if (!(get(*e, Field::HEALTH) > 0.0f) || !(e->mFlags & EntityFlags::IN_VIEW))
+				continue;
+			const float side = get(*e, Field::SIDE);
+			if (((touch & TouchFlags::ENEMIES) && side == 2.0f) || ((touch & TouchFlags::CIVILIAN) && side == 5.0f))
+			{
+				if (inside(*e))
+				{
+					damage(*e, amount, -1);
+					return;
+				}
+			}
 		}
 	}
 
@@ -954,6 +1017,7 @@ namespace hanatoka::airstrike
 		mLevelTime += seconds;
 
 		mLights.clear();			// (R_BeginFrame, 0x430e00)
+		mBeams.clear();
 		updateCamera(seconds);
 		spawnMapObjects();
 		playerInput();

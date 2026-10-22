@@ -44,6 +44,8 @@ Start here each session. Then [docs/design.md](docs/design.md), [TASKS.md](TASKS
   3.0 path, the player's game folder read in the browser and never uploaded (plan: docs/design.md, "Web build"; H7).
   The game folder is picked again on every visit (no copy in the browser's storage); where it's hosted is discussed
   after the main platforms are done (user, 2026-10-20).
+- **The original's behaviour as read is kept, quirks included** (user, 2026-10-23; e.g. the HUD's mirrored power-up
+  panels culled): changes only as an option.
 - **Display: windowed and borderless fullscreen only, 32-bit colour only** (no exclusive fullscreen, no mode changes).
 - **Widescreen enhancement that doesn't stretch the UI**: the 3D view widens, the HUD / menus / full-screen images
   keep their original proportions (proposal: HUD anchored to the edges, menus and images centred at 4:3).
@@ -306,10 +308,26 @@ score, the power-ups (the icon table from the switch, read case by case). `Level
 R_Draw2DQuad: 800 × 600 orthographic, half-pixel shift, v flipped; the HUD textures with or without mipmaps as the
 original loads them). `World::levelTime` (0x49f90c). Read, not built: multiplayer's panels (0x408b00, not read),
 the message (0x406f80: only the cheat codes set it), the fade (0x40b1c0: nothing sets its value), the developer
-counters (0x40aa40), the typing sound. **Open, for the sandbox**: R_Setup2D keeps clockwise culling, so the mirrored
-(negative-width) power-up panels and underlines come out culled; kept as read. Checked: Debug build clean, 90 tests
+counters (0x40aa40), the typing sound. R_Setup2D keeps clockwise culling, so the mirrored (negative-width) power-up
+panels and underlines come out culled; kept as read (user: keep the original's behaviour). Checked: Debug build clean, 90 tests
 (new: HUD) and the smoke test pass; a window shot of mission 1 at ~3 s shows the health bar, the weapon panel, the
 score frame, two lives and "Mission 1: Tutorial" typed at the bottom.
+
+**2026-10-23, the particles' damage and Lightning** (user: keep the original's behaviour as read, quirks included;
+"continue"). **Particles' damage** (0x40bbc0, docs/game/particles.md): every k-th slot (k = trunc(100 / amount), dead
+slots counted; amount 0: slot 0 only) hurts at its place before it moves, (b − a) × age / life + a; the point projected
+to the window, strictly inside a screen box: TOUCH_PLAYER every helicopter, else the first live entity in view with
+health of side 2 (TOUCH_ENEMIES) / 5 (TOUCH_CIVILIAN); no player credited (`runParticleSystem`'s hurt callback,
+`World::particleDamage`). The data's amounts are 3 … 25. **The model draw's 0x1000 / 0x4000 paths**: 0x1000 is the
+`Lightning` built-in's beam (0x421310: each enemy in view within the radius in x / y gets a beam, damage × frame time ×
+g_damage_factor, `wavegun_hit` every 0.2 s of its effect timer), drawn by 0x433260 (two crossed quads, lightning2.tga
+scrolled by `time` × 3, additive, no depth test): `World::lightning`, `World::beams`, `LevelRenderer::drawBeam` (after
+the sort-3 list: shortcut), `perpendicularVector` (0x416c50). 0x4000 (a white line, 0x4336f0) is set by nothing.
+`Lightning` is called by the lightning gun's projectile, the lightning bomb power-up and Gulf Thunder's boss 2 shield
+charger. Not reproduced: the original leaks one x87 register per entity struck. A scratch-folder script greps every
+compiled script through `hanatoka-airstrike script` (the first try's regex was broken; the checks above are from the
+fixed one). Checked: Debug build clean, 92 tests (new: particle damage, lightning) and the smoke test pass. Not seen in
+the game yet (the start has neither weapon).
 
 **2026-10-20, the sprites** (docs/game/rendering.md, Sprites; rea didn't connect this session: Ghidra headless with a
 scratch decompile script and the capstone helper instead): `R_DrawSprites` / `R_DrawSprite` reverse engineered and
@@ -369,9 +387,9 @@ The shadows are faint by design (0x99 at most; leaves partly transparent): to co
 ## Next steps
 
 1. **H4: the user checks the 3D pass and the HUD against the sandbox** (particles, skid marks, water, env maps,
-   lights; the HUD's layout, the level name's timing, and whether the power-ups' mirrored panels show in the original:
-   docs/game/hud.md). Then the particles' damage (0x40bbc0); the model draw's 0x1000 / 0x4000 paths; sound (the HUD's
-   typing sound waits for it). Then the renderer on vulkan; the mouse (G_PlayerInput's cursor part); the intermission
+   lights; the HUD's layout and the level name's timing; the lightning gun / lightning bomb's beams and the particles'
+   damage once a level gives them). Then **sound** (BASS's effects and the MO3 music; the HUD's typing sound and
+   `StartSound` wait for it). Then the renderer on vulkan; the mouse (G_PlayerInput's cursor part); the intermission
    camera (the level record's six values); multiplayer's panels (0x408b00).
 2. The other games' starting-upgrade tables (Gulf Thunder's new-game code; AirStrike 3D's), passed by each game repo
    to `World::newGame`.

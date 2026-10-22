@@ -352,6 +352,13 @@ namespace hanatoka::airstrike
 		{
 			for (const Entity* e : lists[size_t(list)])
 				drawModel(renderer, world, *e);
+			// Shortcut: `Lightning`'s beams are sort-3 records just before their caster's own; drawn after the list
+			if (list == SORT3_LIST)
+			{
+				renderer.setTransform(Transform::World, IDENTITY_MATRIX);
+				for (const Beam& beam : world.beams())
+					drawBeam(renderer, world, beam);
+			}
 			if (list == MAIN_LIST && nullptr != mTerrain)
 			{
 				renderer.setTransform(Transform::World, IDENTITY_MATRIX);
@@ -365,6 +372,45 @@ namespace hanatoka::airstrike
 			drawSprite(renderer, world, *e);
 		draw2D(renderer, quads, width, height);
 		renderer.endFrame();
+	}
+
+	void LevelRenderer::drawBeam(Renderer& renderer, World& world, const Beam& beam)
+	{
+		// 0x433260 (a model record with render flag 0x1000): no depth test, no culling, additive, gfx\lightning2.tga ×
+		// white. Two crossed quads 16 wide from the start to the end: across a perpendicular p of the direction d, and
+		// across q = p × d; u from `time` × 3 at the start, one repeat per 96 units, v 1 on the − side, 0 on the +
+		DrawState state = defaultState(nullptr != mLevel && mLevel->mFog);
+		state.mDepthTest = false;
+		state.mCull = Cull::None;
+		setBlend(renderer, state, BlendMode::Add);
+		setSkinStage(state.mStages[0], loadTexture(renderer, "gfx\\lightning2.tga"));
+
+		const Vector3& a = beam.mFrom;
+		const Vector3& b = beam.mTo;
+		Vector3 d = { b[0] - a[0], b[1] - a[1], b[2] - a[2] };
+		const float repeats = float(double(normalizeVectorSingle(d)) / 96.0);
+		const Vector3 p = perpendicularVector(d);
+		const Vector3 q = { p[1] * d[2] - p[2] * d[1], p[2] * d[0] - p[0] * d[2], p[0] * d[1] - p[1] * d[0] };
+		const float u0 = float(double(world.clock()) * 3.0);
+		const float u1 = u0 + repeats;
+		std::array<Vertex, 8> vertices;
+		const auto corner = [&](size_t i, const Vector3& at, const Vector3& across, float side, float u, float v)
+		{
+			for (size_t k = 0; k < 3; ++k)
+				vertices[i].mPosition[k] = at[k] + side * (across[k] * 8.0f);
+			vertices[i].mColor = 0xffffffffu;
+			vertices[i].mTexCoords0 = { u, v };
+		};
+		for (size_t quad = 0; quad < 2; ++quad)
+		{
+			const Vector3& across = (quad == 0) ? p : q;
+			corner(quad * 4 + 0, a, across, -1.0f, u0, 1.0f);
+			corner(quad * 4 + 1, a, across, 1.0f, u0, 0.0f);
+			corner(quad * 4 + 2, b, across, 1.0f, u1, 0.0f);
+			corner(quad * 4 + 3, b, across, -1.0f, u1, 1.0f);
+		}
+		static constexpr std::array<uint16, 12> INDICES = { 0, 1, 2, 2, 3, 0, 4, 5, 6, 6, 7, 4 };
+		renderer.draw(state, Primitive::TriangleList, vertices.data(), uint32(vertices.size()), INDICES.data(), uint32(INDICES.size()));
 	}
 
 	const LevelRenderer::TileSheet& LevelRenderer::hudTexture(Renderer& renderer, HudTexture texture)

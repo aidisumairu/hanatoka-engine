@@ -455,6 +455,10 @@ namespace hanatoka::airstrike
 						radialDamage(*w, m, *e);
 				}
 			});
+		vm.defineFunction("Lightning", [w](ScriptMachine& m)		// (radius); shortcut: AirStrike 3D's not read
+			{
+				w->lightning(selfEntity(*w, m), m.argumentFloat(0));
+			});
 		vm.defineFunction("PushPlayer", [w](ScriptMachine& m)		// 0x4214a0: the caller's player's helicopter, away in x / y
 			{
 				const Entity& self = selfEntity(*w, m);

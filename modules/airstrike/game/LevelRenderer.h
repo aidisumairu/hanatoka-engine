@@ -34,6 +34,7 @@ namespace hanatoka::airstrike
 
 	class FileSystem;
 	class World;
+	struct Beam;
 	struct Entity;
 	struct Model;
 	struct ParticleSystem;
@@ -93,6 +94,7 @@ namespace hanatoka::airstrike
 		void drawModel(gpu::Renderer& renderer, World& world, const Entity& e);
 		void drawSprite(gpu::Renderer& renderer, World& world, const Entity& e);
 		void drawParticleSystem(gpu::Renderer& renderer, World& world, const ParticleSystem& system);
+		void drawBeam(gpu::Renderer& renderer, World& world, const Beam& beam);
 		void draw2D(gpu::Renderer& renderer, const std::vector<Quad2D>& quads, int width, int height);
 		const TileSheet& hudTexture(gpu::Renderer& renderer, HudTexture texture);
 		void setBlend(gpu::Renderer& renderer, gpu::DrawState& state, BlendMode blend);

@@ -54,12 +54,21 @@ it free-when-dead; `activate` clears stopped and the time, `deactivate` sets sto
 1. time += the frame time. Unless stopped or EMIT_ONCE: interval = 1 / emit_rate; the step = (position − last place) /
    floor(time / interval); **while time > interval**: emit into the ring's slot, last place += the step, time −=
    interval, the slot = (slot + 1) % count.
-2. Each particle with age ≤ life_time: (`damage`: every k-th particle, k = trunc(100 / amount), hurts what it touches:
-   0x40bbc0, not done yet); size += `size` × dt, angle += `spin` × dt, colour RGB += `color` × dt; velocity += `accel` ×
+2. Each particle with age ≤ life_time: (`damage`: every k-th slot, k = trunc(100 / amount), hurts what it touches,
+   below); size += `size` × dt, angle += `spin` × dt, colour RGB += `color` × dt; velocity += `accel` ×
    dt, position += velocity × dt; FADE_LINEAR: f = (1 − age / life) × fade_factor: BLEND_ALPHA alpha = init alpha × f,
    BLEND_ADD colour = init colour × f, BLEND_FILTER colour = init colour × (fade_factor − f); ANIM_LINEAR: frame =
    trunc(age / life × columns × rows); age += dt. The others count as dead.
 3. Free when dead and every particle dead (counted before this frame's ageing): back to the pool.
+
+**Damage** (`damage <touch> <amount> <a> <b>`; 0x40bbc0, before the particle moves): the slots whose index (dead ones
+counted) is a multiple of k = trunc(100 / amount) (amount 0: infinity, converted to INT32_MIN, so slot 0 only; above
+100 k would be 0, a division by zero; the data's amounts are 3 … 25). The damage: (b − a) × age / life + a. The
+particle's position projected to the window (`R_ProjectPoint`, through the view of the frame before), strictly inside a
+screen box (+0x1cc … +0x1dc): **TOUCH_PLAYER** (bit 2, also in TOUCH_ALL): every player's helicopter, no other test;
+otherwise the **first** entity on the live list (newest first) with health > 0, in view, and side 2 with TOUCH_ENEMIES
+or side 5 with TOUCH_CIVILIAN. `G_Damage` with player −1 (no score credited). Hanatoka: `runParticleSystem`'s hurt
+callback, `World::particleDamage`.
 
 ## The draw (0x435970 / 0x435070, after the sort-3 models)
 

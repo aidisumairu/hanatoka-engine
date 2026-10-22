@@ -56,6 +56,7 @@ namespace hanatoka::airstrike
 	};
 
 	using ParticleRandom = std::function<int()>;		// 0 … 32767
+	using ParticleHurt = std::function<void(const Vector3& position, float amount)>;
 
 	// 0x419740: EMIT_ONCE emits `emit_rate` particles at once (from `position`, with the axes still zero); otherwise
 	// a ring of trunc(emit_rate × life_time + 4) particles, all dead. The texture: with a texture_set a random one of it
@@ -66,9 +67,10 @@ namespace hanatoka::airstrike
 	void placeParticleSystem(ParticleSystem& system, const Vector3& position, const Axes& axes);
 
 	// 0x419cd0: emission (unless stopped or EMIT_ONCE) every 1 / emit_rate seconds of time, from the last emission's
-	// place towards the position; then every living particle moves, grows, turns, fades and ages. False once it is to
-	// be freed. Shortcut: the particles' damage (`damage`, 0x40bbc0) is not dealt
-	bool runParticleSystem(ParticleSystem& system, const ParticleDef& def, float seconds, const ParticleRandom& random);
+	// place towards the position; then every living particle (with `damage` every k-th slot first `hurt`s at its place,
+	// 0x40bbc0) moves, grows, turns, fades and ages. False once it is to be freed
+	bool runParticleSystem(ParticleSystem& system, const ParticleDef& def, float seconds, const ParticleRandom& random,
+		const ParticleHurt& hurt = {});
 
 	inline bool particleAlive(const Particle& particle, const ParticleDef& def)	{ return particle.mAge <= def.mLifeTime; }
 

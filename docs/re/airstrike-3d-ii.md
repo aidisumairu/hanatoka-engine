@@ -162,6 +162,7 @@ matters for checking against the original (seed it the same, or record the value
 | 0x44d134 | `D3DXMatrixRotationYawPitchRoll` | A jump through D3DX's processor dispatch (0x4995a0); named by its arguments |
 | 0x4206b0 / 0x420840 | `SL_RadialDamage` / `SL_RadialDamagePlayer` | Area damage per second, × distance / radius |
 | 0x4214a0 | `SL_PushPlayer` | The caller's player's helicopter pushed away from it |
+| 0x421310 | `SL_Lightning` | (radius): a beam record (flags 0x1000, sort 3) and damage to each enemy in view within the radius in x / y; `wavegun_hit` (0x2106334) every 0.2 s of its effect timer |
 | 0x41a1e0 | `G_TerrainHeight` | The terrain's z at (x, y): bilinear on the vertex grid (0x2102e5c, 12-byte vertices; columns 0x2102db8, rows 0x2102dbc, spacing 0x2102dc0) |
 | 0x415290 | `G_ResetCamera` | The level start's camera: `g_map_pos` 32 or a checkpoint's row × 40, the camera mode's values (0x49db28, mode 0x49db68), speed factor 1 |
 | 0x417ef0 | `R_ModelTag` | A model tag's origin and axes by name (`origin`: the zero vector 0x221914c, identity); "Tag '%s' not found in model '%s'" |
@@ -179,7 +180,8 @@ Script globals: 0x2106310 the current thread, 0x2106314 `other`, 0x2106318 / 0x2
 `cb_msg` / `cb_parm2`, 0x2106320 `self` (the entity's script block, entity + 0x84), 0x2106324 the built-ins' argument
 pointer (the thread's slots), 0x210632c the return value, 0x2106330 the latent done flag. The built-ins are the table's
 functions (0x41f290 … 0x421ba0), not named one by one here.
-| 0x416d40 | `VectorNormalize` | Normalises a vec3 (ESI) |
+| 0x416d40 | `VectorNormalize` | Normalises a vec3 (ESI); returns the length |
+| 0x416c50 | `PerpendicularVector` | A unit vector perpendicular to ECX into EAX |
 
 ### Renderer ([../game/rendering.md](../game/rendering.md))
 
@@ -205,6 +207,7 @@ functions (0x41f290 … 0x421ba0), not named one by one here.
 | 0x419960 | `PS_Emit` | One particle (record on the stack, instance EAX, definition EBX): nine rand() draws |
 | 0x4198f0 | `PS_Place` | The holder's position (EDX) and axes (ECX) into the instance; the first time also the emission's start |
 | 0x419cd0 | `PS_Run` | One instance's frame (EDI): emission, the particles' motion, fade, frames, ageing; frees it when done |
+| 0x40bbc0 | `PS_Damage` | A particle's damage (position EAX, touch EDX, amount on the stack): projected (0x41cee0); TOUCH_PLAYER every helicopter whose screen box holds it, else the first live entity in view with health of side 2 / 5 by the touch bits; `G_Damage` (entity EBX, player −1) |
 | 0x417330 | `R_InitSineTable` | 450 floats of sin(i°) at 0x20e1d70 (cos at 0x20e1ed8) |
 | 0x40b940 / 0x40b990 | (see `G_Activate`) | Also restart / stop the entity's emitter |
 | 0x438860 | `R_DrawWater` | The phase += dt π / 10; blend 1, 0x436440's stages, Gouraud, 0x438650 per visible leaf |
@@ -219,6 +222,8 @@ functions (0x41f290 … 0x421ba0), not named one by one here.
 | 0x42e1c0 | `R_Draw2DQuad` | A 2D record: x, y (−0.5 each: pixel centres), w, h, two texture rectangles (+0x10, +0x20; v up), +0x30 the texture handle (−1 a line from x, y to w, h; −2 a rectangle outline; 0 a filled quad), +0x34 a second texture (both stages, 0x435bf0), +0x38 … +0x44 colour (r, g, b, a), +0x48 angle (degrees, about the centre through the world matrix), +0x4c blend mode; a 4-vertex strip ([../game/hud.md](../game/hud.md)) |
 | 0x4362a0 | `R_TerrainStages` | Stage 0 texture × diffuse; stage 1 detail with ADDSIGNED / MODULATE2X / MODULATE by the caps' TextureOpCaps (0x219d340), coordinates set 1 |
 | 0x433f40 | `R_DrawModel` | A model record ([../game/rendering.md](../game/rendering.md), Models); 0x1000 → 0x433260, 0x4000 → 0x4336f0 |
+| 0x433260 | `R_DrawLightning` | A beam from the record's +0x18 to +0x24: two crossed quads 16 wide, `gfx\lightning2.tga` (0x4c2038) scrolled by `time`, additive, no depth test |
+| 0x4336f0 | `R_DrawLine` | A white line from +0x18 to +0x24, depth test off (render flag 0x4000: set by nothing) |
 | 0x433800 | `R_LightModel` | The ambient cube (six colours from the ambient 0x2103c98, the sun's colour 0x2103c8c × its direction 0x2103c80 in the model's axes, the dynamic lights) and each normal's colour into 0x21cef34 |
 | 0x4180a0 | `R_ModelNormalAxes` | Per normal (model +0xc0, count +0xbc) three cube faces and weights into +0xc4 |
 | 0x42ff70 | `R_DrawMarks` | Depth writes off, z-bias 2, each mark record: its blend, skin, 0x4331f0 with its colour |
