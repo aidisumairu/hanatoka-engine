@@ -115,6 +115,8 @@ namespace hanatoka::airstrike
 		// terrain tree (0x437c60); the cells here are split as AirStrike 3D's normals assume, (v, v + 1, v + W + 1) and
 		// (v, v + W + 1, v + W)
 		mChunks.clear();
+		mChunkWater.clear();
+		mWaterPhase = 0.0f;
 		const uint32 columns = terrain.mColumns;
 		for (uint32 firstRow = 0; firstRow + 1 < terrain.mRows; firstRow += TERRAIN_TEXTURE_ROWS)
 		{
@@ -144,6 +146,27 @@ namespace hanatoka::airstrike
 					chunk.mIndices.insert(chunk.mIndices.end(), { v, uint16(v + 1), uint16(v + w + 1), v, uint16(v + w + 1), uint16(v + w) });
 				}
 			}
+			// The water's strips of the chunk's 8-row blocks (0x438650): positions at the water height, the detail
+			// coordinates, alpha (the vertex's) × the level's water value, rounded; the colour itself never set (0)
+			std::vector<std::vector<Vertex>> water;
+			for (uint32 block = firstRow / 8; block < (firstRow + TERRAIN_TEXTURE_ROWS) / 8 && block < terrain.mWaterStrips.size(); ++block)
+			{
+				for (const std::vector<uint32>& indices : terrain.mWaterStrips[block])
+				{
+					if (indices.size() >= 0x1000)
+						continue;
+					std::vector<Vertex>& strip = water.emplace_back();
+					for (uint32 i : indices)
+					{
+						Vertex v;
+						v.mPosition = { terrain.mPositions[i][0], terrain.mPositions[i][1], terrain.mWaterHeight };
+						v.mColor = uint32(uint8(int32(std::nearbyint(terrain.mWaterAlpha[i] * level.mWaterValue * 255.0f)))) << 24;
+						v.mTexCoords1 = terrain.mDetailTexCoords[i];
+						strip.push_back(v);
+					}
+				}
+			}
+			mChunkWater.push_back(std::move(water));
 			chunk.mMinY = float(firstRow) * TERRAIN_CELL_SIZE;
 			chunk.mMaxY = float(firstRow + rows - 1) * TERRAIN_CELL_SIZE;
 			mChunks.push_back(std::move(chunk));
@@ -306,13 +329,14 @@ namespace hanatoka::airstrike
 		for (const Entity* e : world.entities())
 			submit(submit, *e);
 
-		// R_SetupScene's order: the terrain, the marks, (0x430280: shortcut, not read yet) the shadows; the model lists:
-		// the main one, (the water: shortcut, not yet), sort 2, sort 3; (0x435970: not read yet) the sprites
+		// R_SetupScene's order: the terrain, the marks, the skid marks, the shadows; the model lists: the main one, the
+		// water, sort 2, sort 3; the particle systems, the sprites
 		if (nullptr != mTerrain)
 			drawTerrain(renderer, world);
 		renderer.setTransform(Transform::World, IDENTITY_MATRIX);
 		for (const Entity* e : lists[MARK_LIST])
 			drawMark(renderer, world, *e);
+		drawSkidMarks(renderer, world);
 		if (nullptr != mTerrain)
 		{
 			for (const Entity* e : lists[MAIN_LIST])
@@ -327,7 +351,15 @@ namespace hanatoka::airstrike
 		{
 			for (const Entity* e : lists[size_t(list)])
 				drawModel(renderer, world, *e);
+			if (list == MAIN_LIST && nullptr != mTerrain)
+			{
+				renderer.setTransform(Transform::World, IDENTITY_MATRIX);
+				drawWater(renderer, world);
+			}
 		}
+		renderer.setTransform(Transform::World, IDENTITY_MATRIX);
+		for (const ParticleSystem& system : world.particleSystems())
+			drawParticleSystem(renderer, world, system);
 		for (const Entity* e : lists[SPRITE_LIST])
 			drawSprite(renderer, world, *e);
 		renderer.endFrame();
@@ -381,6 +413,55 @@ namespace hanatoka::airstrike
 				uint32(c.mIndices.size()));
 			if (chunk < mChunkTiles.size() && !mChunkTiles[chunk].empty())
 				drawTiles(mChunkTiles[chunk]);
+		}
+	}
+
+	void LevelRenderer::drawWater(Renderer& renderer, World& world)
+	{
+		// R_DrawWater (0x438860, the sequels with water): the phase on; blend mode 1, Gouraud. With two texture stages
+		// (every card: 0x436440) the shine texture, its colour as it is and its alpha × the vertex's, the coordinates × 2
+		// and drifting; over it the water texture blended by its own alpha, × 1.5 and drifting; the alpha the vertex's
+		mWaterPhase = world.machine().frameTime() * 3.1415927f * 0.1f + mWaterPhase;
+		if (mVersion == EngineVersion::AirStrike3D || nullptr == mLevel || !mTerrain->mWater || mChunkWater.empty())
+			return;
+		DrawState state = defaultState(mLevel->mFog);
+		state.mFlatShading = false;
+		setBlend(renderer, state, BlendMode::Alpha);
+		const float phase = mWaterPhase;
+		const auto sine = [](float x) { return float(std::sin(double(x))); };
+		TextureStage& shine = state.mStages[0];
+		shine.mTexture = mLevel->mWaterShine.empty() ? NO_TEXTURE : loadTexture(renderer, mLevel->mWaterShine);
+		shine.mColorOp = TextureOp::SelectArg1;
+		shine.mColorArg1 = TextureArg::Texture;
+		shine.mColorArg2 = TextureArg::Diffuse;
+		shine.mAlphaOp = TextureOp::Modulate;
+		shine.mAlphaArg1 = TextureArg::Texture;
+		shine.mAlphaArg2 = TextureArg::Diffuse;
+		shine.mTexCoords = TexCoordSource::Set1;
+		shine.mTransformed = true;
+		shine.mTransform = { 2, 0, 0, 0, 0, 2, 0, 0, sine(phase * 0.5f) * 0.4f + 0.2f, sine(phase * 0.25f) * -0.2f - 0.3f, 0, 0, 0, 0, 0, 1 };
+		TextureStage& water = state.mStages[1];
+		water.mTexture = loadTexture(renderer, mLevel->mWaterTexture);
+		water.mColorOp = TextureOp::BlendTextureAlpha;
+		water.mColorArg1 = TextureArg::Texture;
+		water.mColorArg2 = TextureArg::Current;
+		water.mAlphaOp = TextureOp::SelectArg2;
+		water.mAlphaArg1 = TextureArg::Texture;
+		water.mAlphaArg2 = TextureArg::Diffuse;
+		water.mTexCoords = TexCoordSource::Set1;
+		water.mTransformed = true;
+		water.mTransform = { 1.5f, 0, 0, 0, 0, 1.5f, 0, 0, sine(phase) * 0.4f, sine(phase * 0.5f) * 0.4f, 0, 0, 0, 0, 0, 1 };
+
+		const View& view = world.view();
+		for (size_t chunk = 0; chunk < mChunks.size() && chunk < mChunkWater.size(); ++chunk)
+		{
+			const TerrainChunk& c = mChunks[chunk];
+			const Vector3 min = { 0.0f, c.mMinY, mLevel->mHeightMin };
+			const Vector3 max = { float(mTerrain->mColumns - 1) * TERRAIN_CELL_SIZE, c.mMaxY, mLevel->mHeightMax };
+			if (!boxInFrustum(view, min, max))
+				continue;
+			for (const std::vector<Vertex>& strip : mChunkWater[chunk])
+				renderer.draw(state, Primitive::TriangleStrip, strip.data(), uint32(strip.size()));
 		}
 	}
 
@@ -455,6 +536,45 @@ namespace hanatoka::airstrike
 		setBlend(renderer, state, def.mBlend);
 		setSkinStage(state.mStages[0], def.mSkin.empty() ? NO_TEXTURE : loadTexture(renderer, def.mSkin));
 		drawMarkVertices(renderer, state, e.mMark, recordColor(world, e));
+	}
+
+	void LevelRenderer::drawSkidMarks(Renderer& renderer, World& world)
+	{
+		// 0x430280 / 0x4300e0: blend mode 1, depth writes off, z-bias 3, Gouraud; per mark (as the update listed them) its
+		// texture × the colour, a strip of its points' left and right edges (fewer than 0x1000 vertices): white, alpha by
+		// the point's age, u 0 and 1, v the mark's length there / its width
+		if (world.skidMarksToDraw().empty())
+			return;
+		DrawState state = defaultState(nullptr != mLevel && mLevel->mFog);
+		state.mFlatShading = false;
+		state.mDepthWrite = false;
+		state.mDepthBias = 3;
+		setBlend(renderer, state, BlendMode::Alpha);
+		std::vector<Vertex> vertices;
+		for (const SkidMark& mark : world.skidMarksToDraw())
+		{
+			if (mark.mCount <= 0 || mark.mCount * 2 >= 0x1000)
+				continue;
+			setSkinStage(state.mStages[0], mark.mTexture.empty() ? NO_TEXTURE : loadTexture(renderer, mark.mTexture));
+			const float repeat = 1.0f / mark.mWidth;
+			vertices.clear();
+			for (int32 i = 0; i < mark.mCount; ++i)
+			{
+				const SkidPoint& point = mark.mPoints[size_t(i)];
+				const uint32 color = (uint32(int64(std::nearbyint(skidPointAlpha(point.mAge) * 255.0f))) << 24) | 0xffffffu;	// rounded (FISTP)
+				const float v = point.mDistance * repeat;
+				Vertex left, right;
+				left.mPosition = point.mLeft;
+				left.mColor = color;
+				left.mTexCoords0 = { 0.0f, v };
+				right.mPosition = point.mRight;
+				right.mColor = color;
+				right.mTexCoords0 = { 1.0f, v };
+				vertices.push_back(left);
+				vertices.push_back(right);
+			}
+			renderer.draw(state, Primitive::TriangleStrip, vertices.data(), uint32(vertices.size()));
+		}
 	}
 
 	TextureId LevelRenderer::shadowTexture(Renderer& renderer, const Shadow& shadow)
@@ -567,8 +687,7 @@ namespace hanatoka::airstrike
 		state.mFlatShading = !e.mModel->mSmoothNormals;		// Gouraud for a model with smooth normals
 		setBlend(renderer, state, def.mBlend);
 
-		// The texture stage (0x435ad0: texture × colour, alpha too; render flag 0x80: the colour alone, 0x435a30).
-		// Shortcut: the environment map (render flag 0x20, 0x433e60 / 0x435e70) not yet
+		// The texture stage (0x435ad0: texture × colour, alpha too; render flag 0x80: the colour alone, 0x435a30)
 		TextureStage& stage = state.mStages[0];
 		if (flags & 0x80)
 		{
@@ -584,9 +703,74 @@ namespace hanatoka::airstrike
 		// The vertex colours: with RF_NOLIGHTING the record's colour (the entity's colour, clamped), else R_LightModel
 		// (0x433800): six cube faces from the ambient, the sun's colour times its direction in the model's axes added to
 		// the faces it shines on; per normal its three faces by weight, each channel at most 1, × 255 truncated, alpha
-		// 255. Shortcut: the dynamic lights (PlaceLight) not yet
+		// 255; then the dynamic lights
 		std::vector<Vertex> vertices = modelVertices(*e.mModel);
 		const ModelCache& cache = mModels[e.mModel];
+
+		// The environment map (render flag 0x20): per normal (made absolute at load, R_ModelNormalAxes) its direction
+		// through world × view, x and y × 0.5 + 0.5, as the second coordinate set (0x433e60); unless 0x80, the stages
+		// by `envmode` (0x435e70): GLITTER the skin × colour plus the map; CHROME the map × colour (alpha the colour's)
+		// with the skin over it by its alpha; QUAD the map × colour alone, turned 30° a second of `time`; else the skin
+		if (flags & RenderFlags::ENVIRONMENT_MAP)
+		{
+			const Matrix m = multiply(matrix, world.view().mView);
+			std::vector<std::array<float, 2>> coords(e.mModel->mNormals.size());
+			for (size_t n = 0; n < coords.size(); ++n)
+			{
+				const ModelVector& normal = e.mModel->mNormals[n];
+				const float x = std::fabs(normal[0]), y = std::fabs(normal[1]), z = std::fabs(normal[2]);
+				coords[n] = { (z * m[8] + y * m[4] + x * m[0]) * 0.5f + 0.5f, (z * m[9] + y * m[5] + x * m[1]) * 0.5f + 0.5f };
+			}
+			for (size_t v = 0; v < vertices.size(); ++v)
+			{
+				const uint32 n = cache.mNormalIndices[v];
+				if (n < coords.size())
+					vertices[v].mTexCoords1 = coords[n];
+			}
+			if (!(flags & 0x80))
+			{
+				const TextureId skin = stage.mTexture;
+				const TextureId map = def.mEnvironmentMap.empty() ? NO_TEXTURE : loadTexture(renderer, def.mEnvironmentMap);
+				TextureStage& second = state.mStages[1];
+				switch (def.mEnvMode)
+				{
+				case EnvMode::Glitter:
+					second.mTexture = map;
+					second.mColorOp = TextureOp::Add;
+					second.mColorArg1 = TextureArg::Texture;
+					second.mColorArg2 = TextureArg::Current;
+					second.mAlphaOp = TextureOp::SelectArg2;
+					second.mAlphaArg1 = TextureArg::Texture;
+					second.mAlphaArg2 = TextureArg::Current;
+					second.mTexCoords = TexCoordSource::Set1;
+					break;
+				case EnvMode::Chrome:
+					stage.mTexture = map;
+					stage.mAlphaOp = TextureOp::SelectArg2;
+					stage.mTexCoords = TexCoordSource::Set1;
+					second.mTexture = skin;
+					second.mColorOp = TextureOp::BlendTextureAlpha;
+					second.mColorArg1 = TextureArg::Texture;
+					second.mColorArg2 = TextureArg::Current;
+					second.mAlphaOp = TextureOp::Modulate;
+					second.mAlphaArg1 = TextureArg::Texture;
+					second.mAlphaArg2 = TextureArg::Current;
+					break;
+				case EnvMode::Quad:
+				{
+					stage.mTexture = map;
+					stage.mTexCoords = TexCoordSource::Set1;
+					stage.mTransformed = true;
+					const float angle = float(double(world.clock()) * 30.0 * 3.1415927 / 180.0);
+					const float c = float(std::cos(double(angle))), s = float(std::sin(double(angle)));
+					stage.mTransform = { c, s, 0, 0, -s, c, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 };
+					break;
+				}
+				default:
+					break;
+				}
+			}
+		}
 		if (flags & RenderFlags::NO_LIGHTING)
 		{
 			const uint32 color = recordColor(world, e);
@@ -609,6 +793,45 @@ namespace hanatoka::airstrike
 					d = -d;
 				for (uint32 i = 0; i < 3; ++i)
 					face[i] = mLevel->mSun[i] * d + face[i];
+			}
+			// The dynamic lights (unless RF_NODLIGHT) within their radius: towards the light, (radius − distance) /
+			// radius, a spot's cone (none outside cos(angle / 2), fading in to cos(0.4 angle)); per axis its + face
+			// (0.7 t + 0.3) or its − face −(0.7 t − 0.3) of that × the light's colour
+			if (!(flags & RenderFlags::NO_DYNAMIC_LIGHT))
+			{
+				for (const DynamicLight& light : world.lights())
+				{
+					Vector3 to = { light.mPosition[0] - position[0], light.mPosition[1] - position[1], light.mPosition[2] - position[2] };
+					const float distance = float(std::sqrt(double(to[0] * to[0] + to[1] * to[1] + to[2] * to[2])));
+					if (distance != 0.0f)
+					{
+						const float inverse = 1.0f / distance;
+						for (float& component : to)
+							component = component * inverse;
+					}
+					if (distance > light.mRadius)
+						continue;
+					float cone = 1.0f;
+					if (light.mSpot)
+					{
+						const float c = (-to[0] * light.mDirection[0] - light.mDirection[1] * to[1]) - light.mDirection[2] * to[2];
+						if (c < light.mCosOuter)
+							continue;
+						if (c < light.mCosInner)
+							cone = (c - light.mCosOuter) / (light.mCosInner - light.mCosOuter);
+					}
+					const float falloff = (light.mRadius - distance) / light.mRadius;
+					for (uint32 axis = 0; axis < 3; ++axis)
+					{
+						const float t = world.get(e, Field::AXES + axis * 3 + 2) * to[2] + world.get(e, Field::AXES + axis * 3 + 1) * to[1]
+							+ world.get(e, Field::AXES + axis * 3) * to[0];
+						const float wrapped = t * 0.7f;
+						const float amount = (0.0f <= t) ? (wrapped + 0.3f) * falloff * cone : -((wrapped - 0.3f) * falloff * cone);
+						std::array<float, 3>& face = faces[(0.0f <= t) ? axis : axis + 3];
+						for (uint32 i = 0; i < 3; ++i)
+							face[i] = amount * light.mColor[i] + face[i];
+					}
+				}
 			}
 			std::vector<uint32> colors(cache.mNormalAxes.size());
 			for (size_t n = 0; n < colors.size(); ++n)
@@ -701,6 +924,89 @@ namespace hanatoka::airstrike
 		const std::array<Vertex, 4> vertices = { corner(x0, y0, u0, v0), corner(x1, y0, u1, v0), corner(x0, y1, u0, v1),
 			corner(x1, y1, u1, v1) };
 		renderer.draw(state, Primitive::TriangleStrip, vertices.data(), uint32(vertices.size()));
+	}
+
+	void LevelRenderer::drawParticleSystem(Renderer& renderer, World& world, const ParticleSystem& system)
+	{
+		// R_DrawParticleSystem (0x435070, depth writes off for the pass, 0x435970): with any living particle, its blend,
+		// RF_NODEPTHTEST the depth test off, the texture × the particle's colour (BLEND_FILTER: added instead); a quad per
+		// living particle (fewer than 0x1000 vertices), (0, 1, 2), (2, 3, 0)
+		if (nullptr == world.particles())
+			return;
+		const ParticleDef& def = world.particles()->get(size_t(system.mDefinition));
+		const size_t alive = size_t(std::count_if(system.mParticles.begin(), system.mParticles.end(),
+			[&](const Particle& p) { return particleAlive(p, def); }));
+		if (alive == 0 || alive * 4 >= 0x1000)
+			return;
+		DrawState state = defaultState(nullptr != mLevel && mLevel->mFog);
+		state.mDepthWrite = false;
+		state.mDepthTest = !(def.mRenderFlags & 0x4);
+		setBlend(renderer, state, BlendMode(def.mBlend));
+		const std::string* texture = (system.mTexture < 0) ? &def.mTexture
+			: (size_t(system.mTexture) < def.mTextureSet.size()) ? &def.mTextureSet[size_t(system.mTexture)] : nullptr;
+		setSkinStage(state.mStages[0], (nullptr == texture || texture->empty()) ? NO_TEXTURE : loadTexture(renderer, *texture));
+		if (def.mBlend == 3)
+			state.mStages[0].mColorOp = TextureOp::Add;
+
+		// The billboard's axes: the view's first two columns (0x20e4510)
+		const Matrix& view = world.view().mView;
+		const Vector3 right = { view[0], view[4], view[8] };
+		const Vector3 up = { view[1], view[5], view[9] };
+		// The frame's cell: frame % columns across, frame / rows (sic) down; shortcut: a grid of 0 (the original divides
+		// by zero) draws the whole texture
+		const int32 columns = std::max(def.mTextureColumns, 1), rows = std::max(def.mTextureRows, 1);
+		const float width = 1.0f / float(columns), height = 1.0f / float(rows);
+
+		std::vector<Vertex> vertices;
+		std::vector<uint16> indices;
+		vertices.reserve(alive * 4);
+		indices.reserve(alive * 6);
+		for (const Particle& p : system.mParticles)
+		{
+			if (!particleAlive(p, def))
+				continue;
+			// Where: as it is (COORD_DECART), or around the instance: a cylinder (angle, radius, height) or a sphere
+			// (angle, elevation, radius)
+			Vector3 at = p.mPosition;
+			if (def.mCoords == 1)
+				at = { tableCos(p.mPosition[0]) * p.mPosition[1] + system.mPosition[0],
+					tableSin(p.mPosition[0]) * p.mPosition[1] + system.mPosition[1], p.mPosition[2] + system.mPosition[2] };
+			else if (def.mCoords == 2)
+			{
+				const float ring = tableCos(p.mPosition[1]);
+				at = { tableCos(p.mPosition[0]) * p.mPosition[2] * ring + system.mPosition[0],
+					tableSin(p.mPosition[0]) * p.mPosition[2] * ring + system.mPosition[1],
+					tableSin(p.mPosition[1]) * p.mPosition[2] + system.mPosition[2] };
+			}
+			// The corners (−1, −1), (1, −1), (1, 1), (−1, 1) × the size: on the view's axes (spin unused), or turned by
+			// the particle's angle in the xz plane (DRAW_VERT) or the xy plane (DRAW_HORIZ)
+			const float c = p.mSize * tableCos(p.mAngle), n = p.mSize * tableSin(p.mAngle);
+			const float u0 = width * float(p.mFrame % columns);
+			const float row = float(p.mFrame / rows);
+			const std::array<std::array<float, 2>, 4> corners = { { { -1, -1 }, { 1, -1 }, { 1, 1 }, { -1, 1 } } };
+			const std::array<std::array<float, 2>, 4> uv = { { { u0, (row + 1.0f) * height }, { u0 + width, (row + 1.0f) * height },
+				{ u0 + width, row * height }, { u0, row * height } } };
+			const auto byte = [](float value) { return uint32(uint8(int64(value * 255.0f))); };
+			const uint32 color = (byte(p.mColor[3]) << 24) | (byte(p.mColor[0]) << 16) | (byte(p.mColor[1]) << 8) | byte(p.mColor[2]);
+			const uint16 base = uint16(vertices.size());
+			for (size_t k = 0; k < 4; ++k)
+			{
+				const float x = corners[k][0], y = corners[k][1];
+				Vertex v;
+				if (def.mDrawMode == 1)
+					v.mPosition = { at[0] + (x * c - y * n), at[1], at[2] + (x * n + y * c) };
+				else if (def.mDrawMode == 2)
+					v.mPosition = { at[0] + (x * c - y * n), at[1] + (x * n + y * c), at[2] };
+				else
+					for (size_t i = 0; i < 3; ++i)
+						v.mPosition[i] = at[i] + x * p.mSize * right[i] + y * p.mSize * up[i];
+				v.mColor = color;
+				v.mTexCoords0 = uv[k];
+				vertices.push_back(v);
+			}
+			indices.insert(indices.end(), { base, uint16(base + 1), uint16(base + 2), uint16(base + 2), uint16(base + 3), base });
+		}
+		renderer.draw(state, Primitive::TriangleList, vertices.data(), uint32(vertices.size()), indices.data(), uint32(indices.size()));
 	}
 
 }

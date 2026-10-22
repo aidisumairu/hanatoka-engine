@@ -125,7 +125,7 @@ namespace hanatoka::airstrike
 	};
 
 	// `skid_mark <x> <y> <z> <texture>`
-	struct SkidMark
+	struct SkidMarkDef
 	{
 		std::array<float, 3> mValues = {};
 		std::string mTexture;
@@ -168,7 +168,7 @@ namespace hanatoka::airstrike
 		float mLightLast = 0.0f;
 
 		std::vector<Attachment> mAttachments;
-		std::vector<SkidMark> mSkidMarks;
+		std::vector<SkidMarkDef> mSkidMarks;
 	};
 
 

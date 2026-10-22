@@ -30,8 +30,12 @@ add_library(hanatoka_airstrike STATIC
 	formats/WeaponDefinitions.cpp
 	formats/WeaponDefinitions.h
 	game/EntityBuiltins.cpp
+	game/Particles.cpp
+	game/Particles.h
 	game/Path.cpp
 	game/Path.h
+	game/SkidMarks.cpp
+	game/SkidMarks.h
 	game/PlayerBuiltins.cpp
 	game/View.cpp
 	game/View.h

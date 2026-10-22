@@ -12,7 +12,9 @@
 *	The players' records (the p_* variables, items, the movement input) live in the machine's memory too.
 *	Touch and the in-view tests are decided on the window's pixels through the original's view (View.h), as the frame
 *	before left it (the original draws after the entities run).
-*	Not yet (later steps of the slice): particles, sounds, the renderer's fields, the mouse, multiplayer's push.
+*	Particle systems: an `attach` naming one makes a holder (a part without a script) that places it each frame;
+*	they run after the entities (Particles.h), after the skid marks of `skid_mark` lines (SkidMarks.h).
+*	Not yet (later steps of the slice): sounds, the renderer's fields, the mouse, multiplayer's push.
 */
 
 #pragma once
@@ -24,7 +26,9 @@
 #include "airstrike/formats/ModelFile.h"
 #include "airstrike/formats/ObjectDefinitions.h"
 #include "airstrike/formats/WeaponDefinitions.h"
+#include "airstrike/game/Particles.h"
 #include "airstrike/game/Path.h"
+#include "airstrike/game/SkidMarks.h"
 #include "airstrike/game/View.h"
 #include "airstrike/script/ScriptMachine.h"
 #include "airstrike/world/Marks.h"
@@ -97,6 +101,18 @@ namespace hanatoka::airstrike
 		ShadowShape mShape;
 	};
 
+	// A dynamic light this frame (0x2197820, 0x34 bytes; 32 at most): an entity's `light` / `light_dir`, added by its think
+	struct DynamicLight
+	{
+		bool mSpot = false;							// +0x01: `light_dir`
+		Vector3 mPosition = {};
+		std::array<float, 3> mColor = {};
+		float mRadius = 0.0f;
+		Vector3 mDirection = {};					// a spot's: its direction through the entity's axes
+		float mCosOuter = 0.0f;						// +0x2c: cos(angle × 0.5°)
+		float mCosInner = 0.0f;						// +0x30: cos(angle × 0.4°)
+	};
+
 	struct Entity
 	{
 		uint32 mBlock = 0;							// the script block in the machine's memory
@@ -130,6 +146,8 @@ namespace hanatoka::airstrike
 		const Shadow* mShadow = nullptr;			// +0x1b8
 		std::vector<MarkVertex> mShadowMark;		// +0x1bc: a projected shadow's mark, where a map object spawned
 		std::vector<MarkVertex> mMark;				// a TYPE_MARK's mark (the model slot), where it spawned
+		ParticleSystem* mEmitter = nullptr;			// +0x1c4: a particle system's holder (World's list)
+		std::vector<SkidMark*> mSkidMarks;			// +0x1e4 / +0x1e8: from `skid_mark` (null where the pool ran out)
 	};
 
 	class World
@@ -150,6 +168,13 @@ namespace hanatoka::airstrike
 		void newGame(int startLevel, const std::array<int32, PlayerRecord::UPGRADE_KINDS>& upgrades);
 		// The weapons `Shoot` fires (G_LoadWeapons); kept by reference. None: Shoot finds none
 		void setWeapons(const WeaponTable& weapons)			{ mWeapons = &weapons; }
+		// The particle systems an `attach` may name (G_LoadParticles); kept by reference. None: such attaches make nothing
+		void setParticles(const ParticleTable& particles)	{ mParticles = &particles; }
+		const ParticleTable* particles() const				{ return mParticles; }
+		const std::list<ParticleSystem>& particleSystems() const	{ return mParticleSystems; }	// oldest first, as drawn
+		// The skid marks as this frame's update left them before extending them (the original's draw list), at most 64
+		const std::vector<SkidMark>& skidMarksToDraw() const	{ return mSkidMarksToDraw; }
+		const std::vector<DynamicLight>& lights() const		{ return mLights; }		// this frame's, as the thinks added them
 		// 0 … 4 (the original's default 2): the factors G_RestartLevel sets at each level start (the table at 0x49dee8)
 		void setDifficulty(int difficulty)					{ mDifficulty = difficulty; }
 		// A player's p_action bits as the input holds them (the original's key handler sets and clears them)
@@ -171,6 +196,7 @@ namespace hanatoka::airstrike
 		// G_Frame's part: the camera's scroll, map objects spawned, the players' input, every entity's think
 		void runFrame(float seconds);
 
+		float clock()										{ return mMachine.memory().getFloat(mClockCell); }	// `time` (0x49f924)
 		ScriptMachine& machine()							{ return mMachine; }
 		const std::list<Entity*>& entities() const			{ return mEntities; }	// newest first, as the original
 		Entity* findEntity(uint32 block) const;				// by its script block (what scripts hold); null if none
@@ -233,6 +259,10 @@ namespace hanatoka::airstrike
 		const Shadow* registerShadow(ShadowMode mode, const Model* model, const std::string& skin, int angle);
 		void buildShadowMark(Entity& e);					// 0x432120: the shadow's box on the terrain at the position
 		std::unique_ptr<Entity> createPart(int type, const std::string& tag);			// an `attach` part
+		std::unique_ptr<Entity> createEmitter(int particles, const Vector3& position, bool relative);	// a holder
+		void stopEmitter(Entity& e);						// the holder removed or freed: emission stops
+		void runParticleSystems(float seconds);
+		void runSkidMarks(float seconds);					// 0x414850
 		Entity* allocate();
 		void free(Entity& e);
 		void spawnMapObjects();
@@ -255,6 +285,11 @@ namespace hanatoka::airstrike
 		const ObjectTable& mObjects;
 		int mScoreNumber = -1;							// the `score_num` type (G_Init); -1: none
 		const WeaponTable* mWeapons = nullptr;
+		const ParticleTable* mParticles = nullptr;
+		std::list<ParticleSystem> mParticleSystems;		// at most MAX_PARTICLE_SYSTEMS
+		std::list<SkidMark> mSkidMarks;					// newest first; at most MAX_SKID_MARKS
+		std::vector<SkidMark> mSkidMarksToDraw;
+		std::vector<DynamicLight> mLights;
 		EngineVersion mVersion;
 		ScriptMachine mMachine;
 

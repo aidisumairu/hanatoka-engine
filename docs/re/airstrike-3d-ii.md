@@ -195,10 +195,25 @@ functions (0x41f290 … 0x421ba0), not named one by one here.
 | 0x437f80 | `R_DrawTerrain` | Fog colour, blending off, Gouraud, the terrain tree (0x437c60), flat again |
 | 0x437c60 | `R_DrawTerrainNode` | The terrain tree: leaves in the frustum (0x41d360) widen the visible box (0x2113794 …); per leaf its chunk's textures (0x41a7d0), stages (0x4362a0), strips streamed as 32-byte vertices; then the leaf's tiles (0x4377d0) |
 | 0x4377d0 | `R_DrawTerrainTiles` | A terrain block's tiles (+0x14 count, +0x18 records of 0x34 bytes): blend mode 1, depth writes off, z-bias 1; per run of one texture `R_StageTexture` and a triangle list, (i2, i3, i0), (i0, i1, i2) per tile with the terrain's positions (0x2102e5c) and colours (0x2102e60, alpha 255), v flipped; depth writes on, z-bias 0 after |
-| 0x430280 | `R_DrawTrails` | (our name; to confirm) Depth writes off, z-bias 3, Gouraud; 0x4300e0 per record (count 0x2113074) |
-| 0x4300e0 | `R_DrawTrail` | A record (EDI): +0x30 points of 0x3c bytes from +0x34 (+0x00 age, +0x04 distance, +0x14 and +0x28 two positions), +0x28 length: a strip (kind 4) of two vertices per point, white with alpha 1 − (age − 5) / 5 clamped (0 past 10), u 0 / 1, v distance / length |
-| 0x435970 | `R_DrawParticleSystems` | Depth writes off; the particle system instances' list (sentinel 0x20e5550, next at +4, definition index +8 into 0x20e55b0, 0x138 bytes each): 0x435070 each |
-| 0x435070 | `R_DrawParticleSystem` | Counts the live particles (+0x58 count, +0x5c records of 0x38 bytes; +0x00 age ≤ the definition's +0x8c); with any: blend, definition +0x7c bit 4 depth test off, +0x78 = 3 stage 0's colour op ADD (7) instead of MODULATE; the particles' quads (the body: Ghidra drops it as unreachable, to read in the assembly) |
+| 0x430280 | `R_DrawSkidMarks` | Blend mode 1, depth writes off, z-bias 3, Gouraud; 0x4300e0 per listed record (0x21a7bc8, count 0x2113074) |
+| 0x4300e0 | `R_DrawSkidMark` | A skid mark record (EDI; [../game/entities.md](../game/entities.md), Skid marks): its texture (+0x1c), a strip (kind 4) of each point's edges (+0x14, +0x28), white with alpha 1 − (age − 5) / 5 clamped (0 past 10), u 0 / 1, v the point's length (+0x04) / the width (+0x28) |
+| 0x414850 | `G_RunSkidMarks` | After `G_RunEntities`: frees the records of freed entities without points, ages the points, drops those 10 s old, lists the records for the draw (64), adds or moves the newest point beside the entity |
+| 0x435970 | `R_DrawParticleSystems` | Depth writes off; 0x435070 per running instance ([../game/particles.md](../game/particles.md)) |
+| 0x435070 | `R_DrawParticleSystem` | One instance: its blend, RF_NODEPTHTEST, the texture (BLEND_FILTER added), a quad per living particle by `coords` and `draw_mode` (the body Ghidra drops as unreachable; read in the assembly) |
+| 0x419740 | `PS_Start` | An instance (definition in EAX, position ECX, oriented on the stack): texture or texture_set pick; EMIT_ONCE emits all, else a ring of rate × life + 4 dead particles |
+| 0x4196f0 | `PS_Alloc` | An instance from the pool (free list 0x20e454c) to the end of the running list (0x20e5550) |
+| 0x419960 | `PS_Emit` | One particle (record on the stack, instance EAX, definition EBX): nine rand() draws |
+| 0x4198f0 | `PS_Place` | The holder's position (EDX) and axes (ECX) into the instance; the first time also the emission's start |
+| 0x419cd0 | `PS_Run` | One instance's frame (EDI): emission, the particles' motion, fade, frames, ageing; frees it when done |
+| 0x417330 | `R_InitSineTable` | 450 floats of sin(i°) at 0x20e1d70 (cos at 0x20e1ed8) |
+| 0x40b940 / 0x40b990 | (see `G_Activate`) | Also restart / stop the entity's emitter |
+| 0x438860 | `R_DrawWater` | The phase += dt π / 10; blend 1, 0x436440's stages, Gouraud, 0x438650 per visible leaf |
+| 0x438650 | `R_DrawWaterLeaf` | A block's water strips (+0x0c count, +0x10 records: count, indices): positions 0x2102e6c, alpha 0x2102e74 × the water value 0x2103cb8, detail coordinates 0x2102e68 |
+| 0x436440 | `R_WaterStages` | Shine (0x2103cac) stage 0 × 2 drifting, water (0x2103ca8) stage 1 BLENDTEXTUREALPHA × 1.5 drifting; one stage without 0x2219147 (two texture stages, from the caps' MaxSimultaneousTextures) |
+| 0x433e60 | `R_EnvMapCoords` | Per (absolute) normal its direction through world × view, × 0.5 + 0.5, into 0x21c6f38 |
+| 0x435e70 | `R_EnvMapStages` | By the env mode (stack): GLITTER skin + map, CHROME map with the skin blended over, QUAD the map turned by the clock 0x49f924 × 30°; skin (ESI), map (EDI) |
+| 0x4305f0 / 0x430670 | `R_AddLight` / `R_AddSpotLight` | A dynamic light record (0x34 bytes at 0x2197820, 32 at most, count 0x2112b8c): position, colour, radius; a spot's direction (0x2219364) and cos(angle × 0.5°), cos(angle × 0.4°) |
+| 0x417120 | `VectorByAxes` | A vector (ECX) through axes (EAX) into EDX: x · row 0 + y · row 1 + z · row 2 |
 | 0x4309b0 | `R_Draw2D` | The 2D layer: 0x430880, fog off, each record of 0x54 bytes at 0x2114420 (count 0x21133fc) by 0x42e1c0; fog on again with the level's |
 | 0x430880 | `R_Setup2D` | Viewport 0, 0, 0x49f878 × 0x49f87c, depth 0 … 1; projection orthographic off-centre 0 … 800 × 600 … 0, z ±99,999; view and world identity; depth test off |
 | 0x42e1c0 | `R_Draw2DQuad` | A 2D record: x, y (−0.5 each: pixel centres), w, h, two texture rectangles (+0x10, +0x20), +0x30 kind (below 1: untextured variants: a line, a rectangle outline, a filled quad), +0x34 second texture (both stages), +0x38 … +0x44 colour, +0x48 angle (degrees, about the centre through the world matrix); a 4-vertex strip |

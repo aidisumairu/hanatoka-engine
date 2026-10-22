@@ -24,9 +24,9 @@ read yet; the same module draws it for now.
 At the frame's start (0x430e00) the draw lists are emptied and **only the depth is cleared** (the terrain covers
 the view). Then, with the view record: the viewport, the projection (FovRH) and the view (see
 [entities.md](entities.md), "The view"); the view matrix's rows are kept for the sprites' axes. Unless the level is an
-intermission: the terrain (0x437f80), the frustum, the marks (0x42ff70), the trails (0x430280, below), the shadows
-(0x430440); then the main model list, the water (0x438860), the sort-2 list, the sort-3 list, the particle systems
-(0x435970, below), the sprites (0x42fe80), the 2D layer (0x4309b0, below).
+intermission: the terrain (0x437f80), the frustum, the marks (0x42ff70), the skid marks (0x430280, below), the
+shadows (0x430440); then the main model list, the water (0x438860, below), the sort-2 list, the sort-3 list, the
+particle systems (0x435970, [particles.md](particles.md)), the sprites (0x42fe80), the 2D layer (0x4309b0, below).
 
 The device's defaults (0x42f620): lighting off (models are lit on the CPU), solid fill, **clockwise faces culled**,
 linear minification and magnification with point mip filtering, and with fog: table (per pixel) linear fog from the
@@ -50,8 +50,26 @@ corners i0 = (x, y), i1 = (x + 1, y), i2 = (x + 1, y + 1), i3 = (x, y + 1), the 
 with the terrain vertices' positions and colours (alpha 255) and the tile's coordinates, v flipped (1 − v); depth
 writes back on, z-bias 0.
 
-Hanatoka: the chunks drawn whole (a chunk in the frustum), cells split as AirStrike 3D's normals assume (the tree's
-strips not read yet), each chunk's tiles after it (`LevelRenderer::makeTiles`, per sheet); no water yet.
+The tree's strips (`R_BuildTerrainBlocks` 0x41b780): per 8-row block, rows from the last to the first, a strip of
+pairs (v + columns, v) along each row, so every cell is split on its v … v + columns + 1 diagonal; with water, a
+column's pair is left out where its six neighbours (columns c − 1 … c + 1 of both rows) are all at one height at or
+below the water (the strip then spans the flat stretch: the same surface).
+
+Hanatoka: the chunks drawn whole (a chunk in the frustum), every cell split on the same diagonal (the flat stretches'
+pairs kept: the same surface, more triangles), each chunk's tiles after it (`LevelRenderer::makeTiles`, per sheet).
+
+## Water (0x438860, the sequels)
+
+The phase (0x2219360) goes up by the frame time × π × 0.1 at each draw. Blend mode 1, Gouraud, depth writes on; per
+visible leaf its block's water strips (0x438650; built by 0x41bb60, [../formats/terrain.md](../formats/terrain.md),
+Water): the water grid's vertices (x, y of the terrain's, z the water height), the colour's alpha = the vertex's alpha
+× the level's water value × 255 rounded (its red, green and blue are never set), the **detail** coordinates (set 1).
+The stages (0x436440), with two texture stages (every card; else the shine texture × the colour alone): stage 0 the
+level's **shine** texture, its colour as it is and its alpha × the vertex's, the coordinates × 2 and moved by
+(0.4 sin(φ / 2) + 0.2, −0.2 sin(φ / 4) − 0.3); stage 1 the **water** texture blended over it by its own alpha
+(BLENDTEXTUREALPHA), the alpha the vertex's, the coordinates × 1.5 and moved by (0.4 sin φ, 0.4 sin(φ / 2)) (texture
+matrices with two coordinates). Hanatoka: `LevelRenderer::drawWater`, the strips per chunk in the frustum; AirStrike 3D's
+water not read.
 
 ## Models
 
@@ -61,36 +79,52 @@ environment map, +0x50 env mode, +0x54 … +0x60 colour (R, G, B, A: the entity'
 submits it after the think unless FL_NODRAW (`R_AddEntity` 0x430740: models by sort into three lists of 512 / 128 /
 256: sort 2, sort 3, the rest; sprites and marks into their own), so **a parent is submitted before its attachments**.
 
-The model draw (0x433f40): render flag 0x1000 and 0x4000 other paths (to read); the world matrix is a uniform scale
+The model draw (0x433f40): render flags 0x1000 and 0x4000 other paths (to read); the world matrix is a uniform scale
 (the record's, when above 0.001) × the axes and the position. Render flags: 0x2 no culling, 0x4 no depth test, 0x8 no
 depth writes, then the blend mode, 0x80 no texture (the colour alone, 0x435a30), else the skin (the record's, else the
-model's own) × the colour, alpha too (0x435ad0); Gouraud for a model with smooth normals, else flat; 0x20 the
-environment map (0x433e60, 0x435e70: to read). The vertices are built on the CPU each draw (position, colour, the
-model's coordinates, a second set for the environment map).
+model's own) × the colour, alpha too (0x435ad0); Gouraud for a model with smooth normals, else flat. The vertices are
+built on the CPU each draw (position, colour, the model's coordinates, a second set for the environment map).
+
+**Environment map** (render flag 0x20, set by `envmap`): per normal (absolute: `R_ModelNormalAxes` changed them in place
+at load) its direction through world × view, (x, y) × 0.5 + 0.5, as each corner's second coordinate set (0x433e60);
+then, unless 0x80, by the record's env mode (0x435e70; the record's +0x4c map, the skin): **ENV_GLITTER** (1) stage 0
+the skin × colour, stage 1 the map **added** (coordinates set 1), alpha passed on; **ENV_CHROME** (2) stage 0 the map
+(set 1) × colour with the colour's alpha, stage 1 the skin (set 0) blended over it by its alpha, alpha × the skin's;
+**ENV_QUAD** (3) the map (set 1) × colour alone, its coordinates turned about (0, 0) by `time` × 30°; any other mode
+keeps the skin. (Without a second texture stage: the skin alone.)
 
 **Model lighting** (0x433800, without RF_NOLIGHTING; with it every vertex has the record's colour): an ambient cube.
 Six colours, one per ±x, ±y, ±z of the model's own axes, start at the level's ambient; the sun's direction (the
 terrain's, normalised) dotted with each axis adds the sun's colour × that amount to the + face (or × its negative to
-the − face); then the dynamic lights (PlaceLight; with a 0.7 / 0.3 wrap; to read). Per normal, `R_ModelNormalAxes`
+the − face); then, unless RF_NODLIGHT (0x200), the **dynamic lights** below. Per normal, `R_ModelNormalAxes`
 (0x4180a0, at model load) keeps three faces (each axis, + 3 for a negative component; the normals made absolute in
 place) and their weights from a = acos |x| / 90°, c = acos |z| / 90°: x c (1 − a), y a c, z 1 − c. A vertex's colour:
 per channel the weighted sum of its three faces, at most 1, × 255 truncated; alpha 255.
 
-## Trails, particles, the 2D layer (read in part)
+**Dynamic lights** (0x2197820: 32 records of 0x34 bytes, emptied at the frame's start): an entity's think, when it is
+drawn (not FL_NODRAW) and its definition has a `light` / `light_dir` (radius n ≠ 0), adds a point light (0x4305f0) at
+its world position in the colour (a, b, c) with radius n, or for `light_dir` a spot (0x430670) along the direction
+(dx, dy, dz) through the entity's axes (0x417120: x · row 0 + y · row 1 + z · row 2) with cos(m × 0.5°) and
+cos(m × 0.4°) (m the last value, degrees). In `R_LightModel` per light: d = the distance from the model's position to
+the light, t̂ the unit direction to it (left as it is at distance 0); nothing past the radius; a spot: c = −t̂ · its
+direction, nothing below cos(m / 2), (c − cos(m / 2)) / (cos(0.4 m) − cos(m / 2)) below cos(0.4 m), else 1; then per
+axis of the model, t = axis · t̂: a = (0.7 t + 0.3) × (radius − d) / radius × the cone on the + face when t ≥ 0, else
+−(0.7 t − 0.3) × … on the − face, the face += a × the light's colour.
+## Skid marks (0x430280, 0x4300e0)
 
-- **Trails** (0x430280, our name; what makes them is not read): with any records (count 0x2113074): depth writes off,
-  z-bias 3, Gouraud; per record (0x4300e0) a strip of two vertices per point (each point: an age, a distance along it,
-  two positions), white with alpha 1 − (age − 5) / 5 clamped to 0 … 1 (none past 10), u 0 and 1, v = distance /
-  the record's length; the texture by `R_StageTexture`. Depth writes on, z-bias 0, flat after.
-- **Particle systems** (0x435970): depth writes off; per instance of the running systems (the list 0x419cd0 updates)
-  with any live particle (age ≤ the definition's life, +0x8c): its blend, definition flag 4 (+0x7c) depth test off,
-  mode 3 (+0x78) stage 0's colour op ADD instead of MODULATE; the particles' quads are in the part Ghidra drops (to read
-  in the assembly).
-- **The 2D layer** (0x4309b0, after the sprites; the HUD's quads and the text likely land here): viewport the screen,
-  orthographic 0 … 800 × 600 … 0 (z ±99,999), view and world identity, depth test off, fog off; per record (0x54 bytes)
-  `R_Draw2DQuad` (0x42e1c0): x, y moved by −0.5 (pixel centres), w × h, a texture rectangle (v flipped), an optional
-  second one (both stages), a colour, an angle (degrees, turned about the quad's centre), kinds below 1 for untextured
-  lines and outlines. Fog back on with the level's.
+The records [entities.md](entities.md) "Skid marks" describes, as this frame's update listed them (at most 64): blend
+mode 1, depth writes off, z-bias 3, Gouraud; per mark with points its texture × the colour, alpha too, a triangle strip
+(fewer than 0x1000 vertices) of each point's left and right edge: white, alpha 1 − (age − 5) / 5 clamped to 0 … 1
+(0 past 10) × 255 rounded, u 0 and 1, v = the point's length / the mark's width. Depth writes on, z-bias 0, flat after.
+Hanatoka: `LevelRenderer::drawSkidMarks`.
+
+## The 2D layer (0x4309b0, read in part)
+
+After the sprites (the HUD's quads and the text likely land here): viewport the screen, orthographic 0 … 800 × 600 … 0
+(z ±99,999), view and world identity, depth test off, fog off; per record (0x54 bytes) `R_Draw2DQuad` (0x42e1c0): x, y
+moved by −0.5 (pixel centres), w × h, a texture rectangle (v flipped), an optional second one (both stages), a colour,
+an angle (degrees, turned about the quad's centre), kinds below 1 for untextured lines and outlines. Fog back on with
+the level's. Who fills the records: the HUD (0x40aa40, 0x42b3c0; next).
 
 ## Sprites
 

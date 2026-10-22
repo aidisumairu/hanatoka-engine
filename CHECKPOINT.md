@@ -273,6 +273,29 @@ the AirStrike 3D II repo against this checkout (`-DHANATOKA_DIR`): mission 2's r
 First reads of the trails (0x430280 / 0x4300e0), the particle systems (0x435970 / 0x435070) and the 2D layer
 (0x4309b0 / 0x430880 / 0x42e1c0) in docs/game/rendering.md and docs/re.
 
+**2026-10-22, the rest of the 3D pass** (user: "continue until the rest of the 3d pass, then check"; rea plus a capstone
+helper in the session's scratch folder for the parts Ghidra drops):
+- **Particle systems** (docs/game/particles.md): the definition's layout, instances (a pool of 256) made only by
+  `attach` naming a particle system (a holder part that places it each frame), the emitter (nine rand() from the
+  scripts' sequence), the update after the entities, the draw (`coords`, `draw_mode`, frame grid with the rows slip).
+  `game/Particles`, `World` (holders, `runParticleSystems`, `activate` / `deactivate` / `remove` on the emitter),
+  `LevelRenderer::drawParticleSystem`; the game loads `particles\*.ps`. Shortcut: the particles' damage not dealt.
+- **"Trails" are skid marks** (`skid_mark`, entities.md Skid marks): 0x414850 keeps them (points every 1 / 2.4 s, 23
+  and a 24th slot, 10 s), 0x430280 draws them. `game/SkidMarks`, `World::runSkidMarks`, `LevelRenderer::drawSkidMarks`;
+  the parser's struct renamed `SkidMarkDef`.
+- **Water** (0x438860 / 0x438650 / 0x436440): strips per 8-row block (`Terrain::mWaterStrips`), the shine texture
+  (stage 0, × 2) under the water texture (stage 1, × 1.5, blended by its alpha), both drifting with a phase; per chunk.
+- **Environment maps** (0x433e60 / 0x435e70): coordinates from the absolute normals through world × view; GLITTER,
+  CHROME, QUAD. `World::clock()` for QUAD's turn.
+- **Dynamic lights** (0x4305f0 / 0x430670, `R_LightModel`'s second part): points and spots from `light` / `light_dir`
+  (radius, colour; direction, cone angle), 32 a frame, added by the thinks; RF_NODLIGHT.
+- **The terrain tree's strips**: the same diagonal as our chunks; the flat underwater pairs left out span the same
+  surface, so the chunks stay (documented).
+Checked: Debug build clean, 87 tests (new: particles, skid marks) and the smoke test pass; screenshots from the scratch
+game build of missions 1, 2, 3, 4: pickups' and fires' particles, the river with its shore fade, tank tracks, roads.
+The player's helicopter looks orange in mission 4's daylight: its fuselage parts' own skin (the base model with the
+glitter is only the pods and wingtips; checked by painting that stage red).
+
 **2026-10-20, the sprites** (docs/game/rendering.md, Sprites; rea didn't connect this session: Ghidra headless with a
 scratch decompile script and the capstone helper instead): `R_DrawSprites` / `R_DrawSprite` reverse engineered and
 built (`LevelRenderer::drawSprite`, after the sort-3 models): `min` / `max` are the sprite's rectangle and texture
@@ -330,11 +353,9 @@ The shadows are faint by design (0x99 at most; leaves partly transparent): to co
 
 ## Next steps
 
-1. **H4, the rest of the 3D pass** (docs/game/rendering.md, "to read"): the trails (0x430280: read, what makes them
-   not), the particle systems' quads (0x435070's body, in the assembly) and the 2D layer (0x4309b0 / 0x42e1c0: read in
-   part; who fills its records: the HUD), the water (0x438860), the environment maps (0x433e60 / 0x435e70: the player's glitter), the dynamic
-   lights (PlaceLight, R_LightModel's second part), the terrain tree's strips; then the HUD (0x40aa40, 0x42b3c0). The
-   user checks screenshots against the sandbox. Then the renderer on vulkan; the mouse (G_PlayerInput's cursor part);
+1. **H4: the user checks the 3D pass against the sandbox** (particles, skid marks, water, env maps, lights). Then the
+   **HUD**: the 2D layer (0x4309b0 / 0x42e1c0, read in part) and who fills it (0x40aa40, 0x42b3c0); the particles'
+   damage (0x40bbc0); the model draw's 0x1000 / 0x4000 paths. Then the renderer on vulkan; the mouse (G_PlayerInput's cursor part);
    the intermission camera (the level record's six values).
 2. The other games' starting-upgrade tables (Gulf Thunder's new-game code; AirStrike 3D's), passed by each game repo
    to `World::newGame`.

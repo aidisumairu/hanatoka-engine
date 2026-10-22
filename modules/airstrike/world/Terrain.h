@@ -47,6 +47,9 @@ namespace hanatoka::airstrike
 		bool mWater = false;						// the level names a water texture
 		float mWaterHeight = 0.0f;
 		std::vector<float> mWaterAlpha;				// the sequels: per vertex, 0 above the water to 1 at 16 units below
+		// The sequels: per 8-row block its water strips (vertex indices, pairs (v + columns, v) along a row; its rows from
+		// the last to the first), where a cell reaches the water (0x41bb60)
+		std::vector<std::vector<std::vector<uint32>>> mWaterStrips;
 	};
 
 	// The game's resampling (fixed point 16.16, bilinear, edges clamped; each step rounded to a byte)

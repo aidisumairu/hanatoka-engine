@@ -179,20 +179,45 @@ namespace hanatoka::airstrike
 		void buildWaterAlpha(Terrain& terrain, uint32 mapLength)
 		{
 			terrain.mWaterAlpha.assign(terrain.mPositions.size(), -1.0f);
-			const uint32 rows = (mapLength / 8) * 8;
-			for (uint32 row = 0; row < rows && row < terrain.mRows; ++row)
+			terrain.mWaterStrips.assign(mapLength / 8, {});
+			const uint32 columns = terrain.mColumns;
+			const float height = terrain.mWaterHeight;
+			const auto above = [&](size_t v) { return height < terrain.mPositions[v][2]; };
+			for (uint32 block = 0; block < mapLength / 8; ++block)
 			{
-				for (uint32 column = 0; column < terrain.mColumns; ++column)
+				for (int k = 7; k >= 0; --k)
 				{
-					const size_t v = size_t(row) * terrain.mColumns + column;
-					const float z = terrain.mPositions[v][2];
-					float alpha = 0.0f;
-					if (z <= terrain.mWaterHeight)
-						alpha = std::min(float((double(terrain.mWaterHeight) - z) / 16.0), 1.0f);
-					terrain.mWaterAlpha[v] = alpha;
+					const uint32 row = block * 8 + uint32(k);
+					if (row + 1 >= terrain.mRows)
+						continue;
+					std::vector<uint32> strip;
+					for (uint32 column = 0; column < columns; ++column)
+					{
+						const size_t v = size_t(row) * columns + column;
+						const float z = terrain.mPositions[v][2];
+						float alpha = 0.0f;
+						if (z <= height)
+							alpha = std::min(float((double(height) - z) / 16.0), 1.0f);
+						terrain.mWaterAlpha[v] = alpha;
+						// A strip runs while a cell has a corner at or below the water; it ends (with this column's pair) at
+						// a cell wholly above it or at the last column
+						const bool end = (column + 1 == columns) || (above(v + columns) && above(v + columns + 1) && above(v) && above(v + 1));
+						if (!end)
+						{
+							strip.insert(strip.end(), { uint32(v + columns), uint32(v) });
+							continue;
+						}
+						if (!strip.empty())
+						{
+							strip.insert(strip.end(), { uint32(v + columns), uint32(v) });
+							terrain.mWaterStrips[block].push_back(std::move(strip));
+							strip.clear();
+						}
+					}
 				}
 			}
 		}
+
 	}
 
 

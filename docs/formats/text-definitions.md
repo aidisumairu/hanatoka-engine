@@ -74,8 +74,8 @@ Defaults: everything zero or empty, except the bounding-box scale (0.7 0.7 0.7) 
 | `envmode` | `ENV_GLITTER` 1, `ENV_CHROME` 2, `ENV_QUAD` 3 | yes | |
 | `rflag` | `RF_NOLIGHTING` 0x1, `RF_NOCULLING` 0x2, `RF_NODEPTHTEST` 0x4, `RF_NODEPTHWRITE` 0x8, `RF_NODLIGHT` 0x200, `RF_BANNER` 0x10000 | yes | ORed into the render flags; one per line |
 | `shadow` | `SHADOW_PROJECTED` 1, `_LOW` 2, `_HIGH` 3; `SHADOW_PLANAR_PROJECTED` 7, `_LOW` 8, `_HIGH` 9 | yes | `SHADOW_PLANAR`, `_LOW`, `_HIGH` are read as 7, 8, 9 |
-| `light` | integer, 3 numbers | no | meaning to find in the renderer |
-| `light_dir` | integer, 3 numbers, 3 numbers, integer | no | as `light`, plus a direction (normalised on load) and a last value; marks the light as directional |
+| `light` | integer, 3 numbers | no | a dynamic point light while the object is drawn: radius, colour (R, G, B) ([../game/rendering.md](../game/rendering.md), Dynamic lights) |
+| `light_dir` | integer, 3 numbers, 3 numbers, integer | no | as `light`, a spot: plus its direction in the object's axes (normalised on load) and its cone angle in degrees (none past half of it, full within 0.4 of it) |
 | `sort` | `SORT_OPAQUE` 0, `SORT_TRANS` 2, `SORT_EFFECT` 3 | yes | |
 | `player` / `enemy` / `item` / `civilian` | (none) | | the side: 1 / 2 / 3 / 5 |
 | `health`, `damage`, `score` | integer | no | |
@@ -83,7 +83,7 @@ Defaults: everything zero or empty, except the bounding-box scale (0.7 0.7 0.7) 
 | `flag` | `FL_ONGROUND` 0x1, `FL_ONGROUND_NORMAL` 0x3, `FL_ONWATER` 0x4, `FL_ONWATER_NORMAL` 0xC, `FL_ONWATER_FLAT` 0x204, `FL_NODRAW` 0x10, `FL_TEMPORARY` 0x20, `FL_NONTARGET` 0x100, `FL_POINT_COLLISION` 0x1000 | yes | ORed into the flags; one per line |
 | `touch` | `TOUCH_ENEMIES` 0x1, `TOUCH_PLAYER` 0x2, `TOUCH_CIVILIAN` 0x4, `TOUCH_ALL` 0xF | no | ORed; `TOUCH_ALL` replaces |
 | `attach` | `[abs] [night] [id <name>]` (any order), object, tag | no | another object carried at a tag of the model; up to 64 (a 65th `attach` keyword is skipped alone, so its words become unknown keys) |
-| `skid_mark` | 3 numbers, texture | no | tracks left on the ground; no limit in the original (more than 8 would overrun its record) |
+| `skid_mark` | 3 numbers, texture | no | tracks left on the ground: across (along the x axis), along (the y axis), width (also the texture's repeat along the track) ([../game/entities.md](../game/entities.md), Skid marks); no limit in the original (more than 8 would overrun its record) |
 | `scale` | number | no | |
 | `bbox_scale` | 3 numbers | no | |
 | `frames` | 2 integers | no | a sprite's frame grid: columns, rows (frame 0 the top-left cell) |

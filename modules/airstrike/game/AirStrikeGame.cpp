@@ -74,7 +74,7 @@ namespace hanatoka::airstrike
 	{
 		ScriptError scriptError;
 		if (!loadLevelList(mFiles, mTitle.mEngine, mLevels, scriptError) || !loadObjects(mFiles, mObjects, scriptError)
-			|| !loadWeapons(mFiles, mObjects, mWeapons, scriptError))
+			|| !loadWeapons(mFiles, mObjects, mWeapons, scriptError) || !loadParticles(mFiles, mParticles, scriptError))
 		{
 			HANAHANU_LOG_ERROR("{}({}): {}", scriptError.mFile, scriptError.mLine, scriptError.mMessage);
 			return false;
@@ -95,6 +95,7 @@ namespace hanatoka::airstrike
 		mTerrain = buildTerrain(mMap, *level, mTitle.mEngine);
 		mWorld = std::make_unique<World>(mFiles, mObjects, mTitle.mEngine);
 		mWorld->setWeapons(mWeapons);
+		mWorld->setParticles(mParticles);
 		// A new game at this level. Shortcut: AirStrike 3D II's first starting upgrades (the first weapon) for every
 		// level and game until the menus pass each game's table
 		mWorld->newGame(int(level - mLevels.begin()), { 1, 0, 0, 0, 0, 0, 0, 0, 0 });

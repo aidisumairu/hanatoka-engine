@@ -21,6 +21,7 @@
 #include "airstrike/formats/LevelList.h"
 #include "airstrike/formats/LevelMap.h"
 #include "airstrike/formats/ObjectDefinitions.h"
+#include "airstrike/formats/ParticleDefinitions.h"
 #include "airstrike/formats/WeaponDefinitions.h"
 #include "airstrike/game/LevelRenderer.h"
 #include "airstrike/game/World.h"
@@ -69,6 +70,7 @@ namespace hanatoka::airstrike
 		std::vector<LevelDef> mLevels;
 		ObjectTable mObjects;
 		WeaponTable mWeapons;
+		ParticleTable mParticles;
 		LevelMap mMap;
 		Terrain mTerrain;
 		std::unique_ptr<World> mWorld;

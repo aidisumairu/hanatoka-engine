@@ -133,7 +133,7 @@ rounded as above; enemies not FL_NONTARGET counted (0x5432c0); the level's total
 ## Life (per frame)
 
 `G_Frame` runs, in order: 0x430e50, the camera (`G_UpdateCamera` 0x414e90), `G_SpawnMapObjects`, 0x413c50 (the
-players, likely), `G_RunEntities`, 0x414850, the particle systems, …
+players, likely), `G_RunEntities`, the skid marks (0x414850, below), the particle systems ([particles.md](particles.md)), …
 
 `G_RunEntities` (0x40cdc0):
 
@@ -159,6 +159,24 @@ ones (and `AttachEntity` ones) are clipped (`G_ClipEntity` 0x40ca00: "in view" f
 in view). Emitter holders place their emitter and stop there; others not FL_NODRAW are added to the scene with their
 light; enemies hit less than a second ago with max health > 150 get a health bar (0x40bd70). Then the children
 (`run` passed on unless this one is waiting).
+
+## Skid marks
+
+`G_InitObject` takes a record (0x64c bytes) per `skid_mark` (across x, along y, width w, texture) from a pool of 63
+(0x20c5da8 …, rebuilt at each level start; none left: none), newest first on 0x20c5da0, with the entity at +0x08;
+freeing the entity clears it. Each frame after `G_RunEntities` (0x414850), per record: one whose entity is gone and
+with no points left goes back to the pool; else its timer and every point's age go up by the frame time, the points 10
+seconds old or more drop off the front (the rest shift down; the slots after them keep what they held), the record is
+copied to the draw list (64 at most: drawn as it is now, [rendering.md](rendering.md), Skid marks), and with its
+entity:
+
+- the entity's x and y axes flattened (their x, y only) and normalised (when not zero);
+- every 1 / 2.4 seconds (the timer reaching 0.41666666, minus that) a new point: the next slot (its age as the slot
+  left it), or with 23 points all shift down and a 24th slot, its age 0, takes it (drawn after the next shift);
+  between steps the last point (the first one: slot 0) follows the entity;
+- the point: the entity's x, y; the record's length += the 3D distance from its last place (the origin at first) to
+  the entity's world position, which becomes the last place; the point's length that; its edges at the y axis × y +
+  the point + the x axis × (x ∓ w / 2), z the terrain's height there + 2.
 
 ## Events
 

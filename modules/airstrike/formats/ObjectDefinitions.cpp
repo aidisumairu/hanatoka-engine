@@ -262,7 +262,7 @@ namespace hanatoka::airstrike
 			}
 			else if (reader.is("skid_mark"))
 			{
-				SkidMark mark;
+				SkidMarkDef mark;
 				for (float& value : mark.mValues)
 					value = reader.nextFloat(SAME_LINE);
 				reader.next(SAME_LINE);

@@ -244,8 +244,82 @@ namespace hanatoka::airstrike
 		return part;
 	}
 
+	std::unique_ptr<Entity> World::createEmitter(int particles, const Vector3& position, bool relative)
+	{
+		// G_InitObject's holder: a zeroed part (no script, no fields) with the instance (0x419740) at the object's position
+		auto holder = std::make_unique<Entity>();
+		holder->mPooled = false;
+		holder->mBlock = mMachine.memory().allocate(ENTITY_BLOCK_CELLS);
+		for (uint32 i = 0; i < ENTITY_BLOCK_CELLS; ++i)
+			mMachine.memory().at(holder->mBlock + i * 4) = 0;
+		holder->mRelative = relative;
+		if (mParticleSystems.size() < MAX_PARTICLE_SYSTEMS)
+		{
+			mParticleSystems.push_back(startParticleSystem(mParticles->get(size_t(particles)), particles, position, relative,
+				[this] { return mMachine.random(); }));
+			holder->mEmitter = &mParticleSystems.back();
+		}
+		return holder;
+	}
+
+	void World::stopEmitter(Entity& e)
+	{
+		if (nullptr == e.mEmitter)
+			return;
+		e.mEmitter->mStopped = true;
+		e.mEmitter->mFreeWhenDead = true;
+		e.mEmitter = nullptr;
+	}
+
+	void World::runParticleSystems(float seconds)
+	{
+		// G_Frame (0x410fd0): each instance after the entities (0x419cd0); one done with is freed
+		for (auto it = mParticleSystems.begin(); it != mParticleSystems.end();)
+		{
+			if (runParticleSystem(*it, mParticles->get(size_t(it->mDefinition)), seconds, [this] { return mMachine.random(); }))
+				++it;
+			else
+				it = mParticleSystems.erase(it);
+		}
+	}
+
+	void World::runSkidMarks(float seconds)
+	{
+		// Marks of freed entities go once their points are gone; the others age, are listed for the draw (64 at most),
+		// and follow their entity
+		mSkidMarksToDraw.clear();
+		for (auto it = mSkidMarks.begin(); it != mSkidMarks.end();)
+		{
+			SkidMark& mark = *it;
+			if (nullptr == mark.mEntity && mark.mCount <= 0)
+			{
+				it = mSkidMarks.erase(it);
+				continue;
+			}
+			ageSkidMark(mark, seconds);
+			if (mSkidMarksToDraw.size() < 64)
+				mSkidMarksToDraw.push_back(mark);
+			if (nullptr != mark.mEntity)
+			{
+				Axes axes;
+				for (uint32 i = 0; i < 9; ++i)
+					axes[i] = get(*mark.mEntity, Field::AXES + i);
+				extendSkidMark(mark, getVector(*mark.mEntity, Field::WORLD_POSITION), axes,
+					[this](float x, float y) { return terrainHeightAt(x, y); });
+			}
+			++it;
+		}
+	}
+
 	void World::free(Entity& e)
 	{
+		stopEmitter(e);
+		for (SkidMark* mark : e.mSkidMarks)
+		{
+			if (nullptr != mark)
+				mark->mEntity = nullptr;
+		}
+		e.mSkidMarks.clear();
 		if (e.mHasThread)
 			mMachine.freeThread(e.mThread);
 		e.mHasThread = false;
@@ -372,17 +446,39 @@ namespace hanatoka::airstrike
 			e.mRadius = computeModelRadius({ def.mMin[0], def.mMin[1], 0.0f }, { def.mMax[0], def.mMax[1], 0.0f });
 		mByBlock[e.mBlock] = &e;
 
+		// The skid marks: a record each from the pool, newest first
+		for (const SkidMarkDef& skid : def.mSkidMarks)
+		{
+			SkidMark* mark = nullptr;
+			if (mSkidMarks.size() < MAX_SKID_MARKS)
+			{
+				mark = &mSkidMarks.emplace_front();
+				mark->mEntity = &e;
+				mark->mTexture = skid.mTexture;
+				mark->mX = skid.mValues[0];
+				mark->mY = skid.mValues[1];
+				mark->mWidth = skid.mValues[2];
+			}
+			e.mSkidMarks.push_back(mark);
+		}
+
 		for (const Attachment& attachment : def.mAttachments)
 		{
 			if (attachment.mNightOnly && (nullptr == mLevel || !mLevel->mNight))
 				continue;
-			const int partType = mObjects.find(attachment.mObject);
-			if (partType == 0)		// shortcut: particle systems (emitter holders) come with the particles
+			// A particle system first (0x418be0), else an object
+			const ParticleDef* particles = (nullptr != mParticles) ? mParticles->find(attachment.mObject) : nullptr;
+			const int partType = (nullptr == particles) ? mObjects.find(attachment.mObject) : 0;
+			if (nullptr == particles && partType == 0)
 			{
-				warnOnce(std::format("G_InitObject({}): attach '{}' not created (a particle system or unknown)", def.mName, attachment.mObject));
+				warnOnce(std::format("ERROR: G_InitObject({}): Unknown attach '{}'.", def.mName, attachment.mObject));
 				continue;
 			}
-			std::unique_ptr<Entity> child = createPart(partType, attachment.mTag);
+			std::unique_ptr<Entity> child = (nullptr != particles)
+				? createEmitter(int(particles - &mParticles->get(0)), position, attachment.mAbsolute)
+				: createPart(partType, attachment.mTag);
+			child->mTag = attachment.mTag;
+			child->mFlags |= EntityFlags::ACTIVE;
 			child->mParent = &e;
 			child->mName = attachment.mId;
 			child->mRelative = attachment.mAbsolute;
@@ -427,6 +523,7 @@ namespace hanatoka::airstrike
 	void World::remove(Entity& e)
 	{
 		e.mFlags |= EntityFlags::REMOVED;
+		stopEmitter(e);
 		for (std::unique_ptr<Entity>& child : e.mChildren)
 			remove(*child);
 		if (e.mCounted)
@@ -443,6 +540,14 @@ namespace hanatoka::airstrike
 	void World::setActive(Entity& e, bool active)
 	{
 		e.mFlags = active ? (e.mFlags | EntityFlags::ACTIVE) : (e.mFlags & ~EntityFlags::ACTIVE);
+		if (nullptr != e.mEmitter)		// activate: emits again, its time reset; deactivate: stops, placed afresh next time
+		{
+			e.mEmitter->mStopped = !active;
+			if (active)
+				e.mEmitter->mTime = 0.0f;
+			else
+				e.mEmitter->mPlaced = false;
+		}
 		for (std::unique_ptr<Entity>& child : e.mChildren)
 			setActive(*child, active);
 	}
@@ -546,6 +651,9 @@ namespace hanatoka::airstrike
 		for (Entity* e : mEntities)
 			free(*e);
 		mEntities.clear();
+		mParticleSystems.clear();				// (256 × 0x60 cleared)
+		mSkidMarks.clear();						// (the pool rebuilt, 0x40e480)
+		mSkidMarksToDraw.clear();
 		mFree.clear();
 		for (auto it = mPool.rbegin(); it != mPool.rend(); ++it)		// the first entity first, as the original's free list
 			mFree.push_back(it->get());
@@ -843,12 +951,15 @@ namespace hanatoka::airstrike
 		mMachine.setFrameTime(seconds);
 		memory.setFloat(mClockCell, memory.getFloat(mClockCell) + seconds);
 
+		mLights.clear();			// (R_BeginFrame, 0x430e00)
 		updateCamera(seconds);
 		spawnMapObjects();
 		playerInput();
 		if (mGameOver)
 			return;
 		runEntities();
+		runSkidMarks(seconds);
+		runParticleSystems(seconds);
 		setupView();				// R_SetupScene: the next frame's thinks project through it
 	}
 
@@ -1126,6 +1237,40 @@ namespace hanatoka::airstrike
 		physics(e);
 		if (nullptr == e.mParent || (e.mFlags & EntityFlags::OWN_CLIP))
 			clip(e);
+		if (nullptr != e.mEmitter)		// a holder places its emitter at its place, with its axes when relative
+		{
+			Axes axes = IDENTITY_AXES;
+			if (e.mRelative)
+			{
+				for (uint32 i = 0; i < 9; ++i)
+					axes[i] = get(e, Field::AXES + i);
+			}
+			placeParticleSystem(*e.mEmitter, getVector(e, Field::WORLD_POSITION), axes);
+			return;
+		}
+		// Drawn this frame (not FL_NODRAW): its light, a point (0x4305f0) or a spot along its direction through its axes
+		// (0x430670), while there is room (32)
+		const ObjectDef& def = mObjects.get(e.mType);
+		if (!(uint32(scriptTruncate(get(e, Field::FLAGS))) & ObjectFlags::NO_DRAW) && def.mLightNumber != 0 && mLights.size() < 32)
+		{
+			DynamicLight light;
+			light.mSpot = def.mLightDirectional;
+			light.mPosition = getVector(e, Field::WORLD_POSITION);
+			light.mColor = def.mLightValues;
+			light.mRadius = float(def.mLightNumber);
+			if (light.mSpot)
+			{
+				Axes a;
+				for (uint32 i = 0; i < 9; ++i)
+					a[i] = get(e, Field::AXES + i);
+				const Vector3& d = def.mLightDirection;
+				for (size_t i = 0; i < 3; ++i)
+					light.mDirection[i] = (a[3 + i] * d[1] + d[0] * a[i]) + a[6 + i] * d[2];
+				light.mCosOuter = float(std::cos(double(def.mLightLast) * 0.5 * 0.017453292519943295));
+				light.mCosInner = float(std::cos(double(def.mLightLast) * 0.4 * 0.017453292519943295));
+			}
+			mLights.push_back(light);
+		}
 		for (std::unique_ptr<Entity>& child : e.mChildren)
 		{
 			if (!(child->mFlags & EntityFlags::REMOVED))

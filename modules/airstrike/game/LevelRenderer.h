@@ -1,7 +1,7 @@
 /*
 *	The AirStrike engine's 3D pass on the renderer (AirStrike 3D II's R_SetupScene 0x430a20 and what it calls;
 *	docs/game/rendering.md): the device's defaults, the view and projection the world's camera set, the terrain, its
-*	tiles, the entities' marks, shadows, models and sprites.
+*	tiles, the entities' marks, skid marks, shadows, models, the water, particle systems and sprites.
 *
 *	  LevelRenderer renderer(files, version);
 *	  renderer.setLevel(level, map, terrain);
@@ -34,6 +34,7 @@ namespace hanatoka::airstrike
 	class World;
 	struct Entity;
 	struct Model;
+	struct ParticleSystem;
 	struct Shadow;
 
 	class LevelRenderer
@@ -81,12 +82,15 @@ namespace hanatoka::airstrike
 		gpu::TextureId loadTexture(gpu::Renderer& renderer, const std::string& name);
 		void makeTiles(gpu::Renderer& renderer);
 		void drawTerrain(gpu::Renderer& renderer, World& world);
+		void drawWater(gpu::Renderer& renderer, World& world);
 		void drawMark(gpu::Renderer& renderer, World& world, const Entity& e);
+		void drawSkidMarks(gpu::Renderer& renderer, World& world);
 		void drawShadow(gpu::Renderer& renderer, World& world, const Entity& e);
 		void drawMarkVertices(gpu::Renderer& renderer, const gpu::DrawState& state, const std::vector<MarkVertex>& mark, uint32 color);
 		gpu::TextureId shadowTexture(gpu::Renderer& renderer, const Shadow& shadow);
 		void drawModel(gpu::Renderer& renderer, World& world, const Entity& e);
 		void drawSprite(gpu::Renderer& renderer, World& world, const Entity& e);
+		void drawParticleSystem(gpu::Renderer& renderer, World& world, const ParticleSystem& system);
 		void setBlend(gpu::Renderer& renderer, gpu::DrawState& state, BlendMode blend);
 		const std::vector<gpu::Vertex>& modelVertices(const Model& model);
 
@@ -97,6 +101,8 @@ namespace hanatoka::airstrike
 		const LevelMap* mMap = nullptr;
 		const Terrain* mTerrain = nullptr;
 		std::vector<TerrainChunk> mChunks;
+		std::vector<std::vector<std::vector<gpu::Vertex>>> mChunkWater;	// per chunk its blocks' water strips
+		float mWaterPhase = 0.0f;					// 0x2219360: + π / 10 a second
 
 		gpu::Renderer* mRenderer = nullptr;	// the textures' renderer and generation
 		uint32 mGeneration = 0;
