@@ -51,9 +51,26 @@ and faded out in the next: the alpha 255 − (t − typing time − 3) × 255 tr
 underlines are culled and only their icons and counts show. Hanatoka keeps the original's culling (user, 2026-10-23: the
 original's behaviour as read).
 
+## Multiplayer's panels (0x408b00)
+
+In place of 0x407d20 when two play: a column per player, **player 1 down the left, player 2 down the right**. Player 1's
+are the single player's left panels, 34 pixels lower below the health bar, with the score frame placed between them and
+the power-ups stacked under the missiles. Player 2's are the same mirrored: its frames, panels, level bars and
+underlines get x' = 800 − x and a negative width (so they are culled like the single player's power-up panels: as read,
+kept), while its icons and counts are placed with positive sizes.
+
+| What | Player 1 | Player 2 | Notes |
+|---|---|---|---|
+| Lives | x 15 + 32 each, y 555 | x 753 − 32 each | drawn first for player 1, after the score for player 2 |
+| Health bar | frame (0, 6) 232 × 34; fill w × 34 | (800, 6) −232; fill −w | the same clamp, on each player's helicopter |
+| Score frame | (0, 40) 232 × 34, the texture not mirrored | (568, 40) 232 × 34, the texture mirrored (u 0.906 → 0) | both shown |
+| Score | digits right-aligned at 200, y 51 | from x 600, y 51 | `p_scores` truncated + the score so far |
+| Weapon | panel (0, 74) 87 × 60; levels (18, 85); icon (15, 91) | panel (800, 74) −87; levels (782, 85) −w; icon (719, 91) | the icon only for weapons 0 … 8 |
+| Missiles | from y 139, 60 apart: panel (0, y − 5); icon (15, y + 8); underline (22, y); count right at 80, y + 8 | panel (800, y − 5) −87; icon (719, y + 8); underline (778, y) −53; count right at 780 | the icon 8 lower, not 12 as the single player's |
+| Power-ups | below the missiles (y = the missiles' next y + 12): panel (0, y − 17); underline (22, y − 12); count right at 80, y − 4; icon (15, y) | panel (800, y − 17) −87; underline (778, y − 12) −53; count right at 782; icon (721, y) | the same icons, colours and negative-count rule as the single player's |
+
 ## Also there, not drawn yet
 
-- Multiplayer's panels (0x408b00, not read).
 - `HUD_DrawMessage` (0x406f80): a centred message for 3 seconds; only the cheat codes set one.
 - `HUD_DrawFade` (0x40b1c0): a full-screen fade whose value nothing sets (dead in this build).
 - `HUD_DrawStats` (0x40aa40): developer counters.

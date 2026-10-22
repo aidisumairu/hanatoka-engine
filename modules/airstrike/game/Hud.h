@@ -1,15 +1,15 @@
 /*
 *	The AirStrike engine's HUD (AirStrike 3D II's 0x40ac80 and what it calls; docs/game/hud.md): each frame, after the
 *	world's update, the 2D records the renderer's 2D layer draws over the scene (R_Draw2D 0x4309b0): the level's name
-*	typed out at its start, the lives, the health bar, the weapon, missile and power-up panels, the score. Positions are
-*	the original's 800 × 600 screen.
+*	typed out at its start, the lives, the health bar, the weapon, missile and power-up panels, the score (in
+*	multiplayer a column per player). Positions are the original's 800 × 600 screen.
 *
 *	  Hud hud;
 *	  world.runFrame(seconds);
 *	  hud.update(world);
 *	  renderer.draw(gpu, world, hud.quads(), width, height);
 *
-*	Not yet: multiplayer's panels (0x408b00, not read), the cheats' messages (0x406f80).
+*	Not yet: the cheats' messages (0x406f80).
 */
 
 #pragma once
@@ -70,6 +70,9 @@ namespace hanatoka::airstrike
 	private:
 		void addTitle(World& world);					// 0x407ab0
 		void addPanels(World& world);					// 0x407d20
+		void addPlayerPanels(World& world, int player);	// 0x408b00: multiplayer's, player 1 left, player 2 right
+		void addLives(World& world, int player, int x, int step);
+		void addHealthBar(World& world, int player, float x, float sign);	// sign −1: mirrored from x
 		Quad2D* addQuad(HudTexture texture, float x, float y, float width, float height, const std::array<float, 4>& rect,
 			BlendMode blend);							// 0x4179f0 (with the current colour); null once the pool is full
 		void addPicture(HudTexture texture, int x, int y, BlendMode blend);		// 0x417c60

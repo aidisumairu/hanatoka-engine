@@ -34,6 +34,7 @@ namespace hanatoka::airstrike
 		// The sheets' rectangles (mainbar2.tga, 256 × 256; v up)
 		constexpr Rect HEALTH_FRAME = { 0.0f, 0.734375f, 0.90625f, 0.8671875f };
 		constexpr Rect SCORE_FRAME = { 0.90625f, 0.6015625f, 0.0f, 0.734375f };		// mirrored
+		constexpr Rect SCORE_FRAME_LEFT = { 0.0f, 0.6015625f, 0.90625f, 0.734375f };	// multiplayer's player 1
 		constexpr Rect PANEL = { 0.0f, 0.3671875f, 0.33984375f, 0.6015625f };
 		constexpr Rect SELECTION = { 0.08203125f, 0.2578125f, 0.2890625f, 0.2578125f };
 
@@ -122,9 +123,13 @@ namespace hanatoka::airstrike
 		if (nullptr == level || level->mIntermission || world.levelEnded() || world.gameOver())
 			return;
 		addTitle(world);
-		// Shortcut: multiplayer's panels (0x408b00) not read
 		if (!world.multiplayer())
 			addPanels(world);
+		else
+		{
+			addPlayerPanels(world, 0);
+			addPlayerPanels(world, 1);
+		}
 	}
 
 	void Hud::addTitle(World& world)
@@ -173,28 +178,8 @@ namespace hanatoka::airstrike
 		const uint32 record = world.playerRecord(0);
 		const auto count = [&](uint32 field, int kind) { return int32(memory.at(record + field + uint32(kind) * 4)); };
 
-		// The lives (at most 10) along the bottom, grey
-		setColor(0.627451f, 0.627451f, 0.627451f, 1.0f);
-		float lives = memory.getFloat(record + PlayerRecord::LIVES);
-		if (lives > 10.0f)
-			lives = 10.0f;
-		for (int i = 0; i < int32(lives); ++i)
-			addPicture(HudTexture::Life, 15 + i * 32, 555, BlendMode::Add);
-
-		// The health bar: its frame, then 17 + 5 pixels per 42nd of the maximum
-		setColor(1.0f, 1.0f, 1.0f, 1.0f);
-		addQuad(HudTexture::MainBar, 0.0f, 6.0f, 232.0f, 34.0f, HEALTH_FRAME, BlendMode::Alpha);
-		if (Entity* helicopter = world.playerEntity(0); nullptr != helicopter && helicopter->mMaxHealth > 0.0f)
-		{
-			float health = world.get(*helicopter, Field::HEALTH);
-			if (health > helicopter->mMaxHealth)
-			{
-				health = helicopter->mMaxHealth;
-				world.set(*helicopter, Field::HEALTH, health);
-			}
-			const float width = float(int32(health / helicopter->mMaxHealth * 42.0f)) * 5.0f + 17.0f;
-			addQuad(HudTexture::MainBar, 0.0f, 6.0f, width, 34.0f, { 0.0f, 0.8671875f, width * 0.00390625f, 1.0f }, BlendMode::Alpha);
-		}
+		addLives(world, 0, 15, 32);
+		addHealthBar(world, 0, 0.0f, 1.0f);
 
 		// The weapon: its panel, the upgrade levels it has and its own (7 pixels each), its icon
 		addQuad(HudTexture::MainBar, 0.0f, 40.0f, 87.0f, 60.0f, PANEL, BlendMode::Alpha);
@@ -266,6 +251,130 @@ namespace hanatoka::airstrike
 				addQuad(HudTexture::Items, 721.0f, float(y), 66.0f, 35.0f, icon.mRect, icon.mBlend);
 			}
 			y += 60;
+		}
+	}
+
+	void Hud::addPlayerPanels(World& world, int player)
+	{
+		// 0x408b00: player 1's column down the left, player 2's down the right. Player 2's frames, panels, level bars
+		// and underlines are player 1's mirrored by a negative width (culled, as the single player's power-up panels);
+		// its icons and counts are placed, not mirrored
+		ScriptMemory& memory = world.machine().memory();
+		const uint32 record = world.playerRecord(player);
+		const auto count = [&](uint32 field, int kind) { return int32(memory.at(record + field + uint32(kind) * 4)); };
+		const bool right = player == 1;
+		const float sign = right ? -1.0f : 1.0f;
+		const auto x = [&](float left) { return right ? SCREEN_2D_WIDTH - left : left; };
+		const float iconX = right ? 719.0f : 15.0f;
+		const auto countX = [&](const std::string& text, double left, double rightEdge)
+			{ return int32((right ? rightEdge : left) - double(text.size() * 14) * 0.75); };
+
+		if (!right)
+			addLives(world, player, 15, 32);
+		addHealthBar(world, player, x(0.0f), sign);
+
+		// The score under the health bar: player 1's right-aligned at 200, player 2's from 600
+		setColor(1.0f, 1.0f, 1.0f, 1.0f);
+		addQuad(HudTexture::MainBar, right ? 568.0f : 0.0f, 40.0f, 232.0f, 34.0f, right ? SCORE_FRAME : SCORE_FRAME_LEFT, BlendMode::Alpha);
+		setColor(0.7529412f, 0.1882353f, 0.0f, 1.0f);
+		const std::string score = std::to_string(int32(memory.getFloat(record + PlayerRecord::SCORES))
+			+ int32(memory.at(record + PlayerRecord::SAVED_SCORE)));
+		addDigits(score, right ? 600 : 200 - int32(score.size()) * 14, 51, 1.0f);
+		if (right)
+			addLives(world, player, 753, -32);
+
+		// The weapon, 34 lower than the single player's
+		setColor(1.0f, 1.0f, 1.0f, 1.0f);
+		addQuad(HudTexture::MainBar, x(0.0f), 74.0f, sign * 87.0f, 60.0f, PANEL, BlendMode::Alpha);
+		const int32 weapon = int32(memory.getFloat(record + PlayerRecord::WEAPON));
+		if (uint32(weapon) < uint32(PlayerRecord::UPGRADE_KINDS))
+		{
+			for (const auto& [level, v0, v1] : { std::array<float, 3>{ float(UPGRADE_LEVELS[size_t(weapon)]), 0.2890625f, 0.3125f },
+				std::array<float, 3>{ float(count(PlayerRecord::UPGRADES, weapon)), 0.3359375f, 0.359375f } })
+			{
+				const float width = level * 7.0f;
+				addQuad(HudTexture::MainBar, x(18.0f), 85.0f, sign * width, 6.0f, { 0.0625f, v0, (width + 16.0f) * 0.00390625f, v1 }, BlendMode::Add);
+			}
+			addQuad(HudTexture::Weapons, iconX, 91.0f, 66.0f, 35.0f, WEAPON_ICONS[size_t(weapon)], BlendMode::Add);
+		}
+
+		// The missiles held, then the power-ups held, down the same column, 60 apart
+		const int32 missile = int32(memory.at(record + PlayerRecord::MISSILE));
+		int y = 139;
+		for (int kind = 0; kind < PlayerRecord::MISSILE_KINDS; ++kind)
+		{
+			const int32 held = count(PlayerRecord::MISSILES, kind);
+			if (held == 0)
+				continue;
+			setColor(1.0f, 1.0f, 1.0f, 1.0f);
+			addQuad(HudTexture::MainBar, x(0.0f), float(y - 5), sign * 87.0f, 60.0f, PANEL, BlendMode::Alpha);
+			setColor(missile == kind ? SELECTED : NOT_SELECTED, true);
+			addQuad(HudTexture::Missiles, iconX, float(y + 8), 66.0f, 35.0f, MISSILE_ICONS[size_t(kind)], BlendMode::Alpha);
+			if (missile == kind)
+				addQuad(HudTexture::MainBar, x(22.0f), float(y), sign * 53.0f, 1.0f, SELECTION, BlendMode::Add);
+			mColor = (missile == kind) ? SELECTED_COUNT : COUNT;
+			const std::string text = std::to_string(held);
+			addDigits(text, countX(text, 80.0, 780.0), y + 8, 0.75f);
+			y += 60;
+		}
+
+		const int32 powerUp = int32(memory.at(record + PlayerRecord::POWER_UP));
+		y += 12;
+		for (int kind = 0; kind < PlayerRecord::POWER_UP_KINDS; ++kind)
+		{
+			const int32 held = count(PlayerRecord::POWER_UPS, kind);
+			if (held == 0)
+				continue;
+			setColor(1.0f, 1.0f, 1.0f, 1.0f);
+			addQuad(HudTexture::MainBar, x(0.0f), float(y - 17), sign * 87.0f, 60.0f, PANEL, BlendMode::Alpha);
+			if (held > 0)
+			{
+				if (powerUp == kind)
+					addQuad(HudTexture::MainBar, x(22.0f), float(y - 12), sign * 53.0f, 1.0f, SELECTION, BlendMode::Add);
+				mColor = (powerUp == kind) ? SELECTED_COUNT : COUNT;
+				const std::string text = std::to_string(held);
+				addDigits(text, countX(text, 80.0, 782.0), y - 4, 0.75f);
+			}
+			setColor(powerUp == kind ? SELECTED : NOT_SELECTED, true);
+			if (size_t(kind) < POWER_UP_ICONS.size())
+			{
+				const PowerUpIcon& icon = POWER_UP_ICONS[size_t(kind)];
+				if (icon.mWhite)
+					setColor(1.0f, 1.0f, 1.0f, 1.0f);
+				else if (kind == 0 && powerUp != 0)
+					setColor(0.2509804f, 0.2509804f, 0.2509804f, 1.0f);
+				addQuad(HudTexture::Items, right ? 721.0f : 15.0f, float(y), 66.0f, 35.0f, icon.mRect, icon.mBlend);
+			}
+			y += 60;
+		}
+	}
+
+	void Hud::addLives(World& world, int player, int x, int step)
+	{
+		// At most 10 along the bottom, grey
+		setColor(0.627451f, 0.627451f, 0.627451f, 1.0f);
+		float lives = world.machine().memory().getFloat(world.playerRecord(player) + PlayerRecord::LIVES);
+		if (lives > 10.0f)
+			lives = 10.0f;
+		for (int i = 0; i < int32(lives); ++i)
+			addPicture(HudTexture::Life, x + i * step, 555, BlendMode::Add);
+	}
+
+	void Hud::addHealthBar(World& world, int player, float x, float sign)
+	{
+		// Its frame, then 17 + 5 pixels per 42nd of the maximum
+		setColor(1.0f, 1.0f, 1.0f, 1.0f);
+		addQuad(HudTexture::MainBar, x, 6.0f, sign * 232.0f, 34.0f, HEALTH_FRAME, BlendMode::Alpha);
+		if (Entity* helicopter = world.playerEntity(player); nullptr != helicopter && helicopter->mMaxHealth > 0.0f)
+		{
+			float health = world.get(*helicopter, Field::HEALTH);
+			if (health > helicopter->mMaxHealth)
+			{
+				health = helicopter->mMaxHealth;
+				world.set(*helicopter, Field::HEALTH, health);
+			}
+			const float width = float(int32(health / helicopter->mMaxHealth * 42.0f)) * 5.0f + 17.0f;
+			addQuad(HudTexture::MainBar, x, 6.0f, sign * width, 34.0f, { 0.0f, 0.8671875f, width * 0.00390625f, 1.0f }, BlendMode::Alpha);
 		}
 	}
 

@@ -255,7 +255,7 @@ functions (0x41f290 … 0x421ba0), not named one by one here.
 | 0x40ac80 | `HUD_Draw` | In `G_Frame` after the updates: unless an intermission (0x54329a) or the level's end / game over (0x54329b): 0x407ab0, then 0x408b00 in multiplayer (0x2219145) else 0x407d20, then 0x406f80 |
 | 0x407ab0 | `HUD_DrawLevelName` | From the level clock 0x49f90c ≥ 1: the level's name (record 0x543288 + 0x10) typed at 8 a second (0x2219424 the last typed; `sounds\type.wav` 0x4c2040 per character but a space), shown 3 s more, faded in the next; centred at y 500, shadow at + 2, 502 |
 | 0x407d20 | `HUD_DrawPanels` | Player 1's lives (at most 10), health bar (clamps the helicopter's health to +0x70), weapon panel, missile panels, score, power-up panels |
-| 0x408b00 | | Multiplayer's panels (not read) |
+| 0x408b00 | `HUD_DrawPanels2P` | Multiplayer's panels: player 1 (record 0x20c5b64, helicopter 0x20c5ad0) down the left, player 2 (+0x164, helicopter 0x20c5c34) mirrored down the right (negative widths, culled); score digits right-aligned at 200 / from 600; counts right-aligned at 80 / 780 (missiles, double 0x48f360) / 782 (power-ups, 0x48f350) |
 | 0x406f80 | `HUD_DrawMessage` | The message 0x49f9fc for 3 s (timer 0x4c2024), faded in the last; centred at y 555, shadow 557. Set only by the cheat codes (0x407130 …: `invulnerability`, `igonnaliveforever`, `showmetheweapons`, `moremoreweapons`, `glitteringprizes`, …) |
 | 0x40b1c0 | `HUD_DrawFade` | A full-screen quad in 0x4c2030 with alpha 0x4c204c while it is above 0: nothing sets it (dead) |
 | 0x40aa40 | `HUD_DrawStats` | Developer counters (FPS and the draw lists' counts) under the flags 0x49f8d8 … 0x49f8e4 |

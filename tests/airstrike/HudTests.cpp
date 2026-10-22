@@ -119,6 +119,48 @@ HANATOKA_TEST(hud_panels_show_the_players_record)
 	HANATOKA_CHECK(hud.quads().empty());
 }
 
+HANATOKA_TEST(hud_multiplayer_puts_a_column_per_player)
+{
+	Level level;
+	World world(level.mFiles, level.mObjects, EngineVersion::AirStrike3DII);
+	world.newGame(0, { 1, 0, 0, 0, 0, 0, 0, 0, 0 });
+	world.startLevel(level.mLevel, level.mMap, level.mTerrain, { "heli", "heli" });
+	HANATOKA_CHECK(world.multiplayer());
+	ScriptMemory& memory = world.machine().memory();
+	for (int player = 0; player < 2; ++player)
+	{
+		const uint32 record = world.playerRecord(player);
+		memory.at(record + PlayerRecord::MISSILES + 1 * 4) = 4;
+		memory.at(record + PlayerRecord::MISSILE) = 1;
+		memory.at(record + PlayerRecord::POWER_UPS + 2 * 4) = 5;
+	}
+
+	Hud hud;
+	hud.update(world);
+	// The lives from both edges; player 2's health bar mirrored from 800
+	const std::vector<Quad2D> lives = quadsOf(hud, HudTexture::Life);
+	HANATOKA_CHECK_EQUAL(lives.size(), size_t(4));
+	HANATOKA_CHECK(nullptr != quadAt(hud, HudTexture::Life, 753.0f, 555.0f));
+	HANATOKA_CHECK(nullptr != quadAt(hud, HudTexture::Life, 721.0f, 555.0f));
+	const Quad2D* frame = quadAt(hud, HudTexture::MainBar, 800.0f, 6.0f);
+	HANATOKA_CHECK(nullptr != frame && frame->mWidth == -232.0f);
+	// The score frames under the health bars, the weapon icons 34 lower than the single player's
+	HANATOKA_CHECK(nullptr != quadAt(hud, HudTexture::MainBar, 0.0f, 40.0f));
+	HANATOKA_CHECK(nullptr != quadAt(hud, HudTexture::MainBar, 568.0f, 40.0f));
+	HANATOKA_CHECK(nullptr != quadAt(hud, HudTexture::Font, 186.0f, 51.0f));		// '0' right-aligned at 200
+	HANATOKA_CHECK(nullptr != quadAt(hud, HudTexture::Font, 600.0f, 51.0f));
+	HANATOKA_CHECK(nullptr != quadAt(hud, HudTexture::Weapons, 15.0f, 91.0f));
+	HANATOKA_CHECK(nullptr != quadAt(hud, HudTexture::Weapons, 719.0f, 91.0f));
+	// The missile at 139 (icon and count 8 lower), the power-up below it in the same column
+	HANATOKA_CHECK(nullptr != quadAt(hud, HudTexture::Missiles, 15.0f, 147.0f));
+	HANATOKA_CHECK(nullptr != quadAt(hud, HudTexture::Missiles, 719.0f, 147.0f));
+	HANATOKA_CHECK(nullptr != quadAt(hud, HudTexture::Font, 69.0f, 147.0f));		// '4' at 80 − 14 × 0.75
+	HANATOKA_CHECK(nullptr != quadAt(hud, HudTexture::Font, 769.0f, 147.0f));		// at 780 − 10.5
+	HANATOKA_CHECK(nullptr != quadAt(hud, HudTexture::Items, 15.0f, 211.0f));
+	HANATOKA_CHECK(nullptr != quadAt(hud, HudTexture::Items, 721.0f, 211.0f));
+	HANATOKA_CHECK(nullptr != quadAt(hud, HudTexture::Font, 771.0f, 207.0f));		// at 782 − 10.5
+}
+
 HANATOKA_TEST(hud_types_the_levels_name_then_fades_it)
 {
 	Level level;

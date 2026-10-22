@@ -409,6 +409,14 @@ pass; mission 1 on `-renderer=vulkan` against opengl: mean difference 0.5 / 255 
 and mission 4 under the Khronos validation layer (errors, warnings, performance, logged to a file): nothing reported.
 To test: `-renderer=vulkan` in play, the dev mode's backend switch both ways.
 
+**2026-10-23, multiplayer's HUD** (user: "continue"): 0x408b00 read (rea's decompile, then the assembly through a
+scratch capstone script for the x87 arguments; docs/game/hud.md "Multiplayer's panels"). Built: `Hud::addPlayerPanels`
+(player 1 down the left: the single player's panels 34 lower, the score frame under the health bar, power-ups under the
+missiles; player 2 mirrored down the right with negative widths, so its frames, panels and underlines are culled as read,
+its icons and counts shown), `addLives` / `addHealthBar` shared with the single player's. Checked: Debug build clean, 99
+tests (new: the two columns) and the smoke test pass. Not seen in the game (no two-player start from the command line
+yet). To test: a two-player game in the sandbox against ours once the menus can start one.
+
 - Inventory pages: [docs/games/airstrike-3d.md](docs/games/airstrike-3d.md),
   [docs/games/airstrike-3d-ii.md](docs/games/airstrike-3d-ii.md),
   [docs/games/airstrike-3d-ii-gulf-thunder.md](docs/games/airstrike-3d-ii-gulf-thunder.md); side by side and the
@@ -446,7 +454,8 @@ To test: `-renderer=vulkan` in play, the dev mode's backend switch both ways.
 1. **H4: the user checks the 3D pass and the HUD against the sandbox** (particles, skid marks, water, env maps,
    lights; the HUD's layout and the level name's timing; the lightning gun / lightning bomb's beams and the particles'
    damage once a level gives them; **the sound effects**: the weapons', explosions', pickups' and the level name's
-   typing, and **the music**: its loudness against the effects, as in the sandbox). Then multiplayer's panels (0x408b00); the renderer on d3d11 with its backend.
+   typing, and **the music**: its loudness against the effects, as in the sandbox). Then the renderer on d3d11 with
+   its backend (the backend first, in libhanahanu's `platform/gpu/`).
 2. The other games' starting-upgrade tables (Gulf Thunder's new-game code; AirStrike 3D's), passed by each game repo
    to `World::newGame`.
 3. **The draw code, open points**: whether the shadows are as faint as the original's (a sandbox screenshot), the terrain's texture
