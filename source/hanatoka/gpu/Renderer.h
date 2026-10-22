@@ -1,7 +1,7 @@
 /*
 *	The 3D renderer the games draw with (docs/game/rendering.md): the fixed-function pipeline of the originals' Direct3D 8 /
 *	OpenGL 1.x, so a game module sets states and draws as its original does. Made on each graphics backend as its
-*	extension (libhanahanu's gpu::BackendExtension; createRenderer, on opengl so far), it presents what was drawn as the
+*	extension (libhanahanu's gpu::BackendExtension; createRenderer: on opengl and vulkan), it presents what was drawn as the
 *	game's image.
 *
 *	  renderer.beginFrame(640, 480);
@@ -138,7 +138,13 @@ namespace hanatoka::gpu
 		virtual void endFrame() = 0;
 	};
 
-	// The renderer for a backend that has one (opengl so far; logged and null if it can't start), as the backend's
+	// Shared by the backends' renderers: the product a × b (row vectors: a first), the upper 3 × 3's inverse transpose
+	// as a 4 × 4 (normals are row vectors times it), 0xAARRGGBB as r, g, b, a from 0 to 1
+	Matrix multiply(const Matrix& a, const Matrix& b);
+	Matrix normalMatrix(const Matrix& m);
+	std::array<float, 4> unpackColor(uint32 argb);
+
+	// The renderer for a backend that has one (opengl, vulkan; logged and null if it can't start), as the backend's
 	// extension: platform::Window::setExtensionFactory(createRenderer)
 	std::unique_ptr<platform::gpu::BackendExtension> createRenderer(platform::gpu::GpuBackend& backend);
 

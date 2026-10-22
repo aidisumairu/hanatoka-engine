@@ -391,6 +391,24 @@ Checked: Debug build clean, 98 tests (new: the intermission camera) and the smok
 `-level=intro1` from the game build shows the menu background (rain, the plane, no HUD). To test: `-level=intro1`,
 the camera's slow sway against the original's main menu.
 
+**2026-10-23, the renderer on Vulkan** (user: "continue"): `hanatoka::gpu`'s `VulkanRenderer`, the vulkan backend's
+extension, the same design as `OpenGlRenderer`: the fixed-function shader pair as GLSL 450 (`gpu/shaders/
+vulkan_renderer.*`, the per-draw values in `renderer_draw.glsl`'s uniform block; SPIR-V committed in `shaders/spirv/`,
+remade with HANAHANU_BUILD_SHADERS), pipelines made once per state combination (viewport, scissor, depth bias dynamic),
+the values at dynamic offsets of a streamed uniform buffer, streamed vertices / indices, one texture descriptor set per
+pair a frame; two sets of streamed buffers and descriptor pools for alternate frames (the backend's beginRecording waits
+for the frame two before); textures freed two frames after destroyTexture; mipmaps made on the CPU (2 × 2 box);
+uploads during a frame end the render pass and take it up again (a second, loading pass). Clip y negated (Vulkan's is
+down); Direct3D's front faces are Vulkan's clockwise ones; the provoking vertex is the first in both (no rotation for
+flat shading). `multiply`, `normalMatrix`, `unpackColor` moved from OpenGlRenderer.cpp to Renderer.cpp (shared).
+**libhanahanu** (the sibling checkout `E:\Code\libhanahanu`, which the engine's build uses; the submodule untouched):
+VulkanFunctions gains vkGetPhysicalDeviceFormatProperties, vkCmdDrawIndexed, vkCmdBindVertexBuffers,
+vkCmdBindIndexBuffer, vkCmdSetDepthBias, vkCmdClearAttachments, vkResetDescriptorPool; VulkanBackend's
+`getPhysicalDevice` and `findMemoryType` public for extensions. Checked: Debug build clean, 98 tests and the smoke test
+pass; mission 1 on `-renderer=vulkan` against opengl: mean difference 0.5 / 255 (the particles' randomness); `intro1`
+and mission 4 under the Khronos validation layer (errors, warnings, performance, logged to a file): nothing reported.
+To test: `-renderer=vulkan` in play, the dev mode's backend switch both ways.
+
 - Inventory pages: [docs/games/airstrike-3d.md](docs/games/airstrike-3d.md),
   [docs/games/airstrike-3d-ii.md](docs/games/airstrike-3d-ii.md),
   [docs/games/airstrike-3d-ii-gulf-thunder.md](docs/games/airstrike-3d-ii-gulf-thunder.md); side by side and the
@@ -428,7 +446,7 @@ the camera's slow sway against the original's main menu.
 1. **H4: the user checks the 3D pass and the HUD against the sandbox** (particles, skid marks, water, env maps,
    lights; the HUD's layout and the level name's timing; the lightning gun / lightning bomb's beams and the particles'
    damage once a level gives them; **the sound effects**: the weapons', explosions', pickups' and the level name's
-   typing, and **the music**: its loudness against the effects, as in the sandbox). Then the renderer on vulkan; multiplayer's panels (0x408b00).
+   typing, and **the music**: its loudness against the effects, as in the sandbox). Then multiplayer's panels (0x408b00); the renderer on d3d11 with its backend.
 2. The other games' starting-upgrade tables (Gulf Thunder's new-game code; AirStrike 3D's), passed by each game repo
    to `World::newGame`.
 3. **The draw code, open points**: whether the shadows are as faint as the original's (a sandbox screenshot), the terrain's texture

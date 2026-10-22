@@ -77,7 +77,7 @@ libhanahanu/                   the base shared with Hanuka (its own repo, a subm
 hanatoka-engine/               this repo
   source/hanatoka/             Hanatoka's own core on libhanahanu (Hanahanu.h reads its names as Hanatoka's own)
     gpu/         the 3D renderer the games draw with (Renderer.h: Direct3D 8's fixed-function pipeline as an
-                 interface), each backend's extension; on opengl so far (docs/game/rendering.md)
+                 interface), each backend's extension: on opengl and vulkan (docs/game/rendering.md)
     app/         application framework (Hanatoka's own: variable frame time, no engine menus): first start (find the
                  game folder), settings, command line, the main loop
     audio/       WAV sounds and their mixer, tracker modules (MO3) through libopenmpt (fetched and built by
