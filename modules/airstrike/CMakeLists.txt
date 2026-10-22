@@ -38,6 +38,8 @@ add_library(hanatoka_airstrike STATIC
 	game/Path.h
 	game/SkidMarks.cpp
 	game/SkidMarks.h
+	game/Sound.cpp
+	game/Sound.h
 	game/PlayerBuiltins.cpp
 	game/View.cpp
 	game/View.h
@@ -61,7 +63,7 @@ add_library(hanatoka_airstrike STATIC
 add_library(hanatoka::airstrike ALIAS hanatoka_airstrike)
 hanatoka_target_options(hanatoka_airstrike)
 target_include_directories(hanatoka_airstrike PUBLIC "${PROJECT_SOURCE_DIR}/modules" "${PROJECT_SOURCE_DIR}/source")
-target_link_libraries(hanatoka_airstrike PUBLIC hanahanu::core)
+target_link_libraries(hanatoka_airstrike PUBLIC hanahanu::core hanatoka::audio)
 
 #	hanatoka::airstrike_game: the AirStrike games on hanatoka::app (game/AirStrikeGame.h), what the three game repos
 #	link; a separate library so the formats and the tools don't need the platform layer.

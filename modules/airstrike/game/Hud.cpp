@@ -1,5 +1,6 @@
 #include "airstrike/game/Hud.h"
 
+#include "airstrike/game/Sound.h"
 #include "airstrike/game/World.h"
 
 #include <string>
@@ -133,7 +134,10 @@ namespace hanatoka::airstrike
 		// and right
 		const float time = world.levelTime();
 		if (time < 1.0f)
+		{
+			mTyped = 0;
 			return;
+		}
 		std::string text = world.level()->mName;
 		const int width = textWidth(text);
 		const float length = float(text.size()) * 0.125f;		// in seconds
@@ -141,7 +145,20 @@ namespace hanatoka::airstrike
 		if (length + 4.0f < shown)
 			return;
 		if (length > shown)
-			text.resize(size_t(int32(shown * 8.0f)) + 1);
+		{
+			// Each new character but a space with sounds	ype.wav (2D). Shortcut: the original plays the index HUD_Init
+			// registered at start-up, which the level's teardown leaves stale (the menus' order decides what it plays then);
+			// here type.wav in the level's table
+			const int typed = int32(shown * 8.0f);
+			if (typed != mTyped)
+			{
+				mTyped = typed;
+				Sound* sound = world.sound();
+				if (text[size_t(typed)] != ' ' && nullptr != sound)
+					sound->play(sound->registerSound("sounds\\type.wav", true));
+			}
+			text.resize(size_t(typed) + 1);
+		}
 		const double x = 400.0 - double(width) * 0.5;
 		uint32 alpha = 0xff;
 		if (length + 3.0f < shown)

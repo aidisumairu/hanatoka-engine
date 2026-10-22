@@ -4,6 +4,7 @@
 *	`getentity(index(e, 0))` gives the block back as in the original.
 */
 
+#include "airstrike/game/Sound.h"
 #include "airstrike/game/World.h"
 #include "airstrike/script/ScriptBuiltins.h"
 
@@ -458,6 +459,30 @@ namespace hanatoka::airstrike
 		vm.defineFunction("Lightning", [w](ScriptMachine& m)		// (radius); shortcut: AirStrike 3D's not read
 			{
 				w->lightning(selfEntity(*w, m), m.argumentFloat(0));
+			});
+		// The sounds (0x420ee0, 0x420f60, 0x420f30): the name registered as a 3D sample if new, played at the caller;
+		// a loop's voice kept in the caller (+0x7c), stopped by the next StartLoopingSound or StopLoopingSound only
+		vm.defineFunction("StartSound", [w](ScriptMachine& m)
+			{
+				if (Sound* sound = w->sound())
+					sound->playAt(sound->registerSound(m.string(m.argument(0)), false), &selfEntity(*w, m), false);
+			});
+		vm.defineFunction("StartLoopingSound", [w](ScriptMachine& m)
+			{
+				Entity& self = selfEntity(*w, m);
+				Sound* sound = w->sound();
+				if (self.mLoopSound != 0 && nullptr != sound)
+					sound->stop(self.mLoopSound);
+				self.mLoopSound = 0;
+				if (nullptr != sound)
+					self.mLoopSound = sound->playAt(sound->registerSound(m.string(m.argument(0)), false), &self, true);
+			});
+		vm.defineFunction("StopLoopingSound", [w](ScriptMachine& m)
+			{
+				Entity& self = selfEntity(*w, m);
+				if (self.mLoopSound != 0 && nullptr != w->sound())
+					w->sound()->stop(self.mLoopSound);
+				self.mLoopSound = 0;
 			});
 		vm.defineFunction("PushPlayer", [w](ScriptMachine& m)		// 0x4214a0: the caller's player's helicopter, away in x / y
 			{

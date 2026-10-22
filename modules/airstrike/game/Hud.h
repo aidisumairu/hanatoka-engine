@@ -9,7 +9,7 @@
 *	  hud.update(world);
 *	  renderer.draw(gpu, world, hud.quads(), width, height);
 *
-*	Not yet: multiplayer's panels (0x408b00, not read), the cheats' messages (0x406f80), the typing sound.
+*	Not yet: multiplayer's panels (0x408b00, not read), the cheats' messages (0x406f80).
 */
 
 #pragma once
@@ -82,6 +82,7 @@ namespace hanatoka::airstrike
 	private:
 		std::vector<Quad2D> mQuads;
 		std::array<float, 4> mColor = { 1.0f, 1.0f, 1.0f, 1.0f };		// 0x20e4500
+		int mTyped = 0;									// 0x2219424: the title's last character typed
 	};
 
 }

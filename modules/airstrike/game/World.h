@@ -14,7 +14,7 @@
 *	before left it (the original draws after the entities run).
 *	Particle systems: an `attach` naming one makes a holder (a part without a script) that places it each frame;
 *	they run after the entities (Particles.h), after the skid marks of `skid_mark` lines (SkidMarks.h).
-*	Not yet (later steps of the slice): sounds, the renderer's fields, the mouse, multiplayer's push.
+*	Sounds go to the Sound given (setSound; none: silent). Not yet: the renderer's fields, the mouse, multiplayer's push.
 */
 
 #pragma once
@@ -48,6 +48,7 @@ namespace hanatoka::airstrike
 {
 
 	class FileSystem;
+	class Sound;
 
 	inline constexpr size_t ENTITY_POOL_SIZE = 1024;
 	inline constexpr uint32 ENTITY_BLOCK_CELLS = 92;		// the original's +0x84 … +0x1f4
@@ -145,6 +146,7 @@ namespace hanatoka::airstrike
 		float mMaxHealth = 0.0f;
 		float mSinceHit = 0.0f;						// +0x74
 		float mEffectTimer = 0.0f;					// +0x78 (the sequels)
+		uint32 mLoopSound = 0;						// +0x7c: StartLoopingSound's voice (not stopped when it's freed)
 		const Model* mModel = nullptr;
 		float mRadius = 0.0f;
 		Vector3 mScreenMin = {};					// +0x1cc: a box's window rectangle; a point: this frame's point
@@ -177,6 +179,9 @@ namespace hanatoka::airstrike
 		void setWeapons(const WeaponTable& weapons)			{ mWeapons = &weapons; }
 		// The particle systems an `attach` may name (G_LoadParticles); kept by reference. None: such attaches make nothing
 		void setParticles(const ParticleTable& particles)	{ mParticles = &particles; }
+		// The sound the built-ins play on (kept by reference); none: silent
+		void setSound(Sound* sound)							{ mSound = sound; }
+		Sound* sound() const								{ return mSound; }
 		const ParticleTable* particles() const				{ return mParticles; }
 		const std::list<ParticleSystem>& particleSystems() const	{ return mParticleSystems; }	// oldest first, as drawn
 		// The skid marks as this frame's update left them before extending them (the original's draw list), at most 64
@@ -299,6 +304,7 @@ namespace hanatoka::airstrike
 		int mWavegunHit = -1;							// the `wavegun_hit` type (G_Init, 0x2106334): Lightning's hit
 		const WeaponTable* mWeapons = nullptr;
 		const ParticleTable* mParticles = nullptr;
+		Sound* mSound = nullptr;
 		std::list<ParticleSystem> mParticleSystems;		// at most MAX_PARTICLE_SYSTEMS
 		std::list<SkidMark> mSkidMarks;					// newest first; at most MAX_SKID_MARKS
 		std::vector<SkidMark> mSkidMarksToDraw;

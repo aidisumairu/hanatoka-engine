@@ -329,6 +329,28 @@ compiled script through `hanatoka-airstrike script` (the first try's regex was b
 fixed one). Checked: Debug build clean, 92 tests (new: particle damage, lightning) and the smoke test pass. Not seen in
 the game yet (the start has neither weapon).
 
+**2026-10-23, the sound effects** (docs/game/sound.md, docs/re "Sound"): the sequels' S_ layer on BASS 2.1 read
+(S_Init 22,050 Hz; the samples table, 2D samples one playback, the others four, no override without Sound3D; the 32
+slots at entities, a failed play keeping its slot until the teardown (kept); the frame update; the level's teardown
+freeing every sample; the volumes × 100 truncated, linear curves; `config.ini` defaults SfxVolume / MusicVolume 0.5,
+Sound3D 0; the listener's position never written (the origin: only matters with Sound3D); sounds and music read
+**archives first** (0x406440)). **Built**: `hanatoka::audio` (source/hanatoka/audio: WAV decoding, a mixer resampling
+voices to the output rate), `game/Sound` (registration, play / playAt, slots, update, volumes, render), `FileSystem`'s
+`Lookup::ArchivesFirst`, the built-ins `StartSound` / `StartLoopingSound` / `StopLoopingSound` (the loop at entity +0x7c,
+not stopped when the entity is freed), the HUD's typing sound (shortcut: registered in the level's table; the original
+plays a start-up index the teardown leaves stale, decided by the menus' order), `AirStrikeGame` rendering each frame's
+share into the app's audio. The data: every sound PCM mono WAV (8 / 16 bit). Not built: the music (MO3), the 3D path
+(Sound3D 1), F5 … F8, the menus' sounds, pausing. Checked: Debug build clean, 96 tests (new: WAV, mixer, sound layer,
+the archives-first lookup) and the smoke test pass; mission 1 runs with no sound missing in the log (not listened to).
+
+**2026-10-23, the music**: libopenmpt 0.7.13 (allowed 2026-10-19) fetched by `cmake/HanatokaOpenMpt.cmake` (release
+tarball, SHA-256 pinned; its sources built as `hanatoka::openmpt` with the bundled minimp3 / stb_vorbis, warnings off),
+`hanatoka::audio`'s `ModulePlayer` (libopenmpt private to it), `Sound::playMusic` at each level start (G_StartLevel:
+the level's `music\trackNN.mo3`, archives first, looped from its start, linear interpolation, the music volume).
+`hanatoka-airstrike sounds` decodes every WAV and renders every module: all three games' 40 / 40 / 32 sounds and 5
+modules each load and play. Checked: Debug build clean, 97 tests (new: the module player) and the smoke test pass;
+missions 1, 2, 3, 5, 8 (all five tracks) start with no warning.
+
 **2026-10-20, the sprites** (docs/game/rendering.md, Sprites; rea didn't connect this session: Ghidra headless with a
 scratch decompile script and the capstone helper instead): `R_DrawSprites` / `R_DrawSprite` reverse engineered and
 built (`LevelRenderer::drawSprite`, after the sort-3 models): `min` / `max` are the sprite's rectangle and texture
@@ -388,8 +410,8 @@ The shadows are faint by design (0x99 at most; leaves partly transparent): to co
 
 1. **H4: the user checks the 3D pass and the HUD against the sandbox** (particles, skid marks, water, env maps,
    lights; the HUD's layout and the level name's timing; the lightning gun / lightning bomb's beams and the particles'
-   damage once a level gives them). Then **sound** (BASS's effects and the MO3 music; the HUD's typing sound and
-   `StartSound` wait for it). Then the renderer on vulkan; the mouse (G_PlayerInput's cursor part); the intermission
+   damage once a level gives them; **the sound effects**: the weapons', explosions', pickups' and the level name's
+   typing, and **the music**: its loudness against the effects, as in the sandbox). Then the renderer on vulkan; the mouse (G_PlayerInput's cursor part); the intermission
    camera (the level record's six values); multiplayer's panels (0x408b00).
 2. The other games' starting-upgrade tables (Gulf Thunder's new-game code; AirStrike 3D's), passed by each game repo
    to `World::newGame`.

@@ -9,6 +9,8 @@
 *	  hanatoka-airstrike maps <game folder>                       every level's map (HMAP) as the game loads it
 *	  hanatoka-airstrike models <game folder> [path]              every model (MDL) and its texture, or one model
 *	  hanatoka-airstrike textures <game folder>                   every TGA image
+*	  hanatoka-airstrike sounds <game folder>                     every WAV sound decoded and every music module
+*	                                                              rendered for 10 seconds (the archives-first lookup)
 *	  hanatoka-airstrike terrain <game folder> [level id [output]]  every level's terrain as the game builds it; with
 *	                                                              an output folder, that level's generated textures
 *	                                                              and sunlight as TGA files
@@ -37,6 +39,8 @@
 #include "airstrike/script/ScriptDisassembler.h"
 #include "airstrike/script/ScriptMachine.h"
 #include "airstrike/world/Terrain.h"
+#include "hanatoka/audio/Mixer.h"
+#include "hanatoka/audio/ModulePlayer.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -63,6 +67,7 @@ namespace
 			"hanatoka-airstrike maps <game folder>\n"
 			"hanatoka-airstrike models <game folder> [path]\n"
 			"hanatoka-airstrike textures <game folder>\n"
+			"hanatoka-airstrike sounds <game folder>\n"
 			"hanatoka-airstrike terrain <game folder> [level id [output folder]]\n"
 			"hanatoka-airstrike script <game folder> <path>\n"
 			"hanatoka-airstrike scripts <game folder>\n"
@@ -477,6 +482,60 @@ namespace
 		for (const auto& [kind, count] : kinds)
 			printf("  %-36s %5zu\n", kind.c_str(), count);
 		return (loaded == paths.size()) ? 0 : 1;
+	}
+
+	int sounds(const char* gameFolder)
+	{
+		using namespace hanatoka::audio;
+		FileSystem files;
+		if (!mountOrReport(files, gameFolder))
+			return 1;
+		std::map<std::string, size_t> kinds;
+		size_t loaded = 0, total = 0;
+		for (const std::string& path : allFiles(files, ".wav"))
+		{
+			++total;
+			const std::optional<std::vector<uint8>> data = files.read(path, FileSystem::Lookup::ArchivesFirst);
+			PcmSound sound;
+			std::string error;
+			if (!data || !decodeWav(*data, sound, error))
+			{
+				printf("error: %s: %s\n", path.c_str(), data ? error.c_str() : "can't be read");
+				continue;
+			}
+			++loaded;
+			const int bits = (data->size() > 34) ? ((*data)[34] | ((*data)[35] << 8)) : 0;
+			++kinds[std::format("{} channel(s), {} Hz, {} bits", sound.mChannels, sound.mRate, bits)];
+		}
+		printf("%zu of %zu WAV sounds decoded\n", loaded, total);
+		for (const auto& [kind, count] : kinds)
+			printf("  %-36s %5zu\n", kind.c_str(), count);
+
+		// Every module: 10 seconds at 48 kHz, the peak level (silence would mean a sample format libopenmpt lacks)
+		bool allPlayed = (loaded == total);
+		for (const char* extension : { ".mo3", ".xm", ".it", ".s3m", ".mod" })
+		{
+			for (const std::string& path : allFiles(files, extension))
+			{
+				const std::optional<std::vector<uint8>> data = files.read(path, FileSystem::Lookup::ArchivesFirst);
+				ModulePlayer player;
+				std::string error;
+				if (!data || !player.load(*data, false, error))
+				{
+					printf("error: %s: %s\n", path.c_str(), data ? error.c_str() : "can't be read");
+					allPlayed = false;
+					continue;
+				}
+				std::vector<float> stereo(48000 * 10 * 2, 0.0f);
+				player.mixInto(stereo.data(), 48000 * 10, 48000, 1.0f);
+				float peak = 0.0f;
+				for (float sample : stereo)
+					peak = std::max(peak, std::abs(sample));
+				printf("%-28s %8zu bytes, peak %.3f in 10 s\n", path.c_str(), data->size(), double(peak));
+				allPlayed = allPlayed && peak > 0.0f;
+			}
+		}
+		return allPlayed ? 0 : 1;
 	}
 
 	int script(const char* gameFolder, const char* path)
@@ -916,6 +975,8 @@ int main(int argc, char* argv[])
 		return models(argv[2], (argc == 4) ? argv[3] : nullptr);
 	if (command == "textures" && argc == 3)
 		return textures(argv[2]);
+	if (command == "sounds" && argc == 3)
+		return sounds(argv[2]);
 	if (command == "script" && argc == 4)
 		return script(argv[2], argv[3]);
 	if (command == "scripts" && argc == 3)

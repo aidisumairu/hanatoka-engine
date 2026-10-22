@@ -57,6 +57,12 @@ HANATOKA_TEST(FileSystem_SearchOrderAndLooseFiles)
 	HANATOKA_CHECK(files.locate("objects.txt").mSource == FileSystem::Source::Archive);
 	HANATOKA_CHECK(files.locate("maps\\levels.txt").mSource == FileSystem::Source::Loose);
 	HANATOKA_CHECK(files.locate("missing.txt").mSource == FileSystem::Source::None);
+
+	// The sequels' sound lookup: an archive's copy first, the loose file when none has it
+	constexpr FileSystem::Lookup ARCHIVES_FIRST = FileSystem::Lookup::ArchivesFirst;
+	HANATOKA_CHECK(files.locate("maps\\levels.txt", ARCHIVES_FIRST).mSource == FileSystem::Source::Archive);
+	HANATOKA_CHECK(files.locate("gfx\\logo.tga", ARCHIVES_FIRST).mSource == FileSystem::Source::Loose);
+	HANATOKA_CHECK(files.locate("missing.txt", ARCHIVES_FIRST).mSource == FileSystem::Source::None);
 }
 
 HANATOKA_TEST(FileSystem_BrokenArchiveSkipped)

@@ -1,6 +1,7 @@
 #include "airstrike/game/World.h"
 
 #include "airstrike/formats/FileSystem.h"
+#include "airstrike/game/Sound.h"
 #include "airstrike/script/ScriptBuiltins.h"
 #include "airstrike/script/ScriptFile.h"
 
@@ -697,6 +698,11 @@ namespace hanatoka::airstrike
 		mGameOver = false;
 		mLevelEnded = false;
 		mQuakeTime = 0.0f;				// (the level's teardown, 0x40e6fa)
+		if (nullptr != mSound)			// (the teardown: BASS_Stop, the slots, samples and music freed, 0x4226d0)
+		{
+			mSound->freeAll();
+			mSound->playMusic(level.mMusic);	// (G_StartLevel's music, looped from its start)
+		}
 		mHelicopters.assign(playerHelicopters.begin(), playerHelicopters.begin() + std::min<ptrdiff_t>(ptrdiff_t(playerHelicopters.size()), 2));
 		for (int player = 0; player < 2; ++player)
 			memory.setFloat(playerRecord(player) + PlayerRecord::ACTION, 0.0f);

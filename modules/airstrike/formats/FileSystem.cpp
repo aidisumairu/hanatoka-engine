@@ -69,17 +69,23 @@ namespace hanatoka::airstrike
 		mLooseFiles.clear();
 	}
 
-	FileSystem::Location FileSystem::locate(std::string_view path) const
+	FileSystem::Location FileSystem::locate(std::string_view path, Lookup lookup) const
 	{
 		const std::string wanted = normalizeApkPath(path);
 		Location location;
-
-		if (const auto loose = mLooseFiles.find(wanted); loose != mLooseFiles.end())
+		const auto findLoose = [&]
 		{
-			location.mSource = Source::Loose;
-			location.mLoosePath = loose->second;
+			if (const auto loose = mLooseFiles.find(wanted); loose != mLooseFiles.end())
+			{
+				location.mSource = Source::Loose;
+				location.mLoosePath = loose->second;
+				return true;
+			}
+			return false;
+		};
+
+		if (lookup == Lookup::LooseFirst && findLoose())
 			return location;
-		}
 		for (const std::unique_ptr<ApkArchive>& archive : mArchives)
 		{
 			if (const ApkEntry* entry = archive->find(wanted))
@@ -90,6 +96,8 @@ namespace hanatoka::airstrike
 				return location;
 			}
 		}
+		if (lookup == Lookup::ArchivesFirst)
+			findLoose();
 		return location;
 	}
 
@@ -120,9 +128,9 @@ namespace hanatoka::airstrike
 		return paths;
 	}
 
-	std::optional<std::vector<uint8>> FileSystem::read(std::string_view path)
+	std::optional<std::vector<uint8>> FileSystem::read(std::string_view path, Lookup lookup)
 	{
-		const Location location = locate(path);
+		const Location location = locate(path, lookup);
 		switch (location.mSource)
 		{
 			case Source::Loose:

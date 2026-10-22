@@ -1,7 +1,8 @@
 /*
 *	The AirStrike engine's file lookup (`F_Init`, `F_FOpen`; docs/formats/apk.md "Lookup"): the archives in the game's
 *	`data` folder, searched in descending file name order (pak4 before pak0), and loose files under `data`, which take
-*	precedence over every archive. Loose paths match case-insensitively, as on the originals' Windows file system.
+*	precedence over every archive (except for the sequels' sounds and music: Lookup::ArchivesFirst). Loose paths match
+*	case-insensitively, as on the originals' Windows file system.
 *
 *	  FileSystem files;
 *	  files.mount(gameFolder);
@@ -34,6 +35,12 @@ namespace hanatoka::airstrike
 			Archive
 		};
 
+		enum class Lookup
+		{
+			LooseFirst,					// F_FOpen
+			ArchivesFirst				// the sequels' sounds and music (0x406440): the loose file only when no archive has it
+		};
+
 		struct Location
 		{
 			Source mSource = Source::None;
@@ -53,10 +60,10 @@ namespace hanatoka::airstrike
 		const std::vector<std::string>& getErrors() const						{ return mErrors; }
 		const std::map<std::string, std::filesystem::path>& getLooseFiles() const	{ return mLooseFiles; }	// by normalised path
 
-		// Where the game would read a file from: the loose file first, then the first archive in search order
-		Location locate(std::string_view path) const;
+		// Where the game would read a file from: the loose file, the first archive in search order (in the lookup's order)
+		Location locate(std::string_view path, Lookup lookup = Lookup::LooseFirst) const;
 
-		std::optional<std::vector<uint8>> read(std::string_view path);
+		std::optional<std::vector<uint8>> read(std::string_view path, Lookup lookup = Lookup::LooseFirst);
 
 		// The game's folder walk (`F_FindFirst` / `F_FindNext`): every archive entry whose path starts with `folder`,
 		// archives in search order, entries in directory order, an entry in several archives once per archive (there is

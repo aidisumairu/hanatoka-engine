@@ -13,7 +13,7 @@ for the rules. Gulf Thunder's executable is the same build; its addresses differ
 | 0x405a80 | `Sys_Init` | In order: 0x405930 (to name), **`srand(timeGetTime() & 0xFFFF)`**, 0x417330, 0x4069e0 (to name), truncates `game.log`, `F_Init`, 0x402ab0 (to name), `MW_Init`, `S_Init`, 0x405800 (a flag; to name), `R_Init`, clears a 0x46000-byte table, 0x4196a0 (to name), `timeBeginPeriod(1)` |
 | 0x415a80 | `MW_Init` | The main window ("Initializing main window"); calls `Joy_Init` |
 | 0x416540 | `Joy_Init` | The joystick through WinMM |
-| 0x4225a0 | `S_Init` | The sound system (BASS) |
+| 0x4225a0 | `S_Init` | The sound system (BASS 2.1, 22,050 Hz; [../game/sound.md](../game/sound.md)) |
 | 0x42f9d0 | `R_Init` | Direct3D 8 ("Direct3D Initializing") |
 | 0x410eb0 | `G_Init` | Picks the menu background map, `intro1` or `intro2`, by `rand() & 1`; a loading sequence (0x410bf0, 0x42b1f0 … 0x42b2c0); `G_LoadObjects`; looks up the object types `score_num` and `wavegun_hit` (0x411ba0, `G_FindObjectType`); loads the background map (0x40d410); then the main menu (0x410530), or 0x410cd0 when called with true |
 | 0x413570 | `G_LoadObjects` | Parses the object definitions ("%4i objects parsed") |
@@ -271,6 +271,25 @@ functions (0x41f290 … 0x421ba0), not named one by one here.
 | 0x425d50 | `R_DrawText` | Text (EAX, flags ECX: 0x4000 centred, 0x2000 right-aligned, 0x10000 `{` `}` white markup): x, y, colour (alpha 1); 30 × 15 cells of font.tga, additive, the advance from 0x49cc50 |
 | 0x426230 | `R_DrawTextShadow` | The same layout on font_alpha.tga, alpha-blended in the colour's alpha |
 | 0x4263e0 | `R_DrawDigits` | Text (EAX) at x, y, scale: whole 32 × 16 cells × scale of font.tga, additive, 14 × scale apart |
+
+### Sound ([../game/sound.md](../game/sound.md))
+
+| Address | Our name | What it does |
+|---|---|---|
+| 0x401b90 | `Sys_LoadSettings` | `config.ini`: … `[Sound]` SfxVolume (0x49f8d0, default 0.5), MusicVolume (0x49f8d4, 0.5), Sound3D (0x49f8cc, 0) |
+| 0x4224f0 | `S_SetVolumes` | (sfx, music): BASS's global volumes, × 100 (music × 50 with Sound3D), truncated |
+| 0x422af0 | `S_RegisterSound` | (name ESI, 2D byte): the sample's index (0x2107340, 0x48 bytes, 511 at most); 2D max 1, else max 4 (Sound3D: 3D, override the oldest, distances 400 / 700) |
+| 0x422a90 | `S_FindSound` | A registered name's index, else 0 |
+| 0x406440 | `F_LocateForBass` | A path's archive and offset (the first pak that has it), else the loose `data\` path |
+| 0x422a50 | `S_StartSound` | (index EAX): a channel of the sample played as it is |
+| 0x422950 | `S_StartSoundAt` | (index ECX, entity EAX, loop BL): 2D / no entity: as S_StartSound; else one of 32 slots (0x2110348) and 0x422400 / 0x422470 |
+| 0x422400 / 0x422470 | `S_PlayChannel` / `S_PlayChannel3D` | A channel from the start, looped or not; the 3D one at a position |
+| 0x422790 | `S_Update` | After G_Frame: the listener (position 0x20e4534 / 0x20e4538, never written: the origin), the slots' positions, ended ones freed |
+| 0x4223b0 | `S_PlayMusic` | The music channel (0x221916c) from a position, flags 0x204 |
+| 0x422880 | `S_ChangeMusic` | The music stopped; a module loaded when given; played from an order |
+| 0x4226d0 | `S_FreeAll` | Every sample and the music freed, the table and slots emptied |
+| 0x40e660 | `G_Teardown` | The map objects' paths freed, `BASS_Stop`, 0x4226d0, the quake, and more (to name) |
+| 0x420ee0 / 0x420f60 / 0x420f30 | `SL_StartSound` / `SL_StartLoopingSound` / `SL_StopLoopingSound` | The script built-ins; the loop's channel at entity +0x7c |
 
 ### Globals
 

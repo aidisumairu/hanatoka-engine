@@ -69,6 +69,16 @@ namespace hanatoka::airstrike
 		mWorld->setScreenSize(width, height);
 		mHud.update(*mWorld);
 		mRenderer->draw(*context.mRenderer, *mWorld, mHud.quads(), width, height);
+
+		// The sound's frame (0x422790, after G_Frame), then this frame's share of samples
+		mSound.update();
+		if (nullptr != context.mAudio)
+		{
+			mAudioFrames += context.mSeconds * double(context.mAudioSampleRate);
+			const size_t frames = size_t(mAudioFrames);
+			mAudioFrames -= double(frames);
+			mSound.render(*context.mAudio, frames, context.mAudioSampleRate);
+		}
 	}
 
 	bool AirStrikeGame::loadLevel(const std::string& id)
@@ -97,6 +107,8 @@ namespace hanatoka::airstrike
 		mWorld = std::make_unique<World>(mFiles, mObjects, mTitle.mEngine);
 		mWorld->setWeapons(mWeapons);
 		mWorld->setParticles(mParticles);
+		mWorld->setSound(&mSound);
+		mSound.setVolumes(0.5f, 0.5f);			// the settings' defaults (SfxVolume, MusicVolume) until the options are read
 		// A new game at this level. Shortcut: AirStrike 3D II's first starting upgrades (the first weapon) for every
 		// level and game until the menus pass each game's table
 		mWorld->newGame(int(level - mLevels.begin()), { 1, 0, 0, 0, 0, 0, 0, 0, 0 });

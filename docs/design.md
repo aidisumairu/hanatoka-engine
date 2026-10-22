@@ -80,7 +80,8 @@ hanatoka-engine/               this repo
                  interface), each backend's extension; on opengl so far (docs/game/rendering.md)
     app/         application framework (Hanatoka's own: variable frame time, no engine menus): first start (find the
                  game folder), settings, command line, the main loop
-    audio/       mixer, 3D positioned samples, music players (tracker modules for the AirStrike games)
+    audio/       WAV sounds and their mixer, tracker modules (MO3) through libopenmpt (fetched and built by
+                 cmake/HanatokaOpenMpt.cmake, its bundled minimp3 and stb_vorbis for MO3's compressed samples)
   modules/airstrike/           the AirStrike engine (DivoGames), shared by the three games
     formats/     `.apk` archives, MDL models, TGA, levels, object definitions; docs/formats/
     script/      the scripting language (SL): the compiled scripts, the interpreter, the built-in functions

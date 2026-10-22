@@ -63,6 +63,10 @@ How the game finds a file (`F_FOpen`), as `FileSystem` does it:
    in each, the first entry whose path matches exactly. A file in a later archive is thus patched by an earlier one.
 4. Not found: logged ("File '%s' not found.").
 
+**The sequels' sounds and music** (BASS loads them from the pak file at the entry's offset, 0x406440) take the
+**archives first**, in the same order, and the loose `data\<path>` only when no archive has it
+(`FileSystem::Lookup::ArchivesFirst`; [../game/sound.md](../game/sound.md)).
+
 Walking a folder (e.g. all object files) has its own rules, archives first and without deduplication:
 [text-definitions.md](text-definitions.md), "Folder walk".
 

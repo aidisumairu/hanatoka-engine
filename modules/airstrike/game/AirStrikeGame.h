@@ -4,7 +4,7 @@
 *
 *	H2: the first start (the game folder identified and mounted as the game mounts it). H4 so far: one level played
 *	(`-level <id>`, else the list's first) with the original's default keys, drawn through the renderer
-*	(LevelRenderer) with its HUD (Hud); without a renderer (a backend that has none yet) the title's logo at 4:3 on
+*	(LevelRenderer) with its HUD (Hud) and sound (Sound: the effects so far); without a renderer (a backend that has none yet) the title's logo at 4:3 on
 *	black. The menus and the level's end follow.
 *
 *	  int main(int argc, char* argv[])
@@ -25,6 +25,7 @@
 #include "airstrike/formats/WeaponDefinitions.h"
 #include "airstrike/game/Hud.h"
 #include "airstrike/game/LevelRenderer.h"
+#include "airstrike/game/Sound.h"
 #include "airstrike/game/World.h"
 #include "airstrike/world/Terrain.h"
 #include "hanatoka/app/Game.h"
@@ -65,6 +66,8 @@ namespace hanatoka::airstrike
 	private:
 		AirStrikeTitle mTitle;
 		FileSystem mFiles;
+		Sound mSound{ mFiles };
+		double mAudioFrames = 0.0;					// the frames owed to the output (the fraction carried over)
 		Framebuffer mLogo;							// 0x00RRGGBB, alpha blended over black
 		bool mDrawn = false;
 

@@ -8,6 +8,8 @@ add_executable(hanatoka_tests
 	framework/Test.h
 	framework/TestMain.cpp
 	app/GameFolderTests.cpp
+	audio/MixerTests.cpp
+	audio/TestWav.h
 	airstrike/ApkTests.cpp
 	airstrike/DefinitionsTests.cpp
 	airstrike/FileSystemTests.cpp
@@ -20,6 +22,7 @@ add_executable(hanatoka_tests
 	airstrike/PathTests.cpp
 	airstrike/ScriptFileTests.cpp
 	airstrike/SkidMarksTests.cpp
+	airstrike/SoundTests.cpp
 	airstrike/ScriptMachineTests.cpp
 	airstrike/ScriptReaderTests.cpp
 	airstrike/TerrainTests.cpp

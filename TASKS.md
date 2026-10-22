@@ -86,7 +86,8 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
       cube lighting, parent before attachments), the sprites (billboards, horizontal / vertical, frame grids), marks
       and shadows (shadow maps rasterised on the CPU); 2026-10-22: the terrain's tiles, particle systems, skid marks, water,
       environment maps, dynamic lights (the 3D pass complete); 2026-10-23: the HUD (`game/Hud`, the 2D layer; not
-      multiplayer's panels), the particles' damage, `Lightning`'s beams. Left: sound; the renderer on vulkan (and d3d11)
+      multiplayer's panels), the particles' damage, `Lightning`'s beams, the sound effects and the music (`hanatoka::audio`, `game/Sound`, libopenmpt).
+      Left: the renderer on vulkan (and d3d11)
 - [ ] A Direct3D 11 backend for the Windows build (user, 2026-10-19), beside OpenGL and Vulkan: presenting the image
       and the dev UI as the other two (in libhanahanu's `platform/gpu/` since 2026-10-21), then the 3D renderer on it; chosen with `-renderer`
 - [ ] Checking against the original (input recordings, state captures)
@@ -100,7 +101,8 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
 
 ## H7 — Platforms and releases
 - [ ] Windows package (with the Direct3D 11, OpenGL and Vulkan backends), then Linux and Android (each game repo
-      packages its game); the player points it at their installed copy
+      packages its game); the player points it at their installed copy; the third-party notices in each package
+      (SDL3, Dear ImGui, libopenmpt with minimp3 and stb_vorbis)
 - [ ] Web build, client side only (user, 2026-10-20; design.md, "Web build"): Emscripten, WebGL2 on the OpenGL
       backend's ES 3.0 path, the main loop as a per-frame callback, the player's game folder picked in the browser on
       every visit and read there (nothing uploaded or kept, nothing of the game served), settings and saves in the
