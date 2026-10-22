@@ -35,6 +35,8 @@
 #include <string>
 #include <vector>
 
+struct SDL_Window;
+
 
 namespace hanatoka::airstrike
 {
@@ -81,6 +83,8 @@ namespace hanatoka::airstrike
 		std::unique_ptr<LevelRenderer> mRenderer;
 		Hud mHud;
 		std::array<bool, 10> mKeysHeld = {};		// per binding (the ten actions of the settings)
+		SDL_Window* mWindow = nullptr;
+		bool mCursorCaptured = false;
 	};
 
 }

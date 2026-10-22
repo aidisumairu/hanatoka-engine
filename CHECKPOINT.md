@@ -374,6 +374,14 @@ blend mode 3 is (destination colour, **zero**), a multiply, not (…, one) (Dire
 models were drawn too bright. `R_AddEntity`'s lists now gathered once per frame. `run` reports the shadows and marks.
 The shadows are faint by design (0x99 at most; leaves partly transparent): to compare with the sandbox. 80 unit tests.
 
+**2026-10-23, the mouse** (user: "continue"): G_PlayerInput's cursor part read (0x413c50; `MouseControl` is 0x49f908,
+default "1"; 0x416dc0 `VectorSetLength`). Built: `World::setCursorOffset` (player 1, actions not disabled, no direction
+held: the offset set to length 2, used once a frame), `setVectorLengthSingle` (the keys' diagonal now uses it too, same
+result), `AirStrikeGame` feeding the mouse motion (y up) and holding SDL's relative mouse mode while the game has the
+input (not with the dev UI, after the level's end or the game over). Shortcut: MouseControl always on until the
+settings are read. Checked: Debug build clean, tests and the smoke test pass. To test: steering with the mouse in
+mission 1 (no key held), keys taking over, the cursor freed with the dev UI.
+
 - Inventory pages: [docs/games/airstrike-3d.md](docs/games/airstrike-3d.md),
   [docs/games/airstrike-3d-ii.md](docs/games/airstrike-3d-ii.md),
   [docs/games/airstrike-3d-ii-gulf-thunder.md](docs/games/airstrike-3d-ii-gulf-thunder.md); side by side and the
@@ -411,7 +419,7 @@ The shadows are faint by design (0x99 at most; leaves partly transparent): to co
 1. **H4: the user checks the 3D pass and the HUD against the sandbox** (particles, skid marks, water, env maps,
    lights; the HUD's layout and the level name's timing; the lightning gun / lightning bomb's beams and the particles'
    damage once a level gives them; **the sound effects**: the weapons', explosions', pickups' and the level name's
-   typing, and **the music**: its loudness against the effects, as in the sandbox). Then the renderer on vulkan; the mouse (G_PlayerInput's cursor part); the intermission
+   typing, and **the music**: its loudness against the effects, as in the sandbox). Then the renderer on vulkan; the intermission
    camera (the level record's six values); multiplayer's panels (0x408b00).
 2. The other games' starting-upgrade tables (Gulf Thunder's new-game code; AirStrike 3D's), passed by each game repo
    to `World::newGame`.

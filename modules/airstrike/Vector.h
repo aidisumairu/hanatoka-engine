@@ -39,6 +39,17 @@ namespace hanatoka::airstrike
 		return length;
 	}
 
+	// The sequels' VectorSetLength (0x416dc0) at the FPU's 24 bits: scaled by length / its length, a zero vector left alone
+	inline void setVectorLengthSingle(Vector3& v, float length)
+	{
+		const float current = float(std::sqrt((v[1] * v[1] + v[0] * v[0]) + v[2] * v[2]));
+		if (current == 0.0f)
+			return;
+		const float scale = length / current;
+		for (float& component : v)
+			component = component * scale;
+	}
+
 	// PerpendicularVector (0x416c50) of a unit vector: the axis of its smallest component under 1 in size (x unless y
 	// or z is smaller), less its part along the vector, normalised; in float as the FPU runs
 	inline Vector3 perpendicularVector(const Vector3& v)

@@ -14,7 +14,7 @@
 *	before left it (the original draws after the entities run).
 *	Particle systems: an `attach` naming one makes a holder (a part without a script) that places it each frame;
 *	they run after the entities (Particles.h), after the skid marks of `skid_mark` lines (SkidMarks.h).
-*	Sounds go to the Sound given (setSound; none: silent). Not yet: the renderer's fields, the mouse, multiplayer's push.
+*	Sounds go to the Sound given (setSound; none: silent). Not yet: the renderer's fields, multiplayer's push.
 */
 
 #pragma once
@@ -195,6 +195,9 @@ namespace hanatoka::airstrike
 		// The key handler (0x415f70 …): a binding's bit set when its key goes down, cleared when it goes up; neither while
 		// the player's actions are disabled
 		void keyAction(int player, uint32 bit, bool down);
+		// The mouse (G_PlayerInput, with MouseControl on): the cursor's offset from the window's centre since the last
+		// frame (x right, y up), player 1's movement when no direction key is held
+		void setCursorOffset(float x, float y)				{ mCursorOffset = { x, y }; }
 		bool gameOver() const								{ return mGameOver; }
 		void endGame()										{ mGameOver = true; }	// GameOver (0x410e70): the game-over menu
 		// EndLevel (0x40e730): the world stops; the sequels keep each player's lives, score and rating for the next level
@@ -341,6 +344,7 @@ namespace hanatoka::airstrike
 		float mLevelTime = 0.0f;
 		int32 mScreenWidth = 640;
 		int32 mScreenHeight = 480;
+		std::array<float, 2> mCursorOffset = {};
 		View mView;
 		ViewBounds mViewBounds;
 

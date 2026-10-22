@@ -68,7 +68,7 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
 - [x] The camera and the level's end (2026-10-20): G_KeepInView, the shake (yaw, roll, field of view), the in-play
       camera each frame, the multiplayer follow; EndLevel's record values and G_NewGame carrying on; G_ScorePopup;
       the `p_action` bits named (fire 0x1); `run` with held input (mission 1 flown and fired: kills score)
-- [x] The players (2026-10-19): G_PlayerInput (requests, game over, the direction bits; the mouse with the app's input),
+- [x] The players (2026-10-19): G_PlayerInput (requests, game over, the direction bits; the mouse: 2026-10-23),
       G_SpawnPlayer, the new game and the difficulty's factors (G_NewGame, G_RestartLevel), the paths (G_InitPath,
       `Path`); the sequels' FPU at 24 bits confirmed (CreateDevice without FPU_PRESERVE)
 - [x] The view and collisions (2026-10-19): R_SetupScene's matrices (FovRH, view = translation × rotation), the

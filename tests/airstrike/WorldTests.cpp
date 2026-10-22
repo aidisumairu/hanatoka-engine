@@ -266,7 +266,18 @@ HANATOKA_TEST(world_players_input_and_game_over)
 	world.runFrame(1.0f / 60.0f);
 	HANATOKA_CHECK(std::fabs(memory.getFloat(accel) + 0.70710678f) < 1e-6f);
 	HANATOKA_CHECK(std::fabs(memory.getFloat(accel + 4) + 0.70710678f) < 1e-6f);
+	world.setCursorOffset(3.0f, -4.0f);												// a key held: the mouse ignored
+	world.runFrame(1.0f / 60.0f);
+	HANATOKA_CHECK(std::fabs(memory.getFloat(accel) + 0.70710678f) < 1e-6f);
+	world.setPlayerAction(0, 0);													// none: the cursor's offset at length 2
+	world.setCursorOffset(3.0f, -4.0f);
+	world.runFrame(1.0f / 60.0f);
+	HANATOKA_CHECK(std::fabs(memory.getFloat(accel) - 1.2f) < 1e-6f);
+	HANATOKA_CHECK(std::fabs(memory.getFloat(accel + 4) + 1.6f) < 1e-6f);
+	world.runFrame(1.0f / 60.0f);													// used once (back at the centre)
+	HANATOKA_CHECK_EQUAL(memory.getFloat(accel), 0.0f);
 	memory.at(world.playerRecord(0) + PlayerRecord::ACTIONS_DISABLED) = 1;
+	world.setCursorOffset(3.0f, -4.0f);
 	world.runFrame(1.0f / 60.0f);
 	HANATOKA_CHECK_EQUAL(memory.getFloat(accel), 0.0f);
 

@@ -48,6 +48,7 @@ namespace hanatoka::airstrike
 				}
 			}
 		}
+		mWindow = application.getWindow().getSdlWindow();
 		if (!loadLevel(application.getCommandLine().getString("level", "")))
 			platform::showErrorMessage(mTitle.mInfo.mName, "The level couldn't be started (see log.txt).");
 		return true;
@@ -61,7 +62,19 @@ namespace hanatoka::airstrike
 			return;
 		}
 		if (nullptr != context.mInput)
+		{
 			readKeys(*context.mInput);
+			// The original puts the cursor back to the window's centre each frame: here SDL's relative mode, the
+			// motion since the last frame as the offset (y up)
+			mWorld->setCursorOffset(context.mInput->getMouseDeltaX(), -context.mInput->getMouseDeltaY());
+		}
+		// The cursor captured while the game has the input (the dev UI keeps it otherwise)
+		const bool captured = nullptr != context.mInput && !mWorld->gameOver() && !mWorld->levelEnded();
+		if (captured != mCursorCaptured && nullptr != mWindow)
+		{
+			SDL_SetWindowRelativeMouseMode(mWindow, captured);
+			mCursorCaptured = captured;
+		}
 		// The original's frame loop caps the step at 100 ms
 		mWorld->runFrame(float(std::min(context.mSeconds, 0.1)));
 		const int width = context.mImage->getWidth();

@@ -439,9 +439,11 @@ spawn, the first view, never count towards the kills' cap).
 power-up, 0x100 → the next missile, 0x400 → the next weapon, each bit cleared after; **game over** when player 1's
 lives are below 0 (in multiplayer: both players'): pause, the game-over menu (0x2111ac0); unless paused, each
 player's movement input from the direction bits (0x80 x + 1, 0x10 y + 1, 0x40 x − 1, 0x20 y − 1; none while actions
-are disabled), a diagonal normalised to length 1 (0x416dc0); then, with the mouse enabled (0x49f908), player 1 not
-disabled and no direction held, the cursor's offset from the window's centre (x right, y up) set to length 2; the
-cursor is put back to the centre every frame unless paused. The keys set and clear the direction bits in the record
+are disabled), a diagonal normalised to length 1 (0x416dc0); then, with the mouse enabled (0x49f908: `config.ini`'s
+`[System] MouseControl`, default 1), player 1 not
+disabled and no direction held, the cursor's offset from the window's centre (x right, y up) set to length 2 (0x416dc0
+`VectorSetLength`: × length / its length, a zero offset left alone); the cursor is put back to the centre every frame
+unless paused. Hanatoka: SDL's relative mouse mode, the motion since the last frame as the offset. The keys set and clear the direction bits in the record
 (the key handler, 0x415f70 …: per player 11 bindings of two keys and their bits). The helicopter itself moves in its
 script (through `GetPlayerAccel`, which fills the vector only for a player's helicopter).
 

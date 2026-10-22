@@ -987,8 +987,7 @@ namespace hanatoka::airstrike
 			return;
 		}
 
-		// The movement input from the direction bits, a diagonal normalised to length 1. Shortcut: the mouse (player
-		// 1 without a key held: the cursor's offset from the window's centre, length 2) comes with the app's input
+		// The movement input from the direction bits, a diagonal set to length 1
 		for (int player = 0; player < players; ++player)
 		{
 			const uint32 record = playerRecord(player);
@@ -1005,11 +1004,19 @@ namespace hanatoka::airstrike
 				if (bits & PlayerAction::BACK)
 					input[1] = input[1] - 1.0f;
 				if (input[0] != 0.0f && input[1] != 0.0f)
-					normalizeVectorSingle(input);
+					setVectorLengthSingle(input, 1.0f);
+			}
+			// Then the mouse: player 1 not disabled and no direction held, the cursor's offset set to length 2 (the
+			// original reads it only with MouseControl on, the settings' default; shortcut: always on until they're read)
+			if (player == 0 && memory.at(record + PlayerRecord::ACTIONS_DISABLED) == 0 && input[0] == 0.0f && input[1] == 0.0f)
+			{
+				input = { mCursorOffset[0], mCursorOffset[1], 0.0f };
+				setVectorLengthSingle(input, 2.0f);
 			}
 			for (uint32 i = 0; i < 3; ++i)
 				memory.setFloat(record + PlayerRecord::ACCELERATION + i * 4, input[i]);
 		}
+		mCursorOffset = {};			// (the cursor put back to the centre)
 	}
 
 	void World::runFrame(float seconds)
