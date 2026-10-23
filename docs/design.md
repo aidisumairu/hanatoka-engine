@@ -11,7 +11,8 @@
 | Versions supported | **Full versions only** (user, 2026-10-18): supported versions listed by the SHA-1 of their data files (the executable isn't needed at run time, and players' executables may be patched); no trial / registration logic in the engine, nothing that unlocks a demo |
 | Reference executable | **AirStrike 3D: the unmodified January 2007 build** (`AirStrike3D.orig.exe`, user, 2026-10-18), not the October 2007 build with the third-party startup fix. It crashes at start in Windows Sandbox (user, 2026-10-18), so the **running** reference is the October build (the agreed fallback); the January build stays the clean one for reading. The crash: the log's 4,096-byte buffer overrun by a modern driver's OpenGL extension string ([re/airstrike-3d.md](re/airstrike-3d.md)) |
 | Repos | **hanatoka-engine is the engine core, each game has its own repo** (user, 2026-10-18), so other games can follow: the core is game-agnostic; the AirStrike engine (what the three games share) is a **module in hanatoka-engine** next to the core (user, 2026-10-18); the game repos are **hanatoka-airstrike3d**, **hanatoka-airstrike3d-ii** and **hanatoka-airstrike3d-gulf-thunder** (user, 2026-10-18): per-game version lists, differences, enhancements and packaging, on the engine |
-| Graphics backends | **OpenGL and Vulkan** (user, 2026-10-18); **plus Direct3D 11 for the Windows build** (user, 2026-10-19): a third backend on Windows only, beside OpenGL and Vulkan (part of the Windows SDK, no new dependency) |
+| Graphics backends | **OpenGL and Vulkan** (user, 2026-10-18); **plus Direct3D 11 for the Windows build** (user, 2026-10-19): a third backend on Windows only, beside OpenGL and Vulkan (part of the Windows SDK, no new dependency); **and Direct3D 12** (user, 2026-10-23, with the Direct3D 11 work); both in libhanahanu |
+| GPU backend design | **libhanahanu's docs/gpu_backend_design.md** (user, 2026-10-23): measure first; shaders and pipelines made before they're needed and cached; no needless CPU-GPU waits; explicit lifetimes; creation and waits observable; the APIs' differences kept. Applies to the backends and to the 3D renderer's extensions on them |
 | Platforms | **Windows, Linux and Android** (user, 2026-10-18); **plus the web, client side only** (user, 2026-10-20): the engine compiled to WebAssembly, run in the player's browser on their own game files, which never leave their machine, picked again on every visit (section "Web build") |
 | Display | **Windowed and borderless fullscreen only, 32-bit colour only** (user, 2026-10-18): no exclusive fullscreen and no display mode changes (the originals' resolution, refresh rate, `ForceFullscreen` and colour depth choices are not rebuilt); on Android the game always fills the screen |
 | Widescreen | **An enhancement that doesn't stretch the UI** (user, 2026-10-18): the 3D view widens to the window's aspect (the same vertical view, more to the sides), while the HUD, menus and full-screen images keep their original proportions (proposal: HUD elements anchored to their screen edges, menus and full-screen images centred at 4:3). Off by default like every enhancement |
@@ -70,7 +71,7 @@ libhanahanu/                   the base shared with Hanuka (its own repo, a subm
   source/hanahanu/core/        logging, JSON, files, SHA-1, images, the framebuffer, state archives
   source/hanahanu/platform/    SDL3 window and presentation, input (raw keys, mouse, gamepads), audio output, user data
                                paths, file and folder dialogs; gpu/: the opengl and vulkan backends (present an image,
-                               the dev UI; the d3d11 backend on Windows planned), on which an engine adds its own
+                               the dev UI; d3d11 and d3d12 on Windows), on which an engine adds its own
                                drawing (gpu::BackendExtension)
   source/hanahanu/dev/         the dev mode's shell with Dear ImGui: overlay, log, performance, time control
 
@@ -148,7 +149,7 @@ oracle. How the original's state is captured (a debugger script, a memory reader
 
 ## Open questions
 
-- **Which backend the Windows build starts with** by default (Direct3D 11, OpenGL or Vulkan; `-renderer` chooses any
-  of them), once the Direct3D 11 backend exists.
+- **Which backend the Windows build starts with** by default (Direct3D 11 or 12, OpenGL or Vulkan; `-renderer` chooses
+  any of them), once the 3D renderer runs on the Direct3D backends.
 - **Where the web build is hosted** (each game repo's GitHub Pages, or one page for the three games): to discuss
   after the main platforms (Windows, Linux, Android) are done (user, 2026-10-20).

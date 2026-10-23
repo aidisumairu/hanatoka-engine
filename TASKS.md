@@ -87,9 +87,10 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
       and shadows (shadow maps rasterised on the CPU); 2026-10-22: the terrain's tiles, particle systems, skid marks, water,
       environment maps, dynamic lights (the 3D pass complete); 2026-10-23: the HUD (`game/Hud`, the 2D layer;
       multiplayer's panels too), the particles' damage, `Lightning`'s beams, the sound effects and the music (`hanatoka::audio`, `game/Sound`, libopenmpt).
-      2026-10-23: the renderer on vulkan (`VulkanRenderer`). Left: the renderer on d3d11 (with its backend, below)
-- [ ] A Direct3D 11 backend for the Windows build (user, 2026-10-19), beside OpenGL and Vulkan: presenting the image
-      and the dev UI as the other two (in libhanahanu's `platform/gpu/` since 2026-10-21), then the 3D renderer on it; chosen with `-renderer`
+      2026-10-23: the renderer on vulkan (`VulkanRenderer`). Left: the renderer on d3d11 and d3d12 (their backends, below)
+- [ ] Direct3D 11 and 12 backends for the Windows build (user, 2026-10-19; 12: 2026-10-23), beside OpenGL and Vulkan,
+      following libhanahanu's docs/gpu_backend_design.md: presenting the image and the dev UI (2026-10-23: done in
+      libhanahanu, `d3d11` / `d3d12`), then the 3D renderer on each (`D3d11Renderer`, `D3d12Renderer`); chosen with `-renderer`
 - [ ] Checking against the original (input recordings, state captures)
 
 ## H5 — The whole first game, then the other two
@@ -100,7 +101,7 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
       proportions), the display's resolution, higher frame rates, gamepads and rebinding
 
 ## H7 — Platforms and releases
-- [ ] Windows package (with the Direct3D 11, OpenGL and Vulkan backends), then Linux and Android (each game repo
+- [ ] Windows package (with the Direct3D 11 / 12, OpenGL and Vulkan backends), then Linux and Android (each game repo
       packages its game); the player points it at their installed copy; the third-party notices in each package
       (SDL3, Dear ImGui, libopenmpt with minimp3 and stb_vorbis)
 - [ ] Web build, client side only (user, 2026-10-20; design.md, "Web build"): Emscripten, WebGL2 on the OpenGL
