@@ -238,6 +238,7 @@ namespace hanatoka::airstrike
 		// The `create` built-in's shadow (0x41f8f0): a model's shadow registered again at its yaw (truncated, read as
 		// 30° steps by the shadow maps: the original's slip, kept); a projected one's mark where it is
 		void turnShadow(Entity& e);
+		const std::vector<std::unique_ptr<Shadow>>& shadows() const	{ return mShadows; }	// the level's registered so far
 		const Terrain* terrain() const								{ return mTerrain; }
 		const LevelDef* level() const								{ return mLevel; }
 		void activate(Entity& e);									// G_ActivateEntity: the spawn handler, down the tree

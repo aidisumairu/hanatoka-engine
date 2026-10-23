@@ -81,7 +81,7 @@ namespace hanatoka::airstrike
 			std::vector<gpu::Vertex> mVertices;			// two triangles per tile
 		};
 
-		void makeTextures(gpu::Renderer& renderer);
+		void makeTextures(gpu::Renderer& renderer, World& world);
 		gpu::TextureId loadTexture(gpu::Renderer& renderer, const std::string& name);
 		void makeTiles(gpu::Renderer& renderer);
 		void drawTerrain(gpu::Renderer& renderer, World& world);

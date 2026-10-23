@@ -1,4 +1,4 @@
-# Checkpoint — 2026-10-23 (formats, entities, the script interpreter, H2, the world, the level's end, H4: the level drawn, the HUD, D3D12MA, the frame rate cap, the dev mode)
+# Checkpoint — 2026-10-23 (formats, entities, the script interpreter, H2, the world, the level's end, H4: the level drawn, the HUD, D3D12MA, the frame rate cap, the dev mode, the render hitches)
 
 Start here each session. Then [docs/design.md](docs/design.md), [TASKS.md](TASKS.md) and
 [docs/reverse-engineering.md](docs/reverse-engineering.md).
@@ -537,6 +537,18 @@ parent and parts, script thread). libhanahanu: new panels cascade on first use. 
 window shots of each panel in mission 1 (91 entities, ~2,100 script steps a pass, 207 draws, 82 textures, 21 pipelines
 all prepared). Read: the player record's max-health cell is 0 (the panel shows the helicopter's own).
 
+**2026-10-23, the render hitches** (user: dev mode done for now, the speed at 60 good; "proceed to the render
+hitches"). Measured with temporary timing logs against the dev mode's hitch lines: the hitches were **shadow maps**
+rasterised on the CPU when a map object was first drawn (4 to 23 ms each in Debug; mission 1's frames 121 and 1146 were
+`bereza_green`'s and `tree_new_01`'s), plus skins on first draw (2 to 5 ms); scripts and models load in under 0.4 ms.
+The original makes them at the level start (`G_StartLevel` registers each map object's model, skin and shadow; our
+`World::startLevel` already registered the shadows). Fixed in `LevelRenderer::makeTextures` (before the first frame,
+again after a backend switch): every shadow `World::shadows()` holds and each map object type's skin and environment
+map. Checked: Debug build clean, tests pass; mission 1 in Debug: no hitch in 20 s (5 before); missions 1, 2, 4, 8 in
+**Release: no hitch in 30 s each**; Debug still has some later ones (objects the scripts create mid-play: their models,
+skins and shadows on first use, as the original; under 25 ms in Release); window shots pixel-identical to the morning's
+on d3d12 and vulkan. All three games built Debug and Release.
+
 - Inventory pages: [docs/games/airstrike-3d.md](docs/games/airstrike-3d.md),
   [docs/games/airstrike-3d-ii.md](docs/games/airstrike-3d-ii.md),
   [docs/games/airstrike-3d-ii-gulf-thunder.md](docs/games/airstrike-3d-ii-gulf-thunder.md); side by side and the
@@ -571,12 +583,10 @@ all prepared). Read: the player record's max-health cell is 0 (the panel shows t
 
 ## Next steps
 
-0. **The dev mode** (done as planned): the user tries it (`-dev`; F1 / F2; Dev > Performance; Game > Renderer, World,
-   Entities). Next: what the render hitches are (the Renderer panel's upload history shows them; load on first draw ->
-   with the level, the gpu_backend_design.md way). Not in the dev mode yet: H3's format viewers (models, textures, maps,
-   scripts, sounds), if wanted.
-   **The user checks the speed at 60** (AirStrike 3D II's repo build, `build/msvc/bin/Debug/airstrike3d-ii.exe`) and, if
-   wanted, `-framerate=120` etc. against it (what looked sped up before). The options menu entry comes with the menus.
+0. **The user checks the hitches are gone** (Release builds; `-dev` shows a hitch line in the log if any). The dev mode
+   is done for now (user: good; H3's format viewers added later); the speed at 60 tested good by the user. If Debug's
+   remaining ones matter: the scripts' CASH object types (what they `create`) could be prepared too (their shadows'
+   angles are only known at the create).
 1. **H4: the user checks the 3D pass and the HUD against the sandbox** (particles, skid marks, water, env maps,
    lights; the HUD's layout and the level name's timing; the lightning gun / lightning bomb's beams and the particles'
    damage once a level gives them; **the sound effects**: the weapons', explosions', pickups' and the level name's

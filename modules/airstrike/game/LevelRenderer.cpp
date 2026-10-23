@@ -191,7 +191,7 @@ namespace hanatoka::airstrike
 		return texture;
 	}
 
-	void LevelRenderer::makeTextures(Renderer& renderer)
+	void LevelRenderer::makeTextures(Renderer& renderer, World& world)
 	{
 		// The renderer's textures went with an older backend: only forget them
 		if (mRenderer != &renderer || mGeneration != platform::gpu::getGeneration())
@@ -242,6 +242,24 @@ namespace hanatoka::airstrike
 		}
 		mDetailTexture = loadTexture(renderer, terrainDetailPath(*mLevel));
 		makeTiles(renderer);
+
+		// What G_StartLevel (0x40e1e0) registers per map object, made here before the first frame rather than when first
+		// drawn: its type's skin (and environment map) and its shadow, whose map is rasterised on the CPU (4 to 23 ms each
+		// in a Debug build: the hitches as they came into view)
+		for (const std::unique_ptr<Shadow>& shadow : world.shadows())
+			shadowTexture(renderer, *shadow);
+		const ObjectTable& objects = world.objects();
+		for (const MapObject& object : mMap->mObjects)
+		{
+			if (object.mType == 0 || object.mType > objects.size())
+				continue;
+			const ObjectDef& def = objects.get(object.mType);
+			for (const std::string* name : { &def.mSkin, &def.mEnvironmentMap })
+			{
+				if (!name->empty())
+					loadTexture(renderer, *name);
+			}
+		}
 		mTexturesMade = true;
 	}
 
@@ -302,7 +320,7 @@ namespace hanatoka::airstrike
 
 	void LevelRenderer::draw(Renderer& renderer, World& world, const std::vector<Quad2D>& quads, int width, int height)
 	{
-		makeTextures(renderer);
+		makeTextures(renderer, world);
 		const View& view = world.view();
 		const bool fog = nullptr != mLevel && mLevel->mFog;
 		const uint32 fogColor = fog ? packColor(mLevel->mFogColor[0], mLevel->mFogColor[1], mLevel->mFogColor[2]) : 0xff000000u;
