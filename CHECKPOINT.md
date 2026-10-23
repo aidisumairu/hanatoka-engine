@@ -75,6 +75,13 @@ Start here each session. Then [docs/design.md](docs/design.md), [TASKS.md](TASKS
   appear in each game's original options screens, drawn as the game draws its menus (a native feel).
 - **No full / trial check** (user, 2026-10-19): a trial copy whose data is identical to the full version's runs as the
   full game (abandonware).
+- **AirStrike 3D II's Information menu left out** (user, 2026-10-24): it's the game's manual (8 pages of the executable's
+  text); the button is removed, Credits and Quit move up a row.
+- **AirStrike 3D II's Options** (user, 2026-10-24): the display rows remapped to Hanatoka (Resolution = window size
+  presets, Refresh rate = the frame-rate cap, Fullscreen = borderless, Color Depth removed); Hanatoka's own options
+  (renderer, widescreen, …) as extra rows in the same panel.
+- **The progress is Hanatoka's own `progress.json`** in the user data folder (user, 2026-10-24): `game.bin` is neither
+  read nor written.
 - **Game repos use hanatoka-engine as a git submodule**; **dev mode in every build, off by default**; **all the
   proposed third-party libraries allowed** (SDL3, Dear ImGui, Vulkan SDK, libopenmpt, stb_image or libjpeg / libpng,
   zlib) (user, 2026-10-19).
@@ -620,6 +627,23 @@ Quit opens the confirmation, YES quits (**shortcut**: no game.bin written), NO /
 (engine, the three games), 103 tests (new: the confirmation) and the smoke test pass; window shots of AirStrike 3D II
 (the confirmation with YES focused, NO back to the main menu, YES quits the game).
 
+**2026-10-24, the start flow and the credits** (user: "continue, finish the menus for airstrike 3d 2"). Read
+(docs/game/menus.md): the item types 2 (image), 5 (list with a scrollbar), 6 (cycler: it keeps every key while focused,
+a quirk kept), 8 (helicopter grid: dead in 2.51), the start-game menu, Choose Helicopter (its 3D preview 0x4079c0 not
+read), the credits, `G_LoadBin` / `G_SaveBin` (game.bin's tables and the executable's defaults). **Built**: those item
+types, the three menus, Start launching the chosen level / difficulty / helicopters; `game/Progress` (`progress.json`
+in the user data folder, the title's defaults from the game repo: AirStrike 3D II's tables in its Main.cpp; written on
+quitting; **not updated yet**: the level's end opens levels and helicopters, with the end-of-level menu);
+`Layer2D::addFill` / `addOutline`; grid.tga, helicna.tga. The user decided: the progress is Hanatoka's own file only
+(`game.bin` neither read nor written), and the Information menu (the game's manual) is left out of our main menu. Checked: Debug builds
+clean (engine, the three games), 106 tests and the smoke test pass; window shots: the start-game menu, Choose Helicopter
+(open and locked), Mission 1 started from it, the credits.
+Same day, after the user's decisions (Information left out, own progress file, the Options mapping): **Top Scores**
+built (the 15 scores from the progress, ranks by level; Post Scores left out: DivoGames' online service, its flag never
+set); the main menu without Information (Credits and Quit a row up); **Options read in part** (layout, values, the items'
+handler; docs/game/menus.md "Options"). Checked: Debug builds clean (engine, the three games), 107 tests and the smoke
+test pass; a window shot of Top Scores.
+
 - Inventory pages: [docs/games/airstrike-3d.md](docs/games/airstrike-3d.md),
   [docs/games/airstrike-3d-ii.md](docs/games/airstrike-3d-ii.md),
   [docs/games/airstrike-3d-ii-gulf-thunder.md](docs/games/airstrike-3d-ii-gulf-thunder.md); side by side and the
@@ -667,7 +691,11 @@ Quit opens the confirmation, YES quits (**shortcut**: no game.bin written), NO /
    PIX / RenderDoc markers, WARP runs); **a libhanahanu commit so the submodule can move to it** (the user).
 1b. The OpenGL shader recompile warning (NVIDIA, program 6 at ~3.5 s in mission 1): which state, and whether it hitches.
 2. **The menus** (docs/game/menus.md, "Built and next"; the main menu done 2026-10-24): the start-game menu (0x42d8b0)
-   first (it replaces today's shortcut), then options (Hanatoka's own in them),
+   **done 2026-10-24 with Choose Helicopter, the credits and the top scores; Information left out (user)**; next:
+   **Options** (docs/game/menus.md "Options": the layout read; to read: 0x42c3d0 the values, 0x42c560 the frame's
+   update, 0x42c700 the items' handler, 0x42c4a0 Apply, the slider type 7 (0x4245a0 draw, 0x424370 keys), Configure
+   Controls' submenu, 0x54329a; then build it with the user's mapping: Resolution = window size presets, Refresh rate =
+   frame-rate cap, Fullscreen = borderless, Color Depth gone, Hanatoka's options as extra rows), then (Hanatoka's own in them),
    top scores, information, credits, the other item types, the pause menu (Escape in play), end of level, game over;
    Gulf Thunder's and AirStrike 3D's menus. The main menu tested good by the user (2026-10-24); **the user tests the
    quit confirmation**: Quit, the panel closing in, YES / NO by mouse and keys, Escape back. The quit confirmation is

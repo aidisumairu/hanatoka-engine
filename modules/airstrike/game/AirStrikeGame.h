@@ -54,6 +54,10 @@ namespace hanatoka::airstrike
 		// The menus as read from AirStrike 3D II (docs/game/menus.md); off: the first level at once (Gulf Thunder's own
 		// interface.tga is laid out differently, AirStrike 3D's menus aren't read)
 		bool mMenus = false;
+		// The progress' defaults (the executable's tables: the levels and helicopters open, the top scores) and the
+		// helicopters' names as Choose Helicopter shows them (0x49cbec), in the progress' helicopter order
+		Progress mProgress;
+		std::vector<std::string> mHelicopterNames;
 	};
 
 	class AirStrikeGame : public app::Game
@@ -68,7 +72,10 @@ namespace hanatoka::airstrike
 		void runFrame(app::FrameContext& context) override;
 
 	private:
-		bool loadLevel(const std::string& id);
+		// A new game at this level (empty: the first), with the difficulty (0 … 4) and a helicopter object per player
+		// (empty: the first helicopter)
+		bool loadLevel(const std::string& id, int difficulty = 2, std::vector<std::string> helicopters = {});
+		void setMenuContent();
 		void drawLogo(Framebuffer& image);
 		void readKeys(const platform::Input& input);
 		// The menus' input (0x415d20's messages: the mouse in the 800 × 600 space, the presses since the last frame) and
@@ -94,6 +101,8 @@ namespace hanatoka::airstrike
 		std::unique_ptr<LevelRenderer> mRenderer;
 		Hud mHud;
 		Menus mMenus{ mSound };
+		Progress mProgress;
+		std::filesystem::path mProgressPath;
 		Layer2D mMenuLayer;
 		std::vector<Quad2D> mQuads;					// the HUD's records, then the menus' (one 2D pass)
 		app::Application* mApplication = nullptr;

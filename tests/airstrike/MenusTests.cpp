@@ -10,6 +10,7 @@
 #include "airstrike/game/Sound.h"
 
 #include <algorithm>
+#include <string>
 
 
 using namespace hanatoka::airstrike;
@@ -50,7 +51,7 @@ HANATOKA_TEST(menus_main_buttons_rise_into_place)
 	const Quad2D* start = leftCap(f.mLayer, 230.0f);
 	HANATOKA_CHECK(nullptr != start);
 	HANATOKA_CHECK(start->mX == 277.0f);
-	HANATOKA_CHECK(nullptr != leftCap(f.mLayer, 455.0f));
+	HANATOKA_CHECK(nullptr != leftCap(f.mLayer, 410.0f));
 }
 
 HANATOKA_TEST(menus_focus_and_activation)
@@ -59,7 +60,8 @@ HANATOKA_TEST(menus_focus_and_activation)
 	// Nothing focused: Return does nothing; Down focuses the first item, Up from there wraps to the last (Quit)
 	HANATOKA_CHECK(f.mMenus.keyDown(Menus::KEY_RETURN) == Menus::Action::None);
 	HANATOKA_CHECK(f.mMenus.keyDown(Menus::KEY_DOWN) == Menus::Action::None);
-	HANATOKA_CHECK(f.mMenus.keyDown(Menus::KEY_RETURN) == Menus::Action::StartGame);
+	HANATOKA_CHECK(f.mMenus.keyDown(Menus::KEY_RETURN) == Menus::Action::None);		// the start-game menu
+	f.mMenus.keyDown(Menus::KEY_ESCAPE);
 	// Quit opens its confirmation (no action yet); Escape closes it again
 	f.mMenus.keyDown(Menus::KEY_UP);
 	HANATOKA_CHECK(f.mMenus.keyDown(Menus::KEY_RETURN) == Menus::Action::None);
@@ -71,9 +73,9 @@ HANATOKA_TEST(menus_focus_and_activation)
 	f.mMenus.mouseMoved(50, 50);
 	HANATOKA_CHECK(f.mMenus.leftClick() == Menus::Action::None);
 	// The edges count: x 277 and 523 are inside, 524 not
-	f.mMenus.mouseMoved(277, 230);
-	HANATOKA_CHECK(f.mMenus.leftClick() == Menus::Action::StartGame);
-	f.mMenus.mouseMoved(524, 290);
+	f.mMenus.mouseMoved(277, 335);
+	HANATOKA_CHECK(f.mMenus.leftClick() == Menus::Action::Options);
+	f.mMenus.mouseMoved(524, 335);
 	HANATOKA_CHECK(f.mMenus.leftClick() == Menus::Action::None);
 	// Escape and the right button don't close the main menu
 	f.mMenus.keyDown(Menus::KEY_ESCAPE);
@@ -105,7 +107,7 @@ HANATOKA_TEST(menus_focused_label_is_orange)
 HANATOKA_TEST(menus_quit_confirmation)
 {
 	Fixture f;
-	f.mMenus.mouseMoved(400, 465);
+	f.mMenus.mouseMoved(400, 420);
 	HANATOKA_CHECK(f.mMenus.leftClick() == Menus::Action::None);
 	// Faded in: the snow multiplied in over the frame's height (230 … 390), the title's tab 65 wide at (206, 183)
 	f.mLayer.clear();
@@ -121,8 +123,135 @@ HANATOKA_TEST(menus_quit_confirmation)
 	f.mMenus.mouseMoved(400, 335);
 	HANATOKA_CHECK(f.mMenus.leftClick() == Menus::Action::Options);
 	// Again, and YES (300) quits
-	f.mMenus.mouseMoved(400, 465);
+	f.mMenus.mouseMoved(400, 420);
 	f.mMenus.leftClick();
 	f.mMenus.mouseMoved(300, 338);
 	HANATOKA_CHECK(f.mMenus.leftClick() == Menus::Action::Quit);
+}
+
+namespace
+{
+	// The progress as AirStrike 3D II starts it: two levels open, the first helicopter open
+	Progress startProgress()
+	{
+		Progress progress;
+		for (int level = 1; level <= 18; ++level)
+			progress.mLevels.push_back({ "mission" + std::to_string(level), level <= 2 });
+		progress.mHelicopters = { { "player_1", true }, { "player_2", false }, { "player_4", false }, { "player_6", false },
+			{ "player_5", false }, { "player_3", false } };
+		return progress;
+	}
+
+	std::vector<std::string> levelNames()
+	{
+		std::vector<std::string> names;
+		for (int level = 1; level <= 18; ++level)
+			names.push_back("Mission " + std::to_string(level));
+		return names;
+	}
+
+	bool hasText(const Layer2D& layer, float y)
+	{
+		const auto& quads = layer.quads();
+		return std::any_of(quads.begin(), quads.end(), [y](const Quad2D& quad) { return quad.mTexture == HudTexture::Font && quad.mY == y; });
+	}
+}
+
+HANATOKA_TEST(menus_start_game_to_choose_helicopter)
+{
+	Fixture f;
+	const Progress progress = startProgress();
+	f.mMenus.setContent(&progress, levelNames(), { { "Green Viper", 0.75f, 400.0f } });
+	f.mMenus.mouseMoved(400, 240);
+	f.mMenus.leftClick();									// Start Game
+	f.mLayer.clear();
+	f.mMenus.frame(0.5f, f.mLayer);
+	HANATOKA_CHECK(hasText(f.mLayer, 204.0f));				// the list's first row (y 200 + 4)
+	// The list: Down to Mission 2; a third is locked, so Down again stays; End steps back to the last open one
+	f.mMenus.keyDown(Menus::KEY_DOWN);						// the list focused
+	f.mMenus.keyDown(Menus::KEY_DOWN);
+	f.mMenus.keyDown(Menus::KEY_DOWN);
+	f.mMenus.keyDown(Menus::KEY_END);
+	// A click on the third row (locked) changes nothing; Next (645 … , y 520) opens Choose Helicopter
+	f.mMenus.mouseMoved(300, 250);
+	f.mMenus.leftClick();
+	f.mMenus.mouseMoved(680, 530);
+	HANATOKA_CHECK(f.mMenus.leftClick() == Menus::Action::None);
+	HANATOKA_CHECK(f.mMenus.choices().mLevel == 1);
+	HANATOKA_CHECK(f.mMenus.choices().mDifficulty == 2);
+	HANATOKA_CHECK(!f.mMenus.choices().mCoop);
+	// The right arrow (600, 278) to the second helicopter, locked: Start (right-aligned at 760, y 520) disabled, so the
+	// mouse can't focus it; the left arrow back to the first, and Start starts
+	f.mMenus.frame(0.5f, f.mLayer);
+	f.mMenus.mouseMoved(605, 290);
+	f.mMenus.leftClick();
+	HANATOKA_CHECK(f.mMenus.choices().mHelicopters[0] == 1);
+	f.mLayer.clear();
+	f.mMenus.frame(0.1f, f.mLayer);
+	f.mMenus.mouseMoved(740, 530);
+	HANATOKA_CHECK(f.mMenus.leftClick() == Menus::Action::None);
+	f.mMenus.mouseMoved(185, 290);
+	f.mMenus.leftClick();
+	f.mMenus.frame(0.1f, f.mLayer);
+	f.mMenus.mouseMoved(740, 530);
+	HANATOKA_CHECK(f.mMenus.leftClick() == Menus::Action::StartGame);
+	HANATOKA_CHECK(f.mMenus.choices().mHelicopters[0] == 0);
+}
+
+HANATOKA_TEST(menus_cycler_keeps_the_keys)
+{
+	Fixture f;
+	const Progress progress = startProgress();
+	f.mMenus.setContent(&progress, levelNames(), {});
+	f.mMenus.keyDown(Menus::KEY_DOWN);
+	f.mMenus.keyDown(Menus::KEY_RETURN);					// Start Game
+	f.mMenus.frame(0.5f, f.mLayer);
+	// The mouse on Difficulty (its box from 16 before the label to 16 past "Very Easy", y 375 … 391): Right on, Left
+	// back, round the ends; Down stays on it (the original's quirk) and steps the value instead of the focus
+	f.mMenus.mouseMoved(380, 380);
+	f.mMenus.keyDown(Menus::KEY_LEFT);
+	f.mMenus.keyDown(Menus::KEY_LEFT);
+	f.mMenus.keyDown(Menus::KEY_LEFT);
+	f.mMenus.keyDown(Menus::KEY_DOWN);
+	f.mMenus.keyDown(Menus::KEY_RIGHT);						// Normal − 3 = Nightmare, + 1 = Very Easy
+	f.mMenus.mouseMoved(680, 530);
+	f.mMenus.leftClick();									// Next
+	HANATOKA_CHECK(f.mMenus.choices().mDifficulty == 0);
+}
+
+HANATOKA_TEST(menus_credits_and_back)
+{
+	Fixture f;
+	f.mMenus.mouseMoved(400, 375);
+	f.mMenus.leftClick();									// Credits
+	f.mLayer.clear();
+	f.mMenus.frame(0.5f, f.mLayer);
+	HANATOKA_CHECK(hasText(f.mLayer, 120.0f));				// PROJECT LEADER
+	HANATOKA_CHECK(hasText(f.mLayer, 480.0f));				// the last line, 20 × 18 further
+	f.mMenus.mouseMoved(70, 530);
+	f.mMenus.leftClick();									// Back
+	f.mMenus.mouseMoved(400, 335);
+	HANATOKA_CHECK(f.mMenus.leftClick() == Menus::Action::Options);
+}
+
+HANATOKA_TEST(menus_top_scores)
+{
+	Fixture f;
+	Progress progress;
+	progress.mScores = { { "Divo Master", 1000000, 6 }, { "Linda", 30000, 0 } };
+	f.mMenus.setContent(&progress, {}, {});
+	f.mMenus.mouseMoved(400, 290);
+	HANATOKA_CHECK(f.mMenus.leftClick() == Menus::Action::None);		// Top Scores opened
+	f.mLayer.clear();
+	f.mMenus.frame(0.5f, f.mLayer);
+	// The header bar, then a row per score from y 204 (the second at 222), the scores in digits
+	const auto& quads = f.mLayer.quads();
+	HANATOKA_CHECK(std::any_of(quads.begin(), quads.end(), [](const Quad2D& quad) {
+		return quad.mTexture == HudTexture::None && quad.mX == 130.0f && quad.mY == 180.0f && quad.mWidth == 540.0f; }));
+	HANATOKA_CHECK(hasText(f.mLayer, 204.0f));
+	HANATOKA_CHECK(hasText(f.mLayer, 222.0f));
+	HANATOKA_CHECK(!hasText(f.mLayer, 240.0f));
+	f.mMenus.keyDown(Menus::KEY_ESCAPE);
+	f.mMenus.mouseMoved(400, 335);
+	HANATOKA_CHECK(f.mMenus.leftClick() == Menus::Action::Options);
 }

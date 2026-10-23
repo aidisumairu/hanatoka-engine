@@ -294,6 +294,19 @@ functions (0x41f290 … 0x421ba0), not named one by one here.
 | 0x428090 | `M_BuildQuitMenu` | The quit confirmation (0x2111390): YES (1) and NO (2) labels; frame 0x428000 (question, items, the "Confirm Exit" panel, the main backdrop), items' handler 0x427fb0 (YES: 0x40e660, 0x421ce0, 0x406c70 when 0x2219144, then WM_CLOSE; NO: pop) |
 | 0x406c70 | `G_SaveGameBin` | Writes `game.bin` (the profiles 0x49df60, the top scores, 0x49ddf4 …, XORed with a random key, CRC-16 checked) |
 | 0x42d8b0 | `M_BuildStartMenu` | The start-game menu (0x21137a0): a list (type 5, likely the profiles), Difficulty / Game mode (type 6), a type 8, Back / Next; frame 0x42d840, items 0x42d7b0 (to read) |
+| 0x4069e0 | `G_LoadBin` | Reads `game.bin` (version 1.0, a key, the CRC-checked XORed tables: top scores, helicopters, levels, the last game) |
+| 0x424800 / 0x424bb0 / 0x4248a0 | `UI_SetupList` / `UI_DrawList` / `UI_ListKey` | Type 5, a list with a scrollbar ([../game/menus.md](../game/menus.md)) |
+| 0x425020 / 0x425250 / 0x425100 | `UI_SetupCycler` / `UI_DrawCycler` / `UI_CyclerKey` | Type 6, a value cycler; every key goes to it while focused |
+| 0x42d7b0 | `M_StartMenuEvent` | The start-game menu's items: Back, Game mode, Next (0x4297d0) |
+| 0x4297d0 / 0x429530 | `M_OpenChooseHelicopter` / `M_BuildChooseHelicopter` | grid.tga, Choose Helicopter (0x2111f90) built and pushed; AL: in a game |
+| 0x4291f0 / 0x428fb0 / 0x428f10 | `M_ChooseHelicopterFrame` / `M_ChooseHelicopterEvent` / `M_ChooseHelicopterPreview` | Its frame (grid, preview, bars), its items (start, arrows, player), the preview entity |
+| 0x423d90 / 0x423ca0 | `M_BuildCredits` / `M_CreditsFrame` | The credits |
+| 0x429800 | `M_BackEvent` | Id 1 pops (the credits' Back) |
+| 0x42e0d0 / 0x42deb0 / 0x42de60 | `M_BuildTopScores` / `M_TopScoresFrame` / `M_TopScoresEvent` | The top scores (0x21141c8) |
+| 0x42a880 / 0x42a7b0 / 0x42a6e0 | `M_OpenInformation` / `M_BuildInformation` / `M_InformationFrame` | The information pages (not built: user decision) |
+| 0x42cd30 / 0x42c8d0 / 0x42c860 / 0x42c700 | `M_OpenOptions` / `M_BuildOptions` / `M_OptionsFrame` / `M_OptionsEvent` | The options (0x2113240) |
+| 0x42c3d0 / 0x42c4a0 | `M_OptionsValues` / `M_OptionsApply` | The options' values from the settings; Apply (to read) |
+| 0x424300 / 0x4245a0 / 0x424370 | `UI_SetupSlider` / `UI_DrawSlider` / `UI_SliderKey` | Type 7, a slider |
 | 0x438550 | `R_RegisterTextureNoMips` | `R_RegisterTexture` with one mip level |
 | 0x417970 | `R_SetColor` | The current 2D colour (0x20e4500, four floats) from EAX (0xAABBGGRR); the stack byte 0: alpha 1 |
 | 0x417910 | `R_ColorToFloats` | EAX (0xAABBGGRR) into four floats at ECX |

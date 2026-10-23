@@ -34,7 +34,7 @@ namespace hanatoka::airstrike
 	// The 2D layer's textures (loaded by 0x4077b0 and the menus' UI_Init 0x42b1f0). None: a filled quad (the original's
 	// texture handle 0: also the sheet for characters from 0x80, which this build never loads)
 	enum class HudTexture : uint8 { None, MainBar, Life, Weapons, Missiles, Items, Font, FontAlpha, Cursor1, Cursor2,
-		Logo, Glow, Two3, Clouds, Interface, Snow };
+		Logo, Glow, Two3, Clouds, Interface, Snow, Grid, HelicNa };
 
 	struct HudTextureFile
 	{
@@ -78,6 +78,10 @@ namespace hanatoka::airstrike
 		void addText(std::string_view text, int x, int y, uint32 color, uint32 flags = 0);		// 0x425d50 (0xAABBGGRR, alpha ignored)
 		void addTextShadow(std::string_view text, int x, int y, uint32 color);	// 0x426230
 		void addDigits(std::string_view text, int x, int y, float scale);		// 0x4263e0
+		void addFill(float x, float y, float width, float height, uint32 color, BlendMode blend);	// 0x417d50 (0xAABBGGRR)
+		// 0x417dc0: a one-pixel outline round x … x + width, y … y + height (the original's line strip; shortcut: drawn
+		// as four one-pixel fills, the corners blended twice)
+		void addOutline(float x, float y, float width, float height, uint32 color, BlendMode blend);
 		void setColor(uint32 color, bool keepAlpha);	// 0x417970 (0xAABBGGRR)
 		void setColor(float r, float g, float b, float a)	{ mColor = { r, g, b, a }; }
 

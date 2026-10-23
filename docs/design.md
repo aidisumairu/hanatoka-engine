@@ -27,6 +27,9 @@
 | Options UI | **The game's own menus, no engine menu** (user, 2026-10-19): unlike Hanuka's Esc pause menu, Hanatoka's options and enhancements appear in each game's original options screens, drawn as the game draws its menus, so a port feels native; the engine only keeps the settings behind them (and the dev mode for development) |
 | Original behaviour | **What the code does is kept, quirks included** (user, 2026-10-23): when the reading shows a behaviour that looks unintended (e.g. the HUD's mirrored power-up panels culled by the 2D layer's clockwise culling), the engine does the same; changes only as an option (H6) |
 | Frame rate | **60 frames a second by default; 120 / 144 / 180 / 240 / unlocked as an option** (user, 2026-10-23, after the game ran fast on a high-refresh display): `Settings::mFrameRate` (settings.json `Window.FrameRate`, `-framerate=`), a limiter in the app's loop; the option in the game's options menu once the menus exist. If a higher rate turns out to need much changing (game logic or assets tied to frames), it stays locked at 60 |
+| Information menu | **Left out** (user, 2026-10-24): AirStrike 3D II's Information is the game's manual, 8 pages of the executable's text; rather than carry or read that text, the button is removed from our main menu (Credits and Quit move up a row) |
+| Options menu (AirStrike 3D II) | **The original's display rows remapped** (user, 2026-10-24): Resolution = window size presets, Refresh rate = the frame-rate cap (60 / 120 / 144 / 180 / 240 / unlocked), Fullscreen = borderless fullscreen, Color Depth removed; Apply applies them. **Hanatoka's own options (renderer, widescreen, …) as extra rows in the same panel**, drawn the same way |
+| Progress file | **Hanatoka's own `progress.json`** in the user data folder (user, 2026-10-24): the original's `game.bin` is neither read nor written |
 | Name | **hanatoka-engine** (user, 2026-10-18) |
 | License | MIT, by aidisumairu (as Hanuka) |
 

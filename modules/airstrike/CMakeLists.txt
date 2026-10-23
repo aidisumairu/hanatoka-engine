@@ -38,6 +38,8 @@ add_library(hanatoka_airstrike STATIC
 	game/Particles.h
 	game/Path.cpp
 	game/Path.h
+	game/Progress.cpp
+	game/Progress.h
 	game/SkidMarks.cpp
 	game/SkidMarks.h
 	game/Sound.cpp

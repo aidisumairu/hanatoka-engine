@@ -103,6 +103,8 @@ namespace hanatoka::airstrike
 		case HudTexture::Clouds:	return { "gfx\\logo\\clouds.tga", true };
 		case HudTexture::Interface:	return { "gfx\\ui\\interface.tga", true };
 		case HudTexture::Snow:		return { "gfx\\ui\\snow.tga", false };
+		case HudTexture::Grid:		return { "gfx\\ui\\grid.tga", true };
+		case HudTexture::HelicNa:	return { "gfx\\ui\\helicna.tga", false };
 		default:					return { "", false };
 		}
 	}
@@ -412,6 +414,20 @@ namespace hanatoka::airstrike
 	{
 		if (Quad2D* quad = addQuad(texture, float(x), float(y), 0.0f, 0.0f, {}, blend))
 			quad->mTextureSize = true;
+	}
+
+	void Layer2D::addFill(float x, float y, float width, float height, uint32 color, BlendMode blend)
+	{
+		setColor(color, true);
+		addQuad(HudTexture::None, x, y, width, height, {}, blend);
+	}
+
+	void Layer2D::addOutline(float x, float y, float width, float height, uint32 color, BlendMode blend)
+	{
+		addFill(x, y, width + 1.0f, 1.0f, color, blend);
+		addFill(x, y + height, width + 1.0f, 1.0f, color, blend);
+		addFill(x, y + 1.0f, 1.0f, height - 1.0f, color, blend);
+		addFill(x + width, y + 1.0f, 1.0f, height - 1.0f, color, blend);
 	}
 
 	void Layer2D::addText(std::string_view text, int x, int y, uint32 color, uint32 flags)

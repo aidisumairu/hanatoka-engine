@@ -128,15 +128,141 @@ Its frame (0x428000): white; once faded in, "Are you sure you want to quit?" cen
 `UI_DrawMenu`; the panel at (210, 230) 380 × 160 with the fade and "Confirm Exit"; then the main menu's backdrop
 (0x42b610) last, over it all.
 
-## The start-game menu (0x42d8b0, read in part)
+## More item types
 
-The menu 0x21137a0 (its count reset, frame handler +0x120 0x42d840), five items: a type 5 at (190, 200) 420 × 144
-listing the entries of 0x49df60 (0x21 bytes each, 0x40d410 on their name: likely the profiles; the list 0x22194f0);
-"Difficulty:" (type 6, id 3, y 375, the values from 0x49e6d8: "Very Easy" …; its value from 0x49ddf4 when 1 … 17) and
-"Game mode:" (type 6, id 4, y 405, from 0x49e6f0: "Single Player" …; its value 0x2219145), both flags 0x2100 at x 400;
-a type 8 at (324, 304); " Back " (type 9, id 1, x 40) and " Next " (type 9, id 2, x 645), y 520, +0x24 0xffffff. Item
-handler 0x42d7b0 on Game mode, Back and Next.
-To read: types 5, 6 and 8 (setup and draw), the handlers, the menu Next opens.
+**Type 2, an image** (setup: 0x42ad40 with the width +0x54 and height +0x58): drawn by `UI_DrawMenu` whatever the fade:
+the colour grey 0x808080 (disabled), orange 0xff00a0ff (focused) or green 0xff00b000, alpha 1 (0x417970), then
+0x4179f0 with the texture +0x4c at x, y, +0x54 × +0x58, UVs +0x5c … +0x68, blend 1. No focus-sound flag.
+
+**Type 5, a list** (setup 0x424800: flag 0x20000; +0x50 the entry count, entries 8 bytes at +0x4c {text, enabled byte},
+ended by a null text; +0x54 the rows shown, (height − 4) / 20; +0x58 the selection, +0x5c the first row shown; the box
+x … x + w, y … y + h, w, h at +0x1c / +0x20). Draw (0x424bb0, once faded in): an outline (0x417dc0: x, y, w, h,
+0x5000ff00, blend 1); the scrollbar from `interface.tga` texels at x + w − 18, all 15 wide, blend 1, coloured
+(0, 0.690196, 0, 1) or orange (0xff00a0ff) while the mouse is over that arrow: the up arrow at y + 3 from (153, 113), 15 high (orange
+for the mouse in x + w − 18 … x + w − 3, y + 3 … y + 18); the track from y + 21 over h − 42 in pieces at most 15 high
+from (153, 138); the thumb 6 high from (153, 130) at y + 21 + (int)((h − 48) × first / (count − rows)); the down arrow
+at y + h − 19 from (153, 154) (orange for the mouse in … , y + h − 18 … y + h − 3). Then the rows shown, 20 apart: the
+selected one on a fill (x + 4, y + 3 + 20 r, w − 25, 18; (0, 0.376, 0, 0.502), blend 1) in orange, a disabled entry
+grey 0x808080, else green, the text at (x + 10, y + 4 + 20 r) (0x425d50, no flags). Keys (0x4248a0): Tab focuses the
+first item (0x42ae90); Page Up / Down a page; Home / End the ends; Up / Down (and 0xf3 / 0xf4) one entry; the left button
+(200): over the scrollbar column, the arrows step and the track sets the first row from the mouse (0x424870); else
+the row under the mouse (x + 4 … x + w − 23, 20 high from y + 4) is selected if enabled. Then the selection steps back
+past disabled entries and the first row follows it. No handler call, and Return doesn't activate it.
+
+**Type 6, a cycler** (setup 0x425020: flag 0x20000; +0x50 the value count from the text array +0x4c; the box from
+x − label width − 16 to x + 16 + the widest value, 16 high). Draw (0x425250, once faded in): the value +0x54 clamped to
+0 … count − 1; the label at x − 10 with the item's flags (0x2000: right-aligned) and the value at x + 10 (flags 0x100),
+in the label colours (grey / orange / green). Keys (0x425100): Return, Right, the left button (200 / 0xcb) and 0xf0 the
+next value, Left, 0xef and 0xf1 the previous one, both round the ends; **every key**, the others too, then calls the
+item's handler with event 1 and stops there: a focused cycler keeps Tab / Up / Down (a quirk, kept).
+
+**Type 8** (setup 0x4252d0, draw 0x4254b0, keys 0x4253c0): a 5 × 2 grid of helicopters (72 apart, 64 squares), the
+locked ones dimmed; filled by the start-game menu but never added in 2.51 (dead): not built.
+
+**Type 3** (keys 0x427630: a text field, Backspace / Delete / Home / End / Left / Right / Insert, typed characters):
+for the top scores' name entry; to read with them.
+
+## The progress (G_LoadBin 0x4069e0, G_SaveBin 0x406c70)
+
+`game.bin` in the game's folder: a float 1.0 version and a 256-byte random key (0x108 bytes), 0x574 bytes (a CRC-16 of
+the rest, then the top scores, the helicopters and the levels, XORed with the key), 0x20 bytes (the last game: its
+level 0x49ddf4, …, with its own CRC). Restored: the top scores (0x49db78: 15 × {name 32 bytes, score, level}), the
+helicopters (0x49ddf8: 6 × {open byte, object name 32}) and the levels (0x49df60: 18 × {open byte, id 32}), the last
+game's level (0x49ddf4, −1 none) and its player records. The executable's defaults: `player_1` open (`player_2`,
+`player_4`, `player_6`, `player_5`, `player_3` locked, in that order), `mission1` and `mission2` open (to
+`mission18`), the scores "Divo Master" 1,000,000 (level 6) down to "Linda" 30,000. The helicopters' names (0x49cbec):
+Green Viper, Sky Keeper, Steel Falcon, Venomous Thorn, DG 17-F, Lava Hammer.
+
+## The start-game menu (0x42d8b0)
+
+The menu 0x21137a0 (frame 0x42d840), five items (a sixth record, type 8 at (324, 304), is filled but not added):
+- a list (type 5) at (190, 200) 420 × 144 of the 18 levels: their names from the level list (0x40d410 on the id,
+  +0x10), enabled when open; selected: the last game's level (0x49ddf4) when 1 … 17, else the first;
+- "Difficulty:" (type 6, id 3) at (400, 375), flags 0x2100: "Very Easy", "Easy", "Normal", "Hard", "Nightmare" (0x49e6d8),
+  Normal (2) at first;
+- "Game mode:" (type 6, id 4) at (400, 405), flags 0x2100: "Single Player", "Cooperative" (0x49e6f0), from 0x2219145;
+- " Back " (type 9, id 1) at (40, 520) and " Next " (type 9, id 2) at (645, 520), white labels.
+
+Its frame (0x42d840): white, `UI_DrawMenu`, the panel (150, 180, 500 × 270, "Start Game"), the main backdrop. Its items'
+handler (0x42d7b0, event 1): Back pops; Game mode sets co-op (0x2219145) from its value; Next: the difficulty
+(0x49ded4) from its cycler, the start level (0x2219140) the list's selection, co-op and the player count (0x49ded0, 1
+or 2) from Game mode, then 0x4297d0 with AL 0 (not in a game): `gfx\ui\grid.tga` registered (0x2110e44), Choose
+Helicopter built (0x429530) and pushed.
+
+## Choose Helicopter (0x429530)
+
+The menu 0x2111f90 (frame 0x4291f0), items in this order: a right arrow (type 2, id 6) at (600, 278) 16 × 40 from
+interface.tga UVs (0.5078, 0.4023) … (0.5703, 0.5586); a left arrow (type 2, id 7) at (180, 278) 20 × 44 from
+(0.4297, 0.4023) … (0.4922, 0.5586); the start button (type 9, id 1, in a game id 8) right-aligned (0x2000) at
+(760, 520): " Accept " in a game, " Continue " when the start level is the last game's (and above 0), else " Start ";
+" Back " (type 9, id 2) at (40, 520), not in a game; in co-op "Player:" (type 6, id 5) at (400, 435), flags 0x2100,
+"Player 1" / "Player 2" (0x49e678; its value picks whose helicopter is shown, 0x2110dac). Then whether each player's
+helicopter is locked (0x49cbe8 / 0x49cbe9) and the preview made (0x428f10: the shown player's helicopter type spawned
+as an entity 0x2219178, at 0x221914c).
+
+Its frame (0x4291f0): the preview's camera from the menu clock (5 sin(2 clock) + 100) and a turn (0x221917c, 60 degrees
+a second); once faded in: the grid (0x4290c0: colour (0, 0.376, 0, 1), grid.tga texels from (0, 0) added (blend 2) in
+120 × 120 tiles over x 210 … 591, y 190 … 421), the 2D records drawn so far flushed (0x4309b0), then for a locked
+helicopter `gfx\ui\helicna.tga` at (272, 241) and "NOT AVAILABLE" centred at (400, 300) in red, else the helicopter
+drawn in 3D (0x4079c0, **not read yet**); its name (0x49cbec) at (220, 200) green; "Speed:" (220, 378) and "Armor:"
+(220, 398) green; outlines (300, 381) and (300, 401), 280 × 10, 0x6000ff00; bars over them, speed × 280 / 1.5 and max
+health × 280 / 800 wide (the entity's +0xe0 and +0x70), same colour; the start button disabled while a shown helicopter
+is locked (either in co-op); white, `UI_DrawMenu`. Always: the panel (160, 160, 480 × 290, co-op 310, "Choose
+Helicopter"), the main backdrop. Handler (0x428fb0, event 1): 1 starts (0x40e660 ends the background level, every menu
+popped, the level record of the start level's id, 0x410dc0 starts the game); 2 pops; 5 the shown player from the
+cycler; 6 / 7 the shown player's helicopter + 1 / − 1 of 6, its lock and preview updated; 8 pops.
+
+## Credits (0x423d90)
+
+The menu 0x2110e48 (frame 0x423ca0): " Back " (type 9, id 1, label padded "  Back  ") at (50, 520), handler 0x429800
+(id 1 pops). Its frame: 21 lines (the blank ones a space) centred at x 400 from y 120, 18 apart, orange with the markup (flags 0x14000):
+"PROJECT LEADER", "{Dmitry Zakharov}", " ", "PROGRAMMING", "{Anton Petrov}", " ", "3D MODELING & LEVEL DESIGN",
+"{Evgeny Yakhin}", "{Anton Vakhlachev}", " ", "2D ART & TEXTURING", "{Ilya Borisov}", " ", "ADDITIONAL ART",
+"{Evgeny Khlunev}", " ", "MUSIC", "{Alexander Khomutovskiy}", " ", "SOUND EFFECTS", "{Konstantin Elgazin}"; then
+`UI_DrawMenu`, the main backdrop.
+
+## Top Scores (0x42e0d0)
+
+The menu 0x21141c8 (frame 0x42deb0, items 0x42de60): " Back " (type 9, id 1) at (30, 520); " Post Scores " (id 2,
+centred at (400, 520), posted online by 0x414080) only with 0x2219248, which only the online module's init clears: never
+shown (and disabled by the main menu's id 2). Frame: white; once faded in a bar (130, 180, 540 × 20, 0x80006000,
+blend 1), the header in orange at y 182 ("#" x 138, "Name" 168, "Score" 393, "Rank" 533), the 15 scores from y 204, 18
+apart: the place (%i) orange at 138, the name green at 168, the score in digits (0x4263e0, scale 1) at 393, the rank
+by the score's level (0x49cba4: Cheater, Rookie, Junior Pilot, Pilot, Master Pilot, Berserker, Elite) green at 533; then
+`UI_DrawMenu`, the panel (120, 170, 560 × 318, "Top Scores"), the main backdrop. Built (2026-10-24), without Post Scores.
+
+## Information (0x42a880) — left out
+
+The menu 0x21121e8 (frame 0x42a6e0, keys 0x429820: Page Up / Page Down step the page round, the rest default): "Page:"
+(type 6, flags 0x2100, (400, 520), "1 of 8" … "8 of 8"), "  Back  " (type 9, id 1, (50, 520)); weapons.tga,
+missiles.tga, items.tga registered. Its frame: the page's draw (0x429890 … 0x42a550: a white title at (60, 120), orange
+lines from y 184, 18 apart, and pictures), "PgUp - Previous Page" (570, 520) and "PgDown - Next Page" (570, 540) grey.
+**Not built (user decision 2026-10-24)**: the pages are the game's manual, text in the executable; the main menu's
+button is removed (Credits and Quit move up a row).
+
+## Options (0x42cd30, read in part)
+
+0x42bda0 and 0x42bfa0 (the display's resolutions "%dx%d" and refresh rates "%d Hz", with "default"), then 0x42c8d0
+builds the menu 0x2113240 (frame 0x42c860: 0x42c560, white, `UI_DrawMenu`, the panel (210, 180, 380 × 290,
+" Options "), the main backdrop; items' handler 0x42c700), at x 400 (flags 0x2100):
+"Resolution:" (type 6, y 200), "Refresh rate:" (6, 220), "Color Depth:" (6, 240: "Default", "16 bit", "32 bit"),
+"Fullscreen:" (6, 260: "Off", "On"), "Brightness:" (type 7, id 3, 280), "Sound Volume:" (7, id 4, 320), "Music Volume:"
+(7, id 5, 340), "3D Sound:" (6, 360: Off / On), "Camera:" (6, 400: "Low Pitch", "Default", "High Pitch", "Top-Down"),
+"Mouse Control:" (6, id 8, 440: Off / On) (added in this order, the gaps at 300, 380 and 420 left empty; with 0x54329a clear Resolution and Refresh rate get
+disabled, Color Depth, Fullscreen and 3D Sound flags 0x2102; then 0x42c3d0 sets the values; Apply's handler 0x42c4a0),
+" Configure Controls " (type 9, centred at 400, y 520) and "  Back  " (type 9, id 1, (50, 520)), " Apply " (type 9,
+(620, 520)). The values (0x42c3d0): Resolution and Refresh rate the display's (0x42c270 on 0x49f874; 0x49f870), Color Depth the
+setting's bits ÷ 16 (0x49f880), Fullscreen 0x49f88c, 3D Sound 0x49f8cc, Camera 0x49db68 (the camera mode F9 cycles),
+Mouse Control 0x49f908; the sliders: Brightness the gamma 0x49f898 × 10, Sound and Music the volumes (0x49f8d0,
+0x49f8d4) × (max − min) + min. The items' handler (0x42c700, event 1, by id): 1 pops (Back); 2 Configure Controls
+(0x423ac0 builds the menu 0x2110698, pushed); 3 Brightness: the gamma = value ÷ 10 (0x49f898, 0x49cb98); 4 / 5 the
+sound / music volume = (value − min) ÷ (max − min), applied at once (0x4224f0); 6 Camera: 0x49db68 = its value;
+8 Mouse Control: 0x49f908 = its value, the mouse buttons rebound (0x42c690 three times: actions 1, 2, 4 to the
+buttons 0xcb / 0xcc / 0xcd, or 0xc8 … with it off); 7 nothing. The display rows and 3D Sound wait for Apply (0x42c4a0,
+to read). **Type 7, a slider** (setup 0x424300: flag 0x20000; the step +0x58, 1 when 0; the minimum +0x4c (0) and maximum +0x50 (10), the value
+a float at +0x54 (set from the minimum, then by 0x42c3d0); the box from x − 10 × the label's length − 10 to x + 138, 16 high; draw 0x4245a0, keys
+0x424370: to read). User decision (2026-10-24): the display rows mean Hanatoka's (Resolution the window size,
+Refresh rate the frame-rate cap, Fullscreen borderless), Color Depth goes, Hanatoka's own options are extra rows.
 
 ## Input (the window procedure 0x415d20)
 
@@ -154,6 +280,13 @@ Up step the focus round the ends past disabled items; Return activates the focus
 (200 / 0xcb) activates **the focused item** when the mouse is over any item, with menu1.
 
 ## Built (2026-10-24) and next
+
+Later still (2026-10-24): the item types 2, 5 and 6; the start-game menu, Choose Helicopter (its 3D preview 0x4079c0 not
+read: nothing drawn there for an open helicopter) and the credits; Start launches the chosen level, difficulty and
+helicopters (co-op: one per player); `game/Progress` (the original's game.bin tables, kept as `progress.json` in the user
+data folder; written on quitting, as G_SaveBin; **nothing updates it yet**: the level's end, which opens levels and
+helicopters, comes with the end-of-level menu). `Layer2D::addFill` / `addOutline` (shortcut: an outline is four
+one-pixel fills). Then Top Scores; Information left out (user); the main menu's Credits and Quit a row up.
 
 Later the same day: the quit confirmation (`Menus::Kind::QuitConfirm`, the panel `Menus::drawPanel`, the text label);
 YES asks the game to quit (**shortcut**: no `game.bin` is written, nothing of it is built), NO pops.

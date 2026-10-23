@@ -64,8 +64,40 @@ namespace hanatoka::airstrike
 		if (!loadLevel(menus ? ((std::rand() & 1) ? "intro2" : "intro1") : level))
 			platform::showErrorMessage(mTitle.mInfo.mName, "The level couldn't be started (see log.txt).");
 		if (menus)
+		{
+			// G_LoadBin (0x4069e0): the progress over the title's defaults
+			mProgress = mTitle.mProgress;
+			mProgressPath = application.getUserDataPath() / "progress.json";
+			mProgress.load(mProgressPath);
+			setMenuContent();
 			mMenus.openMain();
+		}
 		return true;
+	}
+
+	void AirStrikeGame::setMenuContent()
+	{
+		// The start menus' content: each progress level's name from the level list (empty: not in it), each helicopter's
+		// name and its definition's speed and health
+		std::vector<std::string> levelNames;
+		for (const Progress::Entry& entry : mProgress.mLevels)
+		{
+			const auto level = std::find_if(mLevels.begin(), mLevels.end(), [&](const LevelDef& l) { return l.mId == entry.mId; });
+			levelNames.push_back((level != mLevels.end()) ? level->mName : std::string());
+		}
+		std::vector<Menus::Helicopter> helicopters;
+		for (size_t i = 0; i < mProgress.mHelicopters.size(); ++i)
+		{
+			Menus::Helicopter& helicopter = helicopters.emplace_back();
+			if (i < mTitle.mHelicopterNames.size())
+				helicopter.mName = mTitle.mHelicopterNames[i];
+			if (const int object = mObjects.find(mProgress.mHelicopters[i].mId); object > 0)
+			{
+				helicopter.mSpeed = mObjects.get(object).mSpeed;
+				helicopter.mHealth = float(mObjects.get(object).mHealth);
+			}
+		}
+		mMenus.setContent(&mProgress, std::move(levelNames), std::move(helicopters));
 	}
 
 	void AirStrikeGame::runFrame(app::FrameContext& context)
@@ -158,13 +190,27 @@ namespace hanatoka::airstrike
 		case Menus::Action::None:
 			break;
 		case Menus::Action::StartGame:
-			// Shortcut: the start-game menu (0x42d8b0: to read) skipped, a new game at the first level
+		{
+			// Choose Helicopter's Start (0x428fb0): the background level ended, every menu closed, a new game at the start
+			// level with the difficulty and each player's helicopter (0x410dc0)
+			const Menus::GameChoices& choices = mMenus.choices();
 			mMenus.closeAll();
-			if (!loadLevel(""))
+			std::vector<std::string> helicopters;
+			for (int player = 0; player < (choices.mCoop ? 2 : 1); ++player)
+			{
+				const size_t helicopter = size_t(choices.mHelicopters[size_t(player)]);
+				if (helicopter < mProgress.mHelicopters.size())
+					helicopters.push_back(mProgress.mHelicopters[helicopter].mId);
+			}
+			const size_t level = size_t(choices.mLevel);
+			if (!loadLevel((level < mProgress.mLevels.size()) ? mProgress.mLevels[level].mId : std::string(), choices.mDifficulty,
+				helicopters))
 				platform::showErrorMessage(mTitle.mInfo.mName, "The level couldn't be started (see log.txt).");
 			break;
+		}
 		case Menus::Action::Quit:
-			// The quit confirmation's YES (0x427fb0; shortcut: game.bin isn't written, nothing of it is built yet)
+			// The quit confirmation's YES (0x427fb0): the progress written (G_SaveBin 0x406c70), then the quit
+			mProgress.save(mProgressPath);
 			if (nullptr != mApplication)
 				mApplication->requestQuit();
 			break;
@@ -174,7 +220,7 @@ namespace hanatoka::airstrike
 		}
 	}
 
-	bool AirStrikeGame::loadLevel(const std::string& id)
+	bool AirStrikeGame::loadLevel(const std::string& id, int difficulty, std::vector<std::string> helicopters)
 	{
 		ScriptError scriptError;
 		if (!loadLevelList(mFiles, mTitle.mEngine, mLevels, scriptError) || !loadObjects(mFiles, mObjects, scriptError)
@@ -208,8 +254,11 @@ namespace hanatoka::airstrike
 			? std::array<int32, PlayerRecord::UPGRADE_KINDS> { 1 }
 			: mTitle.mStartingUpgrades[size_t(std::min<int>(startLevel, int(mTitle.mStartingUpgrades.size()) - 1))];
 		mWorld->newGame(startLevel, upgrades);
-		// The first helicopter (AirStrike 3D 0x456661, the sequels 0x49ddf9)
-		mWorld->startLevel(*level, mMap, mTerrain, { (mTitle.mEngine == EngineVersion::AirStrike3D) ? "p_apache" : "player_1" });
+		// The helicopters chosen, else the first (AirStrike 3D 0x456661, the sequels 0x49ddf9)
+		if (helicopters.empty())
+			helicopters.push_back((mTitle.mEngine == EngineVersion::AirStrike3D) ? "p_apache" : "player_1");
+		mWorld->setDifficulty(difficulty);
+		mWorld->startLevel(*level, mMap, mTerrain, helicopters);
 		mRenderer = std::make_unique<LevelRenderer>(mFiles, mTitle.mEngine);
 		mRenderer->setLevel(*level, mMap, mTerrain);
 		HANAHANU_LOG_INFO("Level '{}' ({}) started", level->mId, level->mName);
