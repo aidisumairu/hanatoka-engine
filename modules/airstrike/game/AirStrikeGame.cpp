@@ -130,9 +130,12 @@ namespace hanatoka::airstrike
 		mWorld->setParticles(mParticles);
 		mWorld->setSound(&mSound);
 		mSound.setVolumes(0.5f, 0.5f);			// the settings' defaults (SfxVolume, MusicVolume) until the options are read
-		// A new game at this level. Shortcut: AirStrike 3D II's first starting upgrades (the first weapon) for every
-		// level and game until the menus pass each game's table
-		mWorld->newGame(int(level - mLevels.begin()), { 1, 0, 0, 0, 0, 0, 0, 0, 0 });
+		// A new game at this level, with the title's starting upgrades for it (the row clamped as 0x4138f0 does)
+		const int startLevel = int(level - mLevels.begin());
+		const std::array<int32, PlayerRecord::UPGRADE_KINDS> upgrades = mTitle.mStartingUpgrades.empty()
+			? std::array<int32, PlayerRecord::UPGRADE_KINDS> { 1 }
+			: mTitle.mStartingUpgrades[size_t(std::min<int>(startLevel, int(mTitle.mStartingUpgrades.size()) - 1))];
+		mWorld->newGame(startLevel, upgrades);
 		// The first helicopter (AirStrike 3D 0x456661, the sequels 0x49ddf9)
 		mWorld->startLevel(*level, mMap, mTerrain, { (mTitle.mEngine == EngineVersion::AirStrike3D) ? "p_apache" : "player_1" });
 		mRenderer = std::make_unique<LevelRenderer>(mFiles, mTitle.mEngine);

@@ -78,6 +78,7 @@ namespace hanatoka::gpu
 			uint32 mSamplers = 0;
 			std::unordered_map<uint64, uint32> mViewPairs;		// by the two textures' ids: the pair's first descriptor
 			std::unordered_map<uint64, uint32> mSamplerPairs;	// by the two samplers' keys
+			std::vector<uint32> mFreedDescriptors;	// textures' descriptors let go in the slot's frame: free when it comes round
 		};
 
 		struct PipelineStats
@@ -114,6 +115,7 @@ namespace hanatoka::gpu
 
 		// Descriptors: textures and samplers made in CPU heaps, copied per draw pair into the shader-visible ones (half of
 		// each per slot)
+		bool mBindless = false;						// BackendCaps::mBindless: the heaps below shader-visible, indices at b1
 		ComPtr<ID3D12DescriptorHeap> mTextureHeap;
 		ComPtr<ID3D12DescriptorHeap> mSamplerHeap;
 		ComPtr<ID3D12DescriptorHeap> mShaderViews;

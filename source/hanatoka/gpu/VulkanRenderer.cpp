@@ -110,9 +110,19 @@ namespace hanatoka::gpu
 			}
 		}
 
-		// The passes: the output (read by the present pass afterwards) and the depth buffer, cleared or kept
+		if (VK_FORMAT_UNDEFINED == mDepthFormat)
+		{
+			*outError = "no depth format";
+			destroy();
+			return false;
+		}
+		mDynamicRendering = mBackend.getCaps().mDynamicRendering;
+
+		// The floor's passes: the output (read by the present pass afterwards) and the depth buffer, cleared or kept
 		for (const bool clear : { true, false })
 		{
+			if (mDynamicRendering)
+				break;
 			VkAttachmentDescription attachments[2] = {};
 			attachments[0].format = OUTPUT_FORMAT;
 			attachments[1].format = mDepthFormat;
@@ -160,8 +170,7 @@ namespace hanatoka::gpu
 			passInfo.pSubpasses = &subpass;
 			passInfo.dependencyCount = 2;
 			passInfo.pDependencies = dependencies;
-			if (VK_FORMAT_UNDEFINED == mDepthFormat
-				|| vk.vkCreateRenderPass(device, &passInfo, nullptr, clear ? &mClearPass : &mLoadPass) != VK_SUCCESS)
+			if (vk.vkCreateRenderPass(device, &passInfo, nullptr, clear ? &mClearPass : &mLoadPass) != VK_SUCCESS)
 			{
 				*outError = "can't create the renderer's render passes";
 				destroy();
@@ -285,7 +294,6 @@ namespace hanatoka::gpu
 		VkImageAspectFlags aspect)
 	{
 		VulkanFunctions& vk = mBackend.getVk();
-		const VkDevice device = mBackend.getDevice();
 		VkImageCreateInfo info { VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO };
 		info.imageType = VK_IMAGE_TYPE_2D;
 		info.format = format;
@@ -297,21 +305,19 @@ namespace hanatoka::gpu
 		info.usage = usage;
 		info.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
 		info.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-		if (vk.vkCreateImage(device, &info, nullptr, &image.mImage) != VK_SUCCESS)
+		VmaAllocationCreateInfo allocation {};
+		allocation.usage = VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE;
+		if (vmaCreateImage(mBackend.getAllocator(), &info, &allocation, &image.mImage, &image.mAllocation, nullptr) != VK_SUCCESS)
+		{
+			image = Image();
 			return false;
-		VkMemoryRequirements requirements;
-		vk.vkGetImageMemoryRequirements(device, image.mImage, &requirements);
-		VkMemoryAllocateInfo allocateInfo { VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO };
-		allocateInfo.allocationSize = requirements.size;
-		allocateInfo.memoryTypeIndex = mBackend.findMemoryType(requirements.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
+		}
 		VkImageViewCreateInfo viewInfo { VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO };
 		viewInfo.image = image.mImage;
 		viewInfo.viewType = VK_IMAGE_VIEW_TYPE_2D;
 		viewInfo.format = format;
 		viewInfo.subresourceRange = { aspect, 0, levels, 0, 1 };
-		if (allocateInfo.memoryTypeIndex == UINT32_MAX || vk.vkAllocateMemory(device, &allocateInfo, nullptr, &image.mMemory) != VK_SUCCESS
-			|| vk.vkBindImageMemory(device, image.mImage, image.mMemory, 0) != VK_SUCCESS
-			|| vk.vkCreateImageView(device, &viewInfo, nullptr, &image.mView) != VK_SUCCESS)
+		if (vk.vkCreateImageView(mBackend.getDevice(), &viewInfo, nullptr, &image.mView) != VK_SUCCESS)
 		{
 			destroyImage(image);
 			return false;
@@ -327,9 +333,7 @@ namespace hanatoka::gpu
 		if (VK_NULL_HANDLE != image.mView)
 			vk.vkDestroyImageView(device, image.mView, nullptr);
 		if (VK_NULL_HANDLE != image.mImage)
-			vk.vkDestroyImage(device, image.mImage, nullptr);
-		if (VK_NULL_HANDLE != image.mMemory)
-			vk.vkFreeMemory(device, image.mMemory, nullptr);
+			vmaDestroyImage(mBackend.getAllocator(), image.mImage, image.mAllocation);
 		image = Image();
 	}
 
@@ -418,6 +422,10 @@ namespace hanatoka::gpu
 			destroyOutput();
 			return false;
 		}
+		mWidth = width;
+		mHeight = height;
+		if (mDynamicRendering)
+			return true;
 		const VkImageView views[2] = { mOutput.mView, mDepth.mView };
 		VkFramebufferCreateInfo info { VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO };
 		info.renderPass = mClearPass;
@@ -431,8 +439,6 @@ namespace hanatoka::gpu
 			destroyOutput();
 			return false;
 		}
-		mWidth = width;
-		mHeight = height;
 		return true;
 	}
 
@@ -451,6 +457,50 @@ namespace hanatoka::gpu
 		VulkanFunctions& vk = mBackend.getVk();
 		mCommands = mBackend.beginRecording();
 		const VkClearValue clears[2] = { { { { 0.0f, 0.0f, 0.0f, 1.0f } } }, { { { 1.0f, 0 } } } };
+		if (mDynamicRendering)
+		{
+			// The floor's render passes' dependency and layouts as barriers: after the earlier reads (the present pass,
+			// copies) and writes of the images; cleared ones from undefined
+			VkImageMemoryBarrier barriers[2] = { { VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER }, { VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER } };
+			barriers[0].srcAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
+			barriers[0].dstAccessMask = VK_ACCESS_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
+			barriers[0].oldLayout = clear ? VK_IMAGE_LAYOUT_UNDEFINED : VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+			barriers[0].newLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+			barriers[0].image = mOutput.mImage;
+			barriers[0].subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 };
+			barriers[1].srcAccessMask = VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
+			barriers[1].dstAccessMask = VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_READ_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
+			barriers[1].oldLayout = clear ? VK_IMAGE_LAYOUT_UNDEFINED : VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
+			barriers[1].newLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
+			barriers[1].image = mDepth.mImage;
+			barriers[1].subresourceRange = { VK_IMAGE_ASPECT_DEPTH_BIT, 0, 1, 0, 1 };
+			for (VkImageMemoryBarrier& barrier : barriers)
+				barrier.srcQueueFamilyIndex = barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+			vk.vkCmdPipelineBarrier(mCommands, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT
+				| VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
+				VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT | VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT,
+				0, 0, nullptr, 0, nullptr, 2, barriers);
+			VkRenderingAttachmentInfo color { VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO };
+			color.imageView = mOutput.mView;
+			color.imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+			color.loadOp = clear ? VK_ATTACHMENT_LOAD_OP_CLEAR : VK_ATTACHMENT_LOAD_OP_LOAD;
+			color.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+			color.clearValue = clears[0];
+			VkRenderingAttachmentInfo depth = color;
+			depth.imageView = mDepth.mView;
+			depth.imageLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
+			depth.clearValue = clears[1];
+			VkRenderingInfo rendering { VK_STRUCTURE_TYPE_RENDERING_INFO };
+			rendering.renderArea = { { 0, 0 }, { uint32(mWidth), uint32(mHeight) } };
+			rendering.layerCount = 1;
+			rendering.colorAttachmentCount = 1;
+			rendering.pColorAttachments = &color;
+			rendering.pDepthAttachment = &depth;
+			vk.vkCmdBeginRendering(mCommands, &rendering);
+			mInPass = true;
+			setViewport(mViewport[0], mViewport[1], mViewport[2], mViewport[3]);
+			return true;
+		}
 		VkRenderPassBeginInfo info { VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO };
 		info.renderPass = clear ? mClearPass : mLoadPass;
 		info.framebuffer = mFramebuffer;
@@ -465,7 +515,24 @@ namespace hanatoka::gpu
 
 	void VulkanRenderer::endPass()
 	{
-		mBackend.getVk().vkCmdEndRenderPass(mCommands);
+		VulkanFunctions& vk = mBackend.getVk();
+		if (mDynamicRendering)
+		{
+			// Before the reads of the new picture (the present pass, readbacks), in the floor's final layout
+			vk.vkCmdEndRendering(mCommands);
+			VkImageMemoryBarrier barrier { VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER };
+			barrier.srcAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
+			barrier.dstAccessMask = VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_TRANSFER_READ_BIT;
+			barrier.oldLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+			barrier.newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+			barrier.srcQueueFamilyIndex = barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+			barrier.image = mOutput.mImage;
+			barrier.subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 };
+			vk.vkCmdPipelineBarrier(mCommands, VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
+				VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, nullptr, 0, nullptr, 1, &barrier);
+		}
+		else
+			vk.vkCmdEndRenderPass(mCommands);
 		mOutput.mLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;		// the passes' final layout
 		mInPass = false;
 	}
@@ -797,7 +864,13 @@ namespace hanatoka::gpu
 		info.pColorBlendState = &colorBlend;
 		info.pDynamicState = &dynamic;
 		info.layout = mPipelineLayout;
-		info.renderPass = mClearPass;						// (compatible with mLoadPass)
+		info.renderPass = mClearPass;						// (compatible with mLoadPass; none with dynamic rendering)
+		VkPipelineRenderingCreateInfo rendering { VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO };
+		rendering.colorAttachmentCount = 1;
+		rendering.pColorAttachmentFormats = &OUTPUT_FORMAT;
+		rendering.depthAttachmentFormat = mDepthFormat;
+		if (mDynamicRendering)
+			info.pNext = &rendering;
 		VkPipeline pipeline = VK_NULL_HANDLE;
 		if (mBackend.getVk().vkCreateGraphicsPipelines(mBackend.getDevice(), mPipelineCache, 1, &info, nullptr, &pipeline) != VK_SUCCESS)
 			pipeline = VK_NULL_HANDLE;

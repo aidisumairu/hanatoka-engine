@@ -10,14 +10,23 @@ for the rules. Gulf Thunder's executable is the same build; its addresses differ
 | Address | Our name | What it does |
 |---|---|---|
 | 0x405ca0 | `WinMain` | As AirStrike 3D's: working directory, command line, settings (0x41e000), `Sys_Init`, `G_Init(0)`, then the frame loop |
-| 0x405a80 | `Sys_Init` | In order: 0x405930 (to name), **`srand(timeGetTime() & 0xFFFF)`**, 0x417330, 0x4069e0 (to name), truncates `game.log`, `F_Init`, 0x402ab0 (to name), `MW_Init`, `S_Init`, 0x405800 (a flag; to name), `R_Init`, clears a 0x46000-byte table, 0x4196a0 (to name), `timeBeginPeriod(1)` |
+| 0x405a80 | `Sys_Init` | In order: `Sys_CheckCD` (0x405930), **`srand(timeGetTime() & 0xFFFF)`**, `R_InitSinTable` (0x417330), `G_LoadBin` (0x4069e0), truncates `game.log`, `F_Init`, `Sys_LoadConfig` (0x402ab0), `MW_Init`, `S_Init`, `COM_CheckParm` (0x405800), `R_Init`, clears a 0x46000-byte table, `PS_InitPool` (0x4196a0), `timeBeginPeriod(1)` |
+| 0x405930 | `Sys_CheckCD` | Only with the flag 0x22191f0 (off in the shipped builds): every CD-ROM drive's volume label against the expected one (length 0x2219208, 0x4056c0 compares); none: a Retry / Cancel box (caption 0x2219214, text 0x2219230), Cancel exits |
+| 0x417330 | `R_InitSinTable` | 450 floats at 0x20e1d70 from the CRT's `sin` (0x47c990; the argument on the x87 stack: to read in the assembly when needed) |
+| 0x402ab0 | `Sys_LoadConfig` | `<cwd>\config.ini` (0x49f470); clears the settings (0x49f870, 0x9c bytes), loads them (0x401b90), enumerates the display modes ("--- Enumerating display modes ---", 0x4012b0; 24-byte records at 0x22191c8 … 0x22191cc), the saved mode index or else the last up to 800 × 600; no file: the defaults saved (0x402510) and loaded; with a command-line switch (`COM_CheckParm`) the settings dialog (resource 0x78, procedure 0x4030f0), saved, exit; else the dialog when the setting 0x49f8f8 asks for it |
+| 0x405800 | `COM_CheckParm` | The index of the argument equal to the string in EDI among argv[1 …] (count 0x49f914, table 0x49f928), 0 if absent (Quake's) |
+| 0x4196a0 | `PS_InitPool` | The particle instance pool (256 × 0x60 bytes at 0x20f8db0) cleared and chained as the free list (0x20e454c); the running list (0x20e5550) emptied |
 | 0x415a80 | `MW_Init` | The main window ("Initializing main window"); calls `Joy_Init` |
 | 0x416540 | `Joy_Init` | The joystick through WinMM |
 | 0x4225a0 | `S_Init` | The sound system (BASS 2.1, 22,050 Hz; [../game/sound.md](../game/sound.md)) |
 | 0x42f9d0 | `R_Init` | Direct3D 8 ("Direct3D Initializing") |
 | 0x410eb0 | `G_Init` | Picks the menu background map, `intro1` or `intro2`, by `rand() & 1`; a loading sequence (0x410bf0, 0x42b1f0 … 0x42b2c0); `G_LoadObjects`; looks up the object types `score_num` and `wavegun_hit` (0x411ba0, `G_FindObjectType`); loads the background map (0x40d410); then the main menu (0x410530), or 0x410cd0 when called with true |
 | 0x413570 | `G_LoadObjects` | Parses the object definitions ("%4i objects parsed") |
-| 0x410fd0 | `G_Frame` | Per frame, while the game runs: an alternative mode first if a flag is set (0x410850); when paused, the frame's time is taken back off both clocks; then the updates in order (0x430e50, 0x414e90, 0x40e7e0, 0x413c50 unless two flags are set, 0x40cdc0, 0x414850), each particle system instance (0x419cd0, not when paused; first taken for the entities), then 0x40ac80, 0x40b1c0, 0x40aa40, 0x430a20, 0x42b3c0, 0x431110 (to name: likely camera, render, HUD, menu) |
+| 0x410fd0 | `G_Frame` | Per frame, while the game runs: an alternative mode first if a flag is set (0x410850); when paused, the frame's time is taken back off both clocks; then the updates in order (0x430e50, 0x414e90, 0x40e7e0, 0x413c50 unless two flags are set, 0x40cdc0, 0x414850), each particle system instance (0x419cd0, not when paused; first taken for the entities), then 0x40ac80, 0x40b1c0, 0x40aa40, 0x430a20, 0x42b3c0, 0x431110. Named: `G_RunSequence` (0x410850), `R_BeginFrame` (0x430e50), `G_UpdateCamera` (0x414e90), `G_SpawnMapObjects` (0x40e7e0), `G_PlayerInput` (0x413c50), `G_RunEntities` (0x40cdc0), `G_RunSkidMarks` (0x414850), `PS_Run` (0x419cd0), `HUD_Draw` (0x40ac80), the fade (0x40b1c0), the developer counters (0x40aa40), `R_SetupScene` (0x430a20: the 3D pass), `UI_Frame` (0x42b3c0), `R_EndFrame` (0x431110) |
+| 0x410850 | `G_RunSequence` | The pre-level sequence (flag 0x4c2022): a list of objects (0x22191d4, current 0x22191e4) with virtual begin (+4, true once running), update (+8, true when done; its clock +0x20 advanced by the frame time) and draw (+0xc, between `R_BeginFrame`, `R_Setup2D` and `R_EndFrame`); the list done: 0x4104b0, the sound stopped (`BASS_Stop`, the slots cleared), `G_RestartLevel` |
+| 0x430e50 | `R_BeginFrame` | The 2D lists' counts zeroed; `Clear(0, 0, TARGET \| ZBUFFER, colour 0x22191bc, 1.0, 0)`; `BeginScene` |
+| 0x431110 | `R_EndFrame` | 0x430eb0 (the 2D lists drawn), `EndScene`, `Present`; D3DERR_DEVICELOST: 0x42f750 (the device reset); the frame counter 0x2219198 + 1; three per-frame counters zeroed |
+| 0x42b3c0 | `UI_Frame` | With a menu open (0x2111e5c): the menu clock 0x2111ef4; its fade (+0x11c) up or down at 4 a second (closing: +0x118); the system cursor shown while it's open (setting 0x49f904), else a drawn cursor (0x417c60 twice, at the mouse 0x5432a4 / 0x5432a8 − (4, 2)); the hover timer (+0x10c, reset when the mouse moves off +0x110 / +0x114); the menu's own frame (+0x120) or the default (0x426570); the 2D layer flushed |
 
 The frame loop in `WinMain` is AirStrike 3D's: the time since the last frame from `timeGetTime`, **capped at 100 ms**,
 in seconds added to two clocks, then four calls: 0x415c20 (window messages / input), `G_Frame`, 0x416a80 (input),
@@ -130,7 +139,7 @@ matters for checking against the original (seed it the same, or record the value
 | 0x413c50 | `G_PlayerInput` | The players' one-shot action bits, game over, the movement input (keys, mouse) |
 | 0x413680 / 0x413780 / 0x413870 | `G_NextPowerUp` / `G_NextMissile` / `G_NextWeapon` | Cycle the player's current item to the next owned one |
 | 0x413710 / 0x413800 | `G_UsePowerUp` / `G_UseMissile` | One of the player's current kind (EDX / ECX the player): at 0 left, on to the next kind; 1, or 0 if none |
-| 0x4138f0 | `G_StartingUpgrades` | Both players' 9 upgrades from the row of the table at 0x48b3a8 for the start level (0x2219140, clamped 0 … 17); `p_weapon` = the last non-zero (AirStrike 3D II's table only) |
+| 0x4138f0 | `G_StartingUpgrades` | Both players' 9 upgrades from the row of the table at 0x48b3a8 for the start level (0x2219140, clamped 0 … 17); `p_weapon` = the last non-zero. Gulf Thunder: 0x412320, the table at 0x489bc0, start level 0x2216f88 clamped 0 … 23 (rows 5 … 23 alike). The tables are in the game repos (`AirStrikeTitle::mStartingUpgrades`) |
 | 0x410dc0 | `G_NewGame` | Unless the start level (not 0) is the one the last `EndLevel` led to (0x49ddf4): both players' +0x158 / +0x15c / +0x160 = 2, 0, 0 and 0x49ddf4 = −1; then +0x158 → +0x98, +0x15c / +0x160 → +0x140 / +0x144; `G_StartingUpgrades`; then `G_RestartLevel` |
 | 0x40e730 | `SL_EndLevel` | 0x49ddf4 = start level + 1; per player record: +0x158 lives, +0x15c score so far, +0x160 rating so far (score share × 0.5 + stars share); 0x54329b; the end-of-level screen (0x4234b0); pause |
 | 0x410e70 | `SL_GameOver` | The game-over flag 0x543299, 0x54329b, pause, the sound stopped (0x422880), the game-over menu (0x2111ac0) |
@@ -262,6 +271,14 @@ functions (0x41f290 … 0x421ba0), not named one by one here.
 | 0x42b3c0 | `UI_Frame` | With a menu open (0x2111e5c): its fades, the cursor, the menu's draw (+0x120, else 0x426570), then `R_Draw2D` and the lists emptied |
 | 0x4077b0 | `HUD_Init` | Loads `menu\cursor_1.tga` / `cursor_2.tga`, `gfx\ui\mainbar2.tga` (0x4c202c), `life.tga` (0x4c2074), `weapons.tga` (0x4c203c), `missiles.tga` (0x4c2044), `items.tga` (0x4c2028), `gfx\mc_cur.tga` (0x4c2048) with 0x438550; `gfx\lightning2.tga`; `sounds\type.wav` |
 | 0x42b1d0 | `UI_Init` | Among the menus' textures `gfx\ui\font.tga` (0x21115e4) and `font_alpha.tga` (0x2111864); the sheet for characters from 0x80 (0x2111c94) is never loaded |
+| 0x42b2c0 | `UI_PushMenu` | The menu (EAX) pushed and made current (stack 0x2112698, count 0x2219180, at most 16); clock and fades reset; focus from the mouse ([../game/menus.md](../game/menus.md)) |
+| 0x42b340 | `UI_PopMenu` | The current menu popped; the one below current |
+| 0x42b950 | `UI_BuildMenus` | The main menu's six text buttons (Start Game, Top Scores, Options, Information, Credits, Quit), then the other menus (0x422cb0) |
+| 0x42b7c0 | `M_MainMenuEvent` | The main menu's handler (item, event 1 = activated): by id, the submenus; 6 quits |
+| 0x42adb0 | `UI_AddItem` | An item (ECX) added to a menu (EAX; at most 64) and set up by type |
+| 0x426570 | `UI_DrawMenu` | The default menu frame: each item drawn by type (or its +0x48 override), then the focused item's tooltip after 1 s |
+| 0x42ac00 | `UI_UpdateFocus` | The item under the mouse (0x42acf0) focused: the old one unfocused (handler event 3), the new one flagged and told (event 2) |
+| 0x423e40 / 0x423f00 | `UI_SetupButton` / `UI_DrawButton` | Type 9, the text button: width from the label; the slide-in from the screen's bottom and the three-piece frame |
 | 0x438550 | `R_RegisterTextureNoMips` | `R_RegisterTexture` with one mip level |
 | 0x417970 | `R_SetColor` | The current 2D colour (0x20e4500, four floats) from EAX (0xAABBGGRR); the stack byte 0: alpha 1 |
 | 0x417910 | `R_ColorToFloats` | EAX (0xAABBGGRR) into four floats at ECX |

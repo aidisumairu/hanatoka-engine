@@ -30,6 +30,7 @@ if (WIN32)
 	target_sources(hanatoka_gpu PRIVATE D3d11Renderer.cpp D3d11Renderer.h D3d12Renderer.cpp D3d12Renderer.h)
 	hanahanu_add_hlsl(TARGET hanatoka_gpu NAME d3d_renderer
 		SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/shaders/d3d_renderer.hlsl"
+		PS_6_6_DEFINE BINDLESS
 		OUTPUT_DIR "${CMAKE_CURRENT_BINARY_DIR}/generated/hanatoka/gpu")
 	target_include_directories(hanatoka_gpu PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
 	target_link_libraries(hanatoka_gpu PRIVATE d3d11 d3d12 dxgi dxguid)

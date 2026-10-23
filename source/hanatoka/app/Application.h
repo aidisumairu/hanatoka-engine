@@ -87,7 +87,7 @@ namespace hanatoka::app
 		int mFrameRate = 60;						// the cap in use (Settings::mFrameRate or -framerate); 0: unlocked
 		uint64 mFramePeriodNs = 0;					// its period; 0: unlocked
 		uint64 mNextFrameNs = 0;					// when the next frame may start
-		double mFrameStep = 0.0;					// -framestep=SECONDS: every pass that long (reproducible checks); 0: real time
+		double mFrameStep = 0.0;					// -framestep=SECONDS: every pass that long, no live input (reproducible checks); 0: real time
 		uint64 mFrameNumber = 0;
 		Framebuffer mImage;
 		std::vector<int16> mAudioSamples;

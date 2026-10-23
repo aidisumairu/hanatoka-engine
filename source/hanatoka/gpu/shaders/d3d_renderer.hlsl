@@ -3,7 +3,9 @@
 // ps_5_0 PSMain; source/hanatoka/gpu/CMakeLists.txt). Direct3D's clip space and provoking vertex (the first, for
 // nointerpolation) are the originals'.
 //
-// Bindings: the draw's values at b0, the two stages' textures at t0 / t1 with their samplers at s0 / s1.
+// Bindings: the draw's values at b0, the two stages' textures at t0 / t1 with their samplers at s0 / s1. With BINDLESS
+// (the d3d12 pixel shader's Shader Model 6.6 variant, where the device has it): the textures and samplers taken from the
+// heaps by the indices at b1 (root constants).
 
 cbuffer Draw : register(b0)
 {
@@ -28,10 +30,17 @@ cbuffer Draw : register(b0)
 	int4 uPixel;				// the alpha test's compare (Direct3D's, 8 always) and reference 0 … 255, flat shading
 };
 
+#if defined(BINDLESS)
+cbuffer Bindings : register(b1)
+{
+	uint4 uBindings;			// texture 0, texture 1, sampler 0, sampler 1: their places in the heaps
+};
+#else
 Texture2D uTexture0 : register(t0);
 Texture2D uTexture1 : register(t1);
 SamplerState uSampler0 : register(s0);
 SamplerState uSampler1 : register(s1);
+#endif
 
 struct VertexInput
 {
@@ -152,7 +161,15 @@ float4 PSMain(Varyings input) : SV_Target
 	float4 diffuse = (uPixel.z != 0) ? input.flatColor : input.color;
 	float4 current = diffuse;
 	// (both stages sampled up front: derivatives outside the branches)
+#if defined(BINDLESS)
+	Texture2D texture0 = ResourceDescriptorHeap[uBindings.x];
+	Texture2D texture1 = ResourceDescriptorHeap[uBindings.y];
+	SamplerState sampler0 = SamplerDescriptorHeap[uBindings.z];
+	SamplerState sampler1 = SamplerDescriptorHeap[uBindings.w];
+	float4 texels[2] = { texture0.Sample(sampler0, input.texCoords0), texture1.Sample(sampler1, input.texCoords1) };
+#else
 	float4 texels[2] = { uTexture0.Sample(uSampler0, input.texCoords0), uTexture1.Sample(uSampler1, input.texCoords1) };
+#endif
 	[unroll]
 	for (int stage = 0; stage < 2; ++stage)
 	{

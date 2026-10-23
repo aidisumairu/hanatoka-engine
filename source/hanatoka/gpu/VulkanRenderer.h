@@ -11,6 +11,9 @@
 *	descriptor pools come in two sets used by alternate frames: the backend's beginRecording waits for the frame two
 *	before, so a set is free again when its frame comes round. Textures are freed two frames after destroyTexture.
 *
+*	The passes: dynamic rendering where the device has it (BackendCaps::mDynamicRendering: the output's layouts moved by
+*	barriers around each pass), else (the floor) two render passes, cleared or kept, with a framebuffer.
+*
 *	Direct3D's conventions: Vulkan's clip space is Direct3D's but for y (negated by the shader), so the winding seen on
 *	the screen is the framebuffer's: Direct3D's front faces (clockwise) are Vulkan's clockwise ones; the provoking vertex
 *	is the first in both (flat shading).
@@ -58,7 +61,7 @@ namespace hanatoka::gpu
 		struct Image
 		{
 			VkImage mImage = VK_NULL_HANDLE;
-			VkDeviceMemory mMemory = VK_NULL_HANDLE;
+			VmaAllocation mAllocation = nullptr;
 			VkImageView mView = VK_NULL_HANDLE;
 			uint32 mLevels = 1;
 		};
@@ -106,10 +109,11 @@ namespace hanatoka::gpu
 	private:
 		platform::gpu::VulkanBackend& mBackend;
 		bool mCreated = false;
+		bool mDynamicRendering = false;					// else the render passes (the floor)
 		VkFormat mDepthFormat = VK_FORMAT_UNDEFINED;
 		VkDeviceSize mUniformAlignment = 256;
-		VkRenderPass mClearPass = VK_NULL_HANDLE;			// the frame's start: both attachments cleared
-		VkRenderPass mLoadPass = VK_NULL_HANDLE;			// after a texture upload in the frame: both kept
+		VkRenderPass mClearPass = VK_NULL_HANDLE;			// the frame's start: both attachments cleared (the floor)
+		VkRenderPass mLoadPass = VK_NULL_HANDLE;			// after a texture upload in the frame: both kept (the floor)
 		VkDescriptorSetLayout mUniformLayout = VK_NULL_HANDLE;
 		VkDescriptorSetLayout mTextureLayout = VK_NULL_HANDLE;
 		VkPipelineLayout mPipelineLayout = VK_NULL_HANDLE;

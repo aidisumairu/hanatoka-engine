@@ -22,6 +22,7 @@ namespace hanatoka::gpu
 	{
 		#include "hanatoka/gpu/d3d_renderer_vs_dxil.h"		// (DXIL, Shader Model 6.0: the d3d12 floor)
 		#include "hanatoka/gpu/d3d_renderer_ps_dxil.h"
+		#include "hanatoka/gpu/d3d_renderer_ps_dxil66.h"		// (Shader Model 6.6, BINDLESS)
 
 		constexpr DXGI_FORMAT TEXTURE_FORMAT = DXGI_FORMAT_B8G8R8A8_UNORM;	// 0xAARRGGBB on little-endian machines
 		constexpr DXGI_FORMAT DEPTH_FORMAT = DXGI_FORMAT_D32_FLOAT;		// (as VulkanRenderer's first choice)
@@ -101,7 +102,9 @@ namespace hanatoka::gpu
 		};
 
 		// The root signature: the draw's values (b0, a root constant buffer view), the stages' textures (t0, t1) and
-		// samplers (s0, s1) as tables
+		// samplers (s0, s1) as tables; bindless (docs/GRAPHICS_BACKENDS.md 5.4): their indices in the heaps as root
+		// constants (b1), the heaps indexed by the shader
+		mBindless = mBackend.getCaps().mBindless;
 		const D3D12_DESCRIPTOR_RANGE views = { D3D12_DESCRIPTOR_RANGE_TYPE_SRV, 2, 0, 0, 0 };
 		const D3D12_DESCRIPTOR_RANGE samplers = { D3D12_DESCRIPTOR_RANGE_TYPE_SAMPLER, 2, 0, 0, 0 };
 		D3D12_ROOT_PARAMETER parameters[3] = {};
@@ -114,13 +117,22 @@ namespace hanatoka::gpu
 		parameters[2].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
 		parameters[2].DescriptorTable = { 1, &samplers };
 		parameters[2].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
-		const D3D12_ROOT_SIGNATURE_DESC signature = { 3, parameters, 0, nullptr, D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT };
+		D3D12_ROOT_SIGNATURE_DESC signature = { 3, parameters, 0, nullptr, D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT };
+		if (mBindless)
+		{
+			parameters[1].ParameterType = D3D12_ROOT_PARAMETER_TYPE_32BIT_CONSTANTS;
+			parameters[1].Constants = { 1, 0, 4 };
+			signature.NumParameters = 2;
+			signature.Flags |= D3D12_ROOT_SIGNATURE_FLAG_CBV_SRV_UAV_HEAP_DIRECTLY_INDEXED | D3D12_ROOT_SIGNATURE_FLAG_SAMPLER_HEAP_DIRECTLY_INDEXED;
+		}
 		if (FAILED(platform::gpu::createRootSignature(mDevice, signature, mBackend.getCaps().mRootSignature11, mRootSignature)))
 			return fail("can't create the renderer's root signature");
 
+		// (bindless: the textures' and samplers' own heaps are the shader's; the copies' heaps unused)
+		const D3D12_DESCRIPTOR_HEAP_FLAGS own = mBindless ? D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE : D3D12_DESCRIPTOR_HEAP_FLAG_NONE;
 		const D3D12_DESCRIPTOR_HEAP_DESC heaps[6] = {
-			{ D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV, TEXTURE_DESCRIPTORS, D3D12_DESCRIPTOR_HEAP_FLAG_NONE, 0 },
-			{ D3D12_DESCRIPTOR_HEAP_TYPE_SAMPLER, SAMPLER_DESCRIPTORS, D3D12_DESCRIPTOR_HEAP_FLAG_NONE, 0 },
+			{ D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV, TEXTURE_DESCRIPTORS, own, 0 },
+			{ D3D12_DESCRIPTOR_HEAP_TYPE_SAMPLER, SAMPLER_DESCRIPTORS, own, 0 },
 			{ D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV, VIEWS_PER_SLOT * FRAMES, D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE, 0 },
 			{ D3D12_DESCRIPTOR_HEAP_TYPE_SAMPLER, SAMPLERS_PER_SLOT * FRAMES, D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE, 0 },
 			{ D3D12_DESCRIPTOR_HEAP_TYPE_RTV, 1, D3D12_DESCRIPTOR_HEAP_FLAG_NONE, 0 },
@@ -245,13 +257,7 @@ namespace hanatoka::gpu
 		}
 		upload->GetResource()->Unmap(0, nullptr);
 		mBackend.releaseLater(upload);
-		D3D12_RESOURCE_BARRIER barrier = {};
-		barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
-		barrier.Transition.pResource = texture.mAllocation->GetResource();
-		barrier.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
-		barrier.Transition.StateBefore = D3D12_RESOURCE_STATE_COPY_DEST;
-		barrier.Transition.StateAfter = D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
-		list->ResourceBarrier(1, &barrier);
+		mBackend.transition(texture.mAllocation->GetResource(), D3D12_RESOURCE_STATE_COPY_DEST, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
 
 		texture.mDescriptor = mFreeTextureDescriptors.back();
 		mFreeTextureDescriptors.pop_back();
@@ -269,9 +275,9 @@ namespace hanatoka::gpu
 		if (it == mTextures.end())
 			return;
 		countTextureFreed();
-		// Freed once the frames in flight are done; its descriptor is free at once (draws read copies of it)
+		// Freed once the frames in flight are done, its descriptor too (bindless draws read it in place)
 		mBackend.releaseLater(it->second.mAllocation);
-		mFreeTextureDescriptors.push_back(it->second.mDescriptor);
+		mFrames[mSlot].mFreedDescriptors.push_back(it->second.mDescriptor);
 		mTextures.erase(it);
 	}
 
@@ -308,13 +314,7 @@ namespace hanatoka::gpu
 	{
 		if (mOutputState == state)
 			return;
-		D3D12_RESOURCE_BARRIER barrier = {};
-		barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
-		barrier.Transition.pResource = mOutput->GetResource();
-		barrier.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
-		barrier.Transition.StateBefore = mOutputState;
-		barrier.Transition.StateAfter = state;
-		mList->ResourceBarrier(1, &barrier);
+		mBackend.transition(mOutput->GetResource(), mOutputState, state);
 		mOutputState = state;
 	}
 
@@ -331,6 +331,8 @@ namespace hanatoka::gpu
 		frame.mSamplers = 0;
 		frame.mViewPairs.clear();
 		frame.mSamplerPairs.clear();
+		mFreeTextureDescriptors.insert(mFreeTextureDescriptors.end(), frame.mFreedDescriptors.begin(), frame.mFreedDescriptors.end());
+		frame.mFreedDescriptors.clear();
 	}
 
 	void D3d12Renderer::beginFrame(int width, int height)
@@ -349,7 +351,7 @@ namespace hanatoka::gpu
 		const D3D12_CPU_DESCRIPTOR_HANDLE target = mTargetHeap->GetCPUDescriptorHandleForHeapStart();
 		const D3D12_CPU_DESCRIPTOR_HANDLE depth = mDepthHeap->GetCPUDescriptorHandleForHeapStart();
 		mList->OMSetRenderTargets(1, &target, FALSE, &depth);
-		ID3D12DescriptorHeap* const heaps[2] = { mShaderViews.Get(), mShaderSamplers.Get() };
+		ID3D12DescriptorHeap* const heaps[2] = { mBindless ? mTextureHeap.Get() : mShaderViews.Get(), mBindless ? mSamplerHeap.Get() : mShaderSamplers.Get() };
 		mList->SetDescriptorHeaps(2, heaps);
 		mList->SetGraphicsRootSignature(mRootSignature.Get());
 		static constexpr float BLACK[4] = { 0.0f, 0.0f, 0.0f, 1.0f };
@@ -530,7 +532,8 @@ namespace hanatoka::gpu
 		D3D12_GRAPHICS_PIPELINE_STATE_DESC desc = {};
 		desc.pRootSignature = mRootSignature.Get();
 		desc.VS = { D3D_RENDERER_VS_DXIL, sizeof(D3D_RENDERER_VS_DXIL) };
-		desc.PS = { D3D_RENDERER_PS_DXIL, sizeof(D3D_RENDERER_PS_DXIL) };
+		desc.PS = mBindless ? D3D12_SHADER_BYTECODE { D3D_RENDERER_PS_DXIL66, sizeof(D3D_RENDERER_PS_DXIL66) }
+			: D3D12_SHADER_BYTECODE { D3D_RENDERER_PS_DXIL, sizeof(D3D_RENDERER_PS_DXIL) };
 		D3D12_RENDER_TARGET_BLEND_DESC& target = desc.BlendState.RenderTarget[0];
 		target.BlendEnable = blend ? TRUE : FALSE;
 		target.SrcBlend = D3D12_BLEND(srcBlend);
@@ -608,6 +611,12 @@ namespace hanatoka::gpu
 			samplers[i] = samplerDescriptor(stage, texture.mMipmaps);
 			viewKey |= uint64((it != mTextures.end()) ? stage.mTexture : 0) << (i * 32);
 			samplerKey |= uint64(samplers[i]) << (i * 32);
+		}
+		if (mBindless)
+		{
+			const uint32 indices[4] = { views[0], views[1], samplers[0], samplers[1] };
+			mList->SetGraphicsRoot32BitConstants(1, 4, indices, 0);
+			return true;
 		}
 		const auto copyPair = [&](std::unordered_map<uint64, uint32>& pairs, uint64 key, uint32& used, uint32 perSlot,
 			ID3D12DescriptorHeap* source, ID3D12DescriptorHeap* destination, UINT size, const uint32* indices,

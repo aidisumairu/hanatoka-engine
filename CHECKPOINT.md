@@ -1,4 +1,4 @@
-# Checkpoint — 2026-10-23 (formats, entities, the script interpreter, H2, the world, the level's end, H4: the level drawn, the HUD, D3D12MA, the frame rate cap, the dev mode, the render hitches, Vulkan's pipeline cache)
+# Checkpoint — 2026-10-23 (formats, entities, the script interpreter, H2, the world, the level's end, H4: the level drawn, the HUD, D3D12MA, the frame rate cap, the dev mode, the render hitches, Vulkan's pipeline cache, the backends' modern paths, the starting upgrades, the menus' framework read)
 
 Start here each session. Then [docs/design.md](docs/design.md), [TASKS.md](TASKS.md) and
 [docs/reverse-engineering.md](docs/reverse-engineering.md).
@@ -560,6 +560,40 @@ AirStrike 3D II (its repo's build) mission 1 on vulkan: first run 16 pipelines m
 are no longer reproducible (two opengl runs of mission 1, 300 frames: mean difference 14 / 255, the helicopter elsewhere;
 identical when checked before the mouse input): likely the real mouse's motion in relative mode, to look into.
 
+**2026-10-23, reproducible checks; the backends' modern paths** (user: "do all of them in 1 go including the menu and
+vulkan/vma"). **`-framestep` runs reproducible again**: the app gives the game no live input with `-framestep` (the real
+mouse / keys / a connected pad leaked in); two opengl runs of mission 1 pixel-identical. **libhanahanu**, all to
+GRAPHICS_BACKENDS.md: **vulkan**: the instance at 1.3, the version used the lower of it and the device's, features
+through vkGetPhysicalDeviceFeatures2 into the caps (tier Mid with dynamic rendering; synchronization2 / timeline / descriptor
+indexing logged as available, not used), only dynamic rendering enabled (core 1.3 or the 1.2 extension; optional entry
+points by core name or alias), **VMA 3.4.0** for every buffer and image (`cmake/HanahanuVma.cmake`, `getAllocator`;
+`findMemoryType` gone); volk not used (`VulkanFunctions` is the "or similar"). **opengl**: the highest core context first
+(4.6 down to 3.3; 3.3 when forced), a debug context in Debug builds with the KHR_debug callback logging, the caps (tier Floor:
+no 4.x paths written). **d3d12**: **enhanced barriers** (`D3d12Backend::transition`, public: the states' layouts / sync /
+access; textures made with their initial layout through D3D12MA's CreateResource3), **bindless** for the renderer (SM 6.6
+pixel shader variant `BINDLESS`, `hanahanu_add_hlsl`'s `PS_6_6_DEFINE`; heap-indexed textures and samplers by root
+constants at b1); freed texture descriptors wait for their frame slot. **Hanatoka**: `VulkanRenderer` on VMA and on
+dynamic rendering (barriers in the render passes' place; render passes at the floor). Checked: Hanatoka, the AirStrike 3D II
+repo and Hanuka (6 tests) build clean, tests pass; mission 1 etc. (`-framestep`): vulkan modern and forced floor
+pixel-identical to before under the Khronos validation layer with sync validation (nothing reported); opengl 4.6 debug
+context and 3.3 floor identical to before; d3d12 (Agility, tier modern: enhanced barriers + bindless) identical to the
+forced floor on missions 1, 4, 8 and intro1, the debug layer silent. **Found by GL's debug output** (NVIDIA): "vertex shader
+in program 6 is being recompiled based on GL state" at ~3.5 s in mission 1 (a possible hitch on OpenGL).
+
+**2026-10-23, the starting upgrades, the names, the menus started** (same request). **Starting upgrades**: Gulf
+Thunder's table found (0x412320, 24 rows at 0x489bc0, the last 19 alike); **AirStrike 3D has none** (its new game
+0x408b50 gives the first of 20 weapon slots only: our default; its player record differs: 0x171 bytes, 20 slots, a
+helicopter choice, to handle with its game). `AirStrikeTitle::mStartingUpgrades` (a row per start level, the last for
+later ones; empty: the first weapon), given by the AirStrike 3D II and Gulf Thunder repos; checked: mission 5 starts
+with weapon 2 (row 4). **Names**: the rest of `Sys_Init` (`Sys_CheckCD`, `R_InitSinTable`, `Sys_LoadConfig`,
+`COM_CheckParm`, `PS_InitPool`) and `G_Frame` (`G_RunSequence`, `R_BeginFrame`, `R_EndFrame`, `UI_Frame`; the rest were
+known) in docs/re; tools/ghidra rerun on both projects (256 / 43 names). **Menus**: the framework reverse engineered
+([docs/game/menus.md](docs/game/menus.md): the stack, menu and item records, the ten item types, the main menu's six
+buttons and handler, the text button's draw, the tooltip); **not built**: the draw calls' x87 arguments (texture, label
+position, colours) and the input are still to read, and building on guessed values would break the "original's
+behaviour" rule. Not done: AirStrike 3D's object / weapon / particle parsers against the sequels' (all six installs
+load with no unknown keys; the semantic comparison is open).
+
 - Inventory pages: [docs/games/airstrike-3d.md](docs/games/airstrike-3d.md),
   [docs/games/airstrike-3d-ii.md](docs/games/airstrike-3d-ii.md),
   [docs/games/airstrike-3d-ii-gulf-thunder.md](docs/games/airstrike-3d-ii-gulf-thunder.md); side by side and the
@@ -601,17 +635,17 @@ identical when checked before the mouse input): likely the real mouse's motion i
 1. **H4: the user checks the 3D pass and the HUD against the sandbox** (particles, skid marks, water, env maps,
    lights; the HUD's layout and the level name's timing; the lightning gun / lightning bomb's beams and the particles'
    damage once a level gives them; **the sound effects**: the weapons', explosions', pickups' and the level name's
-   typing, and **the music**: its loudness against the effects, as in the sandbox). Then the GRAPHICS_BACKENDS.md gaps
-   (VMA and volk in the vulkan ones: in libhanahanu's deps/, not built yet; D3D12MA done) (libhanahanu README's table): Vulkan's and OpenGL's caps and target paths
-   (VulkanRenderer's prepared pipelines done 2026-10-23), d3d12's modern paths; a libhanahanu commit so the submodule
-   can move to it.
-1b. **`-framestep` runs not reproducible any more** (found 2026-10-23): find what leaks real time or real input (the
-   mouse's relative motion first) so window-shot comparisons work again.
-2. The other games' starting-upgrade tables (Gulf Thunder's new-game code; AirStrike 3D's), passed by each game repo
-   to `World::newGame`.
+   typing, and **the music**: its loudness against the effects, as in the sandbox). The GRAPHICS_BACKENDS.md gaps
+   (done 2026-10-23: Vulkan caps / VMA / dynamic rendering, OpenGL caps / debug output, d3d12 enhanced barriers /
+   bindless; left in libhanahanu README's table: Vulkan's synchronization2 / timeline semaphores, OpenGL's 4.x paths,
+   PIX / RenderDoc markers, WARP runs); **a libhanahanu commit so the submodule can move to it** (the user).
+1b. The OpenGL shader recompile warning (NVIDIA, program 6 at ~3.5 s in mission 1): which state, and whether it hitches.
+2. **The menus** (docs/game/menus.md, "To build"): the text button's draw arguments and the input from the assembly,
+   then `game/Menus` with the main menu over the intermission level; then the submenus, the options (Hanatoka's own in
+   them), the in-game menus. AirStrike 3D's player record (20 weapon slots, the helicopter choice) with its game.
 3. **The draw code, open points**: whether the shadows are as faint as the original's (a sandbox screenshot), the terrain's texture
    orientation against a screenshot from the sandbox, AirStrike 3D's OpenGL renderer and its water, the `water`
    value, the 14 32-bit TGAs with 0 alpha bits in AirStrike 3D II (D3DX would load them opaque).
-4. Name the rest of `Sys_Init` and `G_Frame` (docs/re/airstrike-3d-ii.md, "to name"); check AirStrike 3D's object,
-   weapon and particle parsers against the sequels' (its level list, models, textures and terrain are compared).
-5. Rerun tools/ghidra (names.py, HanatokaNames.java) for the new docs/re names when the Ghidra projects are next used.
+4. Check AirStrike 3D's object, weapon and particle parsers against the sequels' (its level list, models, textures
+   and terrain are compared); `G_Teardown`'s "and more".
+5. Rerun tools/ghidra (names.py, HanatokaNames.java) after new docs/re names (last run 2026-10-23).

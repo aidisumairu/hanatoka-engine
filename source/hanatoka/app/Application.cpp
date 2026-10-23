@@ -315,7 +315,8 @@ namespace hanatoka::app
 			FrameContext context;
 			context.mFrameNumber = mFrameNumber;
 			context.mSeconds = gameSeconds;
-			context.mInput = (mDevMode && mDevMode->wantsKeyboard()) ? nullptr : &mInput;
+			// (-framestep runs are checks: the player's live input left out so two runs match)
+			context.mInput = (mFrameStep > 0.0 || (mDevMode && mDevMode->wantsKeyboard())) ? nullptr : &mInput;
 			context.mImage = &mImage;
 			context.mRenderer = gpu::getRenderer(mWindow.getBackend());
 			mAudioSamples.clear();

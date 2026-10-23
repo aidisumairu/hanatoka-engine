@@ -66,6 +66,9 @@ Our names for functions and globals, per executable build. Behaviour in our word
 | 0x41bb90 | `SL_CameraQuake` | As AirStrike 3D II's 0x420e20 |
 | 0x419b10 | `G_KeepInView` | As AirStrike 3D II's 0x41d4b0 (planes 0x1fa7d68); called from `G_UpdateCamera` (0x40c260) with 10 |
 | 0x407570 | `SL_EndLevel` | Two flags (0x4d52d6, 0x458eab) and 0x4269b0: the levels opened in the menus, the next screen (after level 20 the end); no player record values |
+| 0x408b50 | `G_NewGame` | The difficulty (0x4567c0, clamped above at 4) picks four floats from the 16-byte rows at 0x4567d8; per player record (0x171 bytes at 0x1ebd3a8, count 0x4567bc) health factor 1 and the saved values; `G_StartLevel`; then **both players' 20 weapon slots (+0x115, 0x50 bytes) cleared and slot 0 set to 1**, the current weapon (+0xb0) 0: no starting-upgrade table (the sequels have one per start level) |
+| 0x40b2f0 | `G_SpawnPlayer` | As AirStrike 3D II's 0x413b20 with the packed record: the helicopter's object by the record's choice (+0x88: `p_apache` + index × 0x21, 0x456661), items cleared, ±100 in multiplayer |
+| 0x40b280 | (the weapon switch) | From a `rand()` start, the next owned slot of the 20; sets the current weapon (+0xb0) |
 
 ### Frame loop (in `WinMain`)
 

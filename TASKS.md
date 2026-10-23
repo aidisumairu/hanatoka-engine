@@ -100,7 +100,8 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
       the cap, CSV, hitch log, overlay; libhanahanu's DevMode), the Renderer, World and Entities panels (`game/DevPanels`)
 
 ## H5 — The whole first game, then the other two
-- [ ] All levels, bosses, menus, saves; the second and third game on the shared engine
+- [ ] All levels, bosses, menus, saves; the second and third game on the shared engine (2026-10-23: the starting
+      upgrades per game; the menus' framework reverse engineered, docs/game/menus.md, not built yet)
 
 ## H6 — Enhancements (each an option, off by default)
 - [ ] Widescreen without a stretched UI (the 3D view widens; HUD, menus and full-screen images keep their

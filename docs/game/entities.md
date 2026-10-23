@@ -418,8 +418,9 @@ in multiplayer then x − 100 (player 1) or + 100 (player 2).
 **New game and level start.** `G_NewGame` (0x410dc0): unless the start level is not 0 and is the one the last
 `EndLevel` led to (0x49ddf4): both players' +0x158 = 2, +0x15c / +0x160 = 0 and 0x49ddf4 = −1; then +0x98 / +0x140 /
 +0x144 from them (so the next level carries on); the starting upgrades (0x4138f0): the 9 values of
-the row for the start level (0x2219140, clamped to 0 … 17) of a table at 0x48b3a8, **AirStrike 3D II only** (Gulf
-Thunder and AirStrike 3D have other tables), for both players, `p_weapon` = the last non-zero index (row 0 = the
+the row for the start level (0x2219140, clamped to 0 … 17) of a table at 0x48b3a8 (Gulf Thunder: 24 rows at 0x489bc0,
+function 0x412320; AirStrike 3D has **no table**: its new game, 0x408b50, gives the first of its 20 weapon slots only;
+each game repo passes its table as `AirStrikeTitle::mStartingUpgrades`), for both players, `p_weapon` = the last non-zero index (row 0 = the
 first weapon at level 1). `G_RestartLevel` (0x410cd0, each level start): the difficulty (0x49ded4, default 2, only
 clamped above at 4) picks four floats from the table at 0x49dee8 (**the same in the three games**):
 

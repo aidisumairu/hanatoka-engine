@@ -47,6 +47,9 @@ namespace hanatoka::airstrike
 		std::vector<app::GameVersion> mVersions;	// checked in order: a version with more files before its subset
 		EngineVersion mEngine = EngineVersion::AirStrike3DII;
 		std::string mLogoImage;						// a TGA in the game's files, e.g. "gfx\\logo.tga"; empty: none
+		// The upgrades a new game starts with, a row per start level (later levels the last row), from the game's
+		// executable (the sequels' G_StartingUpgrades tables); empty: the first weapon only (AirStrike 3D's new game)
+		std::vector<std::array<int32, PlayerRecord::UPGRADE_KINDS>> mStartingUpgrades;
 	};
 
 	class AirStrikeGame : public app::Game
