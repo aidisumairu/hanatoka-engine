@@ -11,6 +11,8 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cstdlib>
+#include <iterator>
 
 
 namespace hanatoka::airstrike
@@ -51,10 +53,18 @@ namespace hanatoka::airstrike
 			}
 		}
 		mWindow = application.getWindow().getSdlWindow();
+		mApplication = &application;
 		if (dev::DevMode* const devMode = application.getDevMode())
 			addDevPanels(*devMode, application.getWindow(), [this]() { return mWorld.get(); }, mSound);
-		if (!loadLevel(application.getCommandLine().getString("level", "")))
+		// G_Init (0x410eb0): the menus over the background level, intro1 or intro2 by rand() & 1; -level starts a level
+		// straight away (no menus)
+		const std::string level = application.getCommandLine().getString("level", "");
+		const bool menus = level.empty() && mTitle.mMenus;
+		std::srand(unsigned(SDL_GetTicks() & 0xffff));		// (Sys_Init's srand(timeGetTime() & 0xFFFF))
+		if (!loadLevel(menus ? ((std::rand() & 1) ? "intro2" : "intro1") : level))
 			platform::showErrorMessage(mTitle.mInfo.mName, "The level couldn't be started (see log.txt).");
+		if (menus)
+			mMenus.openMain();
 		return true;
 	}
 
@@ -65,7 +75,9 @@ namespace hanatoka::airstrike
 			drawLogo(*context.mImage);
 			return;
 		}
-		if (nullptr != context.mInput)
+		if (nullptr != context.mInput && mMenus.isOpen())
+			runMenus(*context.mInput);
+		else if (nullptr != context.mInput)
 		{
 			readKeys(*context.mInput);
 			// The original puts the cursor back to the window's centre each frame: here SDL's relative mode, the
@@ -73,20 +85,31 @@ namespace hanatoka::airstrike
 			mWorld->setCursorOffset(context.mInput->getMouseDeltaX(), -context.mInput->getMouseDeltaY());
 		}
 		// The cursor captured while the game has the input and a player to steer (the dev UI keeps it otherwise)
-		const bool captured = nullptr != context.mInput && !mWorld->level()->mIntermission && !mWorld->gameOver() && !mWorld->levelEnded();
+		const bool captured = nullptr != context.mInput && !mMenus.isOpen() && !mWorld->level()->mIntermission && !mWorld->gameOver()
+			&& !mWorld->levelEnded();
 		if (captured != mCursorCaptured && nullptr != mWindow)
 		{
 			SDL_SetWindowRelativeMouseMode(mWindow, captured);
 			mCursorCaptured = captured;
 		}
+		// The menus draw their own cursor (the system cursor setting off): the system's hidden over the window meanwhile
+		if (mMenus.isOpen() && nullptr != context.mInput)
+			SDL_HideCursor();
+		else if (!captured)
+			SDL_ShowCursor();
 		// The original's frame loop caps the step at 100 ms
 		mWorld->runFrame(float(std::min(context.mSeconds, 0.1)));
 		const int width = context.mImage->getWidth();
 		const int height = context.mImage->getHeight();
 		mWorld->setScreenSize(width, height);
 		mHud.update(*mWorld);
+		// UI_Frame after the HUD (0x42b3c0): the menus' records follow the HUD's in the one 2D pass
+		mMenuLayer.clear();
+		mMenus.frame(float(std::min(context.mSeconds, 0.1)), mMenuLayer);
+		mQuads = mHud.quads();
+		mQuads.insert(mQuads.end(), mMenuLayer.quads().begin(), mMenuLayer.quads().end());
 		const auto drawStart = std::chrono::steady_clock::now();
-		mRenderer->draw(*context.mRenderer, *mWorld, mHud.quads(), width, height);
+		mRenderer->draw(*context.mRenderer, *mWorld, mQuads, width, height);
 		const auto audioStart = std::chrono::steady_clock::now();
 		context.mRenderMs = std::chrono::duration<double, std::milli>(audioStart - drawStart).count();
 
@@ -100,6 +123,55 @@ namespace hanatoka::airstrike
 			mSound.render(*context.mAudio, frames, context.mAudioSampleRate);
 		}
 		context.mAudioMs = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - audioStart).count();
+	}
+
+	void AirStrikeGame::runMenus(const platform::Input& input)
+	{
+		// The mouse over the window into the 2D layer's 800 × 600 (the original: × 800 / the display's width, both axes;
+		// here per axis, as the layer is stretched over the window)
+		int windowWidth = 0, windowHeight = 0;
+		if (nullptr != mWindow)
+			SDL_GetWindowSize(mWindow, &windowWidth, &windowHeight);
+		if (windowWidth > 0 && windowHeight > 0)
+			mMenus.mouseMoved(int(input.getMouseX() * SCREEN_2D_WIDTH / float(windowWidth)),
+				int(input.getMouseY() * SCREEN_2D_HEIGHT / float(windowHeight)));
+		// Presses (the window's key-down messages; shortcut: no key repeat)
+		struct Key { bool mHeld; int mCode; };
+		const Key keys[7] = { { input.isKeyDown(SDL_SCANCODE_TAB), Menus::KEY_TAB },
+			{ input.isKeyDown(SDL_SCANCODE_RETURN) || input.isKeyDown(SDL_SCANCODE_KP_ENTER), Menus::KEY_RETURN },
+			{ input.isKeyDown(SDL_SCANCODE_ESCAPE), Menus::KEY_ESCAPE }, { input.isKeyDown(SDL_SCANCODE_UP), Menus::KEY_UP },
+			{ input.isKeyDown(SDL_SCANCODE_DOWN), Menus::KEY_DOWN }, { input.isMouseDown(SDL_BUTTON_LEFT - 1), Menus::MOUSE_LEFT },
+			{ input.isMouseDown(SDL_BUTTON_RIGHT - 1), Menus::MOUSE_RIGHT } };
+		for (size_t i = 0; i < std::size(keys); ++i)
+		{
+			const bool pressed = keys[i].mHeld && !mMenuKeysHeld[i];
+			mMenuKeysHeld[i] = keys[i].mHeld;
+			if (pressed && mMenus.isOpen())
+				menuAction(mMenus.keyDown(keys[i].mCode));
+		}
+	}
+
+	void AirStrikeGame::menuAction(Menus::Action action)
+	{
+		switch (action)
+		{
+		case Menus::Action::None:
+			break;
+		case Menus::Action::StartGame:
+			// Shortcut: the start-game menu (0x42d8b0: to read) skipped, a new game at the first level
+			mMenus.closeAll();
+			if (!loadLevel(""))
+				platform::showErrorMessage(mTitle.mInfo.mName, "The level couldn't be started (see log.txt).");
+			break;
+		case Menus::Action::Quit:
+			// Shortcut: the confirmation (0x428090) skipped
+			if (nullptr != mApplication)
+				mApplication->requestQuit();
+			break;
+		default:
+			HANAHANU_LOG_INFO("Menus: that menu isn't built yet");
+			break;
+		}
 	}
 
 	bool AirStrikeGame::loadLevel(const std::string& id)

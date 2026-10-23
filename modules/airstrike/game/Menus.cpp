@@ -1,0 +1,350 @@
+#include "airstrike/game/Menus.h"
+
+#include "airstrike/game/Sound.h"
+
+#include <algorithm>
+#include <cmath>
+
+
+namespace hanatoka::airstrike
+{
+
+	namespace
+	{
+		constexpr uint32 FOCUSED = 0x1, DISABLED = 0x2, HIDDEN = 0x4, CENTRED = 0x4000, WHITE_LABEL = 0x10000, NO_HOVER_SOUND = 0x20000;
+		constexpr size_t MENU_STACK = 16;
+
+		// UI_Init's sounds (0x42b1f0): menu1 for an activation (0x2111a24), menu2 when the mouse focuses an item (0x2111d2c)
+		constexpr const char* CLICK_SOUND = "sounds\\menu1.wav";
+		constexpr const char* FOCUS_SOUND = "sounds\\menu2.wav";
+	}
+
+	Menus::Menus(Sound& sound) : mSound(sound)
+	{
+		// UI_BuildMenus (0x42b950): the main menu's six text buttons, white, at least 200 wide, centred at x 400, 45 apart
+		struct Button { int mId; const char* mLabel; int mY; };
+		static constexpr Button BUTTONS[] = { { 1, " Start Game ", 230 }, { 2, " Top Scores ", 275 }, { 3, " Options ", 320 },
+			{ 4, " Information ", 365 }, { 7, " Credits ", 410 }, { 5, " Quit ", 455 } };
+		mMain.mMain = true;
+		for (const Button& button : BUTTONS)
+		{
+			Item& item = mMain.mItems.emplace_back();
+			item.mId = button.mId;
+			item.mFlags = CENTRED;
+			item.mLabel = button.mLabel;
+			item.mX = 400;
+			item.mY = button.mY;
+			item.mMinWidth = 200;
+			setUpButton(item);
+		}
+	}
+
+	void Menus::setUpButton(Item& item)
+	{
+		// 0x423e40: the label's width (at least the minimum), the caps 23 each side, 30 high; never a focus sound; then
+		// placed by 0x42ad40 (centred: x ± half the width)
+		const int label = textWidth(item.mLabel);
+		item.mFlags |= NO_HOVER_SOUND;
+		item.mWidth = float(label);
+		item.mSlide = 0.0f;
+		int width = label + 46;
+		if (float(item.mMinWidth) > float(label))
+		{
+			width = item.mMinWidth + 46;
+			item.mWidth = float(item.mMinWidth);
+		}
+		const int height = 30;
+		item.mTop = item.mY;
+		item.mBottom = item.mY + height;
+		if (item.mFlags & CENTRED)
+		{
+			item.mLeft = item.mX - width / 2;
+			item.mRight = item.mX + width / 2;
+		}
+		else
+		{
+			item.mLeft = item.mX;
+			item.mRight = item.mX + width;
+		}
+	}
+
+	void Menus::openMain()
+	{
+		closeAll();
+		push(mMain);
+	}
+
+	void Menus::closeAll()
+	{
+		while (!mStack.empty())
+			pop();
+	}
+
+	void Menus::push(Menu& menu)
+	{
+		if (mStack.size() >= MENU_STACK)
+			return;				// "UI_PushMenu: Menu stack overflowm"
+		mClock = 0.0f;
+		if (!mStack.empty())
+			mStack.back()->mFade = 0.0f;
+		mStack.push_back(&menu);
+		if (menu.mFocused >= 0)
+		{
+			menu.mItems[size_t(menu.mFocused)].mFlags &= ~FOCUSED;
+			menu.mFade = 0.0f;
+			menu.mFocused = -1;
+			menu.mHovered = -1;
+			updateFocus();
+		}
+	}
+
+	void Menus::pop()
+	{
+		if (mStack.empty())
+			return;				// "UI_PopMenu: Menu stack underflow."
+		mClock = 0.0f;
+		mStack.back()->mFade = 0.0f;
+		mStack.pop_back();
+		if (mStack.empty())
+			return;
+		Menu& below = *mStack.back();
+		if (below.mFocused >= 0)
+		{
+			below.mItems[size_t(below.mFocused)].mFlags &= ~FOCUSED;
+			below.mFocused = -1;
+			updateFocus();
+		}
+	}
+
+	int Menus::itemAtMouse(const Menu& menu) const
+	{
+		for (size_t i = 0; i < menu.mItems.size(); ++i)
+		{
+			const Item& item = menu.mItems[i];
+			if (!(item.mFlags & DISABLED) && item.mLeft <= mMouseX && mMouseX <= item.mRight && item.mTop <= mMouseY && mMouseY <= item.mBottom)
+				return int(i);
+		}
+		return -1;
+	}
+
+	void Menus::mouseMoved(int x, int y)
+	{
+		mMouseX = x;
+		mMouseY = y;
+		updateFocus();
+	}
+
+	void Menus::updateFocus()
+	{
+		if (mStack.empty())
+			return;
+		Menu& menu = *mStack.back();
+		const int under = itemAtMouse(menu);
+		if (under < 0)
+		{
+			menu.mHovered = -1;			// (the focus stays)
+			return;
+		}
+		if (under != menu.mHovered)
+		{
+			menu.mHovered = under;
+			menu.mHoverTime = 0.0f;
+		}
+		if (under != menu.mFocused && !(menu.mItems[size_t(under)].mFlags & NO_HOVER_SOUND))
+			mSound.play(mSound.registerSound(FOCUS_SOUND, true));
+		if (menu.mFocused >= 0)
+			menu.mItems[size_t(menu.mFocused)].mFlags &= ~FOCUSED;		// (event 3 to its handler: the main menu's ignores it)
+		menu.mFocused = under;
+		menu.mItems[size_t(under)].mFlags |= FOCUSED;					// (event 2: ignored)
+	}
+
+	Menus::Action Menus::keyDown(int key)
+	{
+		if (mStack.empty())
+			return Action::None;
+		Menu& menu = *mStack.back();
+		// The main menu's key handler (0x42b890) ignores Escape and the right button; the others go to the default
+		if (menu.mMain && (key == KEY_ESCAPE || key == MOUSE_RIGHT))
+			return Action::None;
+		return defaultKey(menu, key);
+	}
+
+	Menus::Action Menus::defaultKey(Menu& menu, int key)
+	{
+		// 0x42af60 (for the text button: no key of its own)
+		if (key == KEY_ESCAPE || key == MOUSE_RIGHT)
+		{
+			pop();
+			return Action::None;
+		}
+		const bool step = key == KEY_TAB || key == KEY_UP || key == KEY_DOWN;
+		const int count = int(menu.mItems.size());
+		if (menu.mFocused < 0)
+		{
+			// 0x42ae90: the first enabled item focused
+			if (step)
+			{
+				for (int i = 0; i < count; ++i)
+				{
+					if (!(menu.mItems[size_t(i)].mFlags & DISABLED))
+					{
+						menu.mFocused = i;
+						menu.mItems[size_t(i)].mFlags |= FOCUSED;
+						break;
+					}
+				}
+			}
+			return Action::None;
+		}
+		Item& focused = menu.mItems[size_t(menu.mFocused)];
+		if (step)
+		{
+			// Up back, the others on, round the ends, past disabled items
+			focused.mFlags &= ~FOCUSED;
+			do
+			{
+				menu.mFocused += (key == KEY_UP) ? -1 : 1;
+				if (menu.mFocused < 0)
+					menu.mFocused += count;
+				if (menu.mFocused >= count)
+					menu.mFocused -= count;
+			} while (menu.mItems[size_t(menu.mFocused)].mFlags & DISABLED);
+			menu.mItems[size_t(menu.mFocused)].mFlags |= FOCUSED;
+			return Action::None;
+		}
+		// Return, or the left button with the mouse over any item: the focused item activated, with the click
+		if (key == KEY_RETURN || (key == MOUSE_LEFT && itemAtMouse(menu) >= 0))
+		{
+			mSound.play(mSound.registerSound(CLICK_SOUND, true));
+			return activate(menu, focused);
+		}
+		return Action::None;
+	}
+
+	Menus::Action Menus::activate(Menu& menu, Item& item)
+	{
+		if (!menu.mMain)
+			return Action::None;
+		// M_MainMenuEvent (0x42b7c0): each opens its menu (0x42d8b0, 0x42e0d0, 0x42cd30, 0x42a880, 0x423d90, 0x428090's
+		// confirmation): not built, the game is asked instead
+		switch (item.mId)
+		{
+		case 1:		return Action::StartGame;
+		case 2:		return Action::TopScores;
+		case 3:		return Action::Options;
+		case 4:		return Action::Information;
+		case 5:		return Action::Quit;
+		case 7:		return Action::Credits;
+		default:	return Action::None;
+		}
+	}
+
+	void Menus::frame(float seconds, Layer2D& layer)
+	{
+		// UI_Frame (0x42b3c0)
+		if (mStack.empty())
+			return;
+		Menu& menu = *mStack.back();
+		mClock += seconds;
+		// The fade: up at 4 a second, and again unless closing (8 a second, the original's double step, kept), down at 4
+		// when closing
+		if (menu.mFade < 1.0f)
+			menu.mFade = std::min(menu.mFade + seconds * 4.0f, 1.0f);
+		if (menu.mClosing)
+		{
+			if (menu.mFade > 0.0f)
+				menu.mFade = std::max(menu.mFade - seconds * 4.0f, 0.0f);
+		}
+		else if (menu.mFade < 1.0f)
+			menu.mFade = std::min(menu.mFade + seconds * 4.0f, 1.0f);
+		// The hover timer: on while the mouse rests; once past a second it holds until it rests again
+		if (mMouseX == menu.mHoverX && mMouseY == menu.mHoverY)
+			menu.mHoverTime += seconds;
+		else if (menu.mHoverTime < 1.0f)
+		{
+			menu.mHoverTime = 0.0f;
+			menu.mHoverX = mMouseX;
+			menu.mHoverY = mMouseY;
+		}
+
+		// The menu's frame (the main menu's 0x42b8c0: its backdrop, then the items as UI_DrawMenu 0x426570 draws them)
+		if (menu.mMain)
+			drawMainBackdrop(seconds, layer);
+		for (Item& item : menu.mItems)
+		{
+			if (!(item.mFlags & HIDDEN) || item.mType == 9)
+				drawButton(item, seconds, layer);
+		}
+
+		// The drawn cursor (the system cursor setting 0x49f904 off): white, menu\cursor_1 blended then cursor_2 added
+		layer.setColor(0xffffffu, false);
+		layer.addPicture(HudTexture::Cursor1, mMouseX - 4, mMouseY - 2, BlendMode::Alpha);
+		layer.addPicture(HudTexture::Cursor2, mMouseX - 4, mMouseY - 2, BlendMode::Add);
+	}
+
+	void Menus::drawButton(Item& item, float seconds, Layer2D& layer)
+	{
+		// 0x423f00: rises from the screen's bottom at 4 a second while shown (sinks while hidden)
+		if (!(item.mFlags & HIDDEN))
+		{
+			if (item.mSlide < 1.0f)
+				item.mSlide = std::min(item.mSlide + seconds * 4.0f, 1.0f);
+		}
+		else if (item.mSlide > 0.0f)
+			item.mSlide = std::max(item.mSlide - seconds * 4.0f, 0.0f);
+		const float y = 600.0f - float(600 - item.mY) * item.mSlide;
+
+		// The frame from gfx\ui\interface.tga: a cap, middles at most 40 wide across the width, a cap
+		layer.setColor(1.0f, 1.0f, 1.0f, 1.0f);
+		float x = float(item.mLeft);
+		layer.addTexels(HudTexture::Interface, x, y, 23.0f, 30.0f, 18.0f, 79.0f, BlendMode::Alpha);
+		x += 23.0f;
+		for (float left = item.mWidth; left > 0.0f; )
+		{
+			const float piece = (left > 40.0f) ? 40.0f : left;
+			layer.addTexels(HudTexture::Interface, x, y, piece, 30.0f, 41.0f, 79.0f, BlendMode::Alpha);
+			x += piece;
+			left -= piece;
+		}
+		layer.addTexels(HudTexture::Interface, x, y, 23.0f, 30.0f, 80.0f, 79.0f, BlendMode::Alpha);
+
+		// The label centred, 7 down: grey when disabled, orange when focused, else green (white with 0x10000)
+		const uint32 color = (item.mFlags & DISABLED) ? 0x404040u : (item.mFlags & FOCUSED) ? 0xff00a0ffu
+			: (item.mFlags & WHITE_LABEL) ? 0xffffffffu : 0xff00b000u;
+		layer.addText(item.mLabel, int(float(item.mLeft + item.mRight) * 0.5f), int(y + 7.0f), color, Layer2D::TEXT_CENTRED);
+
+		// Four 26 × 15 pieces at the ends, below and above
+		layer.setColor(1.0f, 1.0f, 1.0f, 1.0f);
+		const float right = float(item.mLeft) + item.mWidth - 6.0f;
+		layer.addTexels(HudTexture::Interface, float(item.mLeft + 25), y + 21.0f, 26.0f, 15.0f, 0.0f, 230.0f, BlendMode::Alpha);
+		layer.addTexels(HudTexture::Interface, right, y + 21.0f, 26.0f, 15.0f, 0.0f, 230.0f, BlendMode::Alpha);
+		layer.addTexels(HudTexture::Interface, float(item.mLeft + 25), y - 5.0f, 26.0f, 15.0f, 0.0f, 215.0f, BlendMode::Alpha);
+		layer.addTexels(HudTexture::Interface, right, y - 5.0f, 26.0f, 15.0f, 0.0f, 215.0f, BlendMode::Alpha);
+	}
+
+	void Menus::drawMainBackdrop(float seconds, Layer2D& layer)
+	{
+		// 0x42b610, its clock at half speed: the glow added at (124, 0); two3 pulsing (s = 15 + 15 sin(c + 0.2), 2s + 128
+		// square, centred on (580 + 64, 64)) and swinging (sin 2c × 15 + 20 degrees); the logo with the clouds added and
+		// drifting (0.1 a second of the clock, twice across)
+		layer.setColor(1.0f, 1.0f, 1.0f, 1.0f);
+		layer.addPicture(HudTexture::Glow, 124, 0, BlendMode::Add);
+		layer.setColor(1.0f, 1.0f, 1.0f, 1.0f);
+		const float c = mBackdropClock;
+		const float s = float(15.0 + double(std::sin(double(c + 0.2f))) * 15.0);
+		const float size = float(double(s) * 2.0 + 128.0);
+		const float angle = float(double(std::sin(double(c * 2.0f))) * 15.0 + 20.0);
+		if (Quad2D* quad = layer.addQuad(HudTexture::Two3, float(580.0 - double(s)), float(0.0 - double(s)), size, size,
+			{ 0.0f, 0.0f, 1.0f, 1.0f }, BlendMode::Alpha))
+			quad->mAngle = angle;
+		mBackdropClock += float(double(seconds) * 0.5);
+		const float drift = float(double(mBackdropClock) * 0.1);
+		if (Quad2D* quad = layer.addQuad(HudTexture::Logo, 124.0f, 0.0f, 512.0f, 128.0f, { 0.0f, 0.0f, 1.0f, 1.0f }, BlendMode::Alpha))
+		{
+			quad->mTexture2 = HudTexture::Clouds;
+			quad->mTexRect2 = { float(double(drift) + 0.0), 0.0f, float(double(drift) + 2.0), 1.0f };
+			quad->mStage2 = 2;
+		}
+	}
+
+}

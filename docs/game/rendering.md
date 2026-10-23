@@ -135,8 +135,9 @@ After the sprites, the HUD's records ([hud.md](hud.md)): viewport the screen, or
 (z ±99,999), view and world identity, depth test off, fog off; the culling stays the device's (clockwise faces), so a
 record of negative width is culled. Per record (0x54 bytes) `R_Draw2DQuad` (0x42e1c0): its blend; x, y moved by −0.5
 (pixel centres), w × h, a texture rectangle (v flipped) × the colour (no texture: the colour alone), an optional second
-texture (both stages), an angle (degrees, turned about the quad's centre), texture −1 a line, −2 an outline. Fog back
-on with the level's. Hanatoka: `LevelRenderer::draw2D` (textured and filled quads; no second texture, angle, lines).
+texture (both stages: 0x435bf0, [menus.md](menus.md)), an angle (degrees, turned about the quad's centre), texture −1
+a line, −2 an outline. Fog back on with the level's. Hanatoka: `LevelRenderer::draw2D` (textured and filled quads, texel
+rectangles, the second texture, the angle; no lines or outlines).
 
 ## Sprites
 

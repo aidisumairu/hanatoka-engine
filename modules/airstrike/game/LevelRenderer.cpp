@@ -490,20 +490,51 @@ namespace hanatoka::airstrike
 					h = float(sheet.mHeight);
 					rect = { 0.5f / w, 0.5f / h, 1.0f - 0.5f / w, 1.0f - 0.5f / h };
 				}
+				else if (quad.mTexelRect && sheet.mWidth > 0 && sheet.mHeight > 0)
+				{
+					// 0x417b60: texels u, v (from the image's top), width, height over the texture's size, v up
+					const float sw = float(sheet.mWidth), sh = float(sheet.mHeight);
+					rect = { quad.mTexRect[0] / sw, 1.0f - quad.mTexRect[1] / sh - quad.mTexRect[3] / sh,
+						quad.mTexRect[0] / sw + quad.mTexRect[2] / sw, 1.0f - quad.mTexRect[1] / sh };
+				}
+				if (quad.mTexture2 != HudTexture::None)
+				{
+					// 0x435bf0: stage 1 the second texture (its own coordinates) over stage 0's texture × colour, by the
+					// record's op; alpha modulated
+					TextureStage& second = state.mStages[1];
+					setSkinStage(second, hudTexture(renderer, quad.mTexture2).mTexture);
+					second.mColorOp = (quad.mStage2 == 1) ? TextureOp::BlendTextureAlpha : (quad.mStage2 == 2) ? TextureOp::Add
+						: (quad.mStage2 == 3) ? TextureOp::Modulate : TextureOp::SelectArg1;
+					second.mColorArg1 = TextureArg::Texture;
+					second.mColorArg2 = TextureArg::Current;
+					second.mAlphaOp = TextureOp::Modulate;
+					second.mAlphaArg1 = TextureArg::Texture;
+					second.mAlphaArg2 = TextureArg::Current;
+					second.mTexCoords = TexCoordSource::Set1;
+				}
 			}
 			const auto channel = [&](size_t i) { return uint32(std::clamp(int(quad.mColor[i] * 255.0f), 0, 255)); };
 			const uint32 color = (channel(3) << 24) | (channel(0) << 16) | (channel(1) << 8) | channel(2);
 			const float x = quad.mX - 0.5f, y = quad.mY - 0.5f;
-			const auto corner = [&](float cx, float cy, float u, float v)
+			// An angle turns the quad about its centre (the world matrix Translation(−c) × RotationZ × Translation(c))
+			const float radians = float(double(quad.mAngle) * 3.1415927 / 180.0);
+			const float cosine = std::cos(radians), sine = std::sin(radians);
+			const float cx0 = x + w * 0.5f, cy0 = y + h * 0.5f;
+			const std::array<float, 4>& rect2 = quad.mTexRect2;
+			const auto corner = [&](float cx, float cy, float u, float v, float u2, float v2)
 			{
 				Vertex out;
 				out.mPosition = { cx, cy, 0.0f };
+				if (quad.mAngle != 0.0f)
+					out.mPosition = { cx0 + (cx - cx0) * cosine - (cy - cy0) * sine, cy0 + (cx - cx0) * sine + (cy - cy0) * cosine, 0.0f };
 				out.mColor = color;
 				out.mTexCoords0 = { u, 1.0f - v };
+				out.mTexCoords1 = { u2, 1.0f - v2 };
 				return out;
 			};
-			const std::array<Vertex, 4> vertices = { corner(x, y, rect[0], rect[3]), corner(x, y + h, rect[0], rect[1]),
-				corner(x + w, y, rect[2], rect[3]), corner(x + w, y + h, rect[2], rect[1]) };
+			const std::array<Vertex, 4> vertices = { corner(x, y, rect[0], rect[3], rect2[0], rect2[3]),
+				corner(x, y + h, rect[0], rect[1], rect2[0], rect2[1]), corner(x + w, y, rect[2], rect[3], rect2[2], rect2[3]),
+				corner(x + w, y + h, rect[2], rect[1], rect2[2], rect2[1]) };
 			renderer.draw(state, Primitive::TriangleStrip, vertices.data(), uint32(vertices.size()));
 		}
 	}

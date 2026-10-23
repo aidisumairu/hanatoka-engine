@@ -95,6 +95,14 @@ namespace hanatoka::airstrike
 		case HudTexture::Items:		return { "gfx\\ui\\items.tga", false };
 		case HudTexture::Font:		return { "gfx\\ui\\font.tga", true };
 		case HudTexture::FontAlpha:	return { "gfx\\ui\\font_alpha.tga", true };
+		case HudTexture::Cursor1:	return { "menu\\cursor_1.tga", true };
+		case HudTexture::Cursor2:	return { "menu\\cursor_2.tga", true };
+		case HudTexture::Logo:		return { "gfx\\logo\\logo.tga", true };
+		case HudTexture::Glow:		return { "gfx\\logo\\glow.tga", true };
+		case HudTexture::Two3:		return { "gfx\\logo\\two3.tga", true };
+		case HudTexture::Clouds:	return { "gfx\\logo\\clouds.tga", true };
+		case HudTexture::Interface:	return { "gfx\\ui\\interface.tga", true };
+		case HudTexture::Snow:		return { "gfx\\ui\\snow.tga", false };
 		default:					return { "", false };
 		}
 	}
@@ -378,7 +386,7 @@ namespace hanatoka::airstrike
 		}
 	}
 
-	Quad2D* Hud::addQuad(HudTexture texture, float x, float y, float width, float height, const Rect& rect, BlendMode blend)
+	Quad2D* Layer2D::addQuad(HudTexture texture, float x, float y, float width, float height, const Rect& rect, BlendMode blend)
 	{
 		if (mQuads.size() >= MAX_2D_QUADS)
 			return nullptr;
@@ -394,19 +402,38 @@ namespace hanatoka::airstrike
 		return &quad;
 	}
 
-	void Hud::addPicture(HudTexture texture, int x, int y, BlendMode blend)
+	void Layer2D::addTexels(HudTexture texture, float x, float y, float width, float height, float u, float v, BlendMode blend)
+	{
+		if (Quad2D* quad = addQuad(texture, x, y, width, height, { u, v, width, height }, blend))
+			quad->mTexelRect = true;
+	}
+
+	void Layer2D::addPicture(HudTexture texture, int x, int y, BlendMode blend)
 	{
 		if (Quad2D* quad = addQuad(texture, float(x), float(y), 0.0f, 0.0f, {}, blend))
 			quad->mTextureSize = true;
 	}
 
-	void Hud::addText(std::string_view text, int x, int y, uint32 color)
+	void Layer2D::addText(std::string_view text, int x, int y, uint32 color, uint32 flags)
 	{
-		// Additive, 30 × 15 cells of font.tga; characters from 0x80 from a sheet never loaded (filled quads)
+		// Additive, 30 × 15 cells of font.tga; characters from 0x80 from a sheet never loaded (filled quads). Centred or
+		// right-aligned by the text's width; with the markup, '{' turns the colour white and '}' back
+		if (flags & TEXT_CENTRED)
+			x -= textWidth(text) / 2;
+		if (flags & TEXT_RIGHT)
+			x -= textWidth(text);
 		setColor(color, false);
 		for (char c : text)
 		{
 			const uint8 character = uint8(c);
+			if ((flags & TEXT_MARKUP) && (character == '{' || character == '}'))
+			{
+				if (character == '{')
+					setColor(1.0f, 1.0f, 1.0f, 1.0f);
+				else
+					setColor(color, false);
+				continue;
+			}
 			const bool low = character < 0x80;
 			addQuad(low ? HudTexture::Font : HudTexture::None, float(x), float(y), 30.0f, 15.0f,
 				glyphCell(low ? character : character - 0x80, 0.1171875f, 0.05859375f), BlendMode::Add);
@@ -414,7 +441,7 @@ namespace hanatoka::airstrike
 		}
 	}
 
-	void Hud::addTextShadow(std::string_view text, int x, int y, uint32 color)
+	void Layer2D::addTextShadow(std::string_view text, int x, int y, uint32 color)
 	{
 		// Blended by its alpha, the same cells of font_alpha.tga. Shortcut: characters from 0x80 (the original reads them
 		// signed, before its tables) not drawn
@@ -429,7 +456,7 @@ namespace hanatoka::airstrike
 		}
 	}
 
-	void Hud::addDigits(std::string_view text, int x, int y, float scale)
+	void Layer2D::addDigits(std::string_view text, int x, int y, float scale)
 	{
 		// Additive whole cells of font.tga scaled (32 × 16 at 1), 14 pixels apart, in the current colour
 		for (char c : text)
@@ -439,7 +466,7 @@ namespace hanatoka::airstrike
 		}
 	}
 
-	void Hud::setColor(uint32 color, bool keepAlpha)
+	void Layer2D::setColor(uint32 color, bool keepAlpha)
 	{
 		mColor = { float(color & 0xff) / 255.0f, float((color >> 8) & 0xff) / 255.0f, float((color >> 16) & 0xff) / 255.0f,
 			keepAlpha ? float(color >> 24) / 255.0f : 1.0f };

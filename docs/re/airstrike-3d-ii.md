@@ -270,7 +270,16 @@ functions (0x41f290 … 0x421ba0), not named one by one here.
 | 0x40aa40 | `HUD_DrawStats` | Developer counters (FPS and the draw lists' counts) under the flags 0x49f8d8 … 0x49f8e4 |
 | 0x42b3c0 | `UI_Frame` | With a menu open (0x2111e5c): its fades, the cursor, the menu's draw (+0x120, else 0x426570), then `R_Draw2D` and the lists emptied |
 | 0x4077b0 | `HUD_Init` | Loads `menu\cursor_1.tga` / `cursor_2.tga`, `gfx\ui\mainbar2.tga` (0x4c202c), `life.tga` (0x4c2074), `weapons.tga` (0x4c203c), `missiles.tga` (0x4c2044), `items.tga` (0x4c2028), `gfx\mc_cur.tga` (0x4c2048) with 0x438550; `gfx\lightning2.tga`; `sounds\type.wav` |
-| 0x42b1d0 | `UI_Init` | Among the menus' textures `gfx\ui\font.tga` (0x21115e4) and `font_alpha.tga` (0x2111864); the sheet for characters from 0x80 (0x2111c94) is never loaded |
+| 0x42b1f0 | `UI_Init` | The cursor scale, the menus' textures (`gfx\ui\font.tga` 0x21115e4, `font_alpha.tga` 0x2111864, the logo set, `interface.tga` 0x2111abc, `snow.tga`) and sounds (menu1 0x2111a24, menu2 0x2111d2c) ([../game/menus.md](../game/menus.md)); the sheet for characters from 0x80 (0x2111c94) is never loaded |
+| 0x415d20 | `MainWndProc` | The window's messages: activation (pause, BASS), mouse move / buttons / wheel, keys ([../game/menus.md](../game/menus.md), Input) |
+| 0x4110f0 / 0x4110a0 | `G_KeyEvent` / `G_CharEvent` | A key down or up (EBX the key): the menus first, else Escape pause menu, P / Pause, F5 … F9, the bindings |
+| 0x411390 | `UI_MouseMove` | The mouse × 800 / width into 0x5432a4 / 0x5432a8, then `UI_UpdateFocus` |
+| 0x42acf0 | `UI_ItemAtMouse` | The first enabled item whose box (edges inclusive) holds the mouse, −1 if none |
+| 0x42ab90 / 0x42af60 | `UI_KeyEvent` / `UI_DefaultKey` | A key for the current menu (its +0x124 or the default); the default: pop, focus steps, Return / click activation |
+| 0x42ae90 | `UI_FocusNext` | Nothing focused: the first enabled item; else the next enabled one round the end |
+| 0x42b8c0 / 0x42b890 / 0x42b610 | `M_MainMenuFrame` / `M_MainMenuKey` / `M_MainMenuBackdrop` | The main menu's frame, key handler and logo backdrop |
+| 0x417b60 / 0x417a90 | `R_Add2DTexels` / `R_Add2DLogo` | A 2D record from a texel rectangle; the two-texture logo record (logo + clouds, op 2) |
+| 0x435bf0 | `R_Set2DTwoStages` | The 2D layer's two-stage state (stage 1 op by the record's +0x50) |
 | 0x42b2c0 | `UI_PushMenu` | The menu (EAX) pushed and made current (stack 0x2112698, count 0x2219180, at most 16); clock and fades reset; focus from the mouse ([../game/menus.md](../game/menus.md)) |
 | 0x42b340 | `UI_PopMenu` | The current menu popped; the one below current |
 | 0x42b950 | `UI_BuildMenus` | The main menu's six text buttons (Start Game, Top Scores, Options, Information, Credits, Quit), then the other menus (0x422cb0) |

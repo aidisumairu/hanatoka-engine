@@ -1,4 +1,4 @@
-# Checkpoint — 2026-10-23 (formats, entities, the script interpreter, H2, the world, the level's end, H4: the level drawn, the HUD, D3D12MA, the frame rate cap, the dev mode, the render hitches, Vulkan's pipeline cache, the backends' modern paths, the starting upgrades, the menus' framework read)
+# Checkpoint — 2026-10-24 (formats, entities, the script interpreter, H2, the world, the level's end, H4: the level drawn, the HUD, D3D12MA, the frame rate cap, the dev mode, the render hitches, Vulkan's pipeline cache, the backends' modern paths, the starting upgrades, the main menu)
 
 Start here each session. Then [docs/design.md](docs/design.md), [TASKS.md](TASKS.md) and
 [docs/reverse-engineering.md](docs/reverse-engineering.md).
@@ -594,6 +594,22 @@ position, colours) and the input are still to read, and building on guessed valu
 behaviour" rule. Not done: AirStrike 3D's object / weapon / particle parsers against the sequels' (all six installs
 load with no unknown keys; the semantic comparison is open).
 
+**2026-10-24, the main menu** (user: "continue": next step 2). Read in the assembly (docs/game/menus.md): the text
+button's frame and label (`gfx\ui\interface.tga` texels, the colours, the slide), the label flags (centred, right,
+markup), the 2D calls (texel rectangle 0x417b60, the two-texture logo 0x417a90; `R_Draw2DQuad`'s angle and second stage
+0x435bf0), `UI_Init` (0x42b1f0: textures, menu1 / menu2 sounds; the address list's 0x42b1d0 corrected), the main
+menu's frame and logo backdrop, the window procedure's input (0x415d20: mouse, buttons, keys), the default key handler,
+the drawn cursor. **Built**: `game/Menus` (stack, focus by mouse and keys, activation, `UI_Frame` with the fade's double
+step kept, the text button, the main menu and backdrop, the cursor), `Layer2D` (the HUD's drawing calls shared with the
+menus; `addText` flags), `Quad2D`'s texel rectangle / second texture / angle in `LevelRenderer::draw2D`; `AirStrikeGame`:
+without `-level` the main menu over intro1 / intro2 (`rand() & 1`, the CRT seeded as `Sys_Init`), the window's mouse
+into 800 × 600, presses without key repeat; Start Game starts the first level and Quit quits (**shortcuts**: their
+menus 0x42d8b0 / 0x428090 not read), the other four log "not built". `AirStrikeTitle::mMenus` (AirStrike 3D II's repo
+sets it): Gulf Thunder's `interface.tga` is laid out differently (its buttons came out as black blocks), so it starts at
+the first level until its menus are read. Checked: Debug builds clean (engine, the three games), 102 tests (new: the
+menus) and the smoke test pass; a window shot of the main menu (logo with drifting clouds, the swinging "2", six buttons,
+the cursor) over intro1; mission 1 with `-level` pixel-identical to before (the HUD's refactor).
+
 - Inventory pages: [docs/games/airstrike-3d.md](docs/games/airstrike-3d.md),
   [docs/games/airstrike-3d-ii.md](docs/games/airstrike-3d-ii.md),
   [docs/games/airstrike-3d-ii-gulf-thunder.md](docs/games/airstrike-3d-ii-gulf-thunder.md); side by side and the
@@ -640,9 +656,11 @@ load with no unknown keys; the semantic comparison is open).
    bindless; left in libhanahanu README's table: Vulkan's synchronization2 / timeline semaphores, OpenGL's 4.x paths,
    PIX / RenderDoc markers, WARP runs); **a libhanahanu commit so the submodule can move to it** (the user).
 1b. The OpenGL shader recompile warning (NVIDIA, program 6 at ~3.5 s in mission 1): which state, and whether it hitches.
-2. **The menus** (docs/game/menus.md, "To build"): the text button's draw arguments and the input from the assembly,
-   then `game/Menus` with the main menu over the intermission level; then the submenus, the options (Hanatoka's own in
-   them), the in-game menus. AirStrike 3D's player record (20 weapon slots, the helicopter choice) with its game.
+2. **The menus** (docs/game/menus.md, "Built and next"; the main menu done 2026-10-24): the start-game menu (0x42d8b0)
+   and the quit confirmation (0x428090) first (they replace today's shortcuts), then options (Hanatoka's own in them),
+   top scores, information, credits, the other item types, the pause menu (Escape in play), end of level, game over;
+   Gulf Thunder's and AirStrike 3D's menus. The user tests the main menu: mouse, Up / Down / Tab, Return, Start Game,
+   Quit. AirStrike 3D's player record (20 weapon slots, the helicopter choice) with its game.
 3. **The draw code, open points**: whether the shadows are as faint as the original's (a sandbox screenshot), the terrain's texture
    orientation against a screenshot from the sandbox, AirStrike 3D's OpenGL renderer and its water, the `water`
    value, the 14 32-bit TGAs with 0 alpha bits in AirStrike 3D II (D3DX would load them opaque).

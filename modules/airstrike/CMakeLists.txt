@@ -32,6 +32,8 @@ add_library(hanatoka_airstrike STATIC
 	game/EntityBuiltins.cpp
 	game/Hud.cpp
 	game/Hud.h
+	game/Menus.cpp
+	game/Menus.h
 	game/Particles.cpp
 	game/Particles.h
 	game/Path.cpp

@@ -31,9 +31,10 @@ namespace hanatoka::airstrike
 	inline constexpr float SCREEN_2D_HEIGHT = 600.0f;
 	inline constexpr size_t MAX_2D_QUADS = 0x1000;			// the record pool (0x2114420)
 
-	// The 2D layer's textures (loaded by 0x4077b0 and the menus' 0x42b1d0). None: a filled quad (the original's
+	// The 2D layer's textures (loaded by 0x4077b0 and the menus' UI_Init 0x42b1f0). None: a filled quad (the original's
 	// texture handle 0: also the sheet for characters from 0x80, which this build never loads)
-	enum class HudTexture : uint8 { None, MainBar, Life, Weapons, Missiles, Items, Font, FontAlpha };
+	enum class HudTexture : uint8 { None, MainBar, Life, Weapons, Missiles, Items, Font, FontAlpha, Cursor1, Cursor2,
+		Logo, Glow, Two3, Clouds, Interface, Snow };
 
 	struct HudTextureFile
 	{
@@ -42,30 +43,60 @@ namespace hanatoka::airstrike
 	};
 	HudTextureFile hudTextureFile(HudTexture texture);
 
-	// A 2D record (0x54 bytes). Shortcut: the second texture (+0x34), the angle (+0x48) and the line and outline kinds
-	// (+0x30 = −1, −2) aren't kept: the HUD uses none of them
+	// A 2D record (0x54 bytes). Shortcut: the line and outline kinds (+0x30 = −1, −2) aren't kept: nothing drawn uses them
 	struct Quad2D
 	{
 		float mX = 0.0f, mY = 0.0f;						// the top left corner
 		float mWidth = 0.0f, mHeight = 0.0f;			// negative: mirrored (and turned clockwise on the screen)
 		std::array<float, 4> mTexRect = {};				// +0x10: u0, v0, u1, v1 (v up: v1 is the quad's top)
+		std::array<float, 4> mTexRect2 = {};			// +0x20: the second texture's
 		HudTexture mTexture = HudTexture::None;			// +0x30
+		HudTexture mTexture2 = HudTexture::None;		// +0x34: a second stage (0x417a90)
 		bool mTextureSize = false;						// 0x417c60: the texture's size, its rectangle inset by half a texel (set by the draw)
+		bool mTexelRect = false;						// 0x417b60: mTexRect is u, v, width, height in texels (made UVs by the draw)
 		std::array<float, 4> mColor = { 1.0f, 1.0f, 1.0f, 1.0f };	// +0x38: r, g, b, a
+		float mAngle = 0.0f;							// +0x48: degrees, about the quad's centre
 		BlendMode mBlend = BlendMode::None;				// +0x4c
+		int mStage2 = 0;								// +0x50: the second stage's op (1 blend by its alpha, 2 add, 3 modulate, else select)
 	};
 
 	// The glyphs' advance in pixels (0x49cc50), by character; 0x80 … 0xff for a Cyrillic sheet
 	int glyphAdvance(uint8 character);
 	int textWidth(std::string_view text);				// '{' and '}' (colour markup) don't count
 
-	class Hud
+	// The 2D layer's record list and its drawing calls (the HUD's and the menus'), with the current colour (0x20e4500)
+	class Layer2D
+	{
+	public:
+		const std::vector<Quad2D>& quads() const		{ return mQuads; }
+		void clear()									{ mQuads.clear(); }
+
+		Quad2D* addQuad(HudTexture texture, float x, float y, float width, float height, const std::array<float, 4>& rect,
+			BlendMode blend);							// 0x4179f0 (with the current colour); null once the pool is full
+		void addTexels(HudTexture texture, float x, float y, float width, float height, float u, float v, BlendMode blend);	// 0x417b60
+		void addPicture(HudTexture texture, int x, int y, BlendMode blend);		// 0x417c60
+		void addText(std::string_view text, int x, int y, uint32 color, uint32 flags = 0);		// 0x425d50 (0xAABBGGRR, alpha ignored)
+		void addTextShadow(std::string_view text, int x, int y, uint32 color);	// 0x426230
+		void addDigits(std::string_view text, int x, int y, float scale);		// 0x4263e0
+		void setColor(uint32 color, bool keepAlpha);	// 0x417970 (0xAABBGGRR)
+		void setColor(float r, float g, float b, float a)	{ mColor = { r, g, b, a }; }
+
+		// addText's flags (ECX)
+		static constexpr uint32 TEXT_CENTRED = 0x4000;	// x is the text's centre
+		static constexpr uint32 TEXT_RIGHT = 0x2000;	// x is its right end
+		static constexpr uint32 TEXT_MARKUP = 0x10000;	// '{' white, '}' back to the colour
+
+	protected:
+		std::vector<Quad2D> mQuads;
+		std::array<float, 4> mColor = { 1.0f, 1.0f, 1.0f, 1.0f };		// 0x20e4500
+	};
+
+	class Hud : public Layer2D
 	{
 	public:
 		// 0x40ac80: the records of this frame (none at an intermission, after the level's end or the game over).
 		// Clamps the helicopter's health to its maximum, as the original's health bar does
 		void update(World& world);
-		const std::vector<Quad2D>& quads() const		{ return mQuads; }
 
 	private:
 		void addTitle(World& world);					// 0x407ab0
@@ -73,18 +104,8 @@ namespace hanatoka::airstrike
 		void addPlayerPanels(World& world, int player);	// 0x408b00: multiplayer's, player 1 left, player 2 right
 		void addLives(World& world, int player, int x, int step);
 		void addHealthBar(World& world, int player, float x, float sign);	// sign −1: mirrored from x
-		Quad2D* addQuad(HudTexture texture, float x, float y, float width, float height, const std::array<float, 4>& rect,
-			BlendMode blend);							// 0x4179f0 (with the current colour); null once the pool is full
-		void addPicture(HudTexture texture, int x, int y, BlendMode blend);		// 0x417c60
-		void addText(std::string_view text, int x, int y, uint32 color);		// 0x425d50 (0xAABBGGRR, alpha ignored)
-		void addTextShadow(std::string_view text, int x, int y, uint32 color);	// 0x426230
-		void addDigits(std::string_view text, int x, int y, float scale);		// 0x4263e0
-		void setColor(uint32 color, bool keepAlpha);	// 0x417970 (0xAABBGGRR)
-		void setColor(float r, float g, float b, float a)	{ mColor = { r, g, b, a }; }
 
 	private:
-		std::vector<Quad2D> mQuads;
-		std::array<float, 4> mColor = { 1.0f, 1.0f, 1.0f, 1.0f };		// 0x20e4500
 		int mTyped = 0;									// 0x2219424: the title's last character typed
 	};
 

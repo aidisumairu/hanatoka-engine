@@ -25,6 +25,7 @@
 #include "airstrike/formats/WeaponDefinitions.h"
 #include "airstrike/game/Hud.h"
 #include "airstrike/game/LevelRenderer.h"
+#include "airstrike/game/Menus.h"
 #include "airstrike/game/Sound.h"
 #include "airstrike/game/World.h"
 #include "airstrike/world/Terrain.h"
@@ -50,6 +51,9 @@ namespace hanatoka::airstrike
 		// The upgrades a new game starts with, a row per start level (later levels the last row), from the game's
 		// executable (the sequels' G_StartingUpgrades tables); empty: the first weapon only (AirStrike 3D's new game)
 		std::vector<std::array<int32, PlayerRecord::UPGRADE_KINDS>> mStartingUpgrades;
+		// The menus as read from AirStrike 3D II (docs/game/menus.md); off: the first level at once (Gulf Thunder's own
+		// interface.tga is laid out differently, AirStrike 3D's menus aren't read)
+		bool mMenus = false;
 	};
 
 	class AirStrikeGame : public app::Game
@@ -67,6 +71,10 @@ namespace hanatoka::airstrike
 		bool loadLevel(const std::string& id);
 		void drawLogo(Framebuffer& image);
 		void readKeys(const platform::Input& input);
+		// The menus' input (0x415d20's messages: the mouse in the 800 × 600 space, the presses since the last frame) and
+		// what an activated item asks for
+		void runMenus(const platform::Input& input);
+		void menuAction(Menus::Action action);
 
 	private:
 		AirStrikeTitle mTitle;
@@ -85,6 +93,11 @@ namespace hanatoka::airstrike
 		std::unique_ptr<World> mWorld;
 		std::unique_ptr<LevelRenderer> mRenderer;
 		Hud mHud;
+		Menus mMenus{ mSound };
+		Layer2D mMenuLayer;
+		std::vector<Quad2D> mQuads;					// the HUD's records, then the menus' (one 2D pass)
+		app::Application* mApplication = nullptr;
+		std::array<bool, 7> mMenuKeysHeld = {};		// the menus' keys and the two buttons, held last frame
 		std::array<bool, 10> mKeysHeld = {};		// per binding (the ten actions of the settings)
 		SDL_Window* mWindow = nullptr;
 		bool mCursorCaptured = false;
