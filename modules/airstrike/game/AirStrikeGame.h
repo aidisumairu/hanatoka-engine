@@ -72,10 +72,24 @@ namespace hanatoka::airstrike
 		void runFrame(app::FrameContext& context) override;
 
 	private:
-		// A new game at this level (empty: the first), with the difficulty (0 … 4) and a helicopter object per player
-		// (empty: the first helicopter)
-		bool loadLevel(const std::string& id, int difficulty = 2, std::vector<std::string> helicopters = {});
+		// A level started (id empty: the first), with the difficulty (0 … 4) and a helicopter object per player (empty:
+		// the first helicopter): a new game in a new world; Restart (the pause menu's, Mission Complete's, Game Over's:
+		// 0x4138f0 then 0x410cd0) or Next (0x414540 then 0x410cd0) in the same world
+		enum class Start : uint8 { NewGame, Restart, Next };
+		bool loadLevel(const std::string& id, int difficulty = 2, std::vector<std::string> helicopters = {},
+			Start start = Start::NewGame);
+		// The level's end (0x427f40): the progress (the next level and the level's helicopter open, the last game's
+		// level), then Mission Complete
+		void levelEnded();
+		// The helicopters Choose Helicopter picked, as object names (one per player)
+		std::vector<std::string> chosenHelicopters() const;
 		void setMenuContent();
+		// Options (docs/game/menus.md "Options"): the values from the settings (the game's own in settings.json's
+		// "Game"), applied to the sound and the world, kept in the settings
+		void initOptions(app::Application& application);
+		void applyOptions();
+		void saveOptions();
+		void applyDisplay();
 		void drawLogo(Framebuffer& image);
 		void readKeys(const platform::Input& input);
 		// The menus' input (0x415d20's messages: the mouse in the 800 × 600 space, the presses since the last frame) and
@@ -106,8 +120,20 @@ namespace hanatoka::airstrike
 		Layer2D mMenuLayer;
 		std::vector<Quad2D> mQuads;					// the HUD's records, then the menus' (one 2D pass)
 		app::Application* mApplication = nullptr;
-		std::array<bool, 7> mMenuKeysHeld = {};		// the menus' keys and the two buttons, held last frame
-		std::array<bool, 10> mKeysHeld = {};		// per binding (the ten actions of the settings)
+		std::array<bool, 256> mMenuKeysHeld = {};	// per virtual key (200 … the mouse buttons), held last frame
+		std::array<bool, 256> mGameKeysHeld = {};	// the same for the game's own keys (F5 … F9)
+		std::array<bool, 2 * Menus::BINDINGS> mKeysHeld = {};	// per player and binding (the ten actions of the settings)
+		Menus::Options mOptions;
+		// The pause (0x543298) and its menu (0x54329b: no HUD meanwhile); the level running and how it started, for the
+		// pause menu's Restart, and the menus' background level, for its Quit
+		bool mPaused = false;
+		bool mPauseMenu = false;
+		std::string mLevelId;
+		int mDifficulty = 2;
+		std::vector<std::string> mHelicopters;
+		std::string mBackgroundLevel;
+		bool mLevelEndSeen = false;					// the world's level end / game over already answered
+		bool mGameOverSeen = false;
 		SDL_Window* mWindow = nullptr;
 		bool mCursorCaptured = false;
 	};

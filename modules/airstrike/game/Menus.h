@@ -38,7 +38,44 @@ namespace hanatoka::airstrike
 	{
 	public:
 		// What an activated item asks of the game (the menus not built yet, and the ones that end in the game)
-		enum class Action : uint8 { None, StartGame, Options, Quit };
+		// (OptionsChanged: a live option changed, options() has it; ApplyDisplay: Options' Apply, the display rows to apply)
+		// (Resume, Restart, QuitToMenu: the pause menu's)
+		// (NextLevel: Mission Complete's Next)
+		enum class Action : uint8 { None, StartGame, Quit, OptionsChanged, ApplyDisplay, Resume, Restart, QuitToMenu, NextLevel };
+
+		// Mission Complete's numbers (0x427b60; player 1's): the kills of the level's enemies, the stars collected of the
+		// map's, the rating (rank: 0x4145d0), co-op (no numbers then), a new helicopter open (the level's enable_helic)
+		struct MissionStats
+		{
+			bool mCoop = false;
+			int mKills = 0, mEnemies = 0;
+			int mStars = 0, mStarsTotal = 0;
+			float mRating = 0.0f;
+			bool mNewHelicopter = false;
+		};
+
+		// The Options menu's values (docs/game/menus.md "Options"; user decision 2026-10-24: the display rows are
+		// Hanatoka's). The game fills them before the menus open and reads them back on OptionsChanged / ApplyDisplay
+		static constexpr size_t BINDINGS = 10;		// Configure Controls' rows: the settings' ten actions
+		struct Options
+		{
+			std::vector<std::string> mResolutions;	// "%dx%d": window size presets
+			int mResolution = 0;
+			std::vector<std::string> mFrameRates;	// "%d Hz" and "Unlocked": the frame-rate cap
+			int mFrameRate = 0;
+			std::vector<std::string> mRenderers;	// Hanatoka's own row, in Color Depth's place
+			int mRenderer = 0;
+			bool mFullscreen = false;				// borderless
+			float mBrightness = 0.6f;				// 0 … 1 (Brightness)
+			float mSfxVolume = 0.5f, mMusicVolume = 0.5f;
+			bool mSound3D = false;
+			int mCamera = 1;						// 0 Low Pitch, 1 Default, 2 High Pitch, 3 Top-Down
+			bool mMouseControl = true;
+			// Per player ([Controls], [Controls2]), per row (Primary Attack, Switch Weapon, Missile Attack, Switch
+			// Missiles, Use Item, Switch Item, Move Forward, Move Backward, Move Left, Move Right): two key codes
+			// (Windows' virtual keys, 200 … the mouse buttons, 203 … the joystick; −1 none)
+			std::array<std::array<std::array<int, 2>, BINDINGS>, 2> mBindings = {};
+		};
 
 		// A helicopter as Choose Helicopter shows it: its name (0x49cbec) and its definition's speed and health (the
 		// preview entity's +0xe0 and +0x70)
@@ -69,17 +106,29 @@ namespace hanatoka::airstrike
 		// (per progress level, empty for one the level list doesn't have) and the helicopters (per progress helicopter)
 		void setContent(const Progress* progress, std::vector<std::string> levelNames, std::vector<Helicopter> helicopters);
 		const GameChoices& choices() const					{ return mChoices; }
+		void setOptions(const Options& options)				{ mOptions = options; }
+		const Options& options() const						{ return mOptions; }
+		// A key's name as Configure Controls shows it (0x423560: "???" for none)
+		static std::string keyName(int key);
 
 		// G_Init (0x410eb0): every open menu popped, the main menu (0x21128a0, built by UI_BuildMenus 0x42b950) pushed
 		void openMain();
+		// Escape in a level (0x4110f0): the pause menu (0x42aa20) pushed; Options from it keeps the display rows
+		void openPause();
+		// A level's end (0x427f40): Mission Complete (0x427db0) pushed; the players out of lives: Game Over (0x428db0)
+		void openMissionComplete(const MissionStats& stats);
+		void openGameOver();
+		// The rank's index (0x49cba4: Cheater … Elite) for a rating (0x4145d0)
+		static int rank(float rating);
 		void closeAll();
 		bool isOpen() const									{ return !mStack.empty(); }
 
 		// The window's messages: the mouse in the 800 × 600 space (0x411390, then UI_UpdateFocus), a left click
 		// (0x415d20: the menu's key handler with 200), a right click (201), a key pressed (0x42ab90)
-		void mouseMoved(int x, int y);
+		Action mouseMoved(int x, int y);
 		Action leftClick()									{ return keyDown(MOUSE_LEFT); }
 		Action rightClick()									{ return keyDown(MOUSE_RIGHT); }
+		void leftReleased();								// the left button up (0x415d20): a slider's drag ends
 		Action keyDown(int key);
 
 		// UI_Frame: the clocks, fades and hover timer, the current menu drawn, the cursor
@@ -89,7 +138,8 @@ namespace hanatoka::airstrike
 		// Which menu a record is (its handlers: frame +0x120, keys +0x124, the items' +0x44): the main menu (0x21128a0),
 		// the quit confirmation (0x2111390), the start-game menu (0x21137a0), Choose Helicopter (0x2111f90), the credits
 		// (0x2110e48), the top scores (0x21141c8)
-		enum class Kind : uint8 { Main, QuitConfirm, StartGame, ChooseHelicopter, Credits, TopScores };
+		enum class Kind : uint8 { Main, QuitConfirm, StartGame, ChooseHelicopter, Credits, TopScores, Options, Controls, Pause,
+			MissionComplete, GameOver };
 
 		struct Item
 		{
@@ -113,6 +163,11 @@ namespace hanatoka::airstrike
 			std::vector<bool> mEnabled;
 			int mValue = 0;
 			int mFirst = 0, mRows = 0;
+			// A slider (type 7): its value (+0x54), minimum (+0x4c), maximum (+0x50), step (+0x58), dragged (+0x5c)
+			float mSlider = 0.0f;
+			int mMinimum = 0, mMaximum = 10, mStep = 1;
+			bool mDragged = false;
+			bool mBindingRow = false;				// a Configure Controls row (its draw 0x4236d0, handler 0x4236b0)
 		};
 
 		struct Menu
@@ -134,16 +189,27 @@ namespace hanatoka::airstrike
 		static void setUpCycler(Item& item);		// 0x425020
 		static void place(Item& item, int width, int height);	// 0x42ad40
 		void buildStartGame();						// 0x42d8b0
-		void buildChooseHelicopter();				// 0x429530 (with 0x4297d0's grid.tga)
+		void buildChooseHelicopter(bool inGame);	// 0x429530 (with 0x4297d0's grid.tga); in a game: Accept, no Back
 		void buildCredits();						// 0x423d90
 		void buildTopScores();						// 0x42e0d0
+		void buildOptions();						// 0x42cd30 (0x42c8d0, 0x42c3d0)
+		void buildControls();						// 0x423ac0
+		void updateOptions(Menu& menu);				// 0x42c560: Apply shown only when a display row changed
+		void setCapturing(bool capturing);			// 0x423630: the other rows and Back disabled while capturing
+		Action controlsKey(Menu& menu, int key);	// 0x423930
+		static void setUpSlider(Item& item);		// 0x424300
+		static void sliderKey(Item& item, int key, int mouseX);	// 0x424370 (without the handler call)
+		void drawSlider(Item& item, Layer2D& layer) const;		// 0x4245a0
+		void drawBindingRow(const Item& item, Layer2D& layer) const;	// 0x4236d0
+		void bindMouseButtons();					// 0x42c690 × 3: Mouse Control's buttons
 		void drawTopScores(const Menu& menu, Layer2D& layer) const;	// 0x42deb0's table
 		void updateLocks();							// 0x49cbe8 / 0x49cbe9: each player's helicopter locked
 		void push(Menu& menu);						// UI_PushMenu 0x42b2c0
 		void pop();									// UI_PopMenu 0x42b340
-		void updateFocus();							// UI_UpdateFocus 0x42ac00
+		Action updateFocus();						// UI_UpdateFocus 0x42ac00 (a slider dragged: its handler's action)
 		int itemAtMouse(const Menu& menu) const;	// 0x42acf0
 		Action defaultKey(Menu& menu, int key);		// 0x42af60
+		Action defaultKeyCommon(Menu& menu, int key);	// 0x42af60 past the focused item's own keys
 		void listKey(Item& item, int key);			// 0x4248a0
 		static void cyclerKey(Item& item, int key);	// 0x425100
 		Action activate(Menu& menu, Item& item);	// the item's handler, event 1
@@ -154,6 +220,8 @@ namespace hanatoka::airstrike
 		static void drawImage(const Item& item, Layer2D& layer);	// UI_DrawMenu's type 2
 		void drawMainBackdrop(float seconds, Layer2D& layer);		// 0x42b610
 		void drawChooseHelicopter(Menu& menu, float seconds, Layer2D& layer);	// 0x4291f0
+		void drawMissionStats(Layer2D& layer) const;	// 0x427b60's numbers
+		void drawGameOver(Layer2D& layer) const;		// 0x428b90's comic
 		static void drawLabel(const Menu& menu, const Item& item, Layer2D& layer);	// 0x423e00
 		// 0x426ae0: a dialog's frame from interface.tga sliding in with the fade, over snow.tga, its cables to the screen's
 		// edges, the title on a tab (title EDI: null, none)
@@ -167,6 +235,13 @@ namespace hanatoka::airstrike
 		Menu mChooseHelicopter;
 		Menu mCredits;
 		Menu mTopScores;
+		Menu mOptionsMenu;
+		Menu mControls;
+		Menu mPause;
+		Menu mMissionComplete;
+		Menu mGameOver;
+		MissionStats mStats;
+		bool mInLevel = false;						// opened from a level (0x54329a clear): Options' display rows disabled
 		std::vector<Menu*> mStack;					// 0x2112698 (at most 16)
 		float mClock = 0.0f;						// 0x2111ef4
 		float mBackdropClock = 0.0f;				// 0x2219184
@@ -178,6 +253,12 @@ namespace hanatoka::airstrike
 		GameChoices mChoices;
 		int mShownPlayer = 0;						// 0x2110dac: whose helicopter Choose Helicopter shows
 		std::array<bool, 2> mLocked = {};			// 0x49cbe8 / 0x49cbe9
+		Options mOptions;
+		// Configure Controls: the rows shown (a copy of the shown set's bindings, 0x49d080), the set shown, capturing
+		std::array<std::array<int, 2>, BINDINGS> mShownBindings = {};
+		int mControlsSet = 0;						// 0x21108ac
+		bool mCapturing = false;					// 0x221915e
+		double mTimeMs = 0.0;						// 0x49f91c: the clock the capture's marker blinks by
 	};
 
 }

@@ -307,6 +307,19 @@ functions (0x41f290 … 0x421ba0), not named one by one here.
 | 0x42cd30 / 0x42c8d0 / 0x42c860 / 0x42c700 | `M_OpenOptions` / `M_BuildOptions` / `M_OptionsFrame` / `M_OptionsEvent` | The options (0x2113240) |
 | 0x42c3d0 / 0x42c4a0 | `M_OptionsValues` / `M_OptionsApply` | The options' values from the settings; Apply (to read) |
 | 0x424300 / 0x4245a0 / 0x424370 | `UI_SetupSlider` / `UI_DrawSlider` / `UI_SliderKey` | Type 7, a slider |
+| 0x423ac0 / 0x423a00 / 0x423930 / 0x4236d0 / 0x423630 | `M_BuildControls` / `M_ControlsFrame` / `M_ControlsKey` / `M_DrawBindingRow` / `M_ControlsCapture` | Configure Controls |
+| 0x423560 | `UI_KeyName` | A key code's name ("???", digits, letters, NumPad%i, F%i, Joy%i, the table 0x49d198, 0x%x) |
+| 0x42c690 | `M_BindMouseButton` | Mouse Control's button bound to an action in player 1's bindings, cleared from the rest |
+| 0x401b90 | `Sys_ReadSettings` | config.ini's keys and defaults (the bindings' fallbacks for both players) |
+| 0x42aa20 / 0x42a9e0 / 0x42a9a0 / 0x42a8c0 | `M_BuildPause` / `M_PauseFrame` / `M_PauseKey` / `M_PauseEvent` | The pause menu |
+| 0x427f40 | `M_LevelDone` | The level's helicopter and the next level opened; the game's end or Mission Complete |
+| 0x427db0 / 0x427b60 / 0x427b30 / 0x427a20 | `M_BuildMissionComplete` / `M_MissionCompleteFrame` / `M_MissionCompleteKey` / `M_MissionCompleteEvent` | Mission Complete |
+| 0x414540 | `G_CarryOver` | Per player: the saved score, rating and lives updated (Next, Game Over's Quit) |
+| 0x4145d0 | `G_Rank` | A rating's rank index (thresholds 0x49e654; the cheat flag: 0) |
+| 0x428db0 / 0x428b90 / 0x428b60 / 0x428ac0 | `M_BuildGameOver` / `M_GameOverFrame` / `M_GameOverKey` / `M_GameOverEvent` | Game Over and its comic |
+| 0x4289c0 | `M_BuildGameDone` | The game's end (comic, "Congratulations!"; not read further) |
+| 0x4234b0 | `M_OpenPortraitDialog` | A dialog with a portrait (portraits2.tga, the messages 0x49d530); its close 0x4231b0 (not read further) |
+| 0x4079c0 | `M_DrawHelicopterPreview` | Choose Helicopter's 3D preview: its own viewport and the entity drawn |
 | 0x438550 | `R_RegisterTextureNoMips` | `R_RegisterTexture` with one mip level |
 | 0x417970 | `R_SetColor` | The current 2D colour (0x20e4500, four floats) from EAX (0xAABBGGRR); the stack byte 0: alpha 1 |
 | 0x417910 | `R_ColorToFloats` | EAX (0xAABBGGRR) into four floats at ECX |

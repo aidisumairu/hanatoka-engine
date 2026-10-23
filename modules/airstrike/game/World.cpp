@@ -15,7 +15,7 @@ namespace hanatoka::airstrike
 
 	namespace
 	{
-		// The camera (G_UpdateCamera 0x414e90, its reset 0x415290; camera mode 1 of the table at 0x49db28)
+		// The camera (G_UpdateCamera 0x414e90, its reset 0x415290; the modes' table at 0x49db28, the mode 0x49db68)
 		constexpr float MAP_START = 32.0f;
 		constexpr float SCROLL_SPEED = 42.0f;			// units per second at speed factor 1
 		constexpr float VIEW_NEAR_OFFSET = 64.0f;		// viewNear = g_map_pos - 64
@@ -24,7 +24,9 @@ namespace hanatoka::airstrike
 		constexpr float CAMERA_FOLLOW = 48.0f;			// the helicopter's distance before the camera follows
 		constexpr float CAMERA_X_MIN = 578.0f;
 		constexpr float CAMERA_X_MAX = 702.0f;
-		constexpr std::array<float, 4> CAMERA_MODE = { 60.0f, -45.0f, 270.0f, 0.0f };	// fov, pitch, height, y offset
+		// Per mode (Low Pitch, Default, High Pitch, Top-Down): fov, pitch, height, y offset
+		constexpr std::array<std::array<float, 4>, 4> CAMERA_MODES = { { { 60.0f, -35.0f, 270.0f, 0.0f },
+			{ 60.0f, -45.0f, 270.0f, 0.0f }, { 60.0f, -50.0f, 270.0f, 0.0f }, { 70.0f, -15.0f, 370.0f, 100.0f } } };
 		constexpr float KEEP_IN_VIEW_MARGIN = 10.0f;	// the helicopters' x inside the view's sides
 		constexpr float QUAKE_TIME = 3.0f;
 
@@ -133,7 +135,7 @@ namespace hanatoka::airstrike
 
 	float World::cameraOffset() const
 	{
-		return CAMERA_MODE[3];
+		return CAMERA_MODES[size_t(mCameraMode)][3];
 	}
 
 	Entity* World::playerEntity(int player) const
@@ -762,12 +764,12 @@ namespace hanatoka::airstrike
 			memory.at(mCamera + i * 4) = 0;
 		memory.setFloat(mGlobals + 4, MAP_START);
 		memory.setFloat(mCamera + CAMERA_X_CELL * 4, CAMERA_X);
-		memory.setFloat(mCamera + CAMERA_Y_CELL * 4, MAP_START + CAMERA_MODE[3]);
-		memory.setFloat(mCamera + CAMERA_Z_CELL * 4, CAMERA_MODE[2]);
-		memory.setFloat(mCamera + CAMERA_PITCH_CELL * 4, CAMERA_MODE[1]);
+		memory.setFloat(mCamera + CAMERA_Y_CELL * 4, MAP_START + CAMERA_MODES[size_t(mCameraMode)][3]);
+		memory.setFloat(mCamera + CAMERA_Z_CELL * 4, CAMERA_MODES[size_t(mCameraMode)][2]);
+		memory.setFloat(mCamera + CAMERA_PITCH_CELL * 4, CAMERA_MODES[size_t(mCameraMode)][1]);
 		memory.setFloat(mCamera + CAMERA_SCROLL_CELL * 4, SCROLL_SPEED);
 		memory.setFloat(mCamera + CAMERA_FACTOR_CELL * 4, 1.0f);
-		memory.setFloat(mCamera + CAMERA_FOV_CELL * 4, CAMERA_MODE[0]);
+		memory.setFloat(mCamera + CAMERA_FOV_CELL * 4, CAMERA_MODES[size_t(mCameraMode)][0]);
 		memory.setFloat(mCamera + CAMERA_NEAR_CELL * 4, MAP_START - VIEW_NEAR_OFFSET);
 		memory.setFloat(mCamera + CAMERA_FAR_CELL * 4, MAP_START + VIEW_FAR_OFFSET);
 		// shortcut: the original's first think projects through the matrices the frame before (a menu's) left; here the
@@ -834,6 +836,51 @@ namespace hanatoka::airstrike
 			return;
 		const uint32 bits = uint32(scriptTruncate(memory.getFloat(record + PlayerRecord::ACTION)));
 		setPlayerAction(player, down ? (bits | bit) : (bits & ~bit));
+	}
+
+	void World::clearActions()
+	{
+		for (int player = 0; player < int(mPlayers.size()); ++player)
+			setPlayerAction(player, 0);
+	}
+
+	void World::carryOver(int nextStartLevel)
+	{
+		// 0x414540, for the players in the game: the saved score + this level's (truncated), the saved rating + the stars'
+		// share + half the score's share (the original's divisions, by 0 as well), the saved lives the lives
+		ScriptMemory& memory = mMachine.memory();
+		const float levelScore = float(mLevelScore);
+		const float stars = float(mapStars());
+		for (int player = 0; player < int(mPlayers.size()); ++player)
+		{
+			const uint32 record = playerRecord(player);
+			const float score = memory.getFloat(record + PlayerRecord::SCORES);
+			recordInt(memory, record + PlayerRecord::SAVED_SCORE) = scriptTruncate(float(recordInt(memory, record + PlayerRecord::SAVED_SCORE)) + score);
+			const float share = memory.getFloat(record + PlayerRecord::STARS) / stars + score / levelScore * 0.5f;
+			memory.setFloat(record + PlayerRecord::SAVED_RATING, share + memory.getFloat(record + PlayerRecord::SAVED_RATING));
+			memory.setFloat(record + PlayerRecord::SAVED_LIVES, memory.getFloat(record + PlayerRecord::LIVES));
+		}
+		mStartLevel = nextStartLevel;
+	}
+
+	float World::playerFloat(int player, uint32 field)
+	{
+		return mMachine.memory().getFloat(playerRecord(player) + field);
+	}
+
+	int32 World::playerInt(int player, uint32 field)
+	{
+		return int32(mMachine.memory().at(playerRecord(player) + field));
+	}
+
+	int World::mapStars() const
+	{
+		return (nullptr != mMap) ? int(mMap->mStarCount) : 0;
+	}
+
+	float World::rankFactor() const
+	{
+		return DIFFICULTY[size_t(std::clamp(mDifficulty, 0, MAX_DIFFICULTY))][3];
 	}
 
 	void World::spawnPlayer(int player)
@@ -1011,9 +1058,9 @@ namespace hanatoka::airstrike
 				if (input[0] != 0.0f && input[1] != 0.0f)
 					setVectorLengthSingle(input, 1.0f);
 			}
-			// Then the mouse: player 1 not disabled and no direction held, the cursor's offset set to length 2 (the
-			// original reads it only with MouseControl on, the settings' default; shortcut: always on until they're read)
-			if (player == 0 && memory.at(record + PlayerRecord::ACTIONS_DISABLED) == 0 && input[0] == 0.0f && input[1] == 0.0f)
+			// Then the mouse (MouseControl on): player 1 not disabled and no direction held, the cursor's offset set to
+			// length 2
+			if (mMouseControl && player == 0 && memory.at(record + PlayerRecord::ACTIONS_DISABLED) == 0 && input[0] == 0.0f && input[1] == 0.0f)
 			{
 				input = { mCursorOffset[0], mCursorOffset[1], 0.0f };
 				setVectorLengthSingle(input, 2.0f);
@@ -1066,7 +1113,7 @@ namespace hanatoka::airstrike
 			const float amplitude = mQuakeAmplitude * decay;
 			memory.setFloat(mCamera + CAMERA_YAW_CELL * 4, (mQuakeAmplitude + mQuakeAmplitude) * decay * wave(24.0f));
 			memory.setFloat(mCamera + CAMERA_ROLL_CELL * 4, wave(12.0f) * amplitude);
-			memory.setFloat(mCamera + CAMERA_FOV_CELL * 4, wave(18.0f) * amplitude + CAMERA_MODE[0]);
+			memory.setFloat(mCamera + CAMERA_FOV_CELL * 4, wave(18.0f) * amplitude + CAMERA_MODES[size_t(mCameraMode)][0]);
 			mQuakeTime -= seconds;
 			mQuakeClock += seconds;
 		}
@@ -1077,7 +1124,7 @@ namespace hanatoka::airstrike
 	{
 		// The scroll and the camera from its mode
 		ScriptMemory& memory = mMachine.memory();
-		memory.setFloat(mCamera + CAMERA_PITCH_CELL * 4, CAMERA_MODE[1]);
+		memory.setFloat(mCamera + CAMERA_PITCH_CELL * 4, CAMERA_MODES[size_t(mCameraMode)][1]);
 		memory.setFloat(mCamera + CAMERA_YAW_CELL * 4, 0.0f);
 		memory.setFloat(mCamera + CAMERA_ROLL_CELL * 4, 0.0f);
 		const float factor = memory.getFloat(mCamera + CAMERA_FACTOR_CELL * 4);
@@ -1085,8 +1132,8 @@ namespace hanatoka::airstrike
 		const float mapPos = seconds * memory.getFloat(mCamera + CAMERA_SCROLL_CELL * 4) + mapPosition();
 		memory.setFloat(mGlobals + 4, mapPos);
 		float cameraX = seconds * memory.getFloat(mCamera + CAMERA_X_SPEED_CELL * 4) + memory.getFloat(mCamera + CAMERA_X_CELL * 4);
-		memory.setFloat(mCamera + CAMERA_Y_CELL * 4, mapPos + CAMERA_MODE[3]);
-		memory.setFloat(mCamera + CAMERA_Z_CELL * 4, CAMERA_MODE[2]);
+		memory.setFloat(mCamera + CAMERA_Y_CELL * 4, mapPos + CAMERA_MODES[size_t(mCameraMode)][3]);
+		memory.setFloat(mCamera + CAMERA_Z_CELL * 4, CAMERA_MODES[size_t(mCameraMode)][2]);
 
 		// G_KeepInView through the last frame's planes: the helicopters inside the view's sides (in multiplayer only the
 		// players with lives left)
@@ -1125,7 +1172,7 @@ namespace hanatoka::airstrike
 		}
 		cameraX = std::clamp(cameraX, CAMERA_X_MIN, CAMERA_X_MAX);
 		memory.setFloat(mCamera + CAMERA_X_CELL * 4, cameraX);
-		memory.setFloat(mCamera + CAMERA_FOV_CELL * 4, CAMERA_MODE[0]);
+		memory.setFloat(mCamera + CAMERA_FOV_CELL * 4, CAMERA_MODES[size_t(mCameraMode)][0]);
 	}
 
 	void World::intermissionCamera()
@@ -1140,7 +1187,7 @@ namespace hanatoka::airstrike
 		memory.setFloat(mCamera + CAMERA_PITCH_CELL * 4, float(std::sin(time * 0.5) * 0.5 + double(values[3])));
 		memory.setFloat(mCamera + CAMERA_YAW_CELL * 4, values[4]);
 		memory.setFloat(mCamera + CAMERA_ROLL_CELL * 4, float(std::sin(time * 0.75) * 1.4 + double(values[5])));
-		memory.setFloat(mCamera + CAMERA_FOV_CELL * 4, CAMERA_MODE[0]);
+		memory.setFloat(mCamera + CAMERA_FOV_CELL * 4, CAMERA_MODES[size_t(mCameraMode)][0]);
 	}
 
 	void World::cameraQuake(float amplitude)

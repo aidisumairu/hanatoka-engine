@@ -10,6 +10,7 @@
 #include "airstrike/game/Sound.h"
 
 #include <algorithm>
+#include <cmath>
 #include <string>
 
 
@@ -35,6 +36,17 @@ namespace
 				return &quad;
 		}
 		return nullptr;
+	}
+
+	// Options opened: its panel's title " Options " at y 180 − 35 once faded in
+	bool optionsShown(Fixture& f)
+	{
+		f.mLayer.clear();
+		f.mMenus.frame(0.5f, f.mLayer);
+		const auto& quads = f.mLayer.quads();
+		const bool shown = std::any_of(quads.begin(), quads.end(), [](const Quad2D& quad) { return quad.mTexture == HudTexture::Font && quad.mY == 145.0f; });
+		f.mMenus.keyDown(Menus::KEY_ESCAPE);
+		return shown;
 	}
 }
 
@@ -69,12 +81,12 @@ HANATOKA_TEST(menus_focus_and_activation)
 	HANATOKA_CHECK(f.mMenus.isOpen());
 	// The mouse over Options (y 320 … 350) focuses it; a click there activates it; a click off every item does nothing
 	f.mMenus.mouseMoved(400, 335);
-	HANATOKA_CHECK(f.mMenus.leftClick() == Menus::Action::Options);
+	HANATOKA_CHECK(f.mMenus.leftClick() == Menus::Action::None && optionsShown(f));
 	f.mMenus.mouseMoved(50, 50);
 	HANATOKA_CHECK(f.mMenus.leftClick() == Menus::Action::None);
 	// The edges count: x 277 and 523 are inside, 524 not
 	f.mMenus.mouseMoved(277, 335);
-	HANATOKA_CHECK(f.mMenus.leftClick() == Menus::Action::Options);
+	HANATOKA_CHECK(f.mMenus.leftClick() == Menus::Action::None && optionsShown(f));
 	f.mMenus.mouseMoved(524, 335);
 	HANATOKA_CHECK(f.mMenus.leftClick() == Menus::Action::None);
 	// Escape and the right button don't close the main menu
@@ -121,7 +133,7 @@ HANATOKA_TEST(menus_quit_confirmation)
 	f.mMenus.mouseMoved(500, 338);
 	HANATOKA_CHECK(f.mMenus.leftClick() == Menus::Action::None);
 	f.mMenus.mouseMoved(400, 335);
-	HANATOKA_CHECK(f.mMenus.leftClick() == Menus::Action::Options);
+	HANATOKA_CHECK(f.mMenus.leftClick() == Menus::Action::None && optionsShown(f));
 	// Again, and YES (300) quits
 	f.mMenus.mouseMoved(400, 420);
 	f.mMenus.leftClick();
@@ -231,7 +243,7 @@ HANATOKA_TEST(menus_credits_and_back)
 	f.mMenus.mouseMoved(70, 530);
 	f.mMenus.leftClick();									// Back
 	f.mMenus.mouseMoved(400, 335);
-	HANATOKA_CHECK(f.mMenus.leftClick() == Menus::Action::Options);
+	HANATOKA_CHECK(f.mMenus.leftClick() == Menus::Action::None && optionsShown(f));
 }
 
 HANATOKA_TEST(menus_top_scores)
@@ -253,5 +265,165 @@ HANATOKA_TEST(menus_top_scores)
 	HANATOKA_CHECK(!hasText(f.mLayer, 240.0f));
 	f.mMenus.keyDown(Menus::KEY_ESCAPE);
 	f.mMenus.mouseMoved(400, 335);
-	HANATOKA_CHECK(f.mMenus.leftClick() == Menus::Action::Options);
+	HANATOKA_CHECK(f.mMenus.leftClick() == Menus::Action::None && optionsShown(f));
+}
+
+namespace
+{
+	Menus::Options testOptions()
+	{
+		Menus::Options options;
+		options.mResolutions = { "800x600", "1024x768" };
+		options.mFrameRates = { "60 Hz", "Unlocked" };
+		options.mRenderers = { "OpenGL" };
+		options.mBindings[0] = { { { 17, 200 }, { 90, -1 }, { 16, 201 }, { 88, -1 }, { 32, 202 }, { 67, -1 }, { 38, -1 },
+			{ 40, -1 }, { 37, -1 }, { 39, -1 } } };
+		return options;
+	}
+
+	void openOptions(Fixture& f)
+	{
+		f.mMenus.setOptions(testOptions());
+		f.mMenus.mouseMoved(400, 335);
+		f.mMenus.leftClick();
+		f.mMenus.frame(0.5f, f.mLayer);
+	}
+}
+
+HANATOKA_TEST(menus_options_slider_and_apply)
+{
+	Fixture f;
+	openOptions(f);
+	// Sound Volume (y 320; its box from 400 − 140): Right a step up (0.5 → 0.6), at once
+	f.mMenus.mouseMoved(300, 325);
+	HANATOKA_CHECK(f.mMenus.keyDown(Menus::KEY_RIGHT) == Menus::Action::OptionsChanged);
+	HANATOKA_CHECK(std::abs(f.mMenus.options().mSfxVolume - 0.6f) < 1e-5f);
+	// A click on the track's middle (x 400 + 8 + 64): half
+	f.mMenus.mouseMoved(472, 325);
+	HANATOKA_CHECK(f.mMenus.leftClick() == Menus::Action::OptionsChanged);
+	HANATOKA_CHECK(std::abs(f.mMenus.options().mSfxVolume - 0.5f) < 1e-5f);
+	// Apply (620, 520) hidden and disabled until a display row changes (a click there goes to the focused slider, as the
+	// original's does): the Resolution's Right, then Apply applies it
+	f.mMenus.mouseMoved(640, 530);
+	HANATOKA_CHECK(f.mMenus.leftClick() != Menus::Action::ApplyDisplay);
+	f.mMenus.mouseMoved(390, 205);
+	f.mMenus.keyDown(Menus::KEY_RIGHT);
+	f.mMenus.frame(0.5f, f.mLayer);
+	f.mMenus.mouseMoved(640, 530);
+	HANATOKA_CHECK(f.mMenus.leftClick() == Menus::Action::ApplyDisplay);
+	HANATOKA_CHECK(f.mMenus.options().mResolution == 1);
+}
+
+HANATOKA_TEST(menus_configure_controls)
+{
+	Fixture f;
+	openOptions(f);
+	f.mMenus.mouseMoved(400, 530);
+	f.mMenus.leftClick();									// Configure Controls
+	f.mMenus.frame(0.5f, f.mLayer);
+	// Primary Attack's row (y 210): a click starts the capture, Q (0x51) becomes its first key, Ctrl its second
+	f.mMenus.mouseMoved(400, 215);
+	f.mMenus.leftClick();
+	HANATOKA_CHECK(f.mMenus.keyDown(0x51) == Menus::Action::OptionsChanged);
+	HANATOKA_CHECK((f.mMenus.options().mBindings[0][0] == std::array<int, 2> { 0x51, 17 }));
+	// Backspace (not capturing) clears the focused row's first key, the old one shifting to second
+	f.mMenus.keyDown(0x08);
+	HANATOKA_CHECK((f.mMenus.options().mBindings[0][0] == std::array<int, 2> { -1, 0x51 }));
+	HANATOKA_CHECK(Menus::keyName(-1) == "???" && Menus::keyName(0x51) == "Q" && Menus::keyName(200) == "Mouse 1"
+		&& Menus::keyName(0x70) == "F1");
+}
+
+HANATOKA_TEST(menus_mouse_control_rebinds)
+{
+	Fixture f;
+	openOptions(f);
+	// Mouse Control (y 440) off: the joystick's button 1 added to Primary Attack as its second key (0x42c690)
+	f.mMenus.mouseMoved(390, 445);
+	HANATOKA_CHECK(f.mMenus.leftClick() == Menus::Action::OptionsChanged);
+	HANATOKA_CHECK(!f.mMenus.options().mMouseControl);
+	HANATOKA_CHECK((f.mMenus.options().mBindings[0][0] == std::array<int, 2> { 17, 203 }));
+}
+
+HANATOKA_TEST(menus_pause)
+{
+	Fixture f;
+	f.mMenus.closeAll();
+	f.mMenus.setOptions(testOptions());
+	// Escape resumes; Restart (y 340) restarts; Options from a level keeps the display rows (Resolution can't take the
+	// focus) but not the sliders
+	f.mMenus.openPause();
+	f.mMenus.frame(0.5f, f.mLayer);
+	HANATOKA_CHECK(f.mMenus.keyDown(Menus::KEY_ESCAPE) == Menus::Action::Resume);
+	HANATOKA_CHECK(!f.mMenus.isOpen());
+	f.mMenus.openPause();
+	f.mMenus.mouseMoved(400, 350);
+	HANATOKA_CHECK(f.mMenus.leftClick() == Menus::Action::Restart);
+	f.mMenus.openPause();
+	f.mMenus.mouseMoved(400, 305);
+	HANATOKA_CHECK(f.mMenus.leftClick() == Menus::Action::None);	// Options
+	f.mMenus.frame(0.5f, f.mLayer);
+	f.mMenus.mouseMoved(390, 205);
+	HANATOKA_CHECK(f.mMenus.keyDown(Menus::KEY_RIGHT) == Menus::Action::None);
+	f.mMenus.mouseMoved(300, 325);
+	HANATOKA_CHECK(f.mMenus.keyDown(Menus::KEY_RIGHT) == Menus::Action::OptionsChanged);
+	// Back to the pause menu, Quit (y 385) to the main menu
+	f.mMenus.keyDown(Menus::KEY_ESCAPE);
+	f.mMenus.mouseMoved(400, 395);
+	HANATOKA_CHECK(f.mMenus.leftClick() == Menus::Action::QuitToMenu);
+}
+
+HANATOKA_TEST(menus_rank)
+{
+	// 0x4145d0: the first threshold (0, 3, 7.5, 14, 22, 30) above the rating, else 6 (Elite)
+	HANATOKA_CHECK(Menus::rank(0.0f) == 1);
+	HANATOKA_CHECK(Menus::rank(3.0f) == 2);
+	HANATOKA_CHECK(Menus::rank(21.9f) == 4 && Menus::rank(22.0f) == 5);
+	HANATOKA_CHECK(Menus::rank(30.0f) == 6);
+}
+
+HANATOKA_TEST(menus_mission_complete)
+{
+	Fixture f;
+	f.mMenus.closeAll();
+	const Progress progress = startProgress();
+	f.mMenus.setContent(&progress, levelNames(), {});
+	Menus::MissionStats stats;
+	stats.mKills = 3;
+	stats.mEnemies = 4;
+	stats.mStars = 2;
+	stats.mStarsTotal = 5;
+	stats.mRating = 8.0f;
+	f.mMenus.openMissionComplete(stats);
+	// The numbers by the menu's clock: none at 0.5 s, the three rows (y 220, 250, 280) by 2 s
+	f.mLayer.clear();
+	f.mMenus.frame(0.5f, f.mLayer);
+	HANATOKA_CHECK(!hasText(f.mLayer, 220.0f));
+	f.mLayer.clear();
+	f.mMenus.frame(1.5f, f.mLayer);
+	HANATOKA_CHECK(hasText(f.mLayer, 220.0f) && hasText(f.mLayer, 250.0f) && hasText(f.mLayer, 280.0f));
+	// Escape stays; Choose Helicopter (400, 440) in its in-game form: Accept (right-aligned at 760) back
+	HANATOKA_CHECK(f.mMenus.keyDown(Menus::KEY_ESCAPE) == Menus::Action::None && f.mMenus.isOpen());
+	f.mMenus.mouseMoved(400, 450);
+	f.mMenus.leftClick();
+	f.mMenus.frame(0.5f, f.mLayer);
+	f.mMenus.mouseMoved(740, 530);
+	HANATOKA_CHECK(f.mMenus.leftClick() == Menus::Action::None);
+	// Next (680, 520) closes the menus
+	f.mMenus.frame(0.5f, f.mLayer);
+	f.mMenus.mouseMoved(680, 530);
+	HANATOKA_CHECK(f.mMenus.leftClick() == Menus::Action::NextLevel);
+	HANATOKA_CHECK(!f.mMenus.isOpen());
+}
+
+HANATOKA_TEST(menus_game_over)
+{
+	Fixture f;
+	f.mMenus.closeAll();
+	f.mMenus.openGameOver();
+	f.mMenus.frame(0.5f, f.mLayer);
+	HANATOKA_CHECK(f.mMenus.keyDown(Menus::KEY_ESCAPE) == Menus::Action::None && f.mMenus.isOpen());
+	f.mMenus.mouseMoved(250, 530);
+	HANATOKA_CHECK(f.mMenus.leftClick() == Menus::Action::QuitToMenu);
+	f.mMenus.mouseMoved(550, 530);
+	HANATOKA_CHECK(f.mMenus.leftClick() == Menus::Action::Restart);
 }

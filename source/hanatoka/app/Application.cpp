@@ -186,7 +186,7 @@ namespace hanatoka::app
 			return;
 		mSettings.mFullscreen = mWindow.isFullscreen();
 		mSettings.mVSync = mWindow.getVSync();
-		mSettings.mRenderer = mWindow.getBackendType();
+		mSettings.mRenderer = mNextRenderer.value_or(mWindow.getBackendType());
 		mSettings.mPresentation = mWindow.getPresentation();
 		mSettings.save(mUserDataPath / "settings.json");
 	}

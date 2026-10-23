@@ -1,4 +1,4 @@
-# Checkpoint — 2026-10-24 (formats, entities, the script interpreter, H2, the world, the level's end, H4: the level drawn, the HUD, D3D12MA, the frame rate cap, the dev mode, the render hitches, Vulkan's pipeline cache, the backends' modern paths, the starting upgrades, the main menu, the quit confirmation)
+# Checkpoint — 2026-10-24 (formats, entities, the script interpreter, H2, the world, the level's end, H4: the level drawn, the HUD, D3D12MA, the frame rate cap, the dev mode, the render hitches, Vulkan's pipeline cache, the backends' modern paths, the starting upgrades, the menus)
 
 Start here each session. Then [docs/design.md](docs/design.md), [TASKS.md](TASKS.md) and
 [docs/reverse-engineering.md](docs/reverse-engineering.md).
@@ -638,6 +638,20 @@ quitting; **not updated yet**: the level's end opens levels and helicopters, wit
 (`game.bin` neither read nor written), and the Information menu (the game's manual) is left out of our main menu. Checked: Debug builds
 clean (engine, the three games), 106 tests and the smoke test pass; window shots: the start-game menu, Choose Helicopter
 (open and locked), Mission 1 started from it, the credits.
+**2026-10-24, the next session's three points** (user: "proceed to the next session that works on the 3 point"). Built:
+**Options** with the user's mapping (Renderer in Color Depth's row, for the next start: `Application::setNextRenderer`;
+Resolution the window size, Refresh rate the frame-rate cap, Fullscreen borderless; Brightness and 3D Sound kept, not
+applied), the slider (type 7) with its drag, **Configure Controls** with the key capture; the bindings (virtual keys,
+both players, settings.json "Game" Controls / Controls2; defaults: the installed config.ini's) drive the input; F5 … F9
+in play; the camera modes table and MouseControl in World. **The pause menu** (Escape: Resume, Options, Restart, Quit;
+P / Pause pause without it). **Mission Complete** at the level's end (the progress updated and written; the stats; Next
+in the same World with `World::carryOver`; Restart reuses the World; Choose Helicopter's in-game Accept) and **Game
+Over** with its comic. The dev mode's World panel: "End the level". Not built: the level's end portrait dialog, the game's
+end after mission 18, the top scores' name entry, **Choose Helicopter's 3D preview** (read in part; it needs a model pass
+between two 2D batches in LevelRenderer). Checked: Debug builds clean (engine, the three games), 114 tests and the smoke
+test pass; window shots of Options and Configure Controls. **Not checked in the game**: the pause menu, Mission Complete,
+Game Over (the window automation went to another window: stopped; for the user to test).
+
 Same day, after the user's decisions (Information left out, own progress file, the Options mapping): **Top Scores**
 built (the 15 scores from the progress, ranks by level; Post Scores left out: DivoGames' online service, its flag never
 set); the main menu without Information (Credits and Quit a row up); **Options read in part** (layout, values, the items'
@@ -690,17 +704,19 @@ test pass; a window shot of Top Scores.
    bindless; left in libhanahanu README's table: Vulkan's synchronization2 / timeline semaphores, OpenGL's 4.x paths,
    PIX / RenderDoc markers, WARP runs); **a libhanahanu commit so the submodule can move to it** (the user).
 1b. The OpenGL shader recompile warning (NVIDIA, program 6 at ~3.5 s in mission 1): which state, and whether it hitches.
-2. **The menus** (docs/game/menus.md, "Built and next"; the main menu done 2026-10-24): the start-game menu (0x42d8b0)
-   **done 2026-10-24 with Choose Helicopter, the credits and the top scores; Information left out (user)**; next:
-   **Options** (docs/game/menus.md "Options": the layout read; to read: 0x42c3d0 the values, 0x42c560 the frame's
-   update, 0x42c700 the items' handler, 0x42c4a0 Apply, the slider type 7 (0x4245a0 draw, 0x424370 keys), Configure
-   Controls' submenu, 0x54329a; then build it with the user's mapping: Resolution = window size presets, Refresh rate =
-   frame-rate cap, Fullscreen = borderless, Color Depth gone, Hanatoka's options as extra rows), then (Hanatoka's own in them),
-   top scores, information, credits, the other item types, the pause menu (Escape in play), end of level, game over;
-   Gulf Thunder's and AirStrike 3D's menus. The main menu tested good by the user (2026-10-24); **the user tests the
-   quit confirmation**: Quit, the panel closing in, YES / NO by mouse and keys, Escape back. The quit confirmation is
-   done (2026-10-24); the start-game menu next (docs/game/menus.md: types 5, 6, 8, handler 0x42d7b0, frame 0x42d840,
-   what Next opens). AirStrike 3D's player record (20 weapon slots, the helicopter choice) with its game.
+2. **The menus** (docs/game/menus.md): AirStrike 3D II's are built (2026-10-24: main, quit confirmation, start game,
+   Choose Helicopter, credits, top scores, Options with Configure Controls, pause, Mission Complete, Game Over;
+   Information left out by the user). **The user tests**: the start flow (mission list, difficulty, game mode,
+   helicopters), Options (each row, the sliders by keys / click / drag, Apply showing only after a display change,
+   Configure Controls' capture with Backspace / Delete, Controls Set: Player 2, co-op with player 2's keys), the pause
+   menu (Escape in Mission 1: Resume, Options with the display rows greyed, Restart, Quit), Mission Complete (the dev
+   mode's World panel "End the level": the numbers appearing, Next to Mission 2 with the score kept, Restart, Choose
+   Helicopter's Accept, Quit), Game Over (lose every life: the comic, Restart, Quit). **Next**: Choose Helicopter's 3D
+   preview (0x4079c0: a model pass between two 2D batches in LevelRenderer, the preview entity), the level's end portrait
+   dialog (0x4234b0, portraits2.tga, the messages 0x49d530; also used during levels?), the game's end after mission 18
+   (0x4289c0), the top scores' name entry (0x414610, item type 3), the joystick bindings, Brightness (no gamma yet) and
+   3D sound; then Gulf Thunder's and AirStrike 3D's menus. AirStrike 3D's player record (20 weapon slots, the helicopter
+   choice) with its game.
 3. **The draw code, open points**: whether the shadows are as faint as the original's (a sandbox screenshot), the terrain's texture
    orientation against a screenshot from the sandbox, AirStrike 3D's OpenGL renderer and its water, the `water`
    value, the 14 32-bit TGAs with 0 alpha bits in AirStrike 3D II (D3DX would load them opaque).

@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <cstdlib>
 
 
@@ -35,6 +36,27 @@ namespace hanatoka::airstrike
 		constexpr const char* DIFFICULTIES[] = { "Very Easy", "Easy", "Normal", "Hard", "Nightmare" };
 		constexpr const char* GAME_MODES[] = { "Single Player", "Cooperative" };
 		constexpr const char* PLAYERS[] = { "Player 1", "Player 2" };
+
+		// Options' values (0x49e6a8, 0x49e6b4)
+		constexpr const char* OFF_ON[] = { "Off", "On" };
+		constexpr const char* CAMERAS[] = { "Low Pitch", "Default", "High Pitch", "Top-Down" };
+
+		// Configure Controls' rows (0x49d080): the name and the binding slot (1 … 10; 0 a gap, "-")
+		struct ControlRow { const char* mName; int mSlot; };
+		constexpr ControlRow CONTROL_ROWS[] = { { "Primary Attack", 1 }, { "Switch Weapon", 2 }, { "-", 0 }, { "Missile Attack", 3 },
+			{ "Switch Missiles", 4 }, { "-", 0 }, { "Use Item", 5 }, { "Switch Item", 6 }, { "-", 0 }, { "Move Forward", 7 },
+			{ "Move Backward", 8 }, { "Move Left", 9 }, { "Move Right", 10 } };
+
+		// The key names (0x49d198) for the codes that aren't a digit, a letter, a numpad digit, F1 … F24 or a joystick button
+		struct KeyName { int mKey; const char* mName; };
+		constexpr KeyName KEY_NAMES[] = { { 8, "BACKSPACE" }, { 9, "TAB" }, { 12, "CLEAR" }, { 13, "ENTER" }, { 16, "SHIFT" },
+			{ 17, "CTRL" }, { 18, "ALT" }, { 20, "CAPS LOCK" }, { 32, "SPACE" }, { 33, "PGUP" }, { 34, "PGDOWN" }, { 35, "End" },
+			{ 36, "Home" }, { 37, "Left" }, { 38, "Up" }, { 39, "Right" }, { 40, "Down" }, { 45, "INS" }, { 46, "DEL" },
+			{ 106, "*" }, { 107, "+" }, { 108, "SEPARATOR" }, { 109, "-" }, { 110, "-" }, { 111, "/" }, { 144, "NumLock" },
+			{ 145, "Scroll Lock" }, { 186, ";" }, { 187, "=" }, { 188, "," }, { 189, "-" }, { 190, "." }, { 191, "/" },
+			{ 219, "[" }, { 220, "\\" }, { 221, "]" }, { 222, "'" }, { 192, "~" }, { 200, "Mouse 1" }, { 201, "Mouse 2" },
+			{ 202, "Mouse 3" }, { 203, "joy1" }, { 204, "joy2" }, { 205, "joy3" }, { 206, "joy4" }, { 241, "joyLeft" },
+			{ 242, "joyRight" }, { 243, "joyUp" }, { 244, "joyDown" } };
 
 		// The top scores' ranks by the level reached (0x49cba4)
 		constexpr const char* RANKS[] = { "Cheater", "Rookie", "Junior Pilot", "Pilot", "Master Pilot", "Berserker", "Elite" };
@@ -86,6 +108,11 @@ namespace hanatoka::airstrike
 		mChooseHelicopter.mKind = Kind::ChooseHelicopter;
 		mCredits.mKind = Kind::Credits;
 		mTopScores.mKind = Kind::TopScores;
+		mOptionsMenu.mKind = Kind::Options;
+		mControls.mKind = Kind::Controls;
+		mPause.mKind = Kind::Pause;
+		mMissionComplete.mKind = Kind::MissionComplete;
+		mGameOver.mKind = Kind::GameOver;
 	}
 
 	void Menus::setContent(const Progress* progress, std::vector<std::string> levelNames, std::vector<Helicopter> helicopters)
@@ -236,10 +263,11 @@ namespace hanatoka::airstrike
 		menu.mHovered = -1;
 	}
 
-	void Menus::buildChooseHelicopter()
+	void Menus::buildChooseHelicopter(bool inGame)
 	{
-		// 0x429530 (not in a game): the arrows, Start or Continue, Back, the player cycler in co-op. The shown player is
-		// the cycler's last value, and the cycler itself starts again at Player 1 (its setup; a quirk, kept)
+		// 0x429530: the arrows, Start or Continue (in a game: Accept, id 8), Back (not in a game), the player cycler in
+		// co-op. The shown player is the cycler's last value, and the cycler itself starts again at Player 1 (its setup; a
+		// quirk, kept)
 		Menu& menu = mChooseHelicopter;
 		menu.mItems.clear();
 		struct Arrow { int mId; int mX, mWidth, mHeight; std::array<float, 4> mUv; };
@@ -260,18 +288,21 @@ namespace hanatoka::airstrike
 		}
 		const bool resume = nullptr != mProgress && mChoices.mLevel >= 1 && mChoices.mLevel == mProgress->mLastLevel;
 		Item& start = menu.mItems.emplace_back();
-		start.mId = 1;
+		start.mId = inGame ? 8 : 1;
 		start.mFlags = RIGHT;
-		start.mLabel = resume ? " Continue " : " Start ";
+		start.mLabel = inGame ? " Accept " : resume ? " Continue " : " Start ";
 		start.mX = 760;
 		start.mY = 520;
 		setUpButton(start);
-		Item& back = menu.mItems.emplace_back();
-		back.mId = 2;
-		back.mLabel = " Back ";
-		back.mX = 40;
-		back.mY = 520;
-		setUpButton(back);
+		if (!inGame)
+		{
+			Item& back = menu.mItems.emplace_back();
+			back.mId = 2;
+			back.mLabel = " Back ";
+			back.mX = 40;
+			back.mY = 520;
+			setUpButton(back);
+		}
 		if (mChoices.mCoop)
 		{
 			Item& player = menu.mItems.emplace_back();
@@ -333,7 +364,94 @@ namespace hanatoka::airstrike
 	void Menus::openMain()
 	{
 		closeAll();
+		mInLevel = false;
 		push(mMain);
+	}
+
+	void Menus::openPause()
+	{
+		// 0x42aa20: Resume (1), Options (2), Restart (4), Quit (3), centred at x 400 from y 250, 45 apart, at least 160
+		// wide, the handler 0x42a8c0
+		Menu& menu = mPause;
+		menu.mItems.clear();
+		struct Button { int mId; const char* mLabel; int mY; };
+		static constexpr Button BUTTONS[] = { { 1, " Resume ", 250 }, { 2, " Options ", 295 }, { 4, " Restart ", 340 },
+			{ 3, " Quit ", 385 } };
+		for (const Button& button : BUTTONS)
+		{
+			Item& item = menu.mItems.emplace_back();
+			item.mId = button.mId;
+			item.mFlags = CENTRED;
+			item.mLabel = button.mLabel;
+			item.mX = 400;
+			item.mY = button.mY;
+			item.mMinWidth = 160;
+			setUpButton(item);
+		}
+		menu.mFocused = -1;
+		menu.mHovered = -1;
+		mInLevel = true;
+		push(menu);
+	}
+
+	void Menus::openMissionComplete(const MissionStats& stats)
+	{
+		// 0x427db0: Choose Helicopter (4) centred at (400, 440); Restart (2) at (120, 520), Quit (1) at (400, 520), Next
+		// (3) at (680, 520), all centred; the handler 0x427a20
+		mStats = stats;
+		Menu& menu = mMissionComplete;
+		menu.mItems.clear();
+		struct Button { int mId; const char* mLabel; int mX, mY; };
+		static constexpr Button BUTTONS[] = { { 4, " Choose Helicopter ", 400, 440 }, { 2, " Restart ", 120, 520 },
+			{ 1, "  Quit  ", 400, 520 }, { 3, "  Next  ", 680, 520 } };
+		for (const Button& button : BUTTONS)
+		{
+			Item& item = menu.mItems.emplace_back();
+			item.mId = button.mId;
+			item.mFlags = CENTRED;
+			item.mLabel = button.mLabel;
+			item.mX = button.mX;
+			item.mY = button.mY;
+			setUpButton(item);
+		}
+		menu.mFocused = -1;
+		menu.mHovered = -1;
+		mInLevel = true;
+		push(menu);
+	}
+
+	void Menus::openGameOver()
+	{
+		// 0x428db0: Restart (1) centred at (550, 520), Quit (2) at (250, 520); the handler 0x428ac0
+		Menu& menu = mGameOver;
+		menu.mItems.clear();
+		struct Button { int mId; const char* mLabel; int mX; };
+		static constexpr Button BUTTONS[] = { { 1, " Restart ", 550 }, { 2, "  Quit  ", 250 } };
+		for (const Button& button : BUTTONS)
+		{
+			Item& item = menu.mItems.emplace_back();
+			item.mId = button.mId;
+			item.mFlags = CENTRED;
+			item.mLabel = button.mLabel;
+			item.mX = button.mX;
+			item.mY = 520;
+			setUpButton(item);
+		}
+		menu.mFocused = -1;
+		menu.mHovered = -1;
+		mInLevel = true;
+		push(menu);
+	}
+
+	int Menus::rank(float rating)
+	{
+		// 0x4145d0 (the cheat flag 0x2219146 would give 0: no cheats here): the first of the thresholds 0x49e654 above the
+		// rating, 1 … 5, else 6
+		static constexpr float THRESHOLDS[] = { 0.0f, 3.0f, 7.5f, 14.0f, 22.0f, 30.0f };
+		int index = 1;
+		while (index < 6 && !(THRESHOLDS[index] > rating))
+			++index;
+		return index;
 	}
 
 	void Menus::closeAll()
@@ -389,23 +507,33 @@ namespace hanatoka::airstrike
 		return -1;
 	}
 
-	void Menus::mouseMoved(int x, int y)
+	Menus::Action Menus::mouseMoved(int x, int y)
 	{
 		mMouseX = x;
 		mMouseY = y;
-		updateFocus();
+		return updateFocus();
 	}
 
-	void Menus::updateFocus()
+	void Menus::leftReleased()
 	{
+		// 0x415d20, the left button up: the focused slider no longer dragged
 		if (mStack.empty())
 			return;
+		Menu& menu = *mStack.back();
+		if (menu.mFocused >= 0 && menu.mItems[size_t(menu.mFocused)].mType == 7)
+			menu.mItems[size_t(menu.mFocused)].mDragged = false;
+	}
+
+	Menus::Action Menus::updateFocus()
+	{
+		if (mStack.empty())
+			return Action::None;
 		Menu& menu = *mStack.back();
 		const int under = itemAtMouse(menu);
 		if (under < 0)
 		{
 			menu.mHovered = -1;			// (the focus stays)
-			return;
+			return Action::None;
 		}
 		if (under != menu.mHovered)
 		{
@@ -414,10 +542,26 @@ namespace hanatoka::airstrike
 		}
 		if (under != menu.mFocused && !(menu.mItems[size_t(under)].mFlags & NO_HOVER_SOUND))
 			mSound.play(mSound.registerSound(FOCUS_SOUND, true));
+		Action action = Action::None;
 		if (menu.mFocused >= 0)
-			menu.mItems[size_t(menu.mFocused)].mFlags &= ~FOCUSED;		// (event 3 to its handler: none built uses it)
+		{
+			Item& old = menu.mItems[size_t(menu.mFocused)];
+			old.mFlags &= ~FOCUSED;						// (event 3 to its handler: none built uses it)
+			// A focused slider: dragged, it follows the mouse while the mouse stays on it; off it, the drag ends
+			if (old.mType == 7)
+			{
+				if (under != menu.mFocused)
+					old.mDragged = false;
+				else if (old.mDragged)
+				{
+					sliderKey(old, MOUSE_LEFT, mMouseX);
+					action = activate(menu, old);
+				}
+			}
+		}
 		menu.mFocused = under;
 		menu.mItems[size_t(under)].mFlags |= FOCUSED;					// (event 2: ignored)
+		return action;
 	}
 
 	Menus::Action Menus::keyDown(int key)
@@ -428,6 +572,17 @@ namespace hanatoka::airstrike
 		// The main menu's key handler (0x42b890) ignores Escape and the right button; the others go to the default
 		if (menu.mKind == Kind::Main && (key == KEY_ESCAPE || key == MOUSE_RIGHT))
 			return Action::None;
+		if (menu.mKind == Kind::Controls)
+			return controlsKey(menu, key);
+		// Mission Complete's and Game Over's key handlers (0x427b30, 0x428b60) ignore Escape and the right button
+		if ((menu.mKind == Kind::MissionComplete || menu.mKind == Kind::GameOver) && (key == KEY_ESCAPE || key == MOUSE_RIGHT))
+			return Action::None;
+		// The pause menu's key handler (0x42a9a0): Escape and the right button resume (the pause cleared), then the default
+		if (menu.mKind == Kind::Pause && (key == KEY_ESCAPE || key == MOUSE_RIGHT))
+		{
+			defaultKey(menu, key);
+			return Action::Resume;
+		}
 		return defaultKey(menu, key);
 	}
 
@@ -480,7 +635,24 @@ namespace hanatoka::airstrike
 				cyclerKey(focused, key);
 				return activate(menu, focused);
 			}
+			if (focused.mType == 7)
+			{
+				// 0x424370: its keys, its handler; then the default keys too
+				sliderKey(focused, key, mMouseX);
+				const Action action = activate(menu, focused);
+				const Action next = defaultKeyCommon(menu, key);
+				return (next != Action::None) ? next : action;
+			}
 		}
+		return defaultKeyCommon(menu, key);
+	}
+
+	Menus::Action Menus::defaultKeyCommon(Menu& menu, int key)
+	{
+		// 0x42af60's keys for any focused item: step the focus, activate
+		const int count = int(menu.mItems.size());
+		const bool step = key == KEY_TAB || key == KEY_UP || key == KEY_DOWN || key == 0xf3 || key == 0xf4;
+		Item& focused = menu.mItems[size_t(menu.mFocused)];
 		if (step)
 		{
 			// Up (0xf3) back, the others on, round the ends, past disabled items
@@ -612,7 +784,7 @@ namespace hanatoka::airstrike
 			{
 			case 1:		buildStartGame();	push(mStartGame);	return Action::None;
 			case 2:		buildTopScores();	push(mTopScores);	return Action::None;
-			case 3:		return Action::Options;
+			case 3:		buildOptions();		push(mOptionsMenu);	return Action::None;
 			case 5:		push(mQuitConfirm);	return Action::None;
 			case 7:		buildCredits();		push(mCredits);		return Action::None;
 			default:	return Action::None;
@@ -637,7 +809,7 @@ namespace hanatoka::airstrike
 				mChoices.mDifficulty = menu.mItems[1].mValue;
 				mChoices.mLevel = menu.mItems[0].mValue;
 				mChoices.mCoop = menu.mItems[2].mValue != 0;
-				buildChooseHelicopter();
+				buildChooseHelicopter(false);
 				push(mChooseHelicopter);
 			}
 			return Action::None;
@@ -648,6 +820,7 @@ namespace hanatoka::airstrike
 			case 1:
 				return Action::StartGame;
 			case 2:
+			case 8:
 				pop();
 				break;
 			case 5:
@@ -671,6 +844,91 @@ namespace hanatoka::airstrike
 			if (item.mId == 1)
 				pop();
 			return Action::None;
+		case Kind::Options:
+		{
+			// 0x42c700 by id (and Apply's own 0x42c4a0, our id 9)
+			const float range = float(item.mMaximum - item.mMinimum);
+			switch (item.mId)
+			{
+			case 1:
+				pop();
+				return Action::None;
+			case 2:
+				buildControls();
+				push(mControls);
+				return Action::None;
+			case 3:
+				mOptions.mBrightness = float(double(item.mSlider) / 10.0);
+				return Action::OptionsChanged;
+			case 4:
+				mOptions.mSfxVolume = (item.mSlider - float(item.mMinimum)) / range;
+				return Action::OptionsChanged;
+			case 5:
+				mOptions.mMusicVolume = (item.mSlider - float(item.mMinimum)) / range;
+				return Action::OptionsChanged;
+			case 6:
+				mOptions.mCamera = item.mValue;
+				return Action::OptionsChanged;
+			case 8:
+				mOptions.mMouseControl = item.mValue != 0;
+				bindMouseButtons();
+				return Action::OptionsChanged;
+			case 9:
+				// Apply: the display rows kept (the original then restarts its video: here the game applies them)
+				mOptions.mResolution = menu.mItems[0].mValue;
+				mOptions.mFrameRate = menu.mItems[1].mValue;
+				mOptions.mRenderer = menu.mItems[2].mValue;
+				mOptions.mFullscreen = menu.mItems[3].mValue != 0;
+				mOptions.mSound3D = menu.mItems[7].mValue != 0;
+				return Action::ApplyDisplay;
+			default:
+				return Action::None;
+			}
+		}
+		case Kind::Pause:
+			// 0x42a8c0: Resume pops (the pause cleared); Options opens Options; Quit ends the level, loads the menus'
+			// background level and opens the main menu; Restart ends the level and starts it again from the starting
+			// upgrades (0x4138f0, 0x410cd0)
+			switch (item.mId)
+			{
+			case 1:		pop();	return Action::Resume;
+			case 2:		buildOptions();	push(mOptionsMenu);	return Action::None;
+			case 3:		return Action::QuitToMenu;
+			case 4:		pop();	return Action::Restart;
+			default:	return Action::None;
+			}
+		case Kind::MissionComplete:
+			// 0x427a20: Quit to the main menu (0x427af1); Restart (0x427a7d); Next (0x427a95: every menu popped, the
+			// scores carried over, the next level); Choose Helicopter in its in-game form (0x427a55)
+			switch (item.mId)
+			{
+			case 1:		return Action::QuitToMenu;
+			case 2:		pop();	return Action::Restart;
+			case 3:		closeAll();	return Action::NextLevel;
+			case 4:		buildChooseHelicopter(true);	push(mChooseHelicopter);	return Action::None;
+			default:	return Action::None;
+			}
+		case Kind::GameOver:
+			// 0x428ac0: Restart (1); Quit (2: the scores carried over, the main menu; shortcut: the top scores' check and
+			// name entry, 0x414610, aren't built)
+			if (item.mId == 1)
+			{
+				pop();
+				return Action::Restart;
+			}
+			return (item.mId == 2) ? Action::QuitToMenu : Action::None;
+		case Kind::Controls:
+			// A row (0x4236b0): its key captured next. 0x4238c0: Back (1) pops; the set (2) shows that player's bindings
+			if (item.mBindingRow)
+				setCapturing(true);
+			else if (item.mId == 1)
+				pop();
+			else if (item.mId == 2)
+			{
+				mControlsSet = item.mValue;
+				mShownBindings = mOptions.mBindings[size_t(mControlsSet)];
+			}
+			return Action::None;
 		}
 		return Action::None;
 	}
@@ -678,6 +936,7 @@ namespace hanatoka::airstrike
 	void Menus::frame(float seconds, Layer2D& layer)
 	{
 		// UI_Frame (0x42b3c0)
+		mTimeMs += double(seconds) * 1000.0;
 		if (mStack.empty())
 			return;
 		Menu& menu = *mStack.back();
@@ -748,6 +1007,46 @@ namespace hanatoka::airstrike
 			drawPanel(120, 170, 560, 318, menu.mFade, "Top Scores", layer);
 			drawMainBackdrop(seconds, layer);
 			break;
+		case Kind::MissionComplete:
+			// 0x427b60: white; the numbers (single player); the new helicopter's line; the items; the "Mission Complete"
+			// panel at (180, 160) 440 × 200; the backdrop
+			layer.setColor(1.0f, 1.0f, 1.0f, 1.0f);
+			if (!mStats.mCoop)
+				drawMissionStats(layer);
+			if (mStats.mNewHelicopter)
+				layer.addText("New helicopter is available.", 400, 400, 0xffffffu, Layer2D::TEXT_CENTRED);
+			drawItems(menu, seconds, layer);
+			drawPanel(180, 160, 440, 200, menu.mFade, "Mission Complete", layer);
+			drawMainBackdrop(seconds, layer);
+			break;
+		case Kind::GameOver:
+			// 0x428b90: the comic; the "Game Over" panel at (16, 108) 768 × 384, faded by the menu's clock; the items
+			drawGameOver(layer);
+			drawPanel(16, 108, 768, 384, mClock, "Game Over", layer);
+			drawItems(menu, seconds, layer);
+			break;
+		case Kind::Pause:
+			// 0x42a9e0: white, the items, the main backdrop
+			layer.setColor(1.0f, 1.0f, 1.0f, 1.0f);
+			drawItems(menu, seconds, layer);
+			drawMainBackdrop(seconds, layer);
+			break;
+		case Kind::Options:
+			// 0x42c860: Apply's state, white, the items, the " Options " panel at (210, 180) 380 × 290, the backdrop
+			updateOptions(menu);
+			layer.setColor(1.0f, 1.0f, 1.0f, 1.0f);
+			drawItems(menu, seconds, layer);
+			drawPanel(210, 180, 380, 290, menu.mFade, " Options ", layer);
+			drawMainBackdrop(seconds, layer);
+			break;
+		case Kind::Controls:
+			// 0x423a00: the items, the "Configure Controls" panel at (190, 165) 420 × 320, an outline round the rows
+			// (200, 205, 400 × 270), the backdrop
+			drawItems(menu, seconds, layer);
+			drawPanel(190, 165, 420, 320, menu.mFade, "Configure Controls", layer);
+			layer.addOutline(200.0f, 205.0f, 400.0f, 270.0f, 0x5000ff00u, BlendMode::Alpha);
+			drawMainBackdrop(seconds, layer);
+			break;
 		}
 
 		// The drawn cursor (the system cursor setting 0x49f904 off): white, menu\cursor_1 blended then cursor_2 added
@@ -766,10 +1065,11 @@ namespace hanatoka::airstrike
 				continue;
 			switch (item.mType)
 			{
-			case 0:		drawLabel(menu, item, layer);	break;
+			case 0:		if (item.mBindingRow) drawBindingRow(item, layer); else drawLabel(menu, item, layer);	break;
 			case 2:		drawImage(item, layer);			break;
 			case 5:		if (fadedIn(menu.mFade)) drawList(item, layer);		break;
 			case 6:		if (fadedIn(menu.mFade)) drawCycler(item, layer);	break;
+			case 7:		if (fadedIn(menu.mFade)) drawSlider(item, layer);	break;
 			case 9:		drawButton(item, seconds, layer);	break;
 			default:	break;
 			}
@@ -890,6 +1190,379 @@ namespace hanatoka::airstrike
 			const size_t rank = size_t(std::clamp<int32>(score.mLevel, 0, int32(std::size(RANKS)) - 1));
 			layer.addText(RANKS[rank], 533, y, GREEN);
 		}
+	}
+
+	std::string Menus::keyName(int key)
+	{
+		// 0x423560
+		if (key == -1)
+			return "???";
+		if ((key >= '0' && key <= '9') || (key >= 'A' && key <= 'Z'))
+			return std::string(1, char(key));
+		if (key >= 0x60 && key <= 0x69)
+			return "NumPad" + std::to_string(key - 0x60);
+		if (key >= 0x70 && key <= 0x87)
+			return "F" + std::to_string(key - 0x6f);
+		if (key >= 0xcf && key <= 0xee)
+			return "Joy" + std::to_string(key - 0xce);
+		for (const KeyName& name : KEY_NAMES)
+		{
+			if (name.mKey == key)
+				return name.mName;
+		}
+		char text[16];
+		std::snprintf(text, sizeof(text), "0x%x", unsigned(key));
+		return text;
+	}
+
+	void Menus::buildOptions()
+	{
+		// 0x42c8d0 with the user's mapping (2026-10-24): Resolution the window size presets, Refresh rate the frame-rate
+		// cap, Color Depth's row Hanatoka's renderer, Fullscreen borderless; then the values (0x42c3d0)
+		Menu& menu = mOptionsMenu;
+		menu.mItems.clear();
+		const auto cycler = [&menu](int id, const char* label, int y, std::vector<std::string> values, int value)
+		{
+			Item& item = menu.mItems.emplace_back();
+			item.mType = 6;
+			item.mId = id;
+			item.mFlags = 0x2100;
+			item.mLabel = label;
+			item.mX = 400;
+			item.mY = y;
+			item.mValues = std::move(values);
+			setUpCycler(item);
+			item.mValue = value;
+		};
+		const auto slider = [&menu](int id, const char* label, int y, float value)
+		{
+			Item& item = menu.mItems.emplace_back();
+			item.mType = 7;
+			item.mId = id;
+			item.mFlags = 0x2100;
+			item.mLabel = label;
+			item.mX = 400;
+			item.mY = y;
+			setUpSlider(item);
+			item.mSlider = value;
+		};
+		const auto button = [&menu](int id, const char* label, int x, uint32 flags)
+		{
+			Item& item = menu.mItems.emplace_back();
+			item.mId = id;
+			item.mFlags = flags;
+			item.mLabel = label;
+			item.mX = x;
+			item.mY = 520;
+			setUpButton(item);
+		};
+		const std::vector<std::string> offOn(std::begin(OFF_ON), std::end(OFF_ON));
+		cycler(0, "Resolution:", 200, mOptions.mResolutions, mOptions.mResolution);
+		cycler(0, "Refresh rate:", 220, mOptions.mFrameRates, mOptions.mFrameRate);
+		cycler(0, "Renderer:", 240, mOptions.mRenderers, mOptions.mRenderer);
+		cycler(0, "Fullscreen:", 260, offOn, mOptions.mFullscreen ? 1 : 0);
+		slider(3, "Brightness:", 280, float(double(mOptions.mBrightness) * 10.0));
+		slider(4, "Sound Volume:", 320, mOptions.mSfxVolume * 10.0f);
+		slider(5, "Music Volume:", 340, mOptions.mMusicVolume * 10.0f);
+		cycler(0, "3D Sound:", 360, offOn, mOptions.mSound3D ? 1 : 0);
+		cycler(6, "Camera:", 400, std::vector<std::string>(std::begin(CAMERAS), std::end(CAMERAS)), mOptions.mCamera);
+		cycler(8, "Mouse Control:", 440, offOn, mOptions.mMouseControl ? 1 : 0);
+		button(2, " Configure Controls ", 400, CENTRED);
+		button(1, "  Back  ", 50, 0);
+		button(9, " Apply ", 620, 0);
+		// From a level (0x54329a clear) the display rows can't change: Resolution, Refresh rate, Color Depth's row,
+		// Fullscreen and 3D Sound disabled (flags 0x2102)
+		if (mInLevel)
+		{
+			for (size_t row : { size_t(0), size_t(1), size_t(2), size_t(3), size_t(7) })
+				menu.mItems[row].mFlags |= DISABLED;
+		}
+		menu.mFocused = -1;
+		menu.mHovered = -1;
+	}
+
+	void Menus::updateOptions(Menu& menu)
+	{
+		// 0x42c560: Apply hidden and disabled (it sinks away) unless a display row differs from what's applied
+		Item& apply = menu.mItems[12];
+		apply.mFlags |= HIDDEN | DISABLED;
+		if (menu.mItems[0].mValue != mOptions.mResolution || menu.mItems[1].mValue != mOptions.mFrameRate
+			|| menu.mItems[2].mValue != mOptions.mRenderer || (menu.mItems[3].mValue != 0) != mOptions.mFullscreen
+			|| (menu.mItems[7].mValue != 0) != mOptions.mSound3D)
+			apply.mFlags &= ~(HIDDEN | DISABLED);
+	}
+
+	void Menus::buildControls()
+	{
+		// 0x423ac0: "Controls Set:" (Player 1 at first), a row per binding from y 210, 20 apart (a gap for each "-"), Back
+		Menu& menu = mControls;
+		menu.mItems.clear();
+		mCapturing = false;
+		mControlsSet = 0;
+		mShownBindings = mOptions.mBindings[0];
+		Item& set = menu.mItems.emplace_back();
+		set.mType = 6;
+		set.mId = 2;
+		set.mFlags = 0x2100;
+		set.mLabel = "Controls Set:";
+		set.mX = 400;
+		set.mY = 180;
+		set.mValues.assign(std::begin(PLAYERS), std::end(PLAYERS));
+		setUpCycler(set);
+		int y = 210;
+		for (size_t i = 0; i < std::size(CONTROL_ROWS); ++i)
+		{
+			if (CONTROL_ROWS[i].mSlot == 0)
+			{
+				y += 20;
+				continue;
+			}
+			Item& row = menu.mItems.emplace_back();
+			row.mType = 0;
+			row.mId = int(i);
+			row.mFlags = 0x22100;
+			row.mBindingRow = true;
+			row.mX = 400;
+			row.mY = y;
+			row.mLeft = 400 - 180;
+			row.mRight = 400 + 180;
+			row.mTop = y - 2;
+			row.mBottom = y + 18;
+			y += 20;
+		}
+		Item& back = menu.mItems.emplace_back();
+		back.mId = 1;
+		back.mLabel = " Back ";
+		back.mX = 50;
+		back.mY = 520;
+		setUpButton(back);
+		menu.mFocused = -1;
+		menu.mHovered = -1;
+	}
+
+	void Menus::setCapturing(bool capturing)
+	{
+		// 0x423630: while capturing, every row and Back disabled but the focused row
+		mCapturing = capturing;
+		Menu& menu = mControls;
+		for (Item& item : menu.mItems)
+		{
+			if (item.mBindingRow || (item.mType == 9 && item.mId == 1))
+			{
+				if (capturing)
+					item.mFlags |= DISABLED;
+				else
+					item.mFlags &= ~DISABLED;
+			}
+		}
+		if (capturing && menu.mFocused >= 0)
+			menu.mItems[size_t(menu.mFocused)].mFlags &= ~DISABLED;
+	}
+
+	Menus::Action Menus::controlsKey(Menu& menu, int key)
+	{
+		// 0x423930. Not capturing: Backspace and Delete clear the focused row, the rest is the default handler's.
+		// Capturing: Escape stops; any other key leaves the other rows shown (a quirk: their bindings keep it until
+		// the set is shown again) and becomes the focused row's first key, its old first key the second
+		int newKey = -1;
+		if (!mCapturing)
+		{
+			if (key != 0x08 && key != 0x2e)
+				return defaultKey(menu, key);
+		}
+		else
+		{
+			if (key == KEY_ESCAPE)
+			{
+				setCapturing(false);
+				return Action::None;
+			}
+			newKey = key;
+			for (std::array<int, 2>& keys : mShownBindings)
+			{
+				if (keys[0] == key)
+					keys[0] = -1;
+				if (keys[1] == key)
+					keys[1] = -1;
+			}
+		}
+		// The focused item's table row (by its id: Back's id 1 is Switch Weapon's row, the set's 2 a gap; quirks, kept;
+		// shortcut: nothing focused or a gap does nothing, where the original writes past its table)
+		Action action = Action::None;
+		if (menu.mFocused >= 0)
+		{
+			const size_t row = size_t(menu.mItems[size_t(menu.mFocused)].mId);
+			const int slot = (row < std::size(CONTROL_ROWS)) ? CONTROL_ROWS[row].mSlot : 0;
+			if (slot > 0)
+			{
+				std::array<int, 2>& shown = mShownBindings[size_t(slot - 1)];
+				shown[1] = shown[0];
+				shown[0] = newKey;
+				mOptions.mBindings[size_t(mControlsSet)][size_t(slot - 1)] = shown;
+				action = Action::OptionsChanged;
+			}
+		}
+		setCapturing(false);
+		return action;
+	}
+
+	void Menus::bindMouseButtons()
+	{
+		// 0x42c690 for the fire, missile and power-up actions (rows 0, 2, 4) with Mouse 1, 2, 3 (Mouse Control on) or the
+		// joystick's buttons 1, 2, 3 (off): the button added to player 1's row (as its second key when it has a first)
+		// and cleared from the others; in player 2's rows a first key equal to it takes player 1's second key of that
+		// row (a quirk, kept)
+		static constexpr size_t ROWS[] = { 0, 2, 4 };
+		for (size_t i = 0; i < std::size(ROWS); ++i)
+		{
+			const int key = (mOptions.mMouseControl ? 200 : 203) + int(i);
+			for (size_t player = 0; player < 2; ++player)
+			{
+				for (size_t row = 0; row < BINDINGS; ++row)
+				{
+					std::array<int, 2>& keys = mOptions.mBindings[player][row];
+					if (player == 0 && row == ROWS[i])
+					{
+						if (keys[0] != key && keys[1] != key)
+						{
+							if (keys[0] == -1)
+								keys[0] = key;
+							else
+								keys[1] = key;
+						}
+						continue;
+					}
+					if (keys[1] == key)
+						keys[1] = -1;
+					if (keys[0] == key)
+						keys[0] = mOptions.mBindings[0][row][1];
+				}
+			}
+		}
+	}
+
+	void Menus::setUpSlider(Item& item)
+	{
+		// 0x424300: a step of 1 when none; the value at the minimum; never a focus sound; the box from 10 a character
+		// (and 10) before x to 138 after it, 16 high
+		if (item.mStep == 0)
+			item.mStep = 1;
+		item.mFlags |= NO_HOVER_SOUND;
+		item.mSlider = float(item.mMinimum);
+		item.mDragged = false;
+		item.mLeft = item.mX - (int(item.mLabel.size()) * 5 + 5) * 2;
+		item.mTop = item.mY;
+		item.mRight = item.mX + 0x8a;
+		item.mBottom = item.mY + 16;
+	}
+
+	void Menus::sliderKey(Item& item, int key, int mouseX)
+	{
+		// 0x424370: Return, Right and 0xf2 a step up, Left and 0xf1 a step down, within the range; the left button the
+		// value under the mouse (past either end: that end), dragged when it hits the knob (16 wide from its position)
+		const float minimum = float(item.mMinimum);
+		const float range = float(item.mMaximum - item.mMinimum);
+		const int knob = int((item.mSlider - minimum) * 128.0f / range);
+		if (key == KEY_RETURN || key == KEY_RIGHT || key == 0xf2)
+			item.mSlider = std::min(item.mSlider + float(item.mStep), float(item.mMaximum));
+		else if (key == KEY_LEFT || key == 0xf1)
+			item.mSlider = std::max(item.mSlider - float(item.mStep), minimum);
+		else if (key == MOUSE_LEFT)
+		{
+			if (mouseX >= item.mX + 0x88)
+				item.mSlider = float(item.mMaximum);
+			else if (mouseX <= item.mX + 8)
+				item.mSlider = minimum;
+			else
+			{
+				if (item.mX + knob <= mouseX && mouseX <= item.mX + knob + 16)
+					item.mDragged = true;
+				item.mSlider = float(double(mouseX - item.mX - 8) * 0.0078125) * range + minimum;
+			}
+		}
+	}
+
+	void Menus::drawSlider(Item& item, Layer2D& layer) const
+	{
+		// 0x4245a0: the label before x (orange focused, else green; never grey), the track from interface.tga texels
+		// (107, 156) 128 × 11 at (x + 8, y + 3) in that colour; the value clamped; the knob (239, 154) 6 × 15 at its
+		// position (x + 5 + 128 × the value's share, y + 1). (Its focused frame leaves the colour pulsing for the next
+		// draw: every draw after it sets its own)
+		constexpr float TEXEL = 1.0f / 256.0f;
+		const uint32 color = (item.mFlags & FOCUSED) ? ORANGE : GREEN;
+		layer.addText(item.mLabel, item.mX - 10, item.mY, color, item.mFlags);
+		layer.addQuad(HudTexture::Interface, float(item.mX + 8), float(item.mY + 3), 128.0f, 11.0f,
+			{ 107.0f * TEXEL, 156.0f * TEXEL, 235.0f * TEXEL, 167.0f * TEXEL }, BlendMode::Alpha);
+		item.mSlider = std::clamp(item.mSlider, float(item.mMinimum), float(item.mMaximum));
+		const int knob = int((item.mSlider - float(item.mMinimum)) * 128.0f / float(item.mMaximum - item.mMinimum));
+		layer.setColor(color, false);
+		layer.addQuad(HudTexture::Interface, float(item.mX + knob + 5), float(item.mY + 1), 6.0f, 15.0f,
+			{ 239.0f * TEXEL, 154.0f * TEXEL, 245.0f * TEXEL, 169.0f * TEXEL }, BlendMode::Alpha);
+	}
+
+	void Menus::drawBindingRow(const Item& item, Layer2D& layer) const
+	{
+		// 0x4236d0 (drawn whatever the fade): grey disabled; focused on a dark green fill, orange; else green. The name
+		// right-aligned before x, the first key after it, " or " the second when both are set; while capturing, a
+		// blinking "=" (every quarter second) on the row that isn't disabled
+		uint32 color = GREEN;
+		if (item.mFlags & DISABLED)
+			color = GREY;
+		else if (item.mFlags & FOCUSED)
+		{
+			layer.addFill(float(item.mLeft - 2), float(item.mTop), float(item.mRight - item.mLeft + 4), float(item.mBottom - item.mTop),
+				0x80006000u, BlendMode::Alpha);
+			color = ORANGE;
+		}
+		const ControlRow& row = CONTROL_ROWS[size_t(item.mId)];
+		layer.addText(row.mName, item.mX - 8, item.mY, color, 0x2100);
+		const std::array<int, 2>& keys = mShownBindings[size_t(row.mSlot - 1)];
+		const std::string first = keyName(keys[0]);
+		layer.addText(first, item.mX + 8, item.mY, color, 0x1100);
+		if (keys[0] != -1 && keys[1] != -1)
+			layer.addText(" or " + keyName(keys[1]), item.mX + 8 + textWidth(first), item.mY, color, 0x1100);
+		if (mCapturing && (int64(mTimeMs) / 250) % 2 == 1 && !(item.mFlags & DISABLED))
+			layer.addText("=", item.mX - 5, item.mY, color, 0x1100);
+	}
+
+	void Menus::drawMissionStats(Layer2D& layer) const
+	{
+		// 0x427b60 by the menu's clock: from 1 s "Enemies destroyed:" (240, 220) and the kills' share in % right-aligned
+		// at 560 (none without enemies); past 1.4 s "Stars collected:" (240, 250) and n/total; past 1.8 s "Your current
+		// rank:" (240, 280) and the rank's name; all orange
+		if (mClock >= 1.0f)
+		{
+			layer.addText("Enemies destroyed:", 240, 220, ORANGE);
+			if (mStats.mEnemies != 0)
+				layer.addText(std::to_string(mStats.mKills * 100 / mStats.mEnemies) + "%", 560, 220, ORANGE, Layer2D::TEXT_RIGHT);
+		}
+		if (double(mClock) > 1.4)
+		{
+			layer.addText("Stars collected:", 240, 250, ORANGE);
+			layer.addText(std::to_string(mStats.mStars) + "/" + std::to_string(mStats.mStarsTotal), 560, 250, ORANGE, Layer2D::TEXT_RIGHT);
+		}
+		if (double(mClock) > 1.8)
+		{
+			layer.addText("Your current rank:", 240, 280, ORANGE);
+			layer.addText(RANKS[size_t(rank(mStats.mRating))], 560, 280, ORANGE, Layer2D::TEXT_RIGHT);
+		}
+	}
+
+	void Menus::drawGameOver(Layer2D& layer) const
+	{
+		// 0x428b90: the six panels (blended, at 16 / 272 / 528 across, 108 / 364 down) and gamov.tga added at (144, 260):
+		// for the first second fading in (alpha the clock's share, gamov's colour grey by it), then opaque and white
+		static constexpr struct { HudTexture mTexture; int mX, mY; } PANELS[] = { { HudTexture::GameOver11, 16, 108 },
+			{ HudTexture::GameOver12, 16, 364 }, { HudTexture::GameOver21, 272, 108 }, { HudTexture::GameOver22, 272, 364 },
+			{ HudTexture::GameOver31, 528, 108 }, { HudTexture::GameOver32, 528, 364 } };
+		const bool fading = mClock < 1.0f;
+		const uint32 shade = fading ? uint32(int((1.0f - mClock) * 255.0f)) : 0u;
+		layer.setColor(fading ? (((255u - shade) << 24) | 0xffffffu) : 0xffffffu, fading);
+		for (const auto& panel : PANELS)
+			layer.addPicture(panel.mTexture, panel.mX, panel.mY, fading ? BlendMode::Alpha : BlendMode::None);
+		if (fading)
+			layer.setColor((255u - shade) * 0x10101u, true);
+		layer.addPicture(HudTexture::GameOverTitle, 144, 260, BlendMode::Add);
 	}
 
 	void Menus::drawCycler(Item& item, Layer2D& layer)

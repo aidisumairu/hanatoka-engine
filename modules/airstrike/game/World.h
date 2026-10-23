@@ -35,6 +35,7 @@
 #include "airstrike/world/ShadowMap.h"
 #include "airstrike/world/Terrain.h"
 
+#include <algorithm>
 #include <array>
 #include <list>
 #include <map>
@@ -195,9 +196,26 @@ namespace hanatoka::airstrike
 		// The key handler (0x415f70 …): a binding's bit set when its key goes down, cleared when it goes up; neither while
 		// the player's actions are disabled
 		void keyAction(int player, uint32 bit, bool down);
+		// The pause menu's Resume (0x42a909): every player's p_action cleared
+		void clearActions();
+		// Mission Complete's Next (0x414540): each player's score, rating and lives carried into the saved ones, the
+		// start level the next
+		void carryOver(int nextStartLevel);
+		// A player record's field (a float, or an int), the level's score and the map's stars, the difficulty's rank
+		// factor (the fourth, 0x49dee4): Mission Complete's numbers
+		float playerFloat(int player, uint32 field);
+		int32 playerInt(int player, uint32 field);
+		int levelScore() const								{ return mLevelScore; }
+		int mapStars() const;
+		float rankFactor() const;
 		// The mouse (G_PlayerInput, with MouseControl on): the cursor's offset from the window's centre since the last
 		// frame (x right, y up), player 1's movement when no direction key is held
 		void setCursorOffset(float x, float y)				{ mCursorOffset = { x, y }; }
+		// The camera mode (0x49db68: 0 Low Pitch, 1 Default, 2 High Pitch, 3 Top-Down; F9 and Options' Camera) and the
+		// mouse steering (MouseControl)
+		void setCameraMode(int mode)						{ mCameraMode = std::clamp(mode, 0, 3); }
+		int cameraMode() const								{ return mCameraMode; }
+		void setMouseControl(bool on)						{ mMouseControl = on; }
 		bool gameOver() const								{ return mGameOver; }
 		void endGame()										{ mGameOver = true; }	// GameOver (0x410e70): the game-over menu
 		// EndLevel (0x40e730): the world stops; the sequels keep each player's lives, score and rating for the next level
@@ -336,6 +354,8 @@ namespace hanatoka::airstrike
 		std::vector<Entity*> mPlayers;
 		std::vector<std::string> mHelicopters;			// per player: the helicopter's object name
 		int mDifficulty = 2;
+		int mCameraMode = 1;
+		bool mMouseControl = true;
 		float mScoreFactor = 1.0f;						// g_score_factor (0x49dee0)
 		bool mGameOver = false;
 		bool mLevelEnded = false;

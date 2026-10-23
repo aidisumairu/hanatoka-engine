@@ -94,6 +94,9 @@ namespace hanatoka::airstrike
 				(!world->levelEnded() && !world->gameOver()) ? " playing" : "");
 			if (world->nextLevel() >= 0)
 				ImGui::Text("Next level %d", world->nextLevel());
+			// For checking the level's end and its menus without playing it through (as the scripts' EndLevel)
+			if (!world->levelEnded() && !world->gameOver() && ImGui::Button("End the level"))
+				world->endLevel();
 
 			ImGui::SeparatorText("Entities");
 			int states[3] = {};

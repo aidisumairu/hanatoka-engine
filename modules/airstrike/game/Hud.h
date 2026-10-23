@@ -34,7 +34,8 @@ namespace hanatoka::airstrike
 	// The 2D layer's textures (loaded by 0x4077b0 and the menus' UI_Init 0x42b1f0). None: a filled quad (the original's
 	// texture handle 0: also the sheet for characters from 0x80, which this build never loads)
 	enum class HudTexture : uint8 { None, MainBar, Life, Weapons, Missiles, Items, Font, FontAlpha, Cursor1, Cursor2,
-		Logo, Glow, Two3, Clouds, Interface, Snow, Grid, HelicNa };
+		Logo, Glow, Two3, Clouds, Interface, Snow, Grid, HelicNa, GameOver11, GameOver12, GameOver21, GameOver22, GameOver31,
+		GameOver32, GameOverTitle };
 
 	struct HudTextureFile
 	{

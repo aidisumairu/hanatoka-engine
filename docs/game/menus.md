@@ -240,7 +240,7 @@ lines from y 184, 18 apart, and pictures), "PgUp - Previous Page" (570, 520) and
 **Not built (user decision 2026-10-24)**: the pages are the game's manual, text in the executable; the main menu's
 button is removed (Credits and Quit move up a row).
 
-## Options (0x42cd30, read in part)
+## Options (0x42cd30)
 
 0x42bda0 and 0x42bfa0 (the display's resolutions "%dx%d" and refresh rates "%d Hz", with "default"), then 0x42c8d0
 builds the menu 0x2113240 (frame 0x42c860: 0x42c560, white, `UI_DrawMenu`, the panel (210, 180, 380 × 290,
@@ -257,12 +257,102 @@ Mouse Control 0x49f908; the sliders: Brightness the gamma 0x49f898 × 10, Sound 
 0x49f8d4) × (max − min) + min. The items' handler (0x42c700, event 1, by id): 1 pops (Back); 2 Configure Controls
 (0x423ac0 builds the menu 0x2110698, pushed); 3 Brightness: the gamma = value ÷ 10 (0x49f898, 0x49cb98); 4 / 5 the
 sound / music volume = (value − min) ÷ (max − min), applied at once (0x4224f0); 6 Camera: 0x49db68 = its value;
-8 Mouse Control: 0x49f908 = its value, the mouse buttons rebound (0x42c690 three times: actions 1, 2, 4 to the
-buttons 0xcb / 0xcc / 0xcd, or 0xc8 … with it off); 7 nothing. The display rows and 3D Sound wait for Apply (0x42c4a0,
-to read). **Type 7, a slider** (setup 0x424300: flag 0x20000; the step +0x58, 1 when 0; the minimum +0x4c (0) and maximum +0x50 (10), the value
-a float at +0x54 (set from the minimum, then by 0x42c3d0); the box from x − 10 × the label's length − 10 to x + 138, 16 high; draw 0x4245a0, keys
-0x424370: to read). User decision (2026-10-24): the display rows mean Hanatoka's (Resolution the window size,
+8 Mouse Control: 0x49f908 = its value, the buttons rebound (0x42c690 three times: the action bits 1, 2, 4 to Mouse 1 … 3,
+0xc8 … 0xca, or with it off to the joystick's 0xcb … 0xcd); 7 nothing. The display rows and 3D Sound wait for Apply
+(0x42c4a0: the display rows kept, then the video restarted, 0x405b40). The frame's update (0x42c560): Apply's flags
+|= 6 (hidden, so it sinks, and disabled) unless a display row differs from the setting; Color Depth disabled while
+windowed; the refresh rates rebuilt for another resolution. **Type 7, a slider** (setup 0x424300: flag 0x20000; the step +0x58, 1 when 0; the minimum +0x4c (0) and maximum +0x50 (10), the value
+a float at +0x54 (set from the minimum, then by 0x42c3d0); the box from x − 10 × the label's length − 10 to x + 138, 16 high; draw 0x4245a0: the label at x − 10 (orange focused, else
+green: never grey), the track interface.tga (107, 156) 128 × 11 at (x + 8, y + 3) in that colour, the value clamped, the
+knob (239, 154) 6 × 15 at (x + 5 + 128 × (value − min) ÷ (max − min), y + 1) orange / green, once faded in (focused, the
+colour then left pulsing). Keys 0x424370: Return, Right, 0xf2 a step up, Left, 0xf1 a step down, clamped; the left
+button (200): past x + 136 the maximum, before x + 8 the minimum, else (mouse x − x − 8) ÷ 128 of the range, dragged
+(+0x5c) when it lands on the knob (16 wide); every key then calls the handler and the default keys go on. The drag:
+`UI_UpdateFocus` (0x42ac98) with the focused slider still under the mouse clicks again; off it, or the left button up
+(0x415d20), it ends). User decision (2026-10-24): the display rows mean Hanatoka's (Resolution the window size,
 Refresh rate the frame-rate cap, Fullscreen borderless), Color Depth goes, Hanatoka's own options are extra rows.
+
+## Configure Controls (0x423ac0)
+
+The menu 0x2110698 (frame 0x423a00, key handler 0x423930; controlsh_0 … 2.tga registered, not drawn): "Controls Set:"
+(type 6, id 2, (400, 180), "Player 1" / "Player 2"; handler 0x4238c0: Back pops, the set shows that player's bindings);
+a row per entry of 0x49d080 (20 bytes: name, slot 1 … 10, the two keys shown, the item): Primary Attack, Switch Weapon,
+-, Missile Attack, Switch Missiles, -, Use Item, Switch Item, -, Move Forward, Move Backward, Move Left, Move Right ("-"
+leaves 20 pixels) from y 210, 20 apart: type 0, flags 0x22100, id the entry's index, x 400, the box x ± 180,
+y − 2 … y + 18, handler 0x4236b0 (event 1: capture), draw 0x4236d0 (whatever the fade: grey disabled; focused on a
+0x80006000 fill (left − 2, top, w + 4, h) in orange; else green; the name right-aligned at x − 8 (flags 0x2100), the
+first key's name at x + 8 (0x1100), " or " and the second after it when both are set; capturing, "=" at x − 5 every
+other quarter second); " Back " (type 9, id 1, (50, 520)). Frame: `UI_DrawMenu`, the panel (190, 165, 420 × 320,
+"Configure Controls"), an outline (200, 205, 400 × 270, 0x5000ff00), the main backdrop. Capture (0x423630): every row
+and Back disabled but the focused row. Keys (0x423930): not capturing, Backspace and Delete clear the focused row (its
+first key −1), the rest go to the default handler; capturing, Escape stops; another key is cleared from every row
+**shown** (the bindings keep it until the set is shown again: a quirk) and becomes the focused row's first key, the old
+first its second, in the bindings too (the focused item's id picks the row: Back's 1 is Switch Weapon's, a quirk). Key
+names (0x423560): "???" none, digits and letters, NumPad%i, F%i, Joy%i (0xcf …), the table 0x49d198 (BACKSPACE, TAB,
+ENTER, SHIFT, CTRL, …, Mouse 1 … 3 at 200 … 202, joy1 … joy4, joyLeft …), else 0x%x. The bindings (0x20c5ad4, per
+player 0x164 apart): 11 slots of {key, key, action bit}. config.ini's fallbacks (0x401b90) for both players: Forward
+38 243, Backward 40 244, Left 37 241, Right 39 242, Primary Attack 17 200, Switch Weapon 50 206, Missile Attack
+16 201, Switch Missiles 49 211, Use Power-up 32 202, Switch Power-up 50 212; an installed config.ini has Z / X / C (90,
+88, 67) for the switches and player 2 on Q A W S E D T G F H (Hanatoka's defaults). Mouse Control (0x42c690): its
+button added to player 1's row of that action (as the second key when there's a first) and cleared from every other
+row (player 2's first keys taking player 1's second of that row: a quirk).
+
+**Built (2026-10-24)**: Options with the user's mapping (Renderer in Color Depth's row, for the next start; Brightness
+and 3D Sound kept, not applied: no gamma, no 3D sound yet), the slider with its drag, Configure Controls with the
+capture; the bindings drive both players' input (virtual keys; no joystick yet); F5 … F9 in play; the camera modes
+(0x49db28) and MouseControl in the world; the game's options in settings.json's "Game".
+
+## The pause menu (0x42aa20)
+
+Escape in a level (0x4110f0, no menu open): 0x54329b and 0x543298 set (the game paused: G_Frame winds its clocks back;
+the HUD, 0x40ac80, hidden while 0x54329a or 0x54329b), the menu 0x21123a8 built and pushed (frame 0x42a9e0: white,
+`UI_DrawMenu`, the main backdrop; key handler 0x42a9a0: Escape and the right button clear the pause, then the default
+pops). Items (type 9, centred at x 400, at least 160 wide, handler 0x42a8c0): " Resume " (1, y 250: pops, the pause
+and both players' p_action, +0x8c, cleared), " Options " (2, 295: Options, its display rows disabled as 0x54329a is
+clear), " Restart " (4, 340: the level ended, popped, G_StartingUpgrades 0x4138f0, G_RestartLevel 0x410cd0), " Quit "
+(3, 385: the level ended, the menus' background level 0x22191e8 loaded, the main menu rebuilt and opened; no
+confirmation). P and Pause toggle the pause without the menu (0x410cb0). Built (2026-10-24).
+
+## Mission Complete (0x427f40, 0x427db0)
+
+At the level's end (after its portrait dialog, 0x4234b0, when the level has one: **not built**): the level's
+`enable_helic` (+0x110, 0 … 5) opens that helicopter, the next level ((0x2219140 + 1) mod 18) opens, the game paused;
+after the last level (0x2219140 = 17) the game's end (0x4289c0: "Congratulations!", comic panels gamedone_*, typed;
+**not built**), else the menu 0x21110a0 (frame 0x427b60, key handler 0x427b30: Escape and the right button ignored,
+handler 0x427a20). Items, centred: " Choose Helicopter " (4, (400, 440): Choose Helicopter in a game, AL 1: " Accept "
+(id 8) pops, no Back), " Restart " (2, (120, 520): as the pause menu's), "  Quit  " (1, (400, 520): to the main menu),
+"  Next  " (3, (680, 520): every menu popped, the level ended, 0x414540 (per player: the saved score + the score, the
+saved rating + the stars' share + half the score's share, the saved lives = the lives), the next level, G_RestartLevel
+with the upgrades kept). Frame, white; single player only, by the menu's clock: from 1 s "Enemies destroyed:" at
+(240, 220) and the kills (+0x148) × 100 / the level's enemies (0x5432c0; none: no number) "%i%%" right-aligned at 560;
+past 1.4 s "Stars collected:" (240, 250) and "%i/%i" (+0xa0, the map's 0x543294); past 1.8 s "Your current rank:"
+(240, 280) and the rank (0x4145d0 of (the score / the level's score × 0.5 + the saved rating + the stars' share) × the
+difficulty's fourth factor 0x49dee4: the cheat flag 0x2219146 gives 0, else the first of the thresholds 0x49e654
+(0, 3, 7.5, 14, 22, 30) above it, 1 … 5, else 6; the names 0x49cba4); all orange; "New helicopter is available." white
+centred at (400, 400) with an `enable_helic`; `UI_DrawMenu`; the panel (180, 160, 440 × 200, "Mission Complete"); the
+main backdrop. Built (2026-10-24; the portrait dialog and the game's end not: Mission Complete every time; the progress
+is written at once too).
+
+## Game Over (0x428db0)
+
+Opened (0x410e70: the game paused, 0x422880, built, pushed; also from 0x413d47) when the players are out of lives. The
+menu 0x2111ac0 (frame 0x428b90, key handler 0x428b60: Escape and the right button ignored, handler 0x428ac0):
+" Restart " (1, centred at (550, 520): as the pause menu's), "  Quit  " (2, centred at (250, 520): the level ended,
+0x414540, the background level, the main menu, then 0x414610: the top scores' check and name entry, **not built**). Its
+textures `gfx\ui\comix\gameover_1_1.tga` … `gameover_3_2.tga` and `gamov.tga` (one level). Frame by the menu's clock
+c: under 1 s the panels in white with alpha 255 − (int)((1 − c) × 255), blend 1, at (16, 108), (16, 364), (272, 108),
+(272, 364), (528, 108), (528, 364), and gamov.tga added at (144, 260) in grey by the same share; then opaque (blend 0)
+and white; the panel (16, 108, 768 × 384, "Game Over") with the clock as its fade; from 2 s the two buttons' hidden and
+disabled flags cleared; `UI_DrawMenu`. No backdrop. Built (2026-10-24; without the score entry).
+
+## Choose Helicopter's preview (0x4079c0, read in part)
+
+After the grid, with the 2D records drawn so far flushed (0x4309b0): the preview entity (0x2219178, spawned by 0x428f10
+from the shown player's helicopter type) placed and turned (the frame: 5 sin(2 clock) + 100, and a turn 0x221917c
+rising 60 a second), then its own view: the viewport (170, 160) 460 × 270 × the display's width / 800, fov 60, near /
+far −100 / 100 (0x430e00), the entity and its attached ones drawn (0x407850 → 0x430740), the view ended (0x430a20).
+**Not built**: it needs the 2D pass split around a model pass in `LevelRenderer` (all four backends) and the preview
+entity spawned in the running world.
 
 ## Input (the window procedure 0x415d20)
 

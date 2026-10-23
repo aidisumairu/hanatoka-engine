@@ -105,6 +105,13 @@ namespace hanatoka::airstrike
 		case HudTexture::Snow:		return { "gfx\\ui\\snow.tga", false };
 		case HudTexture::Grid:		return { "gfx\\ui\\grid.tga", true };
 		case HudTexture::HelicNa:	return { "gfx\\ui\\helicna.tga", false };
+		case HudTexture::GameOver11:	return { "gfx\\ui\\comix\\gameover_1_1.tga", false };
+		case HudTexture::GameOver12:	return { "gfx\\ui\\comix\\gameover_1_2.tga", false };
+		case HudTexture::GameOver21:	return { "gfx\\ui\\comix\\gameover_2_1.tga", false };
+		case HudTexture::GameOver22:	return { "gfx\\ui\\comix\\gameover_2_2.tga", false };
+		case HudTexture::GameOver31:	return { "gfx\\ui\\comix\\gameover_3_1.tga", false };
+		case HudTexture::GameOver32:	return { "gfx\\ui\\comix\\gameover_3_2.tga", false };
+		case HudTexture::GameOverTitle:	return { "gfx\\ui\\comix\\gamov.tga", false };
 		default:					return { "", false };
 		}
 	}

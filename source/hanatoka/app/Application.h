@@ -32,6 +32,7 @@
 
 #include <filesystem>
 #include <memory>
+#include <optional>
 #include <vector>
 
 union SDL_Event;
@@ -55,6 +56,10 @@ namespace hanatoka::app
 		const std::filesystem::path& getUserDataPath() const	{ return mUserDataPath; }
 		dev::DevMode* getDevMode()							{ return mDevMode.get(); }
 		void requestQuit()									{ mQuit = true; }
+		void setFrameRate(int rate);			// the cap (0 unlocked); -framestep keeps running flat out
+		int getFrameRate() const							{ return mFrameRate; }
+		// The renderer to start with next time (kept in the settings; the one running stays until then)
+		void setNextRenderer(platform::gpu::BackendType type)	{ mNextRenderer = type; }
 
 	private:
 		bool startup();
@@ -65,7 +70,6 @@ namespace hanatoka::app
 		bool tryGameFolder(const std::filesystem::path& folder, bool remember);
 		void runPass(double seconds);
 		void waitForFramePeriod();				// until the next frame's start under the frame rate cap (timed: mParts)
-		void setFrameRate(int rate);			// the cap (0 unlocked); -framestep keeps running flat out
 
 	private:
 		Game& mGame;
@@ -84,6 +88,7 @@ namespace hanatoka::app
 		bool mFailed = false;						// exit code 1: the game folder or the game's start-up failed
 		int64 mFrameLimit = -1;
 		std::string mWindowShot;						// -windowshot=FILE: the window as PNG after the last of -frames
+		std::optional<platform::gpu::BackendType> mNextRenderer;	// setNextRenderer's; none: the one running
 		int mFrameRate = 60;						// the cap in use (Settings::mFrameRate or -framerate); 0: unlocked
 		uint64 mFramePeriodNs = 0;					// its period; 0: unlocked
 		uint64 mNextFrameNs = 0;					// when the next frame may start
