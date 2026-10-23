@@ -1,4 +1,4 @@
-# Checkpoint — 2026-10-23 (formats, entities, the script interpreter, H2, the world, the level's end, H4: the level drawn, the HUD, D3D12MA, the frame rate cap)
+# Checkpoint — 2026-10-23 (formats, entities, the script interpreter, H2, the world, the level's end, H4: the level drawn, the HUD, D3D12MA, the frame rate cap, the dev mode's frame-rate monitoring)
 
 Start here each session. Then [docs/design.md](docs/design.md), [TASKS.md](TASKS.md) and
 [docs/reverse-engineering.md](docs/reverse-engineering.md).
@@ -503,6 +503,24 @@ of its own (a variable step, 100 ms at most) but ran at the display's refresh. B
 `waitForFramePeriod` (a grid of the period, SDL_DelayPrecise; a late frame starts a new grid). Measured in the AirStrike 3D
 II repo's build: 60.3 fps capped at 60; unlocked ~122 on this display. Checked: Debug build clean, tests pass.
 
+**2026-10-23, the dev mode's frame-rate monitoring** (user: an ImGui dev mode for monitoring and debugging, the frame
+rate first; the plan's steps 1 to 5). **libhanahanu `DevMode`**: `PassParts` (events, update, render, audio, dev UI,
+present with its V-Sync wait, the cap's wait; the rest "other") given by `finishPass` after present and the cap, which
+also times the loop's turn itself (recordPass's interval straddles two turns; Hanuka, which doesn't call it, keeps
+recordPass's); a 4,096-pass history; statistics every 0.5 s over the last 10 s: average fps, 1% / 0.1% lows (the slowest
+share's mean), p50 / p95 / p99 / max, jitter, frames over the target by > 10%, spikes (> 1.5 x); the target is the cap's
+period, the display's refresh with V-Sync its floor. The Performance window: the summary, the cap (`DevContext::mFrameRates`,
+`mGetFrameRate`, `mOnFrameRateRequested`) and V-Sync switches, Reset, "Save frame times (CSV)" (`frametimes-<time>.csv` in
+the user data folder), a bar graph of the last 60 … 4,096 passes split into the parts (or coloured by the target) with the
+target line and a tooltip per frame, the parts' means, a 1 ms histogram; GPU / CPU-wait / display / audio lines as before.
+The overlay (F2): fps and 1% low against the target (white / yellow / red), p50 / p99 / max, game ms, backend, GPU, V-Sync.
+A hitch (> 1.5 x the target, after frame 120, not paused) logs its largest part. **Hanatoka**: `Application` times the
+parts, `FrameContext::mRenderMs` / `mAudioMs` set by the game (AirStrikeGame: the level's draw; the sound's update and
+mixing), `setFrameRate` (the dev mode's choice kept as the player's setting). Checked: Hanatoka and Hanuka Debug builds
+clean, tests pass (Hanatoka's, Hanuka's 6); AirStrike 3D II Debug and Release built; a window shot with `-dev
+-devopen=Performance`. **Found by it**: mission 1 (Debug) has render hitches of 25 to 81 ms at frames 121, 292, 346, 684
+(likely textures / models loaded on first draw), and the render part averages ~8.3 ms a frame in Debug.
+
 - Inventory pages: [docs/games/airstrike-3d.md](docs/games/airstrike-3d.md),
   [docs/games/airstrike-3d-ii.md](docs/games/airstrike-3d-ii.md),
   [docs/games/airstrike-3d-ii-gulf-thunder.md](docs/games/airstrike-3d-ii-gulf-thunder.md); side by side and the
@@ -537,7 +555,12 @@ II repo's build: 60.3 fps capped at 60; unlocked ~122 on this display. Checked: 
 
 ## Next steps
 
-0. **The user checks the speed at 60** (AirStrike 3D II's repo build, `build/msvc/bin/Debug/airstrike3d-ii.exe`) and, if
+0. **The dev mode**: the user tries the Performance window and overlay (`-dev`, F1 / F2; Dev > Performance). Next: what the
+   render hitches are (log the loads on first draw, then load them with the level: the gpu_backend_design.md way), the
+   plan's step 6: a Renderer panel (draw calls, triangles, state / pipeline changes, pipelines prepared / mid-frame,
+   texture uploads: counters shared by the four renderers) and a World panel (entities by state, script steps and time,
+   particles, sound slots, level clock, map position, player record); later an entity inspector.
+   **The user checks the speed at 60** (AirStrike 3D II's repo build, `build/msvc/bin/Debug/airstrike3d-ii.exe`) and, if
    wanted, `-framerate=120` etc. against it (what looked sped up before). The options menu entry comes with the menus.
 1. **H4: the user checks the 3D pass and the HUD against the sandbox** (particles, skid marks, water, env maps,
    lights; the HUD's layout and the level name's timing; the lightning gun / lightning bomb's beams and the particles'

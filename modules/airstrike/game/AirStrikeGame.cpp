@@ -9,6 +9,7 @@
 #include <SDL3/SDL.h>
 
 #include <algorithm>
+#include <chrono>
 
 
 namespace hanatoka::airstrike
@@ -81,7 +82,10 @@ namespace hanatoka::airstrike
 		const int height = context.mImage->getHeight();
 		mWorld->setScreenSize(width, height);
 		mHud.update(*mWorld);
+		const auto drawStart = std::chrono::steady_clock::now();
 		mRenderer->draw(*context.mRenderer, *mWorld, mHud.quads(), width, height);
+		const auto audioStart = std::chrono::steady_clock::now();
+		context.mRenderMs = std::chrono::duration<double, std::milli>(audioStart - drawStart).count();
 
 		// The sound's frame (0x422790, after G_Frame), then this frame's share of samples
 		mSound.update();
@@ -92,6 +96,7 @@ namespace hanatoka::airstrike
 			mAudioFrames -= double(frames);
 			mSound.render(*context.mAudio, frames, context.mAudioSampleRate);
 		}
+		context.mAudioMs = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - audioStart).count();
 	}
 
 	bool AirStrikeGame::loadLevel(const std::string& id)

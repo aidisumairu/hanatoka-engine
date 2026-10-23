@@ -64,7 +64,8 @@ namespace hanatoka::app
 		bool prepareGame();
 		bool tryGameFolder(const std::filesystem::path& folder, bool remember);
 		void runPass(double seconds);
-		void waitForFramePeriod();				// until the next frame's start under the frame rate cap
+		void waitForFramePeriod();				// until the next frame's start under the frame rate cap (timed: mParts)
+		void setFrameRate(int rate);			// the cap (0 unlocked); -framestep keeps running flat out
 
 	private:
 		Game& mGame;
@@ -83,12 +84,14 @@ namespace hanatoka::app
 		bool mFailed = false;						// exit code 1: the game folder or the game's start-up failed
 		int64 mFrameLimit = -1;
 		std::string mWindowShot;						// -windowshot=FILE: the window as PNG after the last of -frames
-		uint64 mFramePeriodNs = 0;					// the frame rate cap's period (Settings::mFrameRate); 0: unlocked
+		int mFrameRate = 60;						// the cap in use (Settings::mFrameRate or -framerate); 0: unlocked
+		uint64 mFramePeriodNs = 0;					// its period; 0: unlocked
 		uint64 mNextFrameNs = 0;					// when the next frame may start
 		double mFrameStep = 0.0;					// -framestep=SECONDS: every pass that long (reproducible checks); 0: real time
 		uint64 mFrameNumber = 0;
 		Framebuffer mImage;
 		std::vector<int16> mAudioSamples;
+		dev::PassParts mParts;						// this pass's, for the dev mode's frame times
 	};
 
 	// The whole program: Application(game).run(argc, argv)

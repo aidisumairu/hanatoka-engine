@@ -46,6 +46,10 @@ namespace hanatoka::app
 		gpu::Renderer* mRenderer = nullptr;
 		std::vector<int16>* mAudio = nullptr;		// the game appends interleaved stereo samples
 		int mAudioSampleRate = 48000;				// ... at this rate (also when audio output is off)
+		// Set by the game, for the dev mode's frame times: its drawing and its audio mixing within runFrame, in ms (the
+		// rest of runFrame counts as its update)
+		double mRenderMs = 0.0;
+		double mAudioMs = 0.0;
 	};
 
 	class Game

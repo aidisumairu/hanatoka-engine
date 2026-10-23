@@ -46,9 +46,12 @@ namespace hanatoka::app
 		uint64 last = SDL_GetTicksNS();
 		while (!mQuit)
 		{
+			mParts = {};
+			const uint64 eventsStart = SDL_GetTicksNS();
 			SDL_Event event;
 			while (SDL_PollEvent(&event))
 				handleEvent(event);
+			mParts.mEventsMs = double(SDL_GetTicksNS() - eventsStart) / 1e6;
 			const uint64 now = SDL_GetTicksNS();
 			const double seconds = (mFrameStep > 0.0) ? mFrameStep : std::min(double(now - last) / 1e9, MAX_PASS_SECONDS);
 			last = now;
@@ -61,6 +64,8 @@ namespace hanatoka::app
 			}
 			runPass(seconds);
 			waitForFramePeriod();
+			if (mDevMode)
+				mDevMode->finishPass(mParts);
 			if (mFrameLimit >= 0 && mFrameNumber >= uint64(mFrameLimit))
 				mQuit = true;
 		}
@@ -122,6 +127,9 @@ namespace hanatoka::app
 			context.mInput = &mInput;
 			context.mAudio = mAudio.isOpen() ? &mAudio : nullptr;
 			context.mOnRendererRequested = [this](platform::gpu::BackendType type) { mWindow.setBackend(type); };
+			context.mFrameRates = { 60, 120, 144, 180, 240, 0 };
+			context.mGetFrameRate = [this]() { return mFrameRate; };
+			context.mOnFrameRateRequested = [this](int rate) { setFrameRate(rate); mSettings.mFrameRate = rate; };	// (kept as the player's)
 			mDevMode = std::make_unique<dev::DevMode>();
 			if (!mDevMode->initialize(context, mUserDataPath))
 				mDevMode.reset();
@@ -149,7 +157,7 @@ namespace hanatoka::app
 			else
 				HANAHANU_LOG_WARNING("-framerate: '{}'? (60, 120, 144, 180, 240 or unlocked)", *rate);
 		}
-		mFramePeriodNs = (frameRate > 0 && mFrameStep <= 0.0) ? 1'000'000'000ull / uint64(frameRate) : 0;		// (-framestep runs flat out)
+		setFrameRate(frameRate);
 		mVersions = mGame.getSupportedVersions();
 		mImage.resize(mInfo.mImageWidth, mInfo.mImageHeight);
 		return true;
@@ -265,6 +273,12 @@ namespace hanatoka::app
 		return true;
 	}
 
+	void Application::setFrameRate(int rate)
+	{
+		mFrameRate = rate;
+		mFramePeriodNs = (rate > 0 && mFrameStep <= 0.0) ? 1'000'000'000ull / uint64(rate) : 0;		// (-framestep runs flat out)
+	}
+
 	void Application::waitForFramePeriod()
 	{
 		if (mFramePeriodNs == 0)
@@ -273,7 +287,10 @@ namespace hanatoka::app
 		const uint64 now = SDL_GetTicksNS();
 		mNextFrameNs = (mNextFrameNs + mFramePeriodNs > now) ? mNextFrameNs + mFramePeriodNs : now;
 		if (mNextFrameNs > now)
+		{
 			SDL_DelayPrecise(mNextFrameNs - now);
+			mParts.mCapMs = double(SDL_GetTicksNS() - now) / 1e6;
+		}
 	}
 
 	void Application::runPass(double seconds)
@@ -306,20 +323,30 @@ namespace hanatoka::app
 			context.mAudioSampleRate = mAudio.isOpen() ? mAudio.getSampleRate() : mSettings.mAudio.mSampleRate;
 			mGame.runFrame(context);
 			++mFrameNumber;
+			const uint64 audioStart = SDL_GetTicksNS();
 			if (mAudio.isOpen() && !mAudioSamples.empty())
 				mAudio.write(mAudioSamples.data(), mAudioSamples.size() / 2);
+			mParts.mUpdateMs = double(audioStart - start) / 1e6 - context.mRenderMs - context.mAudioMs;
+			mParts.mRenderMs = context.mRenderMs;
+			mParts.mAudioMs = context.mAudioMs + double(SDL_GetTicksNS() - audioStart) / 1e6;
 		}
 		mInput.endFrame();
 		const double gameMs = double(SDL_GetTicksNS() - start) / 1e6;
+		const uint64 audioStart = SDL_GetTicksNS();
 		if (mAudio.isOpen())
 			mAudio.update();
+		mParts.mAudioMs += double(SDL_GetTicksNS() - audioStart) / 1e6;
 
+		const uint64 drawStart = SDL_GetTicksNS();
 		mWindow.upload(mImage);
 		mWindow.drawGame();
+		mParts.mRenderMs += double(SDL_GetTicksNS() - drawStart) / 1e6;
 		if (mDevMode)
 		{
+			const uint64 devStart = SDL_GetTicksNS();
 			mDevMode->recordPass(seconds, framesRun, gameMs / 1000.0, mFrameNumber);
 			mDevMode->draw();
+			mParts.mDevUiMs = double(SDL_GetTicksNS() - devStart) / 1e6;
 		}
 		if (!mWindowShot.empty() && mFrameLimit >= 0 && mFrameNumber >= uint64(mFrameLimit))
 		{
@@ -327,7 +354,9 @@ namespace hanatoka::app
 			if (!mWindow.readOutput(shot) || !image::writePng(platform::pathFromUtf8(mWindowShot), shot))
 				HANAHANU_LOG_WARNING("Can't save the window to {}", mWindowShot);
 		}
+		const uint64 presentStart = SDL_GetTicksNS();
 		mWindow.present();
+		mParts.mPresentMs = double(SDL_GetTicksNS() - presentStart) / 1e6;
 	}
 
 }
