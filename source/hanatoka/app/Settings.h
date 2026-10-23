@@ -46,6 +46,9 @@ namespace hanatoka::app
 		int mWindowHeight = 960;
 		bool mFullscreen = false;
 		bool mVSync = true;
+		// Frames a second at most (user, 2026-10-23: 60 by default, as the originals ran on their displays; 120, 144,
+		// 180, 240 or 0 = unlocked as an option)
+		int mFrameRate = 60;
 		platform::Presentation mPresentation;
 		// The backend at the first start (user, 2026-10-23: Direct3D 12 on Windows, falling back to Direct3D 11 then
 		// OpenGL; OpenGL elsewhere); the player's choice is kept in settings.json
@@ -68,5 +71,11 @@ namespace hanatoka::app
 	private:
 		JsonValue mLoadedRoot;		// written back with our keys updated: unknown keys survive
 	};
+
+	// The frame rates Settings::mFrameRate can be: 60, 120, 144, 180, 240, 0 (unlocked)
+	inline bool validFrameRate(int rate)
+	{
+		return rate == 0 || rate == 60 || rate == 120 || rate == 144 || rate == 180 || rate == 240;
+	}
 
 }

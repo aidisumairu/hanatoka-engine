@@ -60,6 +60,7 @@ namespace hanatoka::app
 				continue;
 			}
 			runPass(seconds);
+			waitForFramePeriod();
 			if (mFrameLimit >= 0 && mFrameNumber >= uint64(mFrameLimit))
 				mQuit = true;
 		}
@@ -139,6 +140,16 @@ namespace hanatoka::app
 				mFrameStep = 0.0;
 			}
 		}
+		int frameRate = mSettings.mFrameRate;
+		if (const std::optional<std::string> rate = mCommandLine.getString("framerate"))
+		{
+			const int value = (*rate == "unlocked") ? 0 : std::atoi(rate->c_str());
+			if (validFrameRate(value))
+				frameRate = value;
+			else
+				HANAHANU_LOG_WARNING("-framerate: '{}'? (60, 120, 144, 180, 240 or unlocked)", *rate);
+		}
+		mFramePeriodNs = (frameRate > 0 && mFrameStep <= 0.0) ? 1'000'000'000ull / uint64(frameRate) : 0;		// (-framestep runs flat out)
 		mVersions = mGame.getSupportedVersions();
 		mImage.resize(mInfo.mImageWidth, mInfo.mImageHeight);
 		return true;
@@ -252,6 +263,17 @@ namespace hanatoka::app
 		for (const std::string& option : mCommandLine.getUnusedOptions())		// (after the game read its own)
 			HANAHANU_LOG_WARNING("Unknown option -{}", option);
 		return true;
+	}
+
+	void Application::waitForFramePeriod()
+	{
+		if (mFramePeriodNs == 0)
+			return;
+		// Frame starts on a grid of the period; a late frame (or V-Sync below the cap) starts a new grid instead of rushing
+		const uint64 now = SDL_GetTicksNS();
+		mNextFrameNs = (mNextFrameNs + mFramePeriodNs > now) ? mNextFrameNs + mFramePeriodNs : now;
+		if (mNextFrameNs > now)
+			SDL_DelayPrecise(mNextFrameNs - now);
 	}
 
 	void Application::runPass(double seconds)

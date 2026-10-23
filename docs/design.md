@@ -26,6 +26,7 @@
 | Libraries | **All the proposed third-party libraries are allowed** (user, 2026-10-19): SDL3, Dear ImGui, the Vulkan SDK (as Hanuka), libopenmpt (tracker music and `.mo3`), stb_image or libjpeg / libpng, zlib |
 | Options UI | **The game's own menus, no engine menu** (user, 2026-10-19): unlike Hanuka's Esc pause menu, Hanatoka's options and enhancements appear in each game's original options screens, drawn as the game draws its menus, so a port feels native; the engine only keeps the settings behind them (and the dev mode for development) |
 | Original behaviour | **What the code does is kept, quirks included** (user, 2026-10-23): when the reading shows a behaviour that looks unintended (e.g. the HUD's mirrored power-up panels culled by the 2D layer's clockwise culling), the engine does the same; changes only as an option (H6) |
+| Frame rate | **60 frames a second by default; 120 / 144 / 180 / 240 / unlocked as an option** (user, 2026-10-23, after the game ran fast on a high-refresh display): `Settings::mFrameRate` (settings.json `Window.FrameRate`, `-framerate=`), a limiter in the app's loop; the option in the game's options menu once the menus exist. If a higher rate turns out to need much changing (game logic or assets tied to frames), it stays locked at 60 |
 | Name | **hanatoka-engine** (user, 2026-10-18) |
 | License | MIT, by aidisumairu (as Hanuka) |
 

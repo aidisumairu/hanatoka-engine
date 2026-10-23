@@ -1,4 +1,4 @@
-# Checkpoint — 2026-10-23 (formats, entities, the script interpreter, H2, the world, the level's end, H4: the level drawn, the HUD)
+# Checkpoint — 2026-10-23 (formats, entities, the script interpreter, H2, the world, the level's end, H4: the level drawn, the HUD, D3D12MA, the frame rate cap)
 
 Start here each session. Then [docs/design.md](docs/design.md), [TASKS.md](TASKS.md) and
 [docs/reverse-engineering.md](docs/reverse-engineering.md).
@@ -14,6 +14,8 @@ Start here each session. Then [docs/design.md](docs/design.md), [TASKS.md](TASKS
 - **Credit the user as "aidisumairu"** in licenses, credits and docs.
 - **Record user decisions** here and in docs/design.md's decisions table.
 - **The user tests themselves**: say what to test.
+- **Build the games in their own repos** (user, 2026-10-23): `E:\Code\hanatoka-airstrike3d*\build\msvc` (configured
+  against this checkout and `E:\Code\libhanahanu`), never a scratchpad build, so the user can run what was checked.
 - Before reporting back once there is code: Debug build without warnings and the tests passing.
 
 ## Decisions (user, 2026-10-18)
@@ -57,6 +59,9 @@ Start here each session. Then [docs/design.md](docs/design.md), [TASKS.md](TASKS
   after the main platforms are done (user, 2026-10-20).
 - **The original's behaviour as read is kept, quirks included** (user, 2026-10-23; e.g. the HUD's mirrored power-up
   panels culled): changes only as an option.
+- **Frame rate: 60 by default; 120 / 144 / 180 / 240 / unlocked as an option** (user, 2026-10-23: the game looked
+  sped up on a high-refresh display); if a higher rate needs too much changing (logic or assets tied to frames), it stays
+  locked at 60.
 - **Display: windowed and borderless fullscreen only, 32-bit colour only** (no exclusive fullscreen, no mode changes).
 - **Widescreen enhancement that doesn't stretch the UI**: the 3D view widens, the HUD / menus / full-screen images
   keep their original proportions (proposal: HUD anchored to the edges, menus and images centred at 4:3).
@@ -482,6 +487,22 @@ on the Agility runtime; AirStrike 3D II's mission 4 on d3d11 and d3d12 (Agility)
 and forced floor, the debug layers silent. Hanuka's executables don't call `hanahanu_use_agility` yet (its d3d12 runs on
 the inbox runtime: one line in its `hanuka_add_game`, its own session).
 
+**2026-10-23, D3D12MA; the frame rate cap** (user: "continue"; the games built in their own repos from now on). **D3D12MA**
+(libhanahanu: `cmake/HanahanuD3d12Ma.cmake` builds `deps/D3D12MemoryAllocator-3.2.0` as `hanahanu::d3d12ma`; the
+Agility path now `deps/` too, where the user moved the packages; `deps/` is git-ignored, so a fresh clone lacks them):
+`D3d12Backend` makes the allocator (single-threaded, default pools not zeroed) and `createResource` (an allocation that
+owns its resource; retired through `releaseLater`); every resource of the backend and of `D3d12Renderer` comes from it.
+Checked: d3d12 shots with and without it pixel-identical (mission 1, intro1), debug layer silent. **Open**: d3d12 on the
+Agility runtime differs from vulkan / d3d11 at edge pixels (intro1's rain: 1,142 pixels; missions: 5 to 9 pixels by
+1/255), the same on the forced floor and without D3D12MA; the inbox runtime's d3d12 was identical before.
+**The speed-up** (user: the game runs fast; the original is held at 60): measured headless at 60 / 144 / 240 steps a
+second: the scroll, the keys' movement, the fire rate and the scores follow time (the same map position, x and score
+for the same seconds); enemies' paths and shots diverge without a direction (rand() and timing). The original has no cap
+of its own (a variable step, 100 ms at most) but ran at the display's refresh. Built: `Settings::mFrameRate` (default
+60; `Window.FrameRate` in settings.json; `-framerate=60|120|144|180|240|unlocked`; ignored with `-framestep`), the app's
+`waitForFramePeriod` (a grid of the period, SDL_DelayPrecise; a late frame starts a new grid). Measured in the AirStrike 3D
+II repo's build: 60.3 fps capped at 60; unlocked ~122 on this display. Checked: Debug build clean, tests pass.
+
 - Inventory pages: [docs/games/airstrike-3d.md](docs/games/airstrike-3d.md),
   [docs/games/airstrike-3d-ii.md](docs/games/airstrike-3d-ii.md),
   [docs/games/airstrike-3d-ii-gulf-thunder.md](docs/games/airstrike-3d-ii-gulf-thunder.md); side by side and the
@@ -516,12 +537,16 @@ the inbox runtime: one line in its `hanuka_add_game`, its own session).
 
 ## Next steps
 
+0. **The user checks the speed at 60** (AirStrike 3D II's repo build, `build/msvc/bin/Debug/airstrike3d-ii.exe`) and, if
+   wanted, `-framerate=120` etc. against it (what looked sped up before). The options menu entry comes with the menus.
 1. **H4: the user checks the 3D pass and the HUD against the sandbox** (particles, skid marks, water, env maps,
    lights; the HUD's layout and the level name's timing; the lightning gun / lightning bomb's beams and the particles'
    damage once a level gives them; **the sound effects**: the weapons', explosions', pickups' and the level name's
    typing, and **the music**: its loudness against the effects, as in the sandbox). Then the GRAPHICS_BACKENDS.md gaps
-   (D3D12MA in the d3d12 backend and renderer, VMA and volk in the vulkan ones: in libhanahanu, not built yet) (libhanahanu README's table): Vulkan's and OpenGL's caps and target paths
-   (VulkanRenderer still makes pipelines mid-frame: a persisted `VkPipelineCache` and prepared keys as d3d12's), d3d12's
+   (VMA and volk in the vulkan ones: in libhanahanu's deps/, not built yet; D3D12MA done) (libhanahanu README's table): Vulkan's and OpenGL's caps and target paths
+   (VulkanRenderer still makes pipelines mid-frame: a persisted `VkPipelineCache` and prepared keys as d3d12's; planned:
+   `makePipeline(key)` as d3d12's, the keys in vulkan_pipelines.txt, the cache's header checked against the device;
+   VulkanFunctions needs vkCreatePipelineCache / vkGetPipelineCacheData / vkDestroyPipelineCache), d3d12's
    modern paths; a libhanahanu commit so the submodule can move to it.
 2. The other games' starting-upgrade tables (Gulf Thunder's new-game code; AirStrike 3D's), passed by each game repo
    to `World::newGame`.

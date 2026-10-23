@@ -64,6 +64,7 @@ namespace hanatoka::app
 		bool prepareGame();
 		bool tryGameFolder(const std::filesystem::path& folder, bool remember);
 		void runPass(double seconds);
+		void waitForFramePeriod();				// until the next frame's start under the frame rate cap
 
 	private:
 		Game& mGame;
@@ -82,6 +83,8 @@ namespace hanatoka::app
 		bool mFailed = false;						// exit code 1: the game folder or the game's start-up failed
 		int64 mFrameLimit = -1;
 		std::string mWindowShot;						// -windowshot=FILE: the window as PNG after the last of -frames
+		uint64 mFramePeriodNs = 0;					// the frame rate cap's period (Settings::mFrameRate); 0: unlocked
+		uint64 mNextFrameNs = 0;					// when the next frame may start
 		double mFrameStep = 0.0;					// -framestep=SECONDS: every pass that long (reproducible checks); 0: real time
 		uint64 mFrameNumber = 0;
 		Framebuffer mImage;

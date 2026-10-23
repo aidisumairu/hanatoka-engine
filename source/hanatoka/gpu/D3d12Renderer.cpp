@@ -36,13 +36,6 @@ namespace hanatoka::gpu
 			return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
 		}
 
-		D3D12_HEAP_PROPERTIES heapProperties(D3D12_HEAP_TYPE type)
-		{
-			D3D12_HEAP_PROPERTIES properties = {};
-			properties.Type = type;
-			return properties;
-		}
-
 		D3D12_RESOURCE_DESC textureDesc(int width, int height, UINT16 levels, DXGI_FORMAT format, D3D12_RESOURCE_FLAGS flags)
 		{
 			D3D12_RESOURCE_DESC desc = {};
@@ -210,10 +203,8 @@ namespace hanatoka::gpu
 			return NO_TEXTURE;
 		const std::vector<std::vector<uint32>> levels = makeMipmaps(pixels, width, height, mipmaps);
 		const D3D12_RESOURCE_DESC desc = textureDesc(width, height, UINT16(levels.size()), TEXTURE_FORMAT, D3D12_RESOURCE_FLAG_NONE);
-		const D3D12_HEAP_PROPERTIES defaultHeap = heapProperties(D3D12_HEAP_TYPE_DEFAULT);
 		Texture texture;
-		if (FAILED(mDevice->CreateCommittedResource(&defaultHeap, D3D12_HEAP_FLAG_NONE, &desc, D3D12_RESOURCE_STATE_COPY_DEST, nullptr,
-			IID_PPV_ARGS(&texture.mResource))))
+		if (FAILED(mBackend.createResource(D3D12_HEAP_TYPE_DEFAULT, desc, D3D12_RESOURCE_STATE_COPY_DEST, nullptr, texture.mAllocation)))
 			return NO_TEXTURE;
 
 		// Every level through one upload buffer, copied in the backend's command list (run at the next present)
@@ -222,7 +213,6 @@ namespace hanatoka::gpu
 		std::vector<UINT64> rowSizes(levels.size());
 		UINT64 size = 0;
 		mDevice->GetCopyableFootprints(&desc, 0, UINT(levels.size()), 0, footprints.data(), rows.data(), rowSizes.data(), &size);
-		const D3D12_HEAP_PROPERTIES uploadHeap = heapProperties(D3D12_HEAP_TYPE_UPLOAD);
 		D3D12_RESOURCE_DESC bufferDesc = {};
 		bufferDesc.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
 		bufferDesc.Width = size;
@@ -231,10 +221,10 @@ namespace hanatoka::gpu
 		bufferDesc.MipLevels = 1;
 		bufferDesc.SampleDesc.Count = 1;
 		bufferDesc.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
-		ComPtr<ID3D12Resource> upload;
+		ComPtr<D3D12MA::Allocation> upload;
 		void* mapped = nullptr;
-		if (FAILED(mDevice->CreateCommittedResource(&uploadHeap, D3D12_HEAP_FLAG_NONE, &bufferDesc, D3D12_RESOURCE_STATE_GENERIC_READ, nullptr,
-			IID_PPV_ARGS(&upload))) || FAILED(upload->Map(0, nullptr, &mapped)))
+		if (FAILED(mBackend.createResource(D3D12_HEAP_TYPE_UPLOAD, bufferDesc, D3D12_RESOURCE_STATE_GENERIC_READ, nullptr, upload))
+			|| FAILED(upload->GetResource()->Map(0, nullptr, &mapped)))
 			return NO_TEXTURE;
 		for (size_t level = 0; level < levels.size(); ++level)
 		{
@@ -244,20 +234,20 @@ namespace hanatoka::gpu
 				std::memcpy(static_cast<uint8*>(mapped) + footprint.Offset + size_t(y) * footprint.Footprint.RowPitch,
 					levels[level].data() + size_t(y) * footprint.Footprint.Width, rowBytes);
 			D3D12_TEXTURE_COPY_LOCATION source = {};
-			source.pResource = upload.Get();
+			source.pResource = upload->GetResource();
 			source.Type = D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;
 			source.PlacedFootprint = footprint;
 			D3D12_TEXTURE_COPY_LOCATION destination = {};
-			destination.pResource = texture.mResource.Get();
+			destination.pResource = texture.mAllocation->GetResource();
 			destination.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
 			destination.SubresourceIndex = UINT(level);
 			list->CopyTextureRegion(&destination, 0, 0, 0, &source, nullptr);
 		}
-		upload->Unmap(0, nullptr);
+		upload->GetResource()->Unmap(0, nullptr);
 		mBackend.releaseLater(upload);
 		D3D12_RESOURCE_BARRIER barrier = {};
 		barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
-		barrier.Transition.pResource = texture.mResource.Get();
+		barrier.Transition.pResource = texture.mAllocation->GetResource();
 		barrier.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
 		barrier.Transition.StateBefore = D3D12_RESOURCE_STATE_COPY_DEST;
 		barrier.Transition.StateAfter = D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
@@ -265,7 +255,7 @@ namespace hanatoka::gpu
 
 		texture.mDescriptor = mFreeTextureDescriptors.back();
 		mFreeTextureDescriptors.pop_back();
-		mDevice->CreateShaderResourceView(texture.mResource.Get(), nullptr, cpu(mTextureHeap.Get(), mViewSize, texture.mDescriptor));
+		mDevice->CreateShaderResourceView(texture.mAllocation->GetResource(), nullptr, cpu(mTextureHeap.Get(), mViewSize, texture.mDescriptor));
 		texture.mMipmaps = levels.size() > 1;
 		const TextureId id = mNextTexture++;
 		mTextures[id] = texture;
@@ -278,7 +268,7 @@ namespace hanatoka::gpu
 		if (it == mTextures.end())
 			return;
 		// Freed once the frames in flight are done; its descriptor is free at once (draws read copies of it)
-		mBackend.releaseLater(it->second.mResource);
+		mBackend.releaseLater(it->second.mAllocation);
 		mFreeTextureDescriptors.push_back(it->second.mDescriptor);
 		mTextures.erase(it);
 	}
@@ -291,25 +281,22 @@ namespace hanatoka::gpu
 		mOutput.Reset();
 		mDepth.Reset();
 		mWidth = mHeight = 0;
-		const D3D12_HEAP_PROPERTIES heap = heapProperties(D3D12_HEAP_TYPE_DEFAULT);
 		const D3D12_RESOURCE_DESC output = textureDesc(width, height, 1, TEXTURE_FORMAT, D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET);
 		const D3D12_RESOURCE_DESC depth = textureDesc(width, height, 1, DEPTH_FORMAT, D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL);
 		D3D12_CLEAR_VALUE farthest = {};
 		farthest.Format = DEPTH_FORMAT;
 		farthest.DepthStencil = { 1.0f, 0 };
-		if (FAILED(mDevice->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &output, D3D12_RESOURCE_STATE_RENDER_TARGET, nullptr,		// (cleared to each level's fog colour: no one clear value)
-			
-			IID_PPV_ARGS(&mOutput)))
-			|| FAILED(mDevice->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &depth, D3D12_RESOURCE_STATE_DEPTH_WRITE, &farthest,
-			IID_PPV_ARGS(&mDepth))))
+		// (the output cleared to each level's fog colour: no one clear value)
+		if (FAILED(mBackend.createResource(D3D12_HEAP_TYPE_DEFAULT, output, D3D12_RESOURCE_STATE_RENDER_TARGET, nullptr, mOutput))
+			|| FAILED(mBackend.createResource(D3D12_HEAP_TYPE_DEFAULT, depth, D3D12_RESOURCE_STATE_DEPTH_WRITE, &farthest, mDepth)))
 		{
 			mOutput.Reset();
 			mDepth.Reset();
 			return false;
 		}
 		mOutputState = D3D12_RESOURCE_STATE_RENDER_TARGET;
-		mDevice->CreateRenderTargetView(mOutput.Get(), nullptr, mTargetHeap->GetCPUDescriptorHandleForHeapStart());
-		mDevice->CreateDepthStencilView(mDepth.Get(), nullptr, mDepthHeap->GetCPUDescriptorHandleForHeapStart());
+		mDevice->CreateRenderTargetView(mOutput->GetResource(), nullptr, mTargetHeap->GetCPUDescriptorHandleForHeapStart());
+		mDevice->CreateDepthStencilView(mDepth->GetResource(), nullptr, mDepthHeap->GetCPUDescriptorHandleForHeapStart());
 		mWidth = width;
 		mHeight = height;
 		return true;
@@ -321,7 +308,7 @@ namespace hanatoka::gpu
 			return;
 		D3D12_RESOURCE_BARRIER barrier = {};
 		barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
-		barrier.Transition.pResource = mOutput.Get();
+		barrier.Transition.pResource = mOutput->GetResource();
 		barrier.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
 		barrier.Transition.StateBefore = mOutputState;
 		barrier.Transition.StateAfter = state;
@@ -423,7 +410,6 @@ namespace hanatoka::gpu
 		{
 			// A larger ring; the old one kept until this frame is done (its earlier draws read it)
 			const uint64 capacity = std::max({ FIRST_UPLOAD, frame.mSize * 2, size * 2 });
-			const D3D12_HEAP_PROPERTIES heap = heapProperties(D3D12_HEAP_TYPE_UPLOAD);
 			D3D12_RESOURCE_DESC desc = {};
 			desc.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
 			desc.Width = capacity;
@@ -432,10 +418,10 @@ namespace hanatoka::gpu
 			desc.MipLevels = 1;
 			desc.SampleDesc.Count = 1;
 			desc.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
-			ComPtr<ID3D12Resource> buffer;
+			ComPtr<D3D12MA::Allocation> buffer;
 			void* mapped = nullptr;
-			if (FAILED(mDevice->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &desc, D3D12_RESOURCE_STATE_GENERIC_READ, nullptr,
-				IID_PPV_ARGS(&buffer))) || FAILED(buffer->Map(0, nullptr, &mapped)))
+			if (FAILED(mBackend.createResource(D3D12_HEAP_TYPE_UPLOAD, desc, D3D12_RESOURCE_STATE_GENERIC_READ, nullptr, buffer))
+				|| FAILED(buffer->GetResource()->Map(0, nullptr, &mapped)))
 				return 0;
 			mBackend.releaseLater(frame.mUpload);
 			frame.mUpload = buffer;
@@ -445,7 +431,7 @@ namespace hanatoka::gpu
 		}
 		std::memcpy(frame.mMapped + offset, data, size_t(size));
 		frame.mUsed = offset + size;
-		return frame.mUpload->GetGPUVirtualAddress() + offset;
+		return frame.mUpload->GetResource()->GetGPUVirtualAddress() + offset;
 	}
 
 	namespace
@@ -699,7 +685,7 @@ namespace hanatoka::gpu
 			return;
 		mInFrame = false;
 		transitionOutput(D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);		// (read by the backend's presentation next)
-		mBackend.setGameTexture(mOutput.Get(), mWidth, mHeight);
+		mBackend.setGameTexture(mOutput->GetResource(), mWidth, mHeight);
 		mList = nullptr;
 	}
 

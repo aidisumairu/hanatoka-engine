@@ -11,7 +11,8 @@
 *	to the frame slot's upload ring (the draw's values as a root constant buffer view), the two stages' textures and
 *	samplers to descriptor tables in shader-visible heaps (each pair copied once a frame from the CPU heaps the textures
 *	and samplers are made in). A slot's ring and descriptors are reused when the backend's frame number shows its last
-*	frame done; resources let go (re-made outputs, destroyed textures, outgrown rings) go to the backend's releaseLater.
+*	frame done; every resource is made through the backend's D3D12MA allocator (createResource), and those let go (re-made
+*	outputs, destroyed textures, outgrown rings) go to the backend's releaseLater.
 *	Textures are uploaded in the backend's command list (executed at the next present). Direct3D 12 has no triangle fans:
 *	they're drawn as lists (triangleFanToList).
 */
@@ -60,7 +61,7 @@ namespace hanatoka::gpu
 
 		struct Texture
 		{
-			ComPtr<ID3D12Resource> mResource;
+			ComPtr<D3D12MA::Allocation> mAllocation;		// (owns the resource: D3D12MA, through the backend)
 			uint32 mDescriptor = 0;					// in mTextureHeap
 			bool mMipmaps = false;
 		};
@@ -69,7 +70,7 @@ namespace hanatoka::gpu
 		// its share of the shader-visible heaps, with the pairs copied there this frame
 		struct Frame
 		{
-			ComPtr<ID3D12Resource> mUpload;
+			ComPtr<D3D12MA::Allocation> mUpload;
 			uint8* mMapped = nullptr;
 			uint64 mSize = 0;
 			uint64 mUsed = 0;
@@ -124,8 +125,8 @@ namespace hanatoka::gpu
 		std::vector<uint32> mFreeTextureDescriptors;
 		std::unordered_map<uint64, uint32> mSamplerDescriptors;		// by key: the index in mSamplerHeap
 
-		ComPtr<ID3D12Resource> mOutput;
-		ComPtr<ID3D12Resource> mDepth;
+		ComPtr<D3D12MA::Allocation> mOutput;
+		ComPtr<D3D12MA::Allocation> mDepth;
 		D3D12_RESOURCE_STATES mOutputState = D3D12_RESOURCE_STATE_RENDER_TARGET;
 		int mWidth = 0;
 		int mHeight = 0;

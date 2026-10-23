@@ -53,6 +53,7 @@ namespace hanatoka::app
 		mWindowHeight = static_cast<int>(std::clamp<int64>(window.getInt("Height", mWindowHeight), 224, 16384));
 		mFullscreen = window.getBool("Fullscreen", mFullscreen);
 		mVSync = window.getBool("VSync", mVSync);
+		mFrameRate = validFrameRate(int(window.getInt("FrameRate", mFrameRate))) ? int(window.getInt("FrameRate", mFrameRate)) : mFrameRate;
 		mPresentation.mScaling = enumFromString(window.getString("Scaling", ""), SCALING_NAMES, mPresentation.mScaling);
 		mPresentation.mAspect = enumFromString(window.getString("Aspect", ""), ASPECT_NAMES, mPresentation.mAspect);
 		mPresentation.mFilter = enumFromString(window.getString("Filter", ""), FILTER_NAMES, mPresentation.mFilter);
@@ -83,6 +84,7 @@ namespace hanatoka::app
 		window["Height"] = mWindowHeight;
 		window["Fullscreen"] = mFullscreen;
 		window["VSync"] = mVSync;
+		window["FrameRate"] = mFrameRate;
 		window["Scaling"] = enumToString(mPresentation.mScaling, SCALING_NAMES);
 		window["Aspect"] = enumToString(mPresentation.mAspect, ASPECT_NAMES);
 		window["Filter"] = enumToString(mPresentation.mFilter, FILTER_NAMES);
