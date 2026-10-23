@@ -47,7 +47,13 @@ namespace hanatoka::app
 		bool mFullscreen = false;
 		bool mVSync = true;
 		platform::Presentation mPresentation;
-		platform::gpu::BackendType mRenderer = platform::gpu::BackendType::OpenGl;	
+		// The backend at the first start (user, 2026-10-23: Direct3D 12 on Windows, falling back to Direct3D 11 then
+		// OpenGL; OpenGL elsewhere); the player's choice is kept in settings.json
+#if defined(_WIN32)
+		platform::gpu::BackendType mRenderer = platform::gpu::BackendType::Direct3D12;
+#else
+		platform::gpu::BackendType mRenderer = platform::gpu::BackendType::OpenGl;
+#endif
 		Audio mAudio;
 		JsonValue mGame = JsonValue::makeObject();		// the game's own section
 		JsonValue mEnhancements = JsonValue::makeObject();	// every enhancement's value, engine and game (off: missing / false)

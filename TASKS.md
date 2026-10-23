@@ -92,7 +92,7 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
       following libhanahanu's docs/GRAPHICS_BACKENDS.md and docs/gpu_backend_design.md: presenting the image and the dev
       UI (2026-10-23: done in libhanahanu, `d3d11` / `d3d12`: caps and tiers, floors, offline shaders, debug layers), the
       3D renderer on each (2026-10-23: `D3d11Renderer`, `D3d12Renderer`, pixel-identical to vulkan); chosen with
-      `-renderer`. Left: the gaps in libhanahanu README's table (d3d12's modern paths; dependencies to decide)
+      `-renderer`; d3d12 the Windows default on the Agility SDK (2026-10-23). Left: the gaps in libhanahanu README's table (d3d12's modern paths; D3D12MA, VMA, volk in use)
 - [ ] Checking against the original (input recordings, state captures)
 
 ## H5 — The whole first game, then the other two

@@ -100,7 +100,7 @@ namespace hanatoka::app
 			if (const std::optional<platform::gpu::BackendType> type = platform::gpu::findBackend(*renderer))
 				config.mBackend = *type;
 			else
-				HANAHANU_LOG_WARNING("Unknown renderer '{}' (software, opengl-software, opengl, vulkan)", *renderer);
+				HANAHANU_LOG_WARNING("Unknown renderer '{}' (software, opengl-software, opengl, vulkan, d3d11, d3d12)", *renderer);
 		}
 		gpu::setRendererCacheFolder(mUserDataPath);
 		mWindow.setExtensionFactory(gpu::createRenderer);		// the 3D renderer on every backend that has one

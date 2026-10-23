@@ -39,7 +39,8 @@ Start here each session. Then [docs/design.md](docs/design.md), [TASKS.md](TASKS
   by the three is a **module in hanatoka-engine** (`modules/airstrike/`), next to the game-agnostic core.
 - **Graphics backends: OpenGL and Vulkan. Platforms: Windows, Linux and Android.**
 - **Direct3D 11 for the Windows build** (user, 2026-10-19): a third backend, Windows only, beside OpenGL and Vulkan.
-  Open: which backend Windows starts with by default.
+  **Windows starts with Direct3D 12**, falling back to Direct3D 11 then OpenGL (user, 2026-10-23; `Settings::mRenderer`,
+  the player's choice kept in settings.json; OpenGL elsewhere).
 - **Direct3D 12 too** (user, 2026-10-23, during the Direct3D 11 work): a fourth backend, Windows only.
 - **The GPU backends follow libhanahanu's docs/GRAPHICS_BACKENDS.md (the must reference) and docs/gpu_backend_design.md**
   (user, 2026-10-23; libhanahanu's CLAUDE.md requires reading both before any graphics work, Hanatoka's CLAUDE.md
@@ -47,6 +48,9 @@ Start here each session. Then [docs/design.md](docs/design.md), [TASKS.md](TASKS
   tiers (logged, force-floor), the modern path first and the floor's tested, shaders compiled offline, debug layers in
   Debug builds; prepare and cache, measure, no needless waits; for the backends and the 3D renderer's extensions. Its
   gaps: libhanahanu's README, "Graphics backends: where they stand".
+- **The libraries GRAPHICS_BACKENDS.md names are in libhanahanu** (user, 2026-10-23, extracted at its root): the DirectX
+  12 Agility SDK 1.619.6 (used: `hanahanu_use_agility` in `hanatoka_add_game`), D3D12MemoryAllocator 3.2.0,
+  VulkanMemoryAllocator 3.4.0, volk 1.4.350 (not used yet).
 - **A web build, client side only** (user, 2026-10-20): WebAssembly (Emscripten), WebGL2 on the OpenGL backend's ES
   3.0 path, the player's game folder read in the browser and never uploaded (plan: docs/design.md, "Web build"; H7).
   The game folder is picked again on every visit (no copy in the browser's storage); where it's hosted is discussed
@@ -466,6 +470,18 @@ most 1.6 ms), none mid-frame from the second run; d3d11: 14 to 15 state objects 
 caps and target paths, PIX markers, WARP runs. To test: `-renderer=d3d11` / `d3d12` in play, window resizing, V-Sync off
 (tearing), `HANAHANU_FORCE_FLOOR=1`.
 
+**2026-10-23, the Agility SDK and Direct3D 12 by default** (user: the dependencies are in libhanahanu, add the Agility
+SDK; "dx12 as default then fallback to dx11"). libhanahanu's `cmake/HanahanuAgility.cmake` on the user's extracted
+package: its headers ahead of the Windows SDK's (`hanahanu::agility`, public through the platform library and ImGui),
+`hanahanu_use_agility(<executable>)` (the exports D3D12SDKVersion 619 / D3D12SDKPath, `D3D12\D3D12Core.dll` copied after
+each build, `d3d12SDKLayers.dll` in Debug only), called by `hanatoka_add_game`; the d3d12 caps report the runtime
+("Agility SDK 619": shader model 6.9 instead of the inbox runtime's 6.8). `Settings::mRenderer` is d3d12 on Windows.
+Found: an executable with the exports but without `D3D12\` fails Direct3D 12 (0x887e0003) and falls back to d3d11 (so
+packages must ship the folder). Checked: Hanatoka and Hanuka Debug builds clean, tests pass; a first start picks d3d12
+on the Agility runtime; AirStrike 3D II's mission 4 on d3d11 and d3d12 (Agility) pixel-identical to vulkan, modern paths
+and forced floor, the debug layers silent. Hanuka's executables don't call `hanahanu_use_agility` yet (its d3d12 runs on
+the inbox runtime: one line in its `hanuka_add_game`, its own session).
+
 - Inventory pages: [docs/games/airstrike-3d.md](docs/games/airstrike-3d.md),
   [docs/games/airstrike-3d-ii.md](docs/games/airstrike-3d-ii.md),
   [docs/games/airstrike-3d-ii-gulf-thunder.md](docs/games/airstrike-3d-ii-gulf-thunder.md); side by side and the
@@ -503,9 +519,8 @@ caps and target paths, PIX markers, WARP runs. To test: `-renderer=d3d11` / `d3d
 1. **H4: the user checks the 3D pass and the HUD against the sandbox** (particles, skid marks, water, env maps,
    lights; the HUD's layout and the level name's timing; the lightning gun / lightning bomb's beams and the particles'
    damage once a level gives them; **the sound effects**: the weapons', explosions', pickups' and the level name's
-   typing, and **the music**: its loudness against the effects, as in the sandbox). The user decides: **the Agility
-   SDK, D3D12MA, VMA, volk** (dependencies GRAPHICS_BACKENDS.md names) and **which backend Windows starts with**. Then
-   the GRAPHICS_BACKENDS.md gaps (libhanahanu README's table): Vulkan's and OpenGL's caps and target paths
+   typing, and **the music**: its loudness against the effects, as in the sandbox). Then the GRAPHICS_BACKENDS.md gaps
+   (D3D12MA in the d3d12 backend and renderer, VMA and volk in the vulkan ones: in libhanahanu, not built yet) (libhanahanu README's table): Vulkan's and OpenGL's caps and target paths
    (VulkanRenderer still makes pipelines mid-frame: a persisted `VkPipelineCache` and prepared keys as d3d12's), d3d12's
    modern paths; a libhanahanu commit so the submodule can move to it.
 2. The other games' starting-upgrade tables (Gulf Thunder's new-game code; AirStrike 3D's), passed by each game repo
