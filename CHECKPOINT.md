@@ -1,4 +1,4 @@
-# Checkpoint — 2026-10-23 (formats, entities, the script interpreter, H2, the world, the level's end, H4: the level drawn, the HUD, D3D12MA, the frame rate cap, the dev mode, the render hitches)
+# Checkpoint — 2026-10-23 (formats, entities, the script interpreter, H2, the world, the level's end, H4: the level drawn, the HUD, D3D12MA, the frame rate cap, the dev mode, the render hitches, Vulkan's pipeline cache)
 
 Start here each session. Then [docs/design.md](docs/design.md), [TASKS.md](TASKS.md) and
 [docs/reverse-engineering.md](docs/reverse-engineering.md).
@@ -549,6 +549,17 @@ map. Checked: Debug build clean, tests pass; mission 1 in Debug: no hitch in 20 
 skins and shadows on first use, as the original; under 25 ms in Release); window shots pixel-identical to the morning's
 on d3d12 and vulkan. All three games built Debug and Release.
 
+**2026-10-23, Vulkan's pipelines prepared** (user: "continue"; next step 1's planned item). `VulkanRenderer` as
+`D3d12Renderer`: `pipelineKey` / `makePipeline(key)` (the key read back; depth bias dynamic, so not in it), the keys in
+`vulkan_pipelines.txt` and the driver's `VkPipelineCache` in `vulkan_pipeline_cache.bin` (user data folder), used only if
+its header names this device (vendor, device, `pipelineCacheUUID`); both saved at the end when a pipeline was met
+unprepared or the cache didn't match; an unprepared pipeline is logged. libhanahanu: VulkanFunctions gains
+vkCreatePipelineCache / vkGetPipelineCacheData / vkDestroyPipelineCache. Checked: Debug build clean, tests pass;
+AirStrike 3D II (its repo's build) mission 1 on vulkan: first run 16 pipelines made in play, then 14 to 16 prepared in
+2.0 ms with the cache (10.1 ms with a cache whose header was spoilt: ignored), none in play. **Found**: `-framestep` runs
+are no longer reproducible (two opengl runs of mission 1, 300 frames: mean difference 14 / 255, the helicopter elsewhere;
+identical when checked before the mouse input): likely the real mouse's motion in relative mode, to look into.
+
 - Inventory pages: [docs/games/airstrike-3d.md](docs/games/airstrike-3d.md),
   [docs/games/airstrike-3d-ii.md](docs/games/airstrike-3d-ii.md),
   [docs/games/airstrike-3d-ii-gulf-thunder.md](docs/games/airstrike-3d-ii-gulf-thunder.md); side by side and the
@@ -592,10 +603,10 @@ on d3d12 and vulkan. All three games built Debug and Release.
    damage once a level gives them; **the sound effects**: the weapons', explosions', pickups' and the level name's
    typing, and **the music**: its loudness against the effects, as in the sandbox). Then the GRAPHICS_BACKENDS.md gaps
    (VMA and volk in the vulkan ones: in libhanahanu's deps/, not built yet; D3D12MA done) (libhanahanu README's table): Vulkan's and OpenGL's caps and target paths
-   (VulkanRenderer still makes pipelines mid-frame: a persisted `VkPipelineCache` and prepared keys as d3d12's; planned:
-   `makePipeline(key)` as d3d12's, the keys in vulkan_pipelines.txt, the cache's header checked against the device;
-   VulkanFunctions needs vkCreatePipelineCache / vkGetPipelineCacheData / vkDestroyPipelineCache), d3d12's
-   modern paths; a libhanahanu commit so the submodule can move to it.
+   (VulkanRenderer's prepared pipelines done 2026-10-23), d3d12's modern paths; a libhanahanu commit so the submodule
+   can move to it.
+1b. **`-framestep` runs not reproducible any more** (found 2026-10-23): find what leaks real time or real input (the
+   mouse's relative motion first) so window-shot comparisons work again.
 2. The other games' starting-upgrade tables (Gulf Thunder's new-game code; AirStrike 3D's), passed by each game repo
    to `World::newGame`.
 3. **The draw code, open points**: whether the shadows are as faint as the original's (a sandbox screenshot), the terrain's texture

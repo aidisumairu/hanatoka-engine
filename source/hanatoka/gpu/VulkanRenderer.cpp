@@ -3,10 +3,15 @@
 */
 
 #include "hanatoka/gpu/VulkanRenderer.h"
+#include "hanahanu/core/Log.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cstddef>
+#include <cstdlib>
 #include <cstring>
+#include <fstream>
+#include <iterator>
 
 
 namespace hanatoka::gpu
@@ -25,6 +30,14 @@ namespace hanatoka::gpu
 		constexpr VkDeviceSize FIRST_VERTICES = 8 << 20;
 		constexpr VkDeviceSize FIRST_INDICES = 2 << 20;
 		constexpr VkDeviceSize FIRST_UNIFORMS = 2 << 20;
+		constexpr const char* PIPELINE_FILE = "vulkan_pipelines.txt";
+		constexpr const char* PIPELINE_HEADER = "hanatoka vulkan pipeline keys 1";	// (the key's layout: pipelineKey)
+		constexpr const char* CACHE_FILE = "vulkan_pipeline_cache.bin";
+
+		double millisecondsSince(std::chrono::steady_clock::time_point start)
+		{
+			return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+		}
 
 		VkBlendFactor vkBlend(Blend blend)
 		{
@@ -200,6 +213,7 @@ namespace hanatoka::gpu
 		}
 		mWhite = mTextures[id];
 		mTextures.erase(id);
+		preparePipelines();
 		return true;
 	}
 
@@ -232,9 +246,14 @@ namespace hanatoka::gpu
 				vk.vkDestroyDescriptorPool(device, pool, nullptr);
 			frame = FrameResources();
 		}
+		savePipelines();
 		for (const auto& [key, pipeline] : mPipelines)
 			vk.vkDestroyPipeline(device, pipeline, nullptr);
 		mPipelines.clear();
+		if (VK_NULL_HANDLE != mPipelineCache)
+			vk.vkDestroyPipelineCache(device, mPipelineCache, nullptr);
+		mPipelineCache = VK_NULL_HANDLE;
+		mCacheLoaded = false;
 		for (const auto& [key, sampler] : mSamplers)
 			vk.vkDestroySampler(device, sampler, nullptr);
 		mSamplers.clear();
@@ -605,16 +624,119 @@ namespace hanatoka::gpu
 		}
 	}
 
-	VkPipeline VulkanRenderer::pipeline(const DrawState& state, Primitive primitive)
+	void VulkanRenderer::preparePipelines()
 	{
-		// The states a pipeline fixes, as a key
+		const std::filesystem::path& folder = getRendererCacheFolder();
+		VulkanFunctions& vk = mBackend.getVk();
+		// The driver's cache, used only if its header names this device (VkPipelineCacheHeaderVersionOne)
+		std::vector<char> data;
+		if (!folder.empty())
+		{
+			std::ifstream file(folder / CACHE_FILE, std::ios::binary);
+			data.assign(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
+			VkPhysicalDeviceProperties properties {};
+			vk.vkGetPhysicalDeviceProperties(mBackend.getPhysicalDevice(), &properties);
+			uint32 header[4] = {};
+			if (data.size() >= 32)
+				std::memcpy(header, data.data(), sizeof(header));
+			mCacheLoaded = data.size() >= 32 && header[0] >= 32 && header[1] == VK_PIPELINE_CACHE_HEADER_VERSION_ONE
+				&& header[2] == properties.vendorID && header[3] == properties.deviceID
+				&& std::memcmp(data.data() + 16, properties.pipelineCacheUUID, VK_UUID_SIZE) == 0;
+			if (!mCacheLoaded)
+				data.clear();			// (none yet, or another device or driver: made afresh, then saved)
+		}
+		VkPipelineCacheCreateInfo cacheInfo { VK_STRUCTURE_TYPE_PIPELINE_CACHE_CREATE_INFO };
+		cacheInfo.initialDataSize = data.size();
+		cacheInfo.pInitialData = data.empty() ? nullptr : data.data();
+		if (vk.vkCreatePipelineCache(mBackend.getDevice(), &cacheInfo, nullptr, &mPipelineCache) != VK_SUCCESS)
+			mPipelineCache = VK_NULL_HANDLE;	// (pipelines made without one)
+
+		if (folder.empty())
+			return;
+		std::ifstream file(folder / PIPELINE_FILE);
+		std::string line;
+		if (!file || !std::getline(file, line) || line != PIPELINE_HEADER)
+			return;
+		const auto started = std::chrono::steady_clock::now();
+		uint32 prepared = 0;
+		while (std::getline(file, line))
+		{
+			const uint64 key = std::strtoull(line.c_str(), nullptr, 16);
+			if (key != 0 && !mPipelines.contains(key))
+			{
+				makePipeline(key);
+				++prepared;
+			}
+		}
+		HANAHANU_LOG_INFO("vulkan renderer: {} pipelines prepared in {:.1f} ms ({})", prepared, millisecondsSince(started),
+			mCacheLoaded ? "the driver's cache loaded" : "no cache for this device");
+	}
+
+	void VulkanRenderer::savePipelines() const
+	{
+		const std::filesystem::path& folder = getRendererCacheFolder();
+		if (folder.empty() || (mCounters.mMidFramePipelines == 0 && mCacheLoaded))
+			return;			// (nothing new since the start)
+		std::vector<uint64> keys;
+		for (const auto& [key, pipeline] : mPipelines)
+		{
+			if (VK_NULL_HANDLE != pipeline)
+				keys.push_back(key);
+		}
+		std::sort(keys.begin(), keys.end());
+		std::ofstream file(folder / PIPELINE_FILE, std::ios::trunc);
+		file << PIPELINE_HEADER << '\n';
+		for (const uint64 key : keys)
+			file << std::hex << key << '\n';
+		if (!file)
+			HANAHANU_LOG_WARNING("vulkan renderer: can't save {}", (folder / PIPELINE_FILE).string());
+
+		if (VK_NULL_HANDLE == mPipelineCache)
+			return;
+		VulkanFunctions& vk = mBackend.getVk();
+		size_t size = 0;
+		std::vector<char> data;
+		if (vk.vkGetPipelineCacheData(mBackend.getDevice(), mPipelineCache, &size, nullptr) == VK_SUCCESS)
+		{
+			data.resize(size);
+			if (vk.vkGetPipelineCacheData(mBackend.getDevice(), mPipelineCache, &size, data.data()) != VK_SUCCESS)
+				size = 0;
+		}
+		std::ofstream cache(folder / CACHE_FILE, std::ios::binary | std::ios::trunc);
+		cache.write(data.data(), std::streamsize(size));
+		if (!cache)
+			HANAHANU_LOG_WARNING("vulkan renderer: can't save {}", (folder / CACHE_FILE).string());
+	}
+
+	uint64 VulkanRenderer::pipelineKey(const DrawState& state, Primitive primitive)
+	{
+		// The states a pipeline fixes; makePipeline reads them back
 		const bool blend = state.mBlend;
-		const uint64 key = uint64(primitive) | (uint64(state.mDepthTest) << 3) | (uint64(state.mDepthWrite) << 4)
+		return uint64(primitive) | (uint64(state.mDepthTest) << 3) | (uint64(state.mDepthWrite) << 4)
 			| (uint64(state.mDepthFunc) << 5) | (uint64(blend) << 9) | (blend ? (uint64(state.mSrcBlend) << 10) | (uint64(state.mDestBlend) << 14)
 			| (uint64(state.mBlendOp) << 18) : 0) | (uint64(state.mCull) << 21);
+	}
+
+	VkPipeline VulkanRenderer::pipeline(const DrawState& state, Primitive primitive)
+	{
+		const uint64 key = pipelineKey(state, primitive);
 		const auto it = mPipelines.find(key);
 		if (it != mPipelines.end())
 			return it->second;
+		// Not prepared at the start (a combination no earlier run used): made now and reported
+		const auto started = std::chrono::steady_clock::now();
+		const VkPipeline made = makePipeline(key);
+		HANAHANU_LOG_INFO("vulkan renderer: pipeline 0x{:x} not prepared, made {}in {:.3f} ms (prepared from the next start)",
+			key, mInFrame ? "mid-frame " : "", millisecondsSince(started));
+		return made;
+	}
+
+	VkPipeline VulkanRenderer::makePipeline(uint64 key)
+	{
+		const auto field = [key](int shift, int bits) { return uint32((key >> shift) & ((uint64(1) << bits) - 1)); };
+		const Primitive primitive = Primitive(field(0, 3));
+		const bool blend = field(9, 1) != 0;
+		const Cull cull = Cull(field(21, 2));
 
 		const VkPipelineShaderStageCreateInfo stages[2] = {
 			{ VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, nullptr, 0, VK_SHADER_STAGE_VERTEX_BIT, mVertexShader, "main", nullptr },
@@ -639,22 +761,22 @@ namespace hanatoka::gpu
 		VkPipelineRasterizationStateCreateInfo raster { VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO };
 		raster.polygonMode = VK_POLYGON_MODE_FILL;
 		// Direct3D culls by the winding seen on the screen: counter-clockwise ones are its back faces (see the header)
-		raster.cullMode = (state.mCull == Cull::None) ? VK_CULL_MODE_NONE
-			: (state.mCull == Cull::CounterClockwise) ? VK_CULL_MODE_BACK_BIT : VK_CULL_MODE_FRONT_BIT;
+		raster.cullMode = (cull == Cull::None) ? VK_CULL_MODE_NONE
+			: (cull == Cull::CounterClockwise) ? VK_CULL_MODE_BACK_BIT : VK_CULL_MODE_FRONT_BIT;
 		raster.frontFace = VK_FRONT_FACE_CLOCKWISE;
 		raster.depthBiasEnable = VK_TRUE;					// (0 without a bias: vkCmdSetDepthBias per draw)
 		raster.lineWidth = 1.0f;
 		VkPipelineMultisampleStateCreateInfo multisample { VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO };
 		multisample.rasterizationSamples = VK_SAMPLE_COUNT_1_BIT;
 		VkPipelineDepthStencilStateCreateInfo depth { VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO };
-		depth.depthTestEnable = state.mDepthTest ? VK_TRUE : VK_FALSE;
-		depth.depthWriteEnable = state.mDepthWrite ? VK_TRUE : VK_FALSE;
-		depth.depthCompareOp = VkCompareOp(uint8(state.mDepthFunc) - 1);		// Direct3D's Never … Always are 1 … 8
+		depth.depthTestEnable = field(3, 1) ? VK_TRUE : VK_FALSE;
+		depth.depthWriteEnable = field(4, 1) ? VK_TRUE : VK_FALSE;
+		depth.depthCompareOp = VkCompareOp(field(5, 4) - 1);		// Direct3D's Never … Always are 1 … 8
 		VkPipelineColorBlendAttachmentState attachment {};
 		attachment.blendEnable = blend ? VK_TRUE : VK_FALSE;
-		attachment.srcColorBlendFactor = attachment.srcAlphaBlendFactor = vkBlend(state.mSrcBlend);
-		attachment.dstColorBlendFactor = attachment.dstAlphaBlendFactor = vkBlend(state.mDestBlend);
-		attachment.colorBlendOp = attachment.alphaBlendOp = vkBlendOp(state.mBlendOp);
+		attachment.srcColorBlendFactor = attachment.srcAlphaBlendFactor = blend ? vkBlend(Blend(field(10, 4))) : VK_BLEND_FACTOR_ONE;
+		attachment.dstColorBlendFactor = attachment.dstAlphaBlendFactor = blend ? vkBlend(Blend(field(14, 4))) : VK_BLEND_FACTOR_ZERO;
+		attachment.colorBlendOp = attachment.alphaBlendOp = blend ? vkBlendOp(BlendOp(field(18, 3))) : VK_BLEND_OP_ADD;
 		attachment.colorWriteMask = VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT | VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT;
 		VkPipelineColorBlendStateCreateInfo colorBlend { VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO };
 		colorBlend.attachmentCount = 1;
@@ -677,7 +799,7 @@ namespace hanatoka::gpu
 		info.layout = mPipelineLayout;
 		info.renderPass = mClearPass;						// (compatible with mLoadPass)
 		VkPipeline pipeline = VK_NULL_HANDLE;
-		if (mBackend.getVk().vkCreateGraphicsPipelines(mBackend.getDevice(), VK_NULL_HANDLE, 1, &info, nullptr, &pipeline) != VK_SUCCESS)
+		if (mBackend.getVk().vkCreateGraphicsPipelines(mBackend.getDevice(), mPipelineCache, 1, &info, nullptr, &pipeline) != VK_SUCCESS)
 			pipeline = VK_NULL_HANDLE;
 		countPipeline(mInFrame);
 		mPipelines[key] = pipeline;							// (a failure isn't tried again)

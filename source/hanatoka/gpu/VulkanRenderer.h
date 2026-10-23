@@ -5,7 +5,8 @@
 *	(VulkanBackend::setGameTexture).
 *
 *	Per draw: the render states pick a pipeline (made once per combination: primitive, depth, blend, culling; viewport,
-*	scissor and depth bias dynamic), the values go to a uniform buffer at a dynamic offset, the vertices and indices to
+*	scissor and depth bias dynamic; prepared at the start from the keys the last run made, through a VkPipelineCache
+*	kept beside them, as D3d12Renderer's), the values go to a uniform buffer at a dynamic offset, the vertices and indices to
 *	streamed buffers, the two stages' textures to a descriptor set (one per pair a frame). The streamed buffers and the
 *	descriptor pools come in two sets used by alternate frames: the backend's beginRecording waits for the frame two
 *	before, so a set is free again when its frame comes round. Textures are freed two frames after destroyTexture.
@@ -93,7 +94,12 @@ namespace hanatoka::gpu
 		// Copies `size` bytes into the stream at an `alignment` multiple; UINT64_MAX if a larger buffer can't be made
 		VkDeviceSize stream(Stream& stream, VkBufferUsageFlags usage, const void* data, VkDeviceSize size, VkDeviceSize alignment);
 		VkDescriptorSet allocateSet(VkDescriptorSetLayout layout);
+		// Pipelines: the keys the last run made (and the driver's cache) loaded at the start and saved at the end
+		void preparePipelines();
+		void savePipelines() const;
+		static uint64 pipelineKey(const DrawState& state, Primitive primitive);
 		VkPipeline pipeline(const DrawState& state, Primitive primitive);
+		VkPipeline makePipeline(uint64 key);
 		VkSampler sampler(const TextureStage& stage, bool mipmaps);
 		VkDescriptorSet textureSet(const DrawState& state);
 
@@ -110,6 +116,8 @@ namespace hanatoka::gpu
 		VkShaderModule mVertexShader = VK_NULL_HANDLE;
 		VkShaderModule mFragmentShader = VK_NULL_HANDLE;
 		std::unordered_map<uint64, VkPipeline> mPipelines;
+		VkPipelineCache mPipelineCache = VK_NULL_HANDLE;
+		bool mCacheLoaded = false;							// the saved cache matched this device
 		std::unordered_map<uint32, VkSampler> mSamplers;
 
 		platform::gpu::VulkanBackend::Texture mOutput;		// presented

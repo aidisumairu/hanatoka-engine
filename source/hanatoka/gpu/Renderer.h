@@ -229,8 +229,8 @@ namespace hanatoka::gpu
 	// glGenerateMipmap would (the Vulkan and Direct3D renderers)
 	std::vector<std::vector<uint32>> makeMipmaps(const uint32* pixels, int width, int height, bool mipmaps);
 
-	// Where the renderers keep what they prepare at their start (D3d12Renderer's pipeline keys): the app's user data
-	// folder; empty (the default): nothing kept
+	// Where the renderers keep what they prepare at their start (D3d12Renderer's and VulkanRenderer's pipeline keys,
+	// Vulkan's driver cache): the app's user data folder; empty (the default): nothing kept
 	void setRendererCacheFolder(const std::filesystem::path& folder);
 	const std::filesystem::path& getRendererCacheFolder();
 

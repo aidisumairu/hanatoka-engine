@@ -87,7 +87,8 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
       and shadows (shadow maps rasterised on the CPU); 2026-10-22: the terrain's tiles, particle systems, skid marks, water,
       environment maps, dynamic lights (the 3D pass complete); 2026-10-23: the HUD (`game/Hud`, the 2D layer;
       multiplayer's panels too), the particles' damage, `Lightning`'s beams, the sound effects and the music (`hanatoka::audio`, `game/Sound`, libopenmpt).
-      2026-10-23: the renderer on vulkan (`VulkanRenderer`), on d3d11 and d3d12 (`D3d11Renderer`, `D3d12Renderer`)
+      2026-10-23: the renderer on vulkan (`VulkanRenderer`), on d3d11 and d3d12 (`D3d11Renderer`, `D3d12Renderer`);
+      VulkanRenderer's pipelines prepared at the start with a persisted `VkPipelineCache` (2026-10-23)
 - [ ] Direct3D 11 and 12 backends for the Windows build (user, 2026-10-19; 12: 2026-10-23), beside OpenGL and Vulkan,
       following libhanahanu's docs/GRAPHICS_BACKENDS.md and docs/gpu_backend_design.md: presenting the image and the dev
       UI (2026-10-23: done in libhanahanu, `d3d11` / `d3d12`: caps and tiers, floors, offline shaders, debug layers), the
