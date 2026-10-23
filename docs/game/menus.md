@@ -4,7 +4,8 @@ Reverse engineered from `AirStrike3D II.exe` 2.51 (addresses in [../re/airstrike
 2026-10-23: the framework, the main menu and the text button read. 2026-10-24: the draw calls' arguments read in the
 assembly, the input (0x415d20), UI_Init; **built** (`game/Menus`): the stack, the text button, the main menu with its
 backdrop and handler, the drawn cursor, the mouse and keys; AirStrike 3D II only (`AirStrikeTitle::mMenus`: Gulf
-Thunder's `interface.tga` is laid out differently, its menus to read).
+Thunder's `interface.tga` is laid out differently, its menus to read). 2026-10-24 (later): the quit confirmation, the
+text label (type 0) and the dialog panel (0x426ae0) read and built.
 
 ## The menu stack
 
@@ -47,6 +48,11 @@ middles min(40, left) wide at (41, 79) across w, right 23 × 30 at (80, 79), all
 0x4000: centred) at ((left + right) / 2, y + 7) in 0xAABBGGRR grey 0x404040 (disabled), orange 0xff00a0ff (focused),
 white 0xffffffff (flag 0x10000) or green 0xff00b000; then white, four 26 × 15 at (left + 25, y + 21) and
 (left + w − 6, y + 21) from texel (0, 230), at y − 5 from (0, 215).
+
+**The text label** (type 0): set up by `UI_AddItem` itself, 10 × the label's length (bytes, not glyphs) wide and 16
+high, placed by 0x42ad40; drawn (0x423e00) only once the menu's fade reaches 1: the label through 0x425d50 with the
+item's own flags (so 0x4000 centres it, 0x10000 reads the markup) at its x, y, grey 0x404040 when disabled, orange
+0xff00a0ff when focused, else green 0xff00b000. No focus-sound flag: the mouse focusing it plays menu2.
 
 **The label call** (0x425d50: text EAX, flags ECX, x, y, colour): 0x4000 centres on x, 0x2000 right-aligns, 0x10000
 reads `{` (white) and `}` (back to the colour); additive 30 × 15 cells of `font.tga`.
@@ -92,6 +98,46 @@ c += dt / 2; `logo.tga` 512 × 128 at (124, 0), blend 1, with `clouds.tga` added
 focus). `UI_Frame`'s drawn cursor (system cursor setting 0x49f904 off): white, `cursor_1` (0x5432b0) blend 1 and
 `cursor_2` (0x5432b4) blend 2 at the mouse − (4, 2). Its fade rises twice a frame unless closing (8 a second: kept).
 
+## The dialog panel (0x426ae0)
+
+Arguments x, y, w, h, the fade (stack) and the title (EDI, null for none). The UVs are the texel ÷ 256 (written out
+here in texels of `interface.tga`; blend 1 unless said):
+
+- Two `rand()` / 32767 first (r1, r2), then the fade f clamped to 0 … 1. The frame's top T = (int)(y × f) and bottom
+  y + h + (1 − f)(600 − (y + h)), its height H = (int)(bottom − T): it closes in from the screen's top and bottom.
+- White. `snow.tga` (0x211154c, one mip level) multiplied in (blend 3): x, centre − f·H / 2 (centre y + h / 2), w ×
+  f·H, UVs (r1, r2) … (r1 + w / 256, r2 + f·H / 256): a flickering static, a repeat per 256 pixels.
+- White. The top at T − 15, 28 high: a corner at x − 4 (title: 67 wide from (9, 219); none: 20 wide), middles from
+  (76, 219) at most 111 wide across w − 120 (none: w − 32), a corner (title: 61 wide from (187, 219); none: 20 from
+  (228, 219)). The bottom at T − 13 + H, 31 high: corners 67 wide from (9, 183) at x − 4 and 61 from (187, 183) at
+  x + w − 57, middles from (76, 183) across w − 120 from x + 63.
+- The cables, 9 wide from texel column (0, 174 − length … 174), pieces at most 90 long, at x + 46 and x + w − 50: with a
+  title, up from the frame over the T pixels above (the left one ending at T − 40, the tab's top + 7; the right at
+  T − 15); always down from 582 − T − H to the screen's bottom.
+- With a title: its tab at (x − 4, T − 47), 39 high: a start 65 wide from (105, 37), middles from (170, 37) at most 64
+  wide across the title's glyph width tw, an end 15 wide from (234, 37); the title centred at
+  x + 1 + (tw + 65) / 2 (truncated), y T − 35, orange; then the colour white (0x417970).
+
+## The quit confirmation (0x428090)
+
+The menu 0x2111390: two type-0 labels, centred, " YES " (id 1) at (300, 330) and " NO " (id 2) at (500, 330), the
+handler 0x427fb0 (event 1 only): YES, while a level runs (0x2219144: also under the menus' background level), ends it
+(0x40e660: the sounds stopped, the level freed …), frees the object types (0x421ce0) and writes `game.bin` (0x406c70),
+then posts WM_CLOSE to the window; NO pops the menu. No key handler (the default: Escape and the right button pop).
+Its frame (0x428000): white; once faded in, "Are you sure you want to quit?" centred at (400, 250), green;
+`UI_DrawMenu`; the panel at (210, 230) 380 × 160 with the fade and "Confirm Exit"; then the main menu's backdrop
+(0x42b610) last, over it all.
+
+## The start-game menu (0x42d8b0, read in part)
+
+The menu 0x21137a0 (its count reset, frame handler +0x120 0x42d840), five items: a type 5 at (190, 200) 420 × 144
+listing the entries of 0x49df60 (0x21 bytes each, 0x40d410 on their name: likely the profiles; the list 0x22194f0);
+"Difficulty:" (type 6, id 3, y 375, the values from 0x49e6d8: "Very Easy" …; its value from 0x49ddf4 when 1 … 17) and
+"Game mode:" (type 6, id 4, y 405, from 0x49e6f0: "Single Player" …; its value 0x2219145), both flags 0x2100 at x 400;
+a type 8 at (324, 304); " Back " (type 9, id 1, x 40) and " Next " (type 9, id 2, x 645), y 520, +0x24 0xffffff. Item
+handler 0x42d7b0 on Game mode, Back and Next.
+To read: types 5, 6 and 8 (setup and draw), the handlers, the menu Next opens.
+
 ## Input (the window procedure 0x415d20)
 
 While the game runs (0x2219144): mouse move → 0x411390 (the position × the scale, then `UI_UpdateFocus`: the item
@@ -109,6 +155,10 @@ Up step the focus round the ends past disabled items; Return activates the focus
 
 ## Built (2026-10-24) and next
 
+Later the same day: the quit confirmation (`Menus::Kind::QuitConfirm`, the panel `Menus::drawPanel`, the text label);
+YES asks the game to quit (**shortcut**: no `game.bin` is written, nothing of it is built), NO pops.
+
+
 `game/Menus` (the stack, push / pop, `UI_UpdateFocus`, the default keys, `UI_Frame`, the text button, the main menu and
 its backdrop, the drawn cursor), `Layer2D` (the HUD's drawing calls shared; the label flags), `Quad2D` with the texel
 rectangle, the second texture and the angle (`LevelRenderer::draw2D`). `AirStrikeGame`: without `-level`, `G_Init`'s
@@ -117,6 +167,6 @@ over the window into 800 × 600 per axis (the original: one factor, 800 / width)
 Game starts the first level (**shortcut**: the start-game menu 0x42d8b0 not read), Quit quits (**shortcut**: the
 confirmation 0x428090 skipped); the other four log that they aren't built.
 
-Next: the start-game menu (difficulty, level, helicopter?), the quit confirmation, options (Hanatoka's own options drawn
+Next: the start-game menu (above: types 5, 6, 8 and its handlers), options (Hanatoka's own options drawn
 the same way: user decision 2026-10-19), top scores (game.bin), information, credits; the other item types; the pause
 menu (Escape in play), end of level, game over; the tooltips; Gulf Thunder's and AirStrike 3D's menus.

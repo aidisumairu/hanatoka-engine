@@ -288,6 +288,12 @@ functions (0x41f290 … 0x421ba0), not named one by one here.
 | 0x426570 | `UI_DrawMenu` | The default menu frame: each item drawn by type (or its +0x48 override), then the focused item's tooltip after 1 s |
 | 0x42ac00 | `UI_UpdateFocus` | The item under the mouse (0x42acf0) focused: the old one unfocused (handler event 3), the new one flagged and told (event 2) |
 | 0x423e40 / 0x423f00 | `UI_SetupButton` / `UI_DrawButton` | Type 9, the text button: width from the label; the slide-in from the screen's bottom and the three-piece frame |
+| 0x42ad40 | `UI_PlaceItem` | An item's mouse box (+0x28 … +0x34) from x, y, the width (EAX) and height (EDI): 0x4000 centred, 0x2000 right-aligned, else from x |
+| 0x423e00 | `UI_DrawLabel` | Type 0, a text label (setup in `UI_AddItem`: 10 × the label's length by 16): the label with the item's flags, grey / orange / green |
+| 0x426ae0 | `UI_DrawPanel` | A dialog: x, y, w, h, fade (stack), title (EDI); snow.tga multiplied in, the frame from interface.tga sliding in, cables to the screen's edges, the title's tab ([../game/menus.md](../game/menus.md)) |
+| 0x428090 | `M_BuildQuitMenu` | The quit confirmation (0x2111390): YES (1) and NO (2) labels; frame 0x428000 (question, items, the "Confirm Exit" panel, the main backdrop), items' handler 0x427fb0 (YES: 0x40e660, 0x421ce0, 0x406c70 when 0x2219144, then WM_CLOSE; NO: pop) |
+| 0x406c70 | `G_SaveGameBin` | Writes `game.bin` (the profiles 0x49df60, the top scores, 0x49ddf4 …, XORed with a random key, CRC-16 checked) |
+| 0x42d8b0 | `M_BuildStartMenu` | The start-game menu (0x21137a0): a list (type 5, likely the profiles), Difficulty / Game mode (type 6), a type 8, Back / Next; frame 0x42d840, items 0x42d7b0 (to read) |
 | 0x438550 | `R_RegisterTextureNoMips` | `R_RegisterTexture` with one mip level |
 | 0x417970 | `R_SetColor` | The current 2D colour (0x20e4500, four floats) from EAX (0xAABBGGRR); the stack byte 0: alpha 1 |
 | 0x417910 | `R_ColorToFloats` | EAX (0xAABBGGRR) into four floats at ECX |

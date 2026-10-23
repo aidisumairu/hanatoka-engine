@@ -1,4 +1,4 @@
-# Checkpoint — 2026-10-24 (formats, entities, the script interpreter, H2, the world, the level's end, H4: the level drawn, the HUD, D3D12MA, the frame rate cap, the dev mode, the render hitches, Vulkan's pipeline cache, the backends' modern paths, the starting upgrades, the main menu)
+# Checkpoint — 2026-10-24 (formats, entities, the script interpreter, H2, the world, the level's end, H4: the level drawn, the HUD, D3D12MA, the frame rate cap, the dev mode, the render hitches, Vulkan's pipeline cache, the backends' modern paths, the starting upgrades, the main menu, the quit confirmation)
 
 Start here each session. Then [docs/design.md](docs/design.md), [TASKS.md](TASKS.md) and
 [docs/reverse-engineering.md](docs/reverse-engineering.md).
@@ -610,6 +610,16 @@ the first level until its menus are read. Checked: Debug builds clean (engine, t
 menus) and the smoke test pass; a window shot of the main menu (logo with drifting clouds, the swinging "2", six buttons,
 the cursor) over intro1; mission 1 with `-level` pixel-identical to before (the HUD's refactor).
 
+**2026-10-24, the quit confirmation** (user: the main menu tested good, "continue"). Read (docs/game/menus.md): the
+confirmation 0x428090 (YES / NO labels, frame 0x428000, handler 0x427fb0: YES ends a running level, writes `game.bin`
+0x406c70, posts WM_CLOSE; NO pops), the text label (type 0: 0x423e00, `UI_AddItem`'s 10 × length by 16), the dialog
+panel 0x426ae0 (snow.tga multiplied in, the frame from interface.tga closing in from the screen's top and bottom with
+the fade, the cables, the title's tab; read in the x87 assembly); the start-game menu 0x42d8b0 in part (its items;
+types 5, 6, 8 and its handlers to read). **Built**: `Menus::Kind` (main, quit confirmation), the text label, `drawPanel`;
+Quit opens the confirmation, YES quits (**shortcut**: no game.bin written), NO / Escape back. Checked: Debug builds clean
+(engine, the three games), 103 tests (new: the confirmation) and the smoke test pass; window shots of AirStrike 3D II
+(the confirmation with YES focused, NO back to the main menu, YES quits the game).
+
 - Inventory pages: [docs/games/airstrike-3d.md](docs/games/airstrike-3d.md),
   [docs/games/airstrike-3d-ii.md](docs/games/airstrike-3d-ii.md),
   [docs/games/airstrike-3d-ii-gulf-thunder.md](docs/games/airstrike-3d-ii-gulf-thunder.md); side by side and the
@@ -657,10 +667,12 @@ the cursor) over intro1; mission 1 with `-level` pixel-identical to before (the 
    PIX / RenderDoc markers, WARP runs); **a libhanahanu commit so the submodule can move to it** (the user).
 1b. The OpenGL shader recompile warning (NVIDIA, program 6 at ~3.5 s in mission 1): which state, and whether it hitches.
 2. **The menus** (docs/game/menus.md, "Built and next"; the main menu done 2026-10-24): the start-game menu (0x42d8b0)
-   and the quit confirmation (0x428090) first (they replace today's shortcuts), then options (Hanatoka's own in them),
+   first (it replaces today's shortcut), then options (Hanatoka's own in them),
    top scores, information, credits, the other item types, the pause menu (Escape in play), end of level, game over;
-   Gulf Thunder's and AirStrike 3D's menus. The user tests the main menu: mouse, Up / Down / Tab, Return, Start Game,
-   Quit. AirStrike 3D's player record (20 weapon slots, the helicopter choice) with its game.
+   Gulf Thunder's and AirStrike 3D's menus. The main menu tested good by the user (2026-10-24); **the user tests the
+   quit confirmation**: Quit, the panel closing in, YES / NO by mouse and keys, Escape back. The quit confirmation is
+   done (2026-10-24); the start-game menu next (docs/game/menus.md: types 5, 6, 8, handler 0x42d7b0, frame 0x42d840,
+   what Next opens). AirStrike 3D's player record (20 weapon slots, the helicopter choice) with its game.
 3. **The draw code, open points**: whether the shadows are as faint as the original's (a sandbox screenshot), the terrain's texture
    orientation against a screenshot from the sandbox, AirStrike 3D's OpenGL renderer and its water, the `water`
    value, the 14 32-bit TGAs with 0 alpha bits in AirStrike 3D II (D3DX would load them opaque).

@@ -164,7 +164,7 @@ namespace hanatoka::airstrike
 				platform::showErrorMessage(mTitle.mInfo.mName, "The level couldn't be started (see log.txt).");
 			break;
 		case Menus::Action::Quit:
-			// Shortcut: the confirmation (0x428090) skipped
+			// The quit confirmation's YES (0x427fb0; shortcut: game.bin isn't written, nothing of it is built yet)
 			if (nullptr != mApplication)
 				mApplication->requestQuit();
 			break;

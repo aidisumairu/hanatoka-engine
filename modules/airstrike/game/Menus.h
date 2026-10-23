@@ -8,9 +8,10 @@
 *	  menus.mouseMoved(x, y);  action = menus.leftClick();  action = menus.keyDown(VK_RETURN);
 *	  menus.frame(seconds, layer);
 *
-*	Built: the stack, the text button (type 9), the main menu with its backdrop. Not yet: the other item types, the
-*	submenus (an action is returned instead), the tooltips (no main-menu item has one), the main menu's extra images
-*	(0x422eb0) and its two corner texts (0x22192b8 / 0x22192d4).
+*	Built: the stack, the text label (type 0), the text button (type 9), the main menu with its backdrop, the quit
+*	confirmation and its panel (0x426ae0). Not yet: the other item types, the other submenus (an action is returned
+*	instead), the tooltips (no item built has one), the main menu's extra images (0x422eb0) and its two corner texts
+*	(0x22192b8 / 0x22192d4).
 */
 
 #pragma once
@@ -57,7 +58,7 @@ namespace hanatoka::airstrike
 	private:
 		struct Item
 		{
-			int mType = 9;
+			int mType = 9;							// +0x00: 0 a text label, 9 a text button
 			int mId = 0;							// +0x04
 			uint32 mFlags = 0;						// +0x08: 1 focused, 2 disabled, 4 hidden, 0x4000 centred, 0x10000, 0x20000 no hover sound
 			std::string mLabel;						// +0x0c
@@ -68,6 +69,10 @@ namespace hanatoka::airstrike
 			int mMinWidth = 0;						// +0x5c
 		};
 
+		// Which menu a record is (its handlers): the main menu (0x21128a0: frame 0x42b8c0, keys 0x42b890, items
+		// M_MainMenuEvent 0x42b7c0), the quit confirmation (0x2111390, built by 0x428090: frame 0x428000, items 0x427fb0)
+		enum class Kind : uint8 { Main, QuitConfirm };
+
 		struct Menu
 		{
 			std::vector<Item> mItems;
@@ -77,10 +82,12 @@ namespace hanatoka::airstrike
 			int mHoverX = 0, mHoverY = 0;			// +0x110 / +0x114
 			bool mClosing = false;					// +0x118
 			float mFade = 0.0f;						// +0x11c
-			bool mMain = false;						// its frame (+0x120 0x42b8c0) and key handler (+0x124 0x42b890)
+			Kind mKind = Kind::Main;				// its handlers: frame +0x120, key +0x124, the items' +0x44
 		};
 
 		static void setUpButton(Item& item);		// 0x423e40 and 0x42ad40
+		static void setUpLabel(Item& item);			// UI_AddItem's type 0 and 0x42ad40
+		static void place(Item& item, int width, int height);	// 0x42ad40
 		void push(Menu& menu);						// UI_PushMenu 0x42b2c0
 		void pop();									// UI_PopMenu 0x42b340
 		void updateFocus();							// UI_UpdateFocus 0x42ac00
@@ -89,10 +96,15 @@ namespace hanatoka::airstrike
 		Action activate(Menu& menu, Item& item);	// the item's handler, event 1
 		void drawButton(Item& item, float seconds, Layer2D& layer);	// 0x423f00
 		void drawMainBackdrop(float seconds, Layer2D& layer);			// 0x42b610
+		static void drawLabel(const Menu& menu, const Item& item, Layer2D& layer);	// 0x423e00
+		// 0x426ae0: a dialog's frame from interface.tga sliding in with the fade, over snow.tga, its cables to the screen's
+		// edges, the title on a tab (title EDI: null, none)
+		static void drawPanel(int x, int y, int width, int height, float fade, const char* title, Layer2D& layer);
 
 	private:
 		Sound& mSound;
 		Menu mMain;
+		Menu mQuitConfirm;
 		std::vector<Menu*> mStack;					// 0x2112698 (at most 16)
 		float mClock = 0.0f;						// 0x2111ef4
 		float mBackdropClock = 0.0f;				// 0x2219184
