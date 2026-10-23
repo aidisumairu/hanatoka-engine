@@ -41,9 +41,12 @@ Start here each session. Then [docs/design.md](docs/design.md), [TASKS.md](TASKS
 - **Direct3D 11 for the Windows build** (user, 2026-10-19): a third backend, Windows only, beside OpenGL and Vulkan.
   Open: which backend Windows starts with by default.
 - **Direct3D 12 too** (user, 2026-10-23, during the Direct3D 11 work): a fourth backend, Windows only.
-- **The GPU backends follow libhanahanu's docs/gpu_backend_design.md** (user, 2026-10-23): measure first, prepare
-  shaders and pipelines before they're needed and cache them, no needless CPU-GPU waits, explicit lifetimes, creation and
-  waits observable, the APIs' differences kept; for the backends and the 3D renderer's extensions.
+- **The GPU backends follow libhanahanu's docs/GRAPHICS_BACKENDS.md (the must reference) and docs/gpu_backend_design.md**
+  (user, 2026-10-23; libhanahanu's CLAUDE.md requires reading both before any graphics work, Hanatoka's CLAUDE.md
+  points there): the version matrix (floors and targets; floors not changed without asking), capabilities queried into
+  tiers (logged, force-floor), the modern path first and the floor's tested, shaders compiled offline, debug layers in
+  Debug builds; prepare and cache, measure, no needless waits; for the backends and the 3D renderer's extensions. Its
+  gaps: libhanahanu's README, "Graphics backends: where they stand".
 - **A web build, client side only** (user, 2026-10-20): WebAssembly (Emscripten), WebGL2 on the OpenGL backend's ES
   3.0 path, the player's game folder read in the browser and never uploaded (plan: docs/design.md, "Web build"; H7).
   The game folder is picked again on every visit (no copy in the browser's storage); where it's hosted is discussed
@@ -422,7 +425,8 @@ tests (new: the two columns) and the smoke test pass. Not seen in the game (no t
 yet). To test: a two-player game in the sandbox against ours once the menus can start one.
 
 **2026-10-23, the Direct3D 11 and 12 backends** (user: "continue"; then "make dx12 too", "follow the design" of
-libhanahanu's new docs/gpu_backend_design.md). In libhanahanu (the sibling checkout; the submodule untouched):
+libhanahanu's new docs/gpu_backend_design.md; reworked later this session to docs/GRAPHICS_BACKENDS.md, the next entry:
+the run-time HLSL compilation, the 10_x levels, the blit model and the opt-in debug layer below are gone). In libhanahanu (the sibling checkout; the submodule untouched):
 `d3d11` (`D3d11Backend`: flip-model swap chain, the image as B8G8R8X8, state set in full each drawGame, timestamp
 queries) and `d3d12` (`D3d12Backend`: two frames in flight, a frame's allocator / upload buffer / retired objects
 reused or freed after its fence, a root signature with root constants and static samplers, one pipeline made at start,
@@ -436,6 +440,31 @@ test game's window shot on d3d11 and d3d12 matches opengl's (mean difference 0.2
 edges) and d3d12 with the dev UI too; Hanuka's `-switchrenderer` between d3d11, d3d12, vulkan and opengl both ways under
 the debug layers: no message. To test: `-renderer=d3d11` / `d3d12`, the dev mode's switch, window resizing and
 minimising, V-Sync off.
+
+**2026-10-23, the 3D renderer on Direct3D 11 and 12; the backends to GRAPHICS_BACKENDS.md** (user: "continue"; then
+"follow" libhanahanu's docs/GRAPHICS_BACKENDS.md, "the must reference"). **Renderers**: `D3d11Renderer`, `D3d12Renderer`
+(source/hanatoka/gpu/), the same design as `VulkanRenderer`: one shader pair `shaders/d3d_renderer.hlsl` (the Vulkan
+GLSL's port), compiled at build time by libhanahanu's `hanahanu_add_hlsl` (FXC: DXBC 5.0 for d3d11; DXC: DXIL 6.0 for
+d3d12); triangle fans drawn as lists (`triangleFanToList`: (i+1, i+2, 0), Vulkan's provoking vertex); the draw values
+(`DrawValues` / `makeDrawValues`) and the CPU mipmaps (`makeMipmaps`) now shared with VulkanRenderer from Renderer.cpp.
+d3d11: state objects cached per key (counted, timed); the draw values in a ring at constant-buffer offsets where the
+device has them (`BackendCaps`), else a buffer discarded per draw (the floor); vertices / indices in no-overwrite rings;
+a partial clear as a quad. d3d12: pipelines per key, **prepared at the start from the keys the last run made**
+(`d3d12_pipelines.txt` in the user data folder, `gpu::setRendererCacheFolder`); a pipeline still made mid-frame is
+reported; per frame slot (the backend's `getFrameSlot` / `getFrameNumber`) an upload ring and descriptor pairs; root
+signature 1.1 where supported. **Backends** (libhanahanu): `BackendCaps` / tiers / `HANAHANU_FORCE_FLOOR` (logged at the
+start), d3d11 floor FL 11_0 (no 10_x), flip-sequential fallback (no blit model), tearing, frame-latency waitable objects
+(their waits in `getCpuWaitMs`), adapters by GPU preference, the presentation shaders compiled at build time (no
+D3DCompile), debug layers in Debug builds, object names. **The app**: `-framestep=SECONDS` (a fixed time per pass, for
+reproducible checks). Checked: Hanatoka and Hanuka Debug builds clean, tests pass (99 / 6); AirStrike 3D II (scratch
+build against these checkouts) with `-framestep=0.016666`: two opengl runs identical; **d3d11 and d3d12 pixel-identical
+to vulkan** on missions 1, 2, 4, 8 and intro1 (vulkan to opengl: mean 0.16 / 255), on the modern paths and with
+`HANAHANU_FORCE_FLOOR=1`, the debug layers reporting nothing; d3d12 pipelines: 13 on mission 1 (1.6 to 2.3 ms in all, at
+most 1.6 ms), none mid-frame from the second run; d3d11: 14 to 15 state objects in under 0.1 ms. Hanuka's
+`-switchrenderer` between d3d11, d3d12, vulkan, opengl: clean. Not done (libhanahanu README's table): d3d12's modern paths
+(enhanced barriers, bindless), the Agility SDK and D3D12MA / VMA / volk (dependencies to decide), Vulkan's and OpenGL's
+caps and target paths, PIX markers, WARP runs. To test: `-renderer=d3d11` / `d3d12` in play, window resizing, V-Sync off
+(tearing), `HANAHANU_FORCE_FLOOR=1`.
 
 - Inventory pages: [docs/games/airstrike-3d.md](docs/games/airstrike-3d.md),
   [docs/games/airstrike-3d-ii.md](docs/games/airstrike-3d-ii.md),
@@ -474,11 +503,11 @@ minimising, V-Sync off.
 1. **H4: the user checks the 3D pass and the HUD against the sandbox** (particles, skid marks, water, env maps,
    lights; the HUD's layout and the level name's timing; the lightning gun / lightning bomb's beams and the particles'
    damage once a level gives them; **the sound effects**: the weapons', explosions', pickups' and the level name's
-   typing, and **the music**: its loudness against the effects, as in the sandbox). Then the 3D renderer on d3d11 and
-   d3d12 (`D3d11Renderer`, `D3d12Renderer`, extensions as `OpenGlRenderer` / `VulkanRenderer`), following the design
-   doc: the fixed-function shader pair compiled once (or offline), pipelines / state objects per state combination made
-   at load where known and cached with hit / miss counts, creation timed; also a libhanahanu commit so the submodule can
-   move to it.
+   typing, and **the music**: its loudness against the effects, as in the sandbox). The user decides: **the Agility
+   SDK, D3D12MA, VMA, volk** (dependencies GRAPHICS_BACKENDS.md names) and **which backend Windows starts with**. Then
+   the GRAPHICS_BACKENDS.md gaps (libhanahanu README's table): Vulkan's and OpenGL's caps and target paths
+   (VulkanRenderer still makes pipelines mid-frame: a persisted `VkPipelineCache` and prepared keys as d3d12's), d3d12's
+   modern paths; a libhanahanu commit so the submodule can move to it.
 2. The other games' starting-upgrade tables (Gulf Thunder's new-game code; AirStrike 3D's), passed by each game repo
    to `World::newGame`.
 3. **The draw code, open points**: whether the shadows are as faint as the original's (a sandbox screenshot), the terrain's texture

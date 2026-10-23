@@ -1,5 +1,6 @@
 #	hanatoka::gpu: the 3D renderer the games draw with (Renderer.h: Direct3D 8's fixed-function pipeline as an interface),
-#	made on each libhanahanu graphics backend as its extension: on opengl (OpenGlRenderer) and vulkan (VulkanRenderer).
+#	made on each libhanahanu graphics backend as its extension: on opengl (OpenGlRenderer), vulkan (VulkanRenderer) and,
+#	on Windows, d3d11 (D3d11Renderer) and d3d12 (D3d12Renderer).
 
 add_library(hanatoka_gpu STATIC
 	OpenGlRenderer.cpp
@@ -21,4 +22,15 @@ hanahanu_add_spirv(TARGET hanatoka_shaders
 	DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/shaders/renderer_draw.glsl")
 if (TARGET hanatoka_shaders)
 	add_dependencies(hanatoka_gpu hanatoka_shaders)
+endif()
+
+# The Direct3D renderers (Windows): their shader pair (shaders/d3d_renderer.hlsl) compiled at build time by libhanahanu's
+# hanahanu_add_hlsl (DXBC for d3d11, DXIL for d3d12) into the build folder
+if (WIN32)
+	target_sources(hanatoka_gpu PRIVATE D3d11Renderer.cpp D3d11Renderer.h D3d12Renderer.cpp D3d12Renderer.h)
+	hanahanu_add_hlsl(TARGET hanatoka_gpu NAME d3d_renderer
+		SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/shaders/d3d_renderer.hlsl"
+		OUTPUT_DIR "${CMAKE_CURRENT_BINARY_DIR}/generated/hanatoka/gpu")
+	target_include_directories(hanatoka_gpu PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
+	target_link_libraries(hanatoka_gpu PRIVATE d3d11 d3d12 dxgi dxguid)
 endif()

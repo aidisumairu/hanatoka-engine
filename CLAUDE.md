@@ -27,3 +27,5 @@ Short form of the standing rules (details in CHECKPOINT.md):
 - MIT; credit the user as "aidisumairu" in licenses, credits and docs.
 - Record user decisions in CHECKPOINT.md and the decisions table in docs/design.md.
 - Before reporting back (once there is code): Debug build without warnings and the tests passing.
+- Graphics work (libhanahanu's backends, our renderers on them): read and follow libhanahanu's
+  `docs/GRAPHICS_BACKENDS.md` (the must reference) and `docs/gpu_backend_design.md` first (user, 2026-10-23).

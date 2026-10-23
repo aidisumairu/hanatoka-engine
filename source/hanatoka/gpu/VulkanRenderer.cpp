@@ -19,31 +19,6 @@ namespace hanatoka::gpu
 		#include "hanatoka/gpu/shaders/spirv/vulkan_renderer.vert.h"
 		#include "hanatoka/gpu/shaders/spirv/vulkan_renderer.frag.h"
 
-		// shaders/renderer_draw.glsl's block (std140: every member 16-byte aligned as declared)
-		struct DrawUniforms
-		{
-			Matrix mWorldViewProjection;
-			Matrix mWorldView;
-			Matrix mNormalMatrix;
-			Matrix mTextureMatrix0;
-			Matrix mTextureMatrix1;
-			std::array<float, 4> mLightDirection;
-			std::array<float, 4> mLightDiffuse;
-			std::array<float, 4> mLightAmbient;
-			std::array<float, 4> mMaterialDiffuse;
-			std::array<float, 4> mMaterialAmbient;
-			std::array<float, 4> mMaterialEmissive;
-			std::array<float, 4> mFogParameters;
-			std::array<float, 4> mFogColor;
-			std::array<float, 4> mTextureFactor;
-			std::array<int32, 4> mLighting;
-			std::array<int32, 4> mStageOps;
-			std::array<int32, 4> mStageArgs[2];
-			std::array<int32, 4> mStageCoords;
-			std::array<int32, 4> mPixel;
-		};
-		static_assert(sizeof(DrawUniforms) == 5 * 64 + 9 * 16 + 6 * 16);
-
 		constexpr VkFormat OUTPUT_FORMAT = VK_FORMAT_R8G8B8A8_UNORM;
 		constexpr VkFormat TEXTURE_FORMAT = VK_FORMAT_B8G8R8A8_UNORM;	// 0xAARRGGBB on little-endian machines
 		constexpr uint32 SETS_PER_POOL = 512;
@@ -101,39 +76,6 @@ namespace hanatoka::gpu
 		{
 			return (address == Address::Clamp) ? VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE
 				: (address == Address::Mirror) ? VK_SAMPLER_ADDRESS_MODE_MIRRORED_REPEAT : VK_SAMPLER_ADDRESS_MODE_REPEAT;
-		}
-
-		// The next mipmap level: each texel the average of up to 2 × 2 (a box filter; a side of 1 stays)
-		std::vector<uint32> halve(const std::vector<uint32>& pixels, int width, int height)
-		{
-			const int w = std::max(width / 2, 1);
-			const int h = std::max(height / 2, 1);
-			std::vector<uint32> result(size_t(w) * h);
-			for (int y = 0; y < h; ++y)
-			{
-				for (int x = 0; x < w; ++x)
-				{
-					uint32 sums[4] = {};
-					int count = 0;
-					for (int dy = 0; dy < 2; ++dy)
-					{
-						for (int dx = 0; dx < 2; ++dx)
-						{
-							const int sx = std::min(x * 2 + dx, width - 1);
-							const int sy = std::min(y * 2 + dy, height - 1);
-							const uint32 texel = pixels[size_t(sy) * width + sx];
-							for (int c = 0; c < 4; ++c)
-								sums[c] += (texel >> (c * 8)) & 0xff;
-							++count;
-						}
-					}
-					uint32 texel = 0;
-					for (int c = 0; c < 4; ++c)
-						texel |= ((sums[c] + uint32(count / 2)) / uint32(count)) << (c * 8);
-					result[size_t(y) * w + x] = texel;
-				}
-			}
-			return result;
 		}
 	}
 
@@ -379,10 +321,7 @@ namespace hanatoka::gpu
 		VulkanFunctions& vk = mBackend.getVk();
 
 		// The levels (made here as OpenGL's glGenerateMipmap would: each halved), staged one after the other
-		std::vector<std::vector<uint32>> levels;
-		levels.emplace_back(pixels, pixels + size_t(width) * height);
-		for (int w = width, h = height; mipmaps && (w > 1 || h > 1); w = std::max(w / 2, 1), h = std::max(h / 2, 1))
-			levels.push_back(halve(levels.back(), w, h));
+		const std::vector<std::vector<uint32>> levels = makeMipmaps(pixels, width, height, mipmaps);
 		Image image;
 		if (!createImage(image, width, height, uint32(levels.size()), TEXTURE_FORMAT,
 			VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT, VK_IMAGE_ASPECT_COLOR_BIT))
@@ -814,41 +753,7 @@ namespace hanatoka::gpu
 			return;
 
 		// The draw's values (as OpenGlRenderer::applyState sets its uniforms)
-		DrawUniforms u {};
-		u.mWorldView = multiply(mWorld, mView);
-		u.mWorldViewProjection = multiply(u.mWorldView, mProjection);
-		u.mTextureMatrix0 = state.mStages[0].mTransform;
-		u.mTextureMatrix1 = state.mStages[1].mTransform;
-		if (state.mLighting)
-		{
-			u.mNormalMatrix = normalMatrix(mWorld);
-			const std::array<float, 4> global = unpackColor(mLighting.mGlobalAmbient);
-			const std::array<float, 3>& d = mLighting.mDirection;
-			const float on = mLighting.mLightOn ? 1.0f : 0.0f;
-			u.mLighting = { mLighting.mLightOn ? 1 : 2, int32(mLighting.mDiffuseSource), int32(mLighting.mAmbientSource), int32(mLighting.mEmissiveSource) };
-			u.mLightDirection = { d[0], d[1], d[2], 0.0f };
-			u.mLightDiffuse = mLighting.mDiffuse;
-			u.mLightAmbient = { mLighting.mAmbient[0] * on + global[0], mLighting.mAmbient[1] * on + global[1], mLighting.mAmbient[2] * on + global[2], 1.0f };
-			u.mMaterialDiffuse = mLighting.mMaterialDiffuse;
-			u.mMaterialAmbient = mLighting.mMaterialAmbient;
-			u.mMaterialEmissive = mLighting.mMaterialEmissive;
-		}
-		else
-			u.mNormalMatrix = IDENTITY_MATRIX;
-		const float fogMode = (state.mFog && mFogMode != Fog::None) ? float(uint8(mFogMode)) : 0.0f;
-		u.mFogParameters = { fogMode, mFogStart, mFogEnd, 0.0f };
-		u.mFogColor = unpackColor(mFogColor);
-		u.mTextureFactor = unpackColor(state.mTextureFactor);
-		for (int stage = 0; stage < TEXTURE_STAGES; ++stage)
-		{
-			const TextureStage& s = state.mStages[size_t(stage)];
-			u.mStageOps[size_t(stage * 2)] = int32(s.mColorOp);
-			u.mStageOps[size_t(stage * 2 + 1)] = int32(s.mAlphaOp);
-			u.mStageArgs[stage] = { int32(s.mColorArg1), int32(s.mColorArg2), int32(s.mAlphaArg1), int32(s.mAlphaArg2) };
-			u.mStageCoords[size_t(stage * 2)] = int32(s.mTexCoords);
-			u.mStageCoords[size_t(stage * 2 + 1)] = s.mTransformed ? 1 : 0;
-		}
-		u.mPixel = { state.mAlphaTest ? int32(state.mAlphaFunc) : int32(Compare::Always), int32(state.mAlphaRef), state.mFlatShading ? 1 : 0, 0 };
+		const DrawValues u = makeDrawValues(state, mWorld, mView, mProjection, mLighting, mFogMode, mFogColor, mFogStart, mFogEnd);
 
 		const VkDeviceSize uniformOffset = stream(frame.mUniforms, VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, &u, sizeof(u), mUniformAlignment);
 		const VkDeviceSize vertexOffset = stream(frame.mVertices, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, vertices, VkDeviceSize(vertexCount) * sizeof(Vertex), 16);
@@ -861,7 +766,7 @@ namespace hanatoka::gpu
 			frame.mUniformSet = allocateSet(mUniformLayout);
 			if (VK_NULL_HANDLE == frame.mUniformSet)
 				return;
-			const VkDescriptorBufferInfo bufferInfo { frame.mUniforms.mBuffer.mBuffer, 0, sizeof(DrawUniforms) };
+			const VkDescriptorBufferInfo bufferInfo { frame.mUniforms.mBuffer.mBuffer, 0, sizeof(DrawValues) };
 			VkWriteDescriptorSet write { VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET };
 			write.dstSet = frame.mUniformSet;
 			write.dstBinding = 0;

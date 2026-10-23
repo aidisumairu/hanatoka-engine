@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <cstdlib>
 
 
 namespace hanatoka::app
@@ -49,7 +50,7 @@ namespace hanatoka::app
 			while (SDL_PollEvent(&event))
 				handleEvent(event);
 			const uint64 now = SDL_GetTicksNS();
-			const double seconds = std::min(double(now - last) / 1e9, MAX_PASS_SECONDS);
+			const double seconds = (mFrameStep > 0.0) ? mFrameStep : std::min(double(now - last) / 1e9, MAX_PASS_SECONDS);
 			last = now;
 			if (!mGameStarted && !prepareGame())
 			{
@@ -101,6 +102,7 @@ namespace hanatoka::app
 			else
 				HANAHANU_LOG_WARNING("Unknown renderer '{}' (software, opengl-software, opengl, vulkan)", *renderer);
 		}
+		gpu::setRendererCacheFolder(mUserDataPath);
 		mWindow.setExtensionFactory(gpu::createRenderer);		// the 3D renderer on every backend that has one
 		if (!mWindow.create(config))
 		{
@@ -128,6 +130,15 @@ namespace hanatoka::app
 
 		mFrameLimit = mCommandLine.getInt("frames", -1);
 		mWindowShot = mCommandLine.getString("windowshot").value_or("");
+		if (const std::optional<std::string> step = mCommandLine.getString("framestep"))
+		{
+			mFrameStep = std::atof(step->c_str());
+			if (!(mFrameStep > 0.0 && mFrameStep <= MAX_PASS_SECONDS))
+			{
+				HANAHANU_LOG_WARNING("-framestep=SECONDS: '{}'? (above 0, at most {})", *step, MAX_PASS_SECONDS);
+				mFrameStep = 0.0;
+			}
+		}
 		mVersions = mGame.getSupportedVersions();
 		mImage.resize(mInfo.mImageWidth, mInfo.mImageHeight);
 		return true;

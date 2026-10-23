@@ -1,7 +1,7 @@
 /*
 *	The 3D renderer the games draw with (docs/game/rendering.md): the fixed-function pipeline of the originals' Direct3D 8 /
 *	OpenGL 1.x, so a game module sets states and draws as its original does. Made on each graphics backend as its
-*	extension (libhanahanu's gpu::BackendExtension; createRenderer: on opengl and vulkan), it presents what was drawn as the
+*	extension (libhanahanu's gpu::BackendExtension; createRenderer: on opengl, vulkan, d3d11 and d3d12), it presents what was drawn as the
 *	game's image.
 *
 *	  renderer.beginFrame(640, 480);
@@ -22,7 +22,9 @@
 #include "hanahanu/platform/gpu/GpuBackend.h"
 
 #include <array>
+#include <filesystem>
 #include <memory>
+#include <vector>
 
 
 namespace hanatoka::gpu
@@ -138,13 +140,53 @@ namespace hanatoka::gpu
 		virtual void endFrame() = 0;
 	};
 
+	// The shaders' per-draw values (vulkan_renderer's std140 block, d3d_renderer.hlsl's cbuffer: the same layout), as
+	// OpenGlRenderer sets its uniforms
+	struct DrawValues
+	{
+		Matrix mWorldViewProjection;
+		Matrix mWorldView;
+		Matrix mNormalMatrix;
+		Matrix mTextureMatrix0;
+		Matrix mTextureMatrix1;
+		std::array<float, 4> mLightDirection;
+		std::array<float, 4> mLightDiffuse;
+		std::array<float, 4> mLightAmbient;
+		std::array<float, 4> mMaterialDiffuse;
+		std::array<float, 4> mMaterialAmbient;
+		std::array<float, 4> mMaterialEmissive;
+		std::array<float, 4> mFogParameters;
+		std::array<float, 4> mFogColor;
+		std::array<float, 4> mTextureFactor;
+		std::array<int32, 4> mLighting;
+		std::array<int32, 4> mStageOps;
+		std::array<int32, 4> mStageArgs[2];
+		std::array<int32, 4> mStageCoords;
+		std::array<int32, 4> mPixel;
+	};
+	static_assert(sizeof(DrawValues) == 5 * 64 + 9 * 16 + 6 * 16);
+	DrawValues makeDrawValues(const DrawState& state, const Matrix& world, const Matrix& view, const Matrix& projection,
+		const Lighting& lighting, Fog fogMode, uint32 fogColor, float fogStart, float fogEnd);
+
 	// Shared by the backends' renderers: the product a × b (row vectors: a first), the upper 3 × 3's inverse transpose
 	// as a 4 × 4 (normals are row vectors times it), 0xAARRGGBB as r, g, b, a from 0 to 1
 	Matrix multiply(const Matrix& a, const Matrix& b);
 	Matrix normalMatrix(const Matrix& m);
 	std::array<float, 4> unpackColor(uint32 argb);
+	// A triangle fan's indices (or 0 … count − 1 without) as a list, for the APIs without fans (Direct3D 10 and later):
+	// triangle i as (i + 1, i + 2, 0), the winding kept and its first vertex the fan's provoking one (flat shading, as
+	// Vulkan's fans)
+	std::vector<uint16> triangleFanToList(const uint16* indices, uint32 count);
+	// A texture's levels: the image, then (with mipmaps) each halved by a 2 × 2 box filter down to 1 × 1, as OpenGL's
+	// glGenerateMipmap would (the Vulkan and Direct3D renderers)
+	std::vector<std::vector<uint32>> makeMipmaps(const uint32* pixels, int width, int height, bool mipmaps);
 
-	// The renderer for a backend that has one (opengl, vulkan; logged and null if it can't start), as the backend's
+	// Where the renderers keep what they prepare at their start (D3d12Renderer's pipeline keys): the app's user data
+	// folder; empty (the default): nothing kept
+	void setRendererCacheFolder(const std::filesystem::path& folder);
+	const std::filesystem::path& getRendererCacheFolder();
+
+	// The renderer for a backend that has one (opengl, vulkan, d3d11, d3d12; logged and null if it can't start), as the backend's
 	// extension: platform::Window::setExtensionFactory(createRenderer)
 	std::unique_ptr<platform::gpu::BackendExtension> createRenderer(platform::gpu::GpuBackend& backend);
 

@@ -82,6 +82,7 @@ namespace hanatoka::app
 		bool mFailed = false;						// exit code 1: the game folder or the game's start-up failed
 		int64 mFrameLimit = -1;
 		std::string mWindowShot;						// -windowshot=FILE: the window as PNG after the last of -frames
+		double mFrameStep = 0.0;					// -framestep=SECONDS: every pass that long (reproducible checks); 0: real time
 		uint64 mFrameNumber = 0;
 		Framebuffer mImage;
 		std::vector<int16> mAudioSamples;
