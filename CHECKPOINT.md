@@ -1,4 +1,4 @@
-# Checkpoint — 2026-10-23 (formats, entities, the script interpreter, H2, the world, the level's end, H4: the level drawn, the HUD, D3D12MA, the frame rate cap, the dev mode's frame-rate monitoring)
+# Checkpoint — 2026-10-23 (formats, entities, the script interpreter, H2, the world, the level's end, H4: the level drawn, the HUD, D3D12MA, the frame rate cap, the dev mode)
 
 Start here each session. Then [docs/design.md](docs/design.md), [TASKS.md](TASKS.md) and
 [docs/reverse-engineering.md](docs/reverse-engineering.md).
@@ -61,7 +61,9 @@ Start here each session. Then [docs/design.md](docs/design.md), [TASKS.md](TASKS
   panels culled): changes only as an option.
 - **Frame rate: 60 by default; 120 / 144 / 180 / 240 / unlocked as an option** (user, 2026-10-23: the game looked
   sped up on a high-refresh display); if a higher rate needs too much changing (logic or assets tied to frames), it stays
-  locked at 60.
+  locked at 60. **Checking the rates above 60 waits until all the games are done** (user, 2026-10-23).
+- **The dev mode first for monitoring and debugging** (user, 2026-10-23): the frame rate above all; then the renderer,
+  world and entity panels.
 - **Display: windowed and borderless fullscreen only, 32-bit colour only** (no exclusive fullscreen, no mode changes).
 - **Widescreen enhancement that doesn't stretch the UI**: the 3D view widens, the HUD / menus / full-screen images
   keep their original proportions (proposal: HUD anchored to the edges, menus and images centred at 4:3).
@@ -521,6 +523,20 @@ clean, tests pass (Hanatoka's, Hanuka's 6); AirStrike 3D II Debug and Release bu
 -devopen=Performance`. **Found by it**: mission 1 (Debug) has render hitches of 25 to 81 ms at frames 121, 292, 346, 684
 (likely textures / models loaded on first draw), and the render part averages ~8.3 ms a frame in Debug.
 
+**2026-10-23, the dev mode's debugging panels** (user: "continue the dev mode until it's done"; the plan's step 6). The
+renderers' counters: `gpu::RendererStats` in the `Renderer` base (the last whole frame's draws, vertices, indices,
+texture uploads and their bytes, pipelines made; totals: textures alive, pipelines / state objects made and how many
+mid-frame; filled by the four renderers through `beginStatsFrame` / `countDraw` / `countTexture` / `countPipeline`;
+OpenGL makes none), `ScriptMachine::stepsRun` / `scriptName`. `game/DevPanels` (the "Game" menu, `-devopen=Renderer,
+World,Entities`, registered by AirStrikeGame at start-up; read-only): **Renderer** (the counts, a history of draws and of
+upload KB a frame), **World** (level, clocks, map position, flags, entities by state and attach parts, enemies counted,
+script steps a pass, particle systems, skid marks, lights, beams, sound slots, each player's record, the warnings),
+**Entities** (the list filtered by name and state; the selected one, player 1's helicopter by default: definition,
+block, state, script and engine flags, the script fields, health, model / shadow / emitter, screen rectangle, path,
+parent and parts, script thread). libhanahanu: new panels cascade on first use. Checked: Debug build clean, tests pass;
+window shots of each panel in mission 1 (91 entities, ~2,100 script steps a pass, 207 draws, 82 textures, 21 pipelines
+all prepared). Read: the player record's max-health cell is 0 (the panel shows the helicopter's own).
+
 - Inventory pages: [docs/games/airstrike-3d.md](docs/games/airstrike-3d.md),
   [docs/games/airstrike-3d-ii.md](docs/games/airstrike-3d-ii.md),
   [docs/games/airstrike-3d-ii-gulf-thunder.md](docs/games/airstrike-3d-ii-gulf-thunder.md); side by side and the
@@ -555,11 +571,10 @@ clean, tests pass (Hanatoka's, Hanuka's 6); AirStrike 3D II Debug and Release bu
 
 ## Next steps
 
-0. **The dev mode**: the user tries the Performance window and overlay (`-dev`, F1 / F2; Dev > Performance). Next: what the
-   render hitches are (log the loads on first draw, then load them with the level: the gpu_backend_design.md way), the
-   plan's step 6: a Renderer panel (draw calls, triangles, state / pipeline changes, pipelines prepared / mid-frame,
-   texture uploads: counters shared by the four renderers) and a World panel (entities by state, script steps and time,
-   particles, sound slots, level clock, map position, player record); later an entity inspector.
+0. **The dev mode** (done as planned): the user tries it (`-dev`; F1 / F2; Dev > Performance; Game > Renderer, World,
+   Entities). Next: what the render hitches are (the Renderer panel's upload history shows them; load on first draw ->
+   with the level, the gpu_backend_design.md way). Not in the dev mode yet: H3's format viewers (models, textures, maps,
+   scripts, sounds), if wanted.
    **The user checks the speed at 60** (AirStrike 3D II's repo build, `build/msvc/bin/Debug/airstrike3d-ii.exe`) and, if
    wanted, `-framerate=120` etc. against it (what looked sped up before). The options menu entry comes with the menus.
 1. **H4: the user checks the 3D pass and the HUD against the sandbox** (particles, skid marks, water, env maps,

@@ -95,6 +95,9 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
       `-renderer`; d3d12 the Windows default on the Agility SDK (2026-10-23). Left: the gaps in libhanahanu README's table (d3d12's modern paths; VMA, volk in use; D3D12MA in use since 2026-10-23)
 - [ ] Checking against the original (input recordings, state captures)
 
+- [x] The dev mode for monitoring and debugging (user, 2026-10-23): frame times (parts, percentiles, 1% lows, spikes,
+      the cap, CSV, hitch log, overlay; libhanahanu's DevMode), the Renderer, World and Entities panels (`game/DevPanels`)
+
 ## H5 — The whole first game, then the other two
 - [ ] All levels, bosses, menus, saves; the second and third game on the shared engine
 

@@ -375,6 +375,7 @@ namespace hanatoka::gpu
 
 		const TextureId id = mNextTexture++;
 		mTextures[id] = image;
+		countTexture(width, height, mipmaps);
 		return id;
 	}
 
@@ -383,6 +384,7 @@ namespace hanatoka::gpu
 		const auto it = mTextures.find(texture);
 		if (it == mTextures.end())
 			return;
+		countTextureFreed();
 		mDeadTextures.emplace_back(mFrame, it->second);		// draws of this frame and the last may still read it
 		mTextures.erase(it);
 	}
@@ -453,6 +455,7 @@ namespace hanatoka::gpu
 	{
 		if (!mCreated || width <= 0 || height <= 0 || mInFrame || mBackend.isInPresentPass())
 			return;
+		beginStatsFrame();
 		VulkanFunctions& vk = mBackend.getVk();
 		// The frame two before is done once the recording begins (its fence waited): its resources are free again
 		mBackend.beginRecording();
@@ -676,6 +679,7 @@ namespace hanatoka::gpu
 		VkPipeline pipeline = VK_NULL_HANDLE;
 		if (mBackend.getVk().vkCreateGraphicsPipelines(mBackend.getDevice(), VK_NULL_HANDLE, 1, &info, nullptr, &pipeline) != VK_SUCCESS)
 			pipeline = VK_NULL_HANDLE;
+		countPipeline(mInFrame);
 		mPipelines[key] = pipeline;							// (a failure isn't tried again)
 		return pipeline;
 	}
@@ -745,6 +749,7 @@ namespace hanatoka::gpu
 	{
 		if (!mInPass || nullptr == vertices || vertexCount == 0 || (nullptr != indices && indexCount == 0))
 			return;
+		countDraw(vertexCount, (nullptr != indices) ? indexCount : 0);
 		VulkanFunctions& vk = mBackend.getVk();
 		FrameResources& frame = mFrames[mFrame % 2];
 		const VkPipeline drawPipeline = pipeline(state, primitive);

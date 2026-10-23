@@ -119,9 +119,31 @@ namespace hanatoka::gpu
 		std::array<float, 2> mTexCoords1 = {};
 	};
 
+	// What a renderer did, for the dev mode's Renderer panel: the last whole frame's counts (what was made between two
+	// beginFrames: a level's textures count in the frame after their loading) and running totals
+	struct RendererStats
+	{
+		struct Frame
+		{
+			uint32 mDraws = 0;
+			uint32 mVertices = 0;
+			uint32 mIndices = 0;
+			uint32 mTextureUploads = 0;
+			uint64 mUploadBytes = 0;				// the textures' texels, mipmaps included
+			uint32 mPipelinesMade = 0;
+		};
+		Frame mLastFrame;
+		Frame mThisFrame;
+		uint32 mTextures = 0;						// alive
+		uint32 mPipelines = 0;						// made in all (prepared at the start or not)
+		uint32 mMidFramePipelines = 0;				// ... of them, during a frame (what stutters)
+		const char* mPipelineKind = "pipelines";	// what the renderer caches per state combination
+	};
+
 	class Renderer : public platform::gpu::BackendExtension
 	{
 	public:
+		const RendererStats& getStats() const		{ return mCounters; }
 
 		// RGBA texels 0xAARRGGBB, row 0 the image's top; mipmaps made from it when asked. NO_TEXTURE if it can't
 		virtual TextureId createTexture(int width, int height, const uint32* pixels, bool mipmaps) = 0;
@@ -138,6 +160,32 @@ namespace hanatoka::gpu
 		virtual void draw(const DrawState& state, Primitive primitive, const Vertex* vertices, uint32 vertexCount,
 			const uint16* indices = nullptr, uint32 indexCount = 0) = 0;
 		virtual void endFrame() = 0;
+
+	protected:
+		// For the implementations: at beginFrame, at each draw, made and freed textures, made pipelines (or state objects)
+		void beginStatsFrame()						{ mCounters.mLastFrame = mCounters.mThisFrame; mCounters.mThisFrame = {}; }
+		void countDraw(uint32 vertices, uint32 indices)
+		{
+			++mCounters.mThisFrame.mDraws;
+			mCounters.mThisFrame.mVertices += vertices;
+			mCounters.mThisFrame.mIndices += indices;
+		}
+		void countTexture(int width, int height, bool mipmaps)
+		{
+			++mCounters.mTextures;
+			++mCounters.mThisFrame.mTextureUploads;
+			const uint64 bytes = uint64(width) * uint64(height) * 4;
+			mCounters.mThisFrame.mUploadBytes += mipmaps ? bytes * 4 / 3 : bytes;		// (the levels: a third more)
+		}
+		void countTextureFreed()					{ mCounters.mTextures -= (mCounters.mTextures > 0) ? 1 : 0; }
+		void countPipeline(bool midFrame)
+		{
+			++mCounters.mPipelines;
+			++mCounters.mThisFrame.mPipelinesMade;
+			mCounters.mMidFramePipelines += midFrame ? 1 : 0;
+		}
+
+		RendererStats mCounters;
 	};
 
 	// The shaders' per-draw values (vulkan_renderer's std140 block, d3d_renderer.hlsl's cbuffer: the same layout), as

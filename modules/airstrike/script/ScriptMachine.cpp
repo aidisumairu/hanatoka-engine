@@ -244,6 +244,7 @@ namespace hanatoka::airstrike
 			const int32 b = instruction.mOperands[1];
 			const int32 c = instruction.mOperands[2];
 			--steps;
+			++mStepsRun;
 
 			auto cellA = [&]
 			{

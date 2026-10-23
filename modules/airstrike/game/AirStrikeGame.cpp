@@ -1,6 +1,7 @@
 #include "airstrike/game/AirStrikeGame.h"
 
 #include "airstrike/formats/TgaImage.h"
+#include "airstrike/game/DevPanels.h"
 #include "hanatoka/app/Application.h"
 #include "hanatoka/Hanahanu.h"
 #include "hanahanu/core/Log.h"
@@ -50,6 +51,8 @@ namespace hanatoka::airstrike
 			}
 		}
 		mWindow = application.getWindow().getSdlWindow();
+		if (dev::DevMode* const devMode = application.getDevMode())
+			addDevPanels(*devMode, application.getWindow(), [this]() { return mWorld.get(); }, mSound);
 		if (!loadLevel(application.getCommandLine().getString("level", "")))
 			platform::showErrorMessage(mTitle.mInfo.mName, "The level couldn't be started (see log.txt).");
 		return true;

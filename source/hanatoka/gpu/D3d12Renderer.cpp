@@ -259,6 +259,7 @@ namespace hanatoka::gpu
 		texture.mMipmaps = levels.size() > 1;
 		const TextureId id = mNextTexture++;
 		mTextures[id] = texture;
+		countTexture(width, height, mipmaps);
 		return id;
 	}
 
@@ -267,6 +268,7 @@ namespace hanatoka::gpu
 		const auto it = mTextures.find(texture);
 		if (it == mTextures.end())
 			return;
+		countTextureFreed();
 		// Freed once the frames in flight are done; its descriptor is free at once (draws read copies of it)
 		mBackend.releaseLater(it->second.mAllocation);
 		mFreeTextureDescriptors.push_back(it->second.mDescriptor);
@@ -335,6 +337,7 @@ namespace hanatoka::gpu
 	{
 		if (nullptr == mDevice || width <= 0 || height <= 0 || mInFrame)
 			return;
+		beginStatsFrame();
 		mList = mBackend.getCommandList();
 		if (nullptr == mList)
 			return;
@@ -457,6 +460,7 @@ namespace hanatoka::gpu
 			{
 				makePipeline(key);
 				++mStats.mPrepared;
+				countPipeline(false);
 			}
 		}
 		HANAHANU_LOG_INFO("d3d12 renderer: {} pipelines prepared in {:.1f} ms", mStats.mPrepared, millisecondsSince(started));
@@ -502,6 +506,7 @@ namespace hanatoka::gpu
 		const auto started = std::chrono::steady_clock::now();
 		ID3D12PipelineState* const made = makePipeline(key);
 		++mStats.mMidFrame;
+		countPipeline(true);
 		HANAHANU_LOG_INFO("d3d12 renderer: pipeline 0x{:x} not prepared, made mid-frame in {:.3f} ms (prepared from the next start)",
 			key, millisecondsSince(started));
 		return made;
@@ -639,6 +644,7 @@ namespace hanatoka::gpu
 	{
 		if (!mInFrame || nullptr == vertices || vertexCount == 0 || (nullptr != indices && indexCount == 0))
 			return;
+		countDraw(vertexCount, (nullptr != indices) ? indexCount : 0);
 		std::vector<uint16> fan;
 		if (primitive == Primitive::TriangleFan)
 		{

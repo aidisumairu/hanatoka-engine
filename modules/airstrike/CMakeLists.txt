@@ -70,6 +70,8 @@ target_link_libraries(hanatoka_airstrike PUBLIC hanahanu::core hanatoka::audio)
 add_library(hanatoka_airstrike_game STATIC
 	game/AirStrikeGame.cpp
 	game/AirStrikeGame.h
+	game/DevPanels.cpp
+	game/DevPanels.h
 	game/LevelRenderer.cpp
 	game/LevelRenderer.h)
 add_library(hanatoka::airstrike_game ALIAS hanatoka_airstrike_game)

@@ -268,6 +268,7 @@ void main()
 
 	bool OpenGlRenderer::create(std::string* outError)
 	{
+		mCounters.mPipelineKind = "none (OpenGL sets the states per draw)";
 		GlFunctions& gl = mBackend.getGl();
 		const bool es = mBackend.isEs();
 		mGl = &gl;
@@ -395,6 +396,7 @@ void main()
 			gl.GenerateMipmap(GL_TEXTURE_2D);
 		const TextureId id = mNextTexture++;
 		mTextures[id] = info;
+		countTexture(width, height, mipmaps);
 		return id;
 	}
 
@@ -403,6 +405,7 @@ void main()
 		const auto it = mTextures.find(texture);
 		if (it == mTextures.end() || nullptr == mGl)
 			return;
+		countTextureFreed();
 		mGl->DeleteTextures(1, &it->second.mName);
 		mTextures.erase(it);
 	}
@@ -411,6 +414,7 @@ void main()
 	{
 		if (nullptr == mGl || width <= 0 || height <= 0)
 			return;
+		beginStatsFrame();
 		mBackend.startTiming();		// the 3D pass counted in the GPU time
 		GlFunctions& gl = *mGl;
 		if (width != mWidth || height != mHeight)
@@ -607,6 +611,7 @@ void main()
 	{
 		if (!mInFrame || nullptr == vertices || vertexCount == 0)
 			return;
+		countDraw(vertexCount, (nullptr != indices) ? indexCount : 0);
 		GlFunctions& gl = *mGl;
 		applyState(state);
 		gl.BindVertexArray(mVertexArray);

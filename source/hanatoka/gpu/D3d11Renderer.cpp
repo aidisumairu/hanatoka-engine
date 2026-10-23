@@ -58,6 +58,7 @@ namespace hanatoka::gpu
 
 	bool D3d11Renderer::create(std::string* outError)
 	{
+		mCounters.mPipelineKind = "state objects";
 		const auto started = std::chrono::steady_clock::now();
 		mDevice = mBackend.getDevice();
 		mContext = mBackend.getContext();
@@ -161,12 +162,14 @@ namespace hanatoka::gpu
 		result.mMipmaps = levels.size() > 1;
 		const TextureId id = mNextTexture++;
 		mTextures[id] = result;
+		countTexture(width, height, mipmaps);
 		return id;
 	}
 
 	void D3d11Renderer::destroyTexture(TextureId texture)
 	{
-		mTextures.erase(texture);		// (Direct3D 11 keeps it while queued draws use it)
+		if (mTextures.erase(texture) != 0)		// (Direct3D 11 keeps it while queued draws use it)
+			countTextureFreed();
 	}
 
 	bool D3d11Renderer::createOutput(int width, int height)
@@ -221,6 +224,7 @@ namespace hanatoka::gpu
 	{
 		if (nullptr == mDevice || width <= 0 || height <= 0 || mInFrame)
 			return;
+		beginStatsFrame();
 		mBackend.startTiming();
 		// (the old output stays alive while the backend presents it: replaced at endFrame)
 		if ((width != mWidth || height != mHeight) && !createOutput(width, height))
@@ -343,6 +347,7 @@ namespace hanatoka::gpu
 			HANAHANU_LOG_WARNING("d3d11 renderer: can't make a state object (key 0x{:x})", key);
 		const double ms = millisecondsSince(started);
 		++mStats.mMade;
+		countPipeline(mInFrame);
 		mStats.mMs += ms;
 		HANAHANU_LOG_DEBUG("d3d11 renderer: state object {} made in {:.3f} ms (key 0x{:x})", mStats.mMade, ms, key);
 		return (cache[key] = object).Get();
@@ -422,6 +427,7 @@ namespace hanatoka::gpu
 	{
 		if (!mInFrame || nullptr == vertices || vertexCount == 0 || (nullptr != indices && indexCount == 0))
 			return;
+		countDraw(vertexCount, (nullptr != indices) ? indexCount : 0);
 		std::vector<uint16> fan;
 		if (primitive == Primitive::TriangleFan)
 		{

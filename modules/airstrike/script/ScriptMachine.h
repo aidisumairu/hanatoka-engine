@@ -92,6 +92,8 @@ namespace hanatoka::airstrike
 		// A script's handle; unknown built-ins are listed in warnings() and calls to them do nothing
 		int loadScript(ScriptFile file, std::string_view name);
 		const ScriptFile& script(int handle) const			{ return mScripts.at(size_t(handle)).mFile; }
+		const std::string& scriptName(int handle) const		{ return mScripts.at(size_t(handle)).mName; }
+		uint64 stepsRun() const								{ return mStepsRun; }		// instructions executed so far (the dev mode)
 		const std::vector<std::string>& warnings() const	{ return mWarnings; }
 
 		ScriptThread createThread(int script);				// slots zeroed, then DATA; at the main entry
@@ -152,6 +154,7 @@ namespace hanatoka::airstrike
 		std::unordered_map<std::string, int> mFunctionIndex;
 		std::vector<Function> mFunctions;
 		std::vector<LoadedScript> mScripts;
+		uint64 mStepsRun = 0;
 		std::vector<std::string> mWarnings;
 
 		uint32 mSelf = 0;									// the globals' cells
