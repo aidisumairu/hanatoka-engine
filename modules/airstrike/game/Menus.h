@@ -19,7 +19,7 @@
 *	(0x22192b8 / 0x22192d4). Gulf Thunder's look (MenuLook::GulfThunder): its sheet, colours, button, panel, backdrop,
 *	slider, list and labels on the same menus. AirStrike 3D's look (MenuLook::AirStrike3D, its own engine branch: docs/game/
 *	menus.md "AirStrike 3D's menus"): the picture buttons (type 1), the main menu with its bars and the 3D banner, the quit
-*	confirmation and the pause menu; its other menus not built yet (NotBuilt).
+*	confirmation, the pause menu and the start-game menu with its helicopters' grid; its other menus not built yet (NotBuilt).
 */
 
 #pragma once
@@ -236,7 +236,7 @@ namespace hanatoka::airstrike
 
 		struct Item
 		{
-			int mType = 9;							// +0x00: 0 a label, 2 an image, 5 a list, 6 a cycler, 9 a text button
+			int mType = 9;							// +0x00: 0 a label, 1 a picture, 2 an image, 3 a text field, 5 a list, 6 a cycler, 7 a slider, 8 AirStrike 3D's helicopters' grid, 9 a text button
 			int mId = 0;							// +0x04
 			uint32 mFlags = 0;						// +0x08: 1 focused, 2 disabled, 4 hidden, 0x2000 right, 0x4000 centred, 0x20000 no hover sound
 			std::string mLabel;						// +0x0c
@@ -292,6 +292,14 @@ namespace hanatoka::airstrike
 		static void place(Item& item, int width, int height);	// 0x42ad40
 		void buildStartGame();						// 0x42d8b0
 		void buildChooseHelicopter(bool inGame);	// 0x429530 (with 0x4297d0's grid.tga); in a game: Accept, no Back
+		// AirStrike 3D's start-game menu (0x428db0): the mission list, Difficulty, Game mode, the helicopters' grid (its item
+		// type 7, our 8), Back and Start
+		void buildStartGameAirStrike3D();
+		bool helicopterLocked(int helicopter) const;	// (0x4559e4's flag 2, from the progress)
+		void gridKey(Menu& menu, int key);			// 0x421fb0
+		void chooseHelicopter(int helicopter);		// a cell chosen: player 1's, in co-op each player's in turn
+		void drawGrid(const Item& grid, Layer2D& layer) const;	// 0x4220a0
+		void drawStartGameAirStrike3D(Layer2D& layer) const;	// 0x428b10 (without UI_DrawMenu)
 		void buildMain(bool information);			// UI_BuildMenus' buttons (without Information: a row up)
 		void buildConfirmLabels();					// the main menu (no Information yet), the quit confirmation (0x428090)
 		// AirStrike 3D's picture buttons (type 1) from one of its menu pictures: id, place, size, the picture's v range
@@ -415,6 +423,7 @@ namespace hanatoka::airstrike
 		GameChoices mChoices;
 		int mShownPlayer = 0;						// 0x2110dac: whose helicopter Choose Helicopter shows
 		std::array<bool, 2> mLocked = {};			// 0x49cbe8 / 0x49cbe9
+		bool mGridSecond = false;					// AirStrike 3D's grid's +0x40: the next co-op click chooses player 2's
 		Preview mPreview;
 		float mPreviewTurn = 0.0f;					// 0x221917c: the preview's turn, 60 degrees a second
 		Options mOptions;

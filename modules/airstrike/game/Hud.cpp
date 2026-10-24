@@ -128,6 +128,20 @@ namespace hanatoka::airstrike
 		case HudTexture::Corner:	return { "menu\\corner.tga", true };
 		case HudTexture::YesNo1:	return { "menu\\yesno_1.tga", true };
 		case HudTexture::YesNo2:	return { "menu\\yesno_2.tga", true };
+		case HudTexture::Back1:		return { "menu\\back_1.tga", true };
+		case HudTexture::Back2:		return { "menu\\back_2.tga", true };
+		case HudTexture::Start1:	return { "menu\\start_1.tga", true };
+		case HudTexture::Start2:	return { "menu\\start_2.tga", true };
+		case HudTexture::Scroller1:	return { "menu\\scroller_1.tga", true };
+		case HudTexture::Scroller2:	return { "menu\\scroller_2.tga", true };
+		case HudTexture::IconBorder:	return { "menu\\icon_border_2.tga", true };
+		case HudTexture::Icons1:	return { "menu\\icons_1.tga", true };
+		case HudTexture::Icons2:	return { "menu\\icons_2.tga", true };
+		case HudTexture::Icons3:	return { "menu\\icons_3.tga", true };
+		// (the start-game menu's header: R_LoadTGA and R_UploadTexture without mipmaps, 0x428db0)
+		case HudTexture::StartHeader0:	return { "menu\\starth_0.tga", false };
+		case HudTexture::StartHeader1:	return { "menu\\starth_1.tga", false };
+		case HudTexture::StartHeader2:	return { "menu\\starth_2.tga", false };
 		default:					return { "", false };
 		}
 	}

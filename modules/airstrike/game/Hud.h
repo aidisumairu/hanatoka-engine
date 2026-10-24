@@ -37,7 +37,9 @@ namespace hanatoka::airstrike
 		Logo, Glow, Two3, Clouds, Interface, Snow, Grid, HelicNa, GameOver11, GameOver12, GameOver21, GameOver22, GameOver31,
 		GameOver32, GameOverTitle, Portraits, GameDone11, GameDone12, GameDone21, GameDone22, GameDone31, GameDone32,
 		InterfaceGulf, LogoGulf, LinesGulf,			// (Gulf Thunder's menus')
-		MainMenu1, MainMenu2, Corner, YesNo1, YesNo2 };	// (AirStrike 3D's menus')
+		MainMenu1, MainMenu2, Corner, YesNo1, YesNo2,	// (AirStrike 3D's menus')
+		StartHeader0, StartHeader1, StartHeader2, Back1, Back2, Start1, Start2, Scroller1, Scroller2, IconBorder, Icons1,
+		Icons2, Icons3 };
 
 	struct HudTextureFile
 	{

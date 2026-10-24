@@ -640,16 +640,40 @@ NO pops.
 strips of `mmenu_1.tga`; no Restart. Escape and the right button resume; Quit Game ends the level, starts the background
 level and opens the main menu. Its frame (0x4264a0): the bars, the buttons.
 
+**The start-game menu** (0x428db0, read 2026-10-25): **one menu for the mission, the difficulty, the game mode and the
+helicopters** (no Choose Helicopter after it). Its frame (0x428b10): the bars and lines across; the header 380 × 64 at
+(210, 63), `starth_2` blended, `starth_0` added, `starth_1` blended; "Choose mission:" at (300, 140) in orange; the items:
+- the mission list (AirStrike 3D's type 4, II's list in its own look) at (295, 160) 420 × 106 (5 rows): the levels in the
+  level list, enabled when open, the first selected (not the last game's). A black box at alpha 0x50; `scroller_1.tga`'s
+  arrows and thumb 22 from the right edge (`scroller_2` added in the pulsing grey over an arrow under the mouse); the
+  selected row orange on a dark red fill, the others red (0xff0030c0), the locked grey. Its clicks as II's, by its own
+  geometry (the address list);
+- "Difficulty:" (Normal) at (160, 184) and "Game mode:" ("1 Player", "2 Players"; the last choice) at (160, 224): II's
+  cyclers (type 5 here), red, focused orange on a dark red fill; Game mode sets co-op at once;
+- **the helicopters' grid** (type 7) at (224, 304): 5 × 2 cells 72 apart, each a dark red outline 64 square; the icons
+  85 square from `icons_1/2.tga` (the tenth from `icons_3.tga`), some 21 to the left (a table: 0, 1, 2, 5, 7, 8), the
+  locked ones dark grey; `icon_border_2.tga` round the chosen one (both players' in co-op) and, pulsing, round an open one
+  under the mouse; in co-op "P1" / "P2" in red on them (not on the tenth). A click on an open helicopter chooses it:
+  player 1's, in co-op player 1's and player 2's in turn. The choice is the player record's (kept between games);
+- Back (50, 450) and Start (605, 450), pictures (`back_1/2`, `start_1/2`): Back pops; Start keeps the difficulty, the
+  level (the list's selection as an index into the levels' table) and co-op, ends the background level, pops every menu
+  and starts a new game.
+
+**Hanatoka's keys and pad** there (as II's start menus, user decision 2026-10-24): Return / A Start, Down from the last
+open mission into Difficulty then Game mode, Escape / B Back; **Left / Right the next open helicopter** in the grid (unless
+a cycler is focused), chosen as a click would (in co-op the players in turn): the original has no key for the grid.
+
 **Built** (2026-10-25): `MenuLook::AirStrike3D` (AirStrike 3D's repo: `mMenus` on), type 1 (`Menus::addPicture`,
 `drawPicture`), the bars (`drawAirStrike3DBars`), the main menu with the banner (`Menus::Preview`'s object, position and
 viewport; the renderer's preview pass takes the viewport), the quit confirmation, the pause menu, the background level,
-the progress' defaults (the helicopters and levels, game.bin's tables). **Shortcuts**: Start Game starts mission1 on
-Normal with p_apache (the start menu 0x428db0 not read); Top Scores, Options and Information (and the pause menu's
-Options) log that they aren't built (`Action::NotBuilt`); a level's end goes straight to the next level (after mission20
-the main menu) and the game over to the main menu (Mission Complete 0x423e50 and Game Over 0x424f50 not read).
+the progress' defaults (the helicopters and levels, game.bin's tables); the start-game menu
+(`buildStartGameAirStrike3D`, `drawStartGameAirStrike3D`, the list's and cycler's AirStrike 3D branches, the grid as our
+item type 8: `drawGrid`, `gridKey`, `chooseHelicopter`; `HudTexture::StartHeader0` … `Icons3`). **Shortcuts**: Top
+Scores, Options and Information (and the pause menu's Options) log that they aren't built (`Action::NotBuilt`); a
+level's end goes straight to the next level (after mission20 the main menu) and the game over to the main menu (Mission
+Complete 0x423e50 and Game Over 0x424f50 not read).
 
-**Next**: the start-game menu (0x428db0: `starth_0/1/2.tga` the header, "Choose mission:", "Game mode:", `start_1/2`)
-and its helicopter choice, Mission Complete (0x423e50, `miscompl_*`, `continue_*`, `quit_*`), Game Over (0x424f50,
+**Next**: Mission Complete (0x423e50, `miscompl_*`, `continue_*`, `quit_*`), Game Over (0x424f50,
 `gameover_0 … 3`, `restart_*`), Top Scores (0x429d00; Post Scores left out as II's), Options (0x428520: the rows as
 II's remapped to Hanatoka, `confkeys_*`, `apply_ok_*`; Hanatoka's tabs and enhancements in this look to decide),
 Configure Controls (0x420bd0, `controlsh_*`), Information (0x4263b0, the icons), the credits (0x425f90), the loading

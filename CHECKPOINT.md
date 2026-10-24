@@ -1,4 +1,4 @@
-# Checkpoint — 2026-10-25 (formats, entities, the script interpreter, H2, the world, the level's end, H4: the level drawn, the HUD, D3D12MA, the frame rate cap, the dev mode, the render hitches, Vulkan's pipeline cache, the backends' modern paths, the starting upgrades, the menus)
+# Checkpoint — 2026-10-25 (formats, entities, the script interpreter, H2, the world, the level's end, H4: the level drawn, the HUD, D3D12MA, the frame rate cap, the dev mode, the render hitches, Vulkan's pipeline cache, the backends' modern paths, the starting upgrades, the menus, AirStrike 3D's start-game menu)
 
 Start here each session. Then [docs/design.md](docs/design.md), [TASKS.md](TASKS.md) and
 [docs/reverse-engineering.md](docs/reverse-engineering.md).
@@ -740,6 +740,17 @@ members (the static draw helpers now members), Gulf's branches, `HudTexture::Int
 executable. Checked: Debug builds clean (the engine and both sequels' repos), the tests pass (new: menus_gulf_thunder_look),
 a `-windowshot` of Gulf's main menu and of II's (unchanged).
 
+**2026-10-25, AirStrike 3D's start-game menu** (user: "continue"; rea didn't connect: Ghidra headless with a scratch
+decompile script, capstone and the Unicorn emulator from the earlier sessions' scratch folders, copied to this session's).
+Read (docs/re/airstrike-3d.md, menus.md): 0x428db0 and its frame / handler, the item types 4 (list), 5 (cycler) and 7
+(the helicopters' grid: AirStrike 3D chooses the helicopters in the start menu, by mouse), the blended text 0x422e00, the
+2D draw's texture −2 (a line-mode outline). Built: `Menus::buildStartGameAirStrike3D`, `drawStartGameAirStrike3D`, the
+list's and cycler's AirStrike 3D branches (`drawList`, `listKey`, `drawCycler`), the grid as item type 8 (`drawGrid`,
+`gridKey`, `chooseHelicopter`, `helicopterLocked`, `mGridSecond`), Start returning `StartGame` with the choices (the game's
+existing path), Hanatoka's Left / Right for the grid; `HudTexture::StartHeader0` … `Icons3`. Checked: Debug builds clean
+(the engine; AirStrike 3D's repo), 129 tests pass (new: menus_airstrike3d_start_game); every picture is in the player's
+pak archives. Not run in the window (no command line opens the menu).
+
 - Inventory pages: [docs/games/airstrike-3d.md](docs/games/airstrike-3d.md),
   [docs/games/airstrike-3d-ii.md](docs/games/airstrike-3d-ii.md),
   [docs/games/airstrike-3d-ii-gulf-thunder.md](docs/games/airstrike-3d-ii-gulf-thunder.md); side by side and the
@@ -824,12 +835,19 @@ a `-windowshot` of Gulf's main menu and of II's (unchanged).
    menu (Resume Game, Options, Quit Game), the background level (intro1 … intro4, 0x408ce0). **The user tests**
    (`hanatoka-airstrike3d`, Debug or Release) against the sandbox's AirStrike 3D (the October build): the main menu's
    look (the banner's place, size and wobble; the lines; the buttons' glow pulsing on hover), Exit's confirmation, Escape
-   in a level (the pause menu, Resume / Quit Game). **Shortcuts meanwhile**: Start Game starts mission1 (Normal,
-   p_apache); Top Scores, Options, Information and the pause menu's Options log "not built"; a level's end goes on to
-   the next level, a game over back to the main menu. **Next**: AirStrike 3D's start-game menu (0x428db0) and helicopter
-   choice, Mission Complete (0x423e50), Game Over (0x424f50), then Top Scores, Options, Configure Controls, Information,
-   the credits, the loading picture (the list in menus.md); AirStrike 3D's player record (20 weapon slots, the
-   helicopter choice) with its game.
+   in a level (the pause menu, Resume / Quit Game). **AirStrike 3D's start-game menu** (built 2026-10-25, menus.md "The
+   start-game menu" under AirStrike 3D's): **the user tests** against the sandbox: the header, "Choose mission:", the list
+   (its scroller's arrows glowing under the mouse, clicks on the arrows, the track and the rows, the locked missions
+   grey), Difficulty and Game mode (the dark red fill when focused), the helicopter grid (the outlines, the icons' places
+   with the 21-pixel shifts, the borders, the hover's pulse, locked icons dark and not clickable; in 2 Players "P1" /
+   "P2" and the clicks alternating), Back, Start (the level, difficulty and helicopters used in the game); **Hanatoka's
+   Left / Right for the grid** (keys and pad, as II's start menus: to confirm or change). **Shortcuts meanwhile**: Top
+   Scores, Options, Information and the pause menu's Options log "not built"; a level's end goes on to the next level, a
+   game over back to the main menu. **Next**: AirStrike 3D's Mission Complete (0x423e50: its builder read, 4 pictures,
+   frame 0x423a10, keys 0x4239e0, handler 0x423920), Game Over (0x424f50: frame 0x424d20, keys 0x424cf0, handler
+   0x424c90; 0x424ba0 a one-button menu with a sound, frame 0x424750, to name), then Top Scores, Options, Configure
+   Controls, Information, the credits, the loading picture (the list in menus.md); AirStrike 3D's player record (20
+   weapon slots, the helicopter choice at +0x88) with its game.
 3. **The draw code, open points**: whether the shadows are as faint as the original's (a sandbox screenshot), the terrain's texture
    orientation against a screenshot from the sandbox, AirStrike 3D's OpenGL renderer and its water, the `water`
    value, the 14 32-bit TGAs with 0 alpha bits in AirStrike 3D II (D3DX would load them opaque).
