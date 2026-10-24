@@ -126,6 +126,13 @@ namespace hanatoka::airstrike
 		static constexpr int KEY_TAB = 0x09, KEY_RETURN = 0x0d, KEY_ESCAPE = 0x1b, KEY_PAGE_UP = 0x21, KEY_PAGE_DOWN = 0x22,
 			KEY_END = 0x23, KEY_HOME = 0x24, KEY_LEFT = 0x25, KEY_UP = 0x26, KEY_RIGHT = 0x27, KEY_DOWN = 0x28;
 		static constexpr int MOUSE_LEFT = 200, MOUSE_RIGHT = 201;	// the mouse buttons as keys (0x415d20)
+		// The joystick as keys (0x416a80): button i at 0xcb + i (from the fifth, 0xd3 + i − 4), the POV's up, right,
+		// down, left at 0xeb … 0xee (0x416700), the X / Y axes past their threshold at 0xf1 … 0xf4 (left, right, up, down)
+		static constexpr int JOY_BUTTON = 0xcb, JOY_POV = 0xeb, JOY_AXES = 0xf1;
+		static constexpr int joyButtonKey(int button)		{ return JOY_BUTTON + button + ((button > 3) ? 4 : 0); }
+
+		// How the joystick's keys are named (Hanatoka's: the gamepad's own buttons in place of joy1 … / Joy5 …)
+		enum class PadStyle { Xbox, PlayStation, Nintendo };
 
 		explicit Menus(Sound& sound);
 
@@ -147,8 +154,9 @@ namespace hanatoka::airstrike
 			std::array<float, 3> mAngles = {};
 		};
 		const Preview& preview() const						{ return mPreview; }
-		// A key's name as Configure Controls shows it (0x423560: "???" for none)
-		static std::string keyName(int key);
+		// A key's name as Configure Controls shows it (0x423560: "???" for none; the joystick's by the pad style)
+		static std::string keyName(int key, PadStyle style = PadStyle::Xbox);
+		void setPadStyle(PadStyle style)					{ mPadStyle = style; }
 
 		// G_Init (0x410eb0): every open menu popped, the main menu (0x21128a0, built by UI_BuildMenus 0x42b950) pushed
 		void openMain();
@@ -328,6 +336,7 @@ namespace hanatoka::airstrike
 		std::array<std::array<int, 2>, BINDINGS> mShownBindings = {};
 		int mControlsSet = 0;						// 0x21108ac
 		bool mCapturing = false;					// 0x221915e
+		PadStyle mPadStyle = PadStyle::Xbox;		// the joystick keys' names
 		double mTimeMs = 0.0;						// 0x49f91c: the clock the capture's marker blinks by
 	};
 

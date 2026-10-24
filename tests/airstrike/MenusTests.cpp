@@ -332,6 +332,10 @@ HANATOKA_TEST(menus_configure_controls)
 	HANATOKA_CHECK((f.mMenus.options().mBindings[0][0] == std::array<int, 2> { -1, 0x51 }));
 	HANATOKA_CHECK(Menus::keyName(-1) == "???" && Menus::keyName(0x51) == "Q" && Menus::keyName(200) == "Mouse 1"
 		&& Menus::keyName(0x70) == "F1");
+	// The joystick's keys by the gamepad (the defaults' 206, 211, 243; the POV), Joy%i past the named buttons
+	HANATOKA_CHECK(Menus::keyName(206) == "Y" && Menus::keyName(211) == "LB" && Menus::keyName(243) == "Stick Up"
+		&& Menus::keyName(203, Menus::PadStyle::PlayStation) == "Cross" && Menus::keyName(203, Menus::PadStyle::Nintendo) == "B"
+		&& Menus::keyName(0xed) == "D-Pad Down" && Menus::keyName(Menus::joyButtonKey(13)) == "Joy14");
 }
 
 HANATOKA_TEST(menus_mouse_control_rebinds)

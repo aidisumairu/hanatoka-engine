@@ -85,6 +85,9 @@ Start here each session. Then [docs/design.md](docs/design.md), [TASKS.md](TASKS
   (renderer, widescreen, …) as extra rows in the same panel.
 - **The progress is Hanatoka's own `progress.json`** in the user data folder (user, 2026-10-24): `game.bin` is neither
   read nor written.
+- **Gamepads through SDL as the original's joystick, named by their own buttons** (user, 2026-10-24): Configure
+  Controls shows Xbox's A / B / X / Y by default, PlayStation's Cross / Circle / Square / Triangle or Nintendo's letters
+  by the connected pad's type.
 - **Game repos use hanatoka-engine as a git submodule**; **dev mode in every build, off by default**; **all the
   proposed third-party libraries allowed** (SDL3, Dear ImGui, Vulkan SDK, libopenmpt, stb_image or libjpeg / libpng,
   zlib) (user, 2026-10-19).
@@ -749,7 +752,10 @@ builds clean (engine, the three games), the tests pass (new: menus_game_done). N
    clicks skipping, the panel's place; Mission Complete after the closing talk; a level without one starting at once)
    and **Information** (the 8 pages, Page Up / Down and Left / Right, the icons' sheets and blends). **The game's end** (built
    2026-10-24: finish mission 18, or the dev mode's "End the level" in it: 2 s to black, the comic fading in, the text
-   typed with its sound, Continue after 4 s to the main menu; against the sandbox). **Next**: the top scores' name entry (0x414610, item type 3), the joystick bindings,
+   typed with its sound, Continue after 4 s to the main menu; against the sandbox). **The gamepads** (built 2026-10-24, user decision: SDL's gamepads as the original's
+   joystick, Configure Controls naming them Xbox-style by default, PlayStation's / Nintendo's by the pad's type; docs/game/menus.md
+   "Input"): the user tests a pad in play (stick and buttons with the defaults: A fire, B missile, X item, Y / LB / RB
+   switch, with Mouse Control off) and in Configure Controls (capture, the names). **Next**: the top scores' name entry (0x414610, item type 3),
    Brightness (no gamma yet) and 3D sound; then Gulf Thunder's and AirStrike 3D's menus (whether Gulf Thunder's
    executable has a talk table: to check). AirStrike 3D's player record (20 weapon slots, the helicopter choice) with its game.
 3. **The draw code, open points**: whether the shadows are as faint as the original's (a sandbox screenshot), the terrain's texture

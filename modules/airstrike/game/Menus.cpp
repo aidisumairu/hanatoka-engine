@@ -49,6 +49,7 @@ namespace hanatoka::airstrike
 			{ "Move Backward", 8 }, { "Move Left", 9 }, { "Move Right", 10 } };
 
 		// The key names (0x49d198) for the codes that aren't a digit, a letter, a numpad digit, F1 … F24 or a joystick button
+		// (its joy* names are kept for the record: keyName names the joystick's keys first)
 		struct KeyName { int mKey; const char* mName; };
 		constexpr KeyName KEY_NAMES[] = { { 8, "BACKSPACE" }, { 9, "TAB" }, { 12, "CLEAR" }, { 13, "ENTER" }, { 16, "SHIFT" },
 			{ 17, "CTRL" }, { 18, "ALT" }, { 20, "CAPS LOCK" }, { 32, "SPACE" }, { 33, "PGUP" }, { 34, "PGDOWN" }, { 35, "End" },
@@ -58,6 +59,15 @@ namespace hanatoka::airstrike
 			{ 219, "[" }, { 220, "\\" }, { 221, "]" }, { 222, "'" }, { 192, "~" }, { 200, "Mouse 1" }, { 201, "Mouse 2" },
 			{ 202, "Mouse 3" }, { 203, "joy1" }, { 204, "joy2" }, { 205, "joy3" }, { 206, "joy4" }, { 241, "joyLeft" },
 			{ 242, "joyRight" }, { 243, "joyUp" }, { 244, "joyDown" } };
+
+		// The gamepad's buttons by the joystick's numbering (Windows' XInput pads through WinMM: A, B, X, Y, LB, RB, Back,
+		// Start, the sticks' clicks; then the triggers and the guide, Hanatoka's), per pad style; the POV is the d-pad
+		constexpr const char* PAD_BUTTONS[][13] = {
+			{ "A", "B", "X", "Y", "LB", "RB", "Back", "Start", "LS", "RS", "LT", "RT", "Guide" },
+			{ "Cross", "Circle", "Square", "Triangle", "L1", "R1", "Share", "Options", "L3", "R3", "L2", "R2", "PS" },
+			{ "B", "A", "Y", "X", "L", "R", "Minus", "Plus", "LS", "RS", "ZL", "ZR", "Home" } };
+		constexpr const char* PAD_DIRECTIONS[] = { "D-Pad Up", "D-Pad Right", "D-Pad Down", "D-Pad Left", "Stick Left",
+			"Stick Right", "Stick Up", "Stick Down" };
 
 		// The top scores' ranks by the level reached (0x49cba4)
 		constexpr const char* RANKS[] = { "Cheater", "Rookie", "Junior Pilot", "Pilot", "Master Pilot", "Berserker", "Elite" };
@@ -1485,7 +1495,7 @@ namespace hanatoka::airstrike
 		}
 	}
 
-	std::string Menus::keyName(int key)
+	std::string Menus::keyName(int key, PadStyle style)
 	{
 		// 0x423560
 		if (key == -1)
@@ -1496,6 +1506,16 @@ namespace hanatoka::airstrike
 			return "NumPad" + std::to_string(key - 0x60);
 		if (key >= 0x70 && key <= 0x87)
 			return "F" + std::to_string(key - 0x6f);
+		// (Hanatoka's: the joystick's keys by the gamepad's names before the original's joy1 … / Joy5 … / joyLeft …)
+		for (size_t button = 0; button < std::size(PAD_BUTTONS[0]); ++button)
+		{
+			if (key == joyButtonKey(int(button)))
+				return PAD_BUTTONS[size_t(style)][button];
+		}
+		if (key >= JOY_POV && key < JOY_POV + 4)
+			return PAD_DIRECTIONS[size_t(key - JOY_POV)];
+		if (key >= JOY_AXES && key < JOY_AXES + 4)
+			return PAD_DIRECTIONS[size_t(key - JOY_AXES + 4)];
 		if (key >= 0xcf && key <= 0xee)
 			return "Joy" + std::to_string(key - 0xce);
 		for (const KeyName& name : KEY_NAMES)
@@ -1810,10 +1830,10 @@ namespace hanatoka::airstrike
 		const ControlRow& row = CONTROL_ROWS[size_t(item.mId)];
 		layer.addText(row.mName, item.mX - 8, item.mY, color, 0x2100);
 		const std::array<int, 2>& keys = mShownBindings[size_t(row.mSlot - 1)];
-		const std::string first = keyName(keys[0]);
+		const std::string first = keyName(keys[0], mPadStyle);
 		layer.addText(first, item.mX + 8, item.mY, color, 0x1100);
 		if (keys[0] != -1 && keys[1] != -1)
-			layer.addText(" or " + keyName(keys[1]), item.mX + 8 + textWidth(first), item.mY, color, 0x1100);
+			layer.addText(" or " + keyName(keys[1], mPadStyle), item.mX + 8 + textWidth(first), item.mY, color, 0x1100);
 		if (mCapturing && (int64(mTimeMs) / 250) % 2 == 1 && !(item.mFlags & DISABLED))
 			layer.addText("=", item.mX - 5, item.mY, color, 0x1100);
 	}

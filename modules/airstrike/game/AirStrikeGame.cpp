@@ -89,9 +89,16 @@ namespace hanatoka::airstrike
 			}
 		}
 
-		// The virtual keys held, with the mouse buttons as 200 (left), 201 (right) and 202 (middle) (shortcut: no
-		// joystick, 203 …)
-		std::array<bool, 256> heldKeys(const platform::Input& input)
+		// The gamepad's buttons in the joystick's numbering (Menus::PAD_BUTTONS: Windows' XInput order through WinMM, then
+		// the triggers and the guide)
+		constexpr SDL_GamepadButton PAD_BUTTONS[] = { SDL_GAMEPAD_BUTTON_SOUTH, SDL_GAMEPAD_BUTTON_EAST, SDL_GAMEPAD_BUTTON_WEST,
+			SDL_GAMEPAD_BUTTON_NORTH, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, SDL_GAMEPAD_BUTTON_BACK,
+			SDL_GAMEPAD_BUTTON_START, SDL_GAMEPAD_BUTTON_LEFT_STICK, SDL_GAMEPAD_BUTTON_RIGHT_STICK };
+		constexpr float JOYSTICK_THRESHOLD = 0.3f;		// config.ini's [Joystick] ThresholdX / ThresholdY default (0x401b90)
+
+		// The virtual keys held, with the mouse buttons as 200 (left), 201 (right) and 202 (middle) and a gamepad as the
+		// joystick (Menus::JOY_BUTTON …): the one at pad (the last connected one when fewer), or every one for pad −1
+		std::array<bool, 256> heldKeys(const platform::Input& input, int pad = -1)
 		{
 			std::array<bool, 256> held = {};
 			for (int scancode = 0; scancode < platform::KEY_COUNT; ++scancode)
@@ -105,7 +112,50 @@ namespace hanatoka::airstrike
 			held[200] = input.isMouseDown(SDL_BUTTON_LEFT - 1);
 			held[201] = input.isMouseDown(SDL_BUTTON_RIGHT - 1);
 			held[202] = input.isMouseDown(SDL_BUTTON_MIDDLE - 1);
+			const std::vector<platform::GamepadState>& pads = input.getGamepads();
+			for (size_t i = 0; i < pads.size(); ++i)
+			{
+				if (pad >= 0 && i != std::min(size_t(pad), pads.size() - 1))
+					continue;
+				const platform::GamepadState& state = pads[i];
+				for (size_t button = 0; button < std::size(PAD_BUTTONS); ++button)
+					held[size_t(Menus::joyButtonKey(int(button)))] |= state.mButtons[size_t(PAD_BUTTONS[button])];
+				held[size_t(Menus::joyButtonKey(10))] |= state.mAxes[SDL_GAMEPAD_AXIS_LEFT_TRIGGER] > 0.5f;
+				held[size_t(Menus::joyButtonKey(11))] |= state.mAxes[SDL_GAMEPAD_AXIS_RIGHT_TRIGGER] > 0.5f;
+				held[size_t(Menus::joyButtonKey(12))] |= state.mButtons[SDL_GAMEPAD_BUTTON_GUIDE];
+				held[Menus::JOY_POV + 0] |= state.mButtons[SDL_GAMEPAD_BUTTON_DPAD_UP];
+				held[Menus::JOY_POV + 1] |= state.mButtons[SDL_GAMEPAD_BUTTON_DPAD_RIGHT];
+				held[Menus::JOY_POV + 2] |= state.mButtons[SDL_GAMEPAD_BUTTON_DPAD_DOWN];
+				held[Menus::JOY_POV + 3] |= state.mButtons[SDL_GAMEPAD_BUTTON_DPAD_LEFT];
+				const float x = state.mAxes[SDL_GAMEPAD_AXIS_LEFTX], y = state.mAxes[SDL_GAMEPAD_AXIS_LEFTY];
+				held[Menus::JOY_AXES + 0] |= x < -JOYSTICK_THRESHOLD;
+				held[Menus::JOY_AXES + 1] |= x > JOYSTICK_THRESHOLD;
+				held[Menus::JOY_AXES + 2] |= y < -JOYSTICK_THRESHOLD;
+				held[Menus::JOY_AXES + 3] |= y > JOYSTICK_THRESHOLD;
+			}
 			return held;
+		}
+
+		// The joystick keys' names by the first gamepad (Xbox's without one)
+		Menus::PadStyle padStyle(const platform::Input& input)
+		{
+			if (input.getGamepads().empty())
+				return Menus::PadStyle::Xbox;
+			switch (SDL_GetGamepadTypeForID(input.getGamepads().front().mId))
+			{
+			case SDL_GAMEPAD_TYPE_PS3:
+			case SDL_GAMEPAD_TYPE_PS4:
+			case SDL_GAMEPAD_TYPE_PS5:
+				return Menus::PadStyle::PlayStation;
+			case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_PRO:
+			case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_LEFT:
+			case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_RIGHT:
+			case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_PAIR:
+			case SDL_GAMEPAD_TYPE_GAMECUBE:
+				return Menus::PadStyle::Nintendo;
+			default:
+				return Menus::PadStyle::Xbox;
+			}
 		}
 
 		// The frame-rate cap's values (Settings::mFrameRate) and the renderers Options offers, as Windows has them
@@ -320,8 +370,9 @@ namespace hanatoka::airstrike
 		if (windowWidth > 0 && windowHeight > 0)
 			menuAction(mMenus.mouseMoved(int(input.getMouseX() * SCREEN_2D_WIDTH / float(windowWidth)),
 				int(input.getMouseY() * SCREEN_2D_HEIGHT / float(windowHeight))));
-		// Presses as the window's key-down messages, every key as its virtual key and the buttons as 200 … (shortcut: no
-		// key repeat); the left button's release ends a slider's drag
+		// Presses as the window's key-down messages, every key as its virtual key, the buttons as 200 … and the gamepads
+		// as the joystick (shortcut: no key repeat); the left button's release ends a slider's drag
+		mMenus.setPadStyle(padStyle(input));
 		const std::array<bool, 256> held = heldKeys(input);
 		for (size_t key = 1; key < held.size(); ++key)
 		{
@@ -569,18 +620,20 @@ namespace hanatoka::airstrike
 	void AirStrikeGame::readKeys(const platform::Input& input)
 	{
 		// The bindings (Options' Configure Controls; per player, the settings' ten actions in its rows' order), two keys
-		// each as virtual keys (shortcut: no joystick)
+		// each as virtual keys; the joystick's keys from player 1's gamepad and player 2's (with one gamepad, both from it, as
+		// the original's one joystick)
 		static constexpr std::array<uint32, Menus::BINDINGS> BITS = { PlayerAction::FIRE, PlayerAction::NEXT_WEAPON,
 			PlayerAction::MISSILE, PlayerAction::NEXT_MISSILE, PlayerAction::POWER_UP, PlayerAction::NEXT_POWER_UP,
 			PlayerAction::AHEAD, PlayerAction::BACK, PlayerAction::LEFT, PlayerAction::RIGHT };
-		const std::array<bool, 256> held = heldKeys(input);
+		const std::array<bool, 256> held = heldKeys(input, 0);
 		const size_t players = mWorld->multiplayer() ? 2 : 1;
 		for (size_t player = 0; player < players; ++player)
 		{
+			const std::array<bool, 256> playerHeld = (player == 0) ? held : heldKeys(input, int(player));
 			for (size_t row = 0; row < Menus::BINDINGS; ++row)
 			{
 				const std::array<int, 2>& keys = mOptions.mBindings[player][row];
-				const bool down = std::any_of(keys.begin(), keys.end(), [&](int key) { return key > 0 && key < 256 && held[size_t(key)]; });
+				const bool down = std::any_of(keys.begin(), keys.end(), [&](int key) { return key > 0 && key < 256 && playerHeld[size_t(key)]; });
 				// Down every frame while held (as Windows' key repeat sends it again), up once
 				bool& was = mKeysHeld[player * Menus::BINDINGS + row];
 				if (down || was)

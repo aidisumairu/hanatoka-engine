@@ -17,7 +17,9 @@ for the rules. Gulf Thunder's executable is the same build; its addresses differ
 | 0x405800 | `COM_CheckParm` | The index of the argument equal to the string in EDI among argv[1 …] (count 0x49f914, table 0x49f928), 0 if absent (Quake's) |
 | 0x4196a0 | `PS_InitPool` | The particle instance pool (256 × 0x60 bytes at 0x20f8db0) cleared and chained as the free list (0x20e454c); the running list (0x20e5550) emptied |
 | 0x415a80 | `MW_Init` | The main window ("Initializing main window"); calls `Joy_Init` |
-| 0x416540 | `Joy_Init` | The joystick through WinMM |
+| 0x416540 | `Joy_Init` | The joystick through WinMM (the first that answers `joyGetPosEx`; its buttons and POV from `joyGetDevCapsA`); off with config.ini's `JoystickDisabled` (0x49f8e8) |
+| 0x416a80 | `Joy_Frame` | The joystick as keys: button i pressed / released as the key 0xcb + i (from the fifth, 0xd3 + i − 4), the X / Y axes ((pos − 32768) ÷ 32768) past `[Joystick] ThresholdX` / `ThresholdY` (0x49f8ec / 0x49f8f0, default "0.3") as 0xf1 / 0xf2 / 0xf3 / 0xf4 (left, right, up, down); presses through 0x4110f0, releases clear the bindings' bits |
+| 0x416700 | `Joy_Pov` | The POV's four directions only (0, 9000, 18000, 27000) as 0xeb … 0xee (up, right, down, left) |
 | 0x4225a0 | `S_Init` | The sound system (BASS 2.1, 22,050 Hz; [../game/sound.md](../game/sound.md)) |
 | 0x42f9d0 | `R_Init` | Direct3D 8 ("Direct3D Initializing") |
 | 0x410eb0 | `G_Init` | Picks the menu background map, `intro1` or `intro2`, by `rand() & 1`; a loading sequence (0x410bf0, 0x42b1f0 … 0x42b2c0); `G_LoadObjects`; looks up the object types `score_num` and `wavegun_hit` (0x411ba0, `G_FindObjectType`); loads the background map (0x40d410); then the main menu (0x410530), or 0x410cd0 when called with true |

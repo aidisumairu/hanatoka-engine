@@ -304,7 +304,7 @@ row (player 2's first keys taking player 1's second of that row: a quirk).
 
 **Built (2026-10-24)**: Options with the user's mapping (Renderer in Color Depth's row, for the next start; Brightness
 and 3D Sound kept, not applied: no gamma, no 3D sound yet), the slider with its drag, Configure Controls with the
-capture; the bindings drive both players' input (virtual keys; no joystick yet); F5 … F9 in play; the camera modes
+capture; the bindings drive both players' input (virtual keys; the gamepads as the joystick: Input above); F5 … F9 in play; the camera modes
 (0x49db28) and MouseControl in the world; the game's options in settings.json's "Game".
 
 ## The pause menu (0x42aa20)
@@ -433,6 +433,18 @@ the effects volume ∓ 0.1, F7 / F8 the music's, F9 cycles 0x49db68 (0 … 3), a
 first enabled item (0x42ae90); a focused item's type keys (lists: editing; 6: cycle; 7, 8: theirs); then Tab / Down /
 Up step the focus round the ends past disabled items; Return activates the focused item with menu1; the left button
 (200 / 0xcb) activates **the focused item** when the mouse is over any item, with menu1.
+
+**The joystick** (`Joy_Frame` 0x416a80, `Joy_Pov` 0x416700): one WinMM joystick as keys: button i as 0xcb + i, from
+the fifth 0xd3 + i − 4 (0xcf … 0xd2 never sent; `UI_KeyName` names 0xcb … 0xce joy1 … joy4, then Joy%i by key − 0xce,
+so button 5 is "Joy5"), the POV's up, right, down, left as 0xeb … 0xee, the X / Y axes past 0.3 as 0xf1 … 0xf4
+(joyLeft, joyRight, joyUp, joyDown). The installed defaults use 206, 211, 212 (buttons 4 … 6) and 241 … 244; Mouse
+Control off binds buttons 1 … 3. **Built (2026-10-24)**: SDL's gamepads as that joystick (user decision): A, B, X, Y,
+LB, RB, Back, Start, LS, RS as buttons 1 … 10 (an XInput pad's WinMM order, so the defaults land on Y / LB / RB and A /
+B / X), LT, RT, Guide as 11 … 13 (Hanatoka's), the d-pad as the POV, the left stick as the axes (0.3); player 1 reads
+the first gamepad, player 2 the second (the first when only one: the original's one joystick); the menus read every
+one. Configure Controls names them by the first gamepad's type: Xbox's (A, LB, …; also with none), PlayStation's
+(Cross, Circle, Square, Triangle, L1, …) or Nintendo's (B, A, Y, X by position, L, ZL, …), the d-pad "D-Pad Up" …, the
+stick "Stick Left" …. **Shortcut**: names in the game's font, no button pictures.
 
 ## Built (2026-10-24) and next
 
