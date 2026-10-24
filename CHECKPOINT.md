@@ -721,7 +721,7 @@ Debug builds clean, the tests pass (menus_gamepad updated). Not run in the windo
 
 **2026-10-24, Options' tabs, menu keys, 3D sound** (user: Mouse & Keyboard as a device hiding the movement rows, Mouse
 Control removed, the Device a button, Options in tabs, Back only by Escape / B, the start-game menu and Choose
-Helicopter by keys and pad, tabs by Left / Right and LB / RB; then "the next task") Then: no "Options" title over the tabs. Built: `Menus::openOptions` /
+Helicopter by keys and pad, tabs by Left / Right and LB / RB; then "the next task") Then: no "Options" title over the tabs; Information by Left / Right only (keys and pad), its hints so. Built: `Menus::openOptions` /
 `buildEnhancements` / `addTabs` / `showTab` / `drawTabs` (`Kind::Enhancements`), `updateControlRows`,
 `bindMouseButtons(player)`, `NO_KEY_FOCUS` with `nextKeyFocus` / `setFocus` (no endless focus loop), `startKey`;
 `drawPanel`'s title text optional. Read: S_Update's entity fields (+0x98 / +0x9c, POSITION). Built: the 3D path
@@ -799,8 +799,16 @@ Helicopter by keys and pad, tabs by Left / Right and LB / RB; then "the next tas
    keys and pad in the menus** (built 2026-10-24: the tabs by mouse, Left / Right, LB / RB; the Device button; Mouse &
    Keyboard hiding the movement rows; Back never focused by keys or pad; the start-game menu's Down / Return; Choose
    Helicopter's Left / Right / Return). **3D Sound** (built 2026-10-24, docs/game/sound.md: General's 3D Sound, Apply,
-   then the effects by distance and side, the music halved). **Next**: Gulf Thunder's and AirStrike 3D's menus (whether Gulf Thunder's
-   executable has a talk table: to check). AirStrike 3D's player record (20 weapon slots, the helicopter choice) with its game.
+   then the effects by distance and side, the music halved). **Next**: Gulf Thunder's and AirStrike 3D's menus. Gulf Thunder, found 2026-10-24
+   (strings and the sheets compared): its executable has **its own** radio talk, Information pages (primary weapons on
+   2 pages, not 3), game's-end text, 24 missions, 3 helicopters (Red Hawk among them), its own button labels (wider
+   padding: "     Back   "), `gfx\ui\interface_gulf.tga`, `logo_gulf.tga` / `lines_gulf.tga`, `loading1_*` comics;
+   its `.text` is 0x7c7c5 against II's 0x7dec5, so **every address moves** (functions to match by their strings and
+   calls). `interface_gulf.tga` is **laid out differently throughout** (the text button, the panel's rails and title
+   tab, the slider, the cycler's arrows, the list's scroll bar): each draw routine (0x423f00, 0x426ae0, the types' draws)
+   to read again in Gulf's executable. Plan: the title's menu data in `AirStrikeTitle` (the sheet, its rectangles, the
+   executable's text addresses, the progress' defaults, the helicopters' names), Gulf's read into it, then
+   `mMenus = true` in its repo. AirStrike 3D's player record (20 weapon slots, the helicopter choice) with its game.
 3. **The draw code, open points**: whether the shadows are as faint as the original's (a sandbox screenshot), the terrain's texture
    orientation against a screenshot from the sandbox, AirStrike 3D's OpenGL renderer and its water, the `water`
    value, the 14 32-bit TGAs with 0 alpha bits in AirStrike 3D II (D3DX would load them opaque).

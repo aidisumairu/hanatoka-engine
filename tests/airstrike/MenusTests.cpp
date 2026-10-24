@@ -598,11 +598,12 @@ HANATOKA_TEST(menus_information_pages)
 	HANATOKA_CHECK(nullptr != leftCap(f.mLayer, 365.0f) && nullptr != leftCap(f.mLayer, 455.0f));
 	f.mMenus.mouseMoved(400, 380);
 	f.mMenus.leftClick();
-	// The first page's title at (60, 120), its lines from (60, 184) 18 apart; Page Down: the second's lines at x 140
-	// with page 1's pictures; Right round to the first again, Left back to the second
+	// The first page's title at (60, 120), its lines from (60, 184) 18 apart; the pad's Right: the second's lines at x 140
+	// with page 1's pictures; Page Down nothing; Right round to the first again, Left back to the second
 	f.mLayer.clear();
 	f.mMenus.frame(0.5f, f.mLayer);
 	HANATOKA_CHECK(hasQuad(f.mLayer, HudTexture::Font, 60.0f, 120.0f) && hasQuad(f.mLayer, HudTexture::Font, 60.0f, 220.0f));
+	f.mMenus.padDown(Menus::PAD_RIGHT);
 	f.mMenus.keyDown(Menus::KEY_PAGE_DOWN);
 	f.mLayer.clear();
 	f.mMenus.frame(0.0f, f.mLayer);

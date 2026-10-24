@@ -258,7 +258,8 @@ on the cycler's value (+0x54 of 0x21120b8, its count +0x50); the rest default): 
 missiles.tga, items.tga registered (0x211109c, 0x211125c, 0x2111004). Its frame: the colour white, the page's draw by
 the cycler's value (0x429890, 0x429950, 0x429bd0, 0x429df0, 0x429f60, 0x42a1e0, 0x42a2e0, 0x42a550: overview, primary
 weapons 1 … 3, missiles 1 … 2, items 1 … 2), "PgUp - Previous Page" (570, 520) and "PgDown - Next Page" (570, 540) grey,
-`UI_DrawMenu`, the main backdrop (no panel). **Each page**: its title white at (60, 120); its lines (string addresses in
+`UI_DrawMenu`, the main backdrop (no panel). **Hanatoka's** (user decision, 2026-10-24): Left / Right only (the pad's
+d-pad and stick as those; Page Up / Down and LB / RB do nothing), the hints "Left - Previous Page" / "Right - Next Page". **Each page**: its title white at (60, 120); its lines (string addresses in
 the code, " " 0x48b728 the blank ones) orange from y 184, 18 apart, the overview's at x 60 without flags, the others' at
 140 with the markup (0x10000: the `{names}` white); then the pictures, white, 66 × 35 at x 60 through 0x4179f0 (the
 sheet, y, UVs, blend 1 or 2; the table in `Menus.cpp`). **Built (2026-10-24, user decision: the text read from the

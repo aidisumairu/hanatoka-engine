@@ -965,13 +965,16 @@ namespace hanatoka::airstrike
 		if (menu.mKind == Kind::Talk)
 			return talkKey(menu, key);
 		// The information's key handler (0x429820): Page Up and Left a page back, Page Down and Right a page on (round:
-		// the cycler's value), the rest to the default
-		if (menu.mKind == Kind::Information && (key == KEY_PAGE_UP || key == KEY_LEFT || key == KEY_PAGE_DOWN || key == KEY_RIGHT))
+		// the cycler's value), the rest to the default. (Hanatoka's: Left / Right only, the pad's d-pad and stick as
+		// those; user decision 2026-10-24)
+		if (menu.mKind == Kind::Information && (key == KEY_PAGE_UP || key == KEY_PAGE_DOWN))
+			return Action::None;
+		if (menu.mKind == Kind::Information && (key == KEY_LEFT || key == KEY_RIGHT))
 		{
 			Item& page = menu.mItems[0];
 			const int count = int(page.mValues.size());
 			if (count > 0)
-				page.mValue = (key == KEY_PAGE_UP || key == KEY_LEFT) ? (page.mValue + count - 1) % count : (page.mValue + 1) % count;
+				page.mValue = (key == KEY_LEFT) ? (page.mValue + count - 1) % count : (page.mValue + 1) % count;
 			return Action::None;
 		}
 		// Mission Complete's, Game Over's and the game's end's key handlers (0x427b30, 0x428b60, 0x428190) ignore Escape
@@ -1511,8 +1514,8 @@ namespace hanatoka::airstrike
 			// items, the main backdrop
 			layer.setColor(1.0f, 1.0f, 1.0f, 1.0f);
 			drawInformationPage(menu.mItems[0].mValue, layer);
-			layer.addText("PgUp - Previous Page", 570, 520, 0x808080u);
-			layer.addText("PgDown - Next Page", 570, 540, 0x808080u);
+			layer.addText("Left - Previous Page", 570, 520, 0x808080u);
+			layer.addText("Right - Next Page", 570, 540, 0x808080u);
 			drawItems(menu, seconds, layer);
 			drawMainBackdrop(seconds, layer);
 			break;
