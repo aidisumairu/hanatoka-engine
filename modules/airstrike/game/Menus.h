@@ -16,7 +16,8 @@
 *	and Configure Controls, the pause menu, Mission Complete, Game Over, the game's end, the information pages and the
 *	levels' radio talk (the three texts from the executable, when the player's copy could be read: setExecutableText). Not yet: the item types
 *	1, 3 and 8, the tooltips (no item built has one), the main menu's extra images (0x422eb0) and its two corner texts
-*	(0x22192b8 / 0x22192d4).
+*	(0x22192b8 / 0x22192d4). Gulf Thunder's look (MenuLook::GulfThunder): its sheet, colours, button, panel, backdrop,
+*	slider, list and labels on the same menus.
 */
 
 #pragma once
@@ -35,6 +36,10 @@ namespace hanatoka::airstrike
 
 	class Executable;
 	class Sound;
+
+	// Whose menus: AirStrike 3D II's, or Gulf Thunder's (its own sheet, colours, backdrop and labels on the same code:
+	// docs/game/menus.md "Gulf Thunder's menus")
+	enum class MenuLook : uint8 { AirStrike3DII, GulfThunder };
 
 	class Menus
 	{
@@ -69,8 +74,9 @@ namespace hanatoka::airstrike
 			std::vector<Page> mPages;
 			std::vector<std::string> mGameDone;
 		};
-		// Read from AirStrike 3D II 2.51's executable (the caller checks it is that one); empty where it reads nothing
-		static ExecutableText readExecutableText(const Executable& executable);
+		// Read from AirStrike 3D II 2.51's or Gulf Thunder 2.71's executable, by the look (the caller checks it is that
+		// one); empty where it reads nothing
+		static ExecutableText readExecutableText(const Executable& executable, MenuLook look);
 
 		// Mission Complete's numbers (0x427b60; player 1's): the kills of the level's enemies, the stars collected of the
 		// map's, the rating (rank: 0x4145d0), co-op (no numbers then), a new helicopter open (the level's enable_helic)
@@ -147,7 +153,7 @@ namespace hanatoka::airstrike
 			PAD_DOWN = 12, PAD_LEFT = 13, PAD_RIGHT = 14, PAD_LT = 26, PAD_RT = 27, PAD_LEFT_STICK = 28, PAD_RIGHT_STICK = 32,
 			PAD_CODES = 36;
 
-		explicit Menus(Sound& sound);
+		explicit Menus(Sound& sound, MenuLook look = MenuLook::AirStrike3DII);
 
 		// The start menus' content: the progress (levels and helicopters open, the last game's level), the levels' names
 		// (per progress level, empty for one the level list doesn't have) and the helicopters (per progress helicopter)
@@ -266,7 +272,7 @@ namespace hanatoka::airstrike
 			Kind mKind = Kind::Main;
 		};
 
-		static void setUpButton(Item& item);		// 0x423e40 and 0x42ad40
+		void setUpButton(Item& item) const;			// 0x423e40 and 0x42ad40
 		static void setUpLabel(Item& item);			// UI_AddItem's type 0 and 0x42ad40
 		static void setUpImage(Item& item);			// UI_AddItem's type 2 and 0x42ad40
 		static void setUpList(Item& item);			// 0x424800
@@ -320,21 +326,32 @@ namespace hanatoka::airstrike
 		void drawItems(Menu& menu, float seconds, Layer2D& layer);	// UI_DrawMenu 0x426570
 		void drawButton(Item& item, float seconds, Layer2D& layer);	// 0x423f00
 		void drawList(const Item& item, Layer2D& layer) const;		// 0x424bb0
-		static void drawCycler(Item& item, Layer2D& layer);			// 0x425250
-		static void drawImage(const Item& item, Layer2D& layer);	// UI_DrawMenu's type 2
-		void drawMainBackdrop(float seconds, Layer2D& layer);		// 0x42b610
+		void drawCycler(Item& item, Layer2D& layer) const;			// 0x425250
+		void drawImage(const Item& item, Layer2D& layer) const;	// UI_DrawMenu's type 2
+		void drawMainBackdrop(float seconds, Layer2D& layer);		// 0x42b610 (Gulf Thunder: none)
+		// Gulf Thunder's backdrop (0x429b00): the bars, the band, the logo in a colour easing toward this one
+		void drawGulfBackdrop(float seconds, uint32 color, Layer2D& layer);
 		void drawChooseHelicopter(Menu& menu, float seconds, Layer2D& layer);	// 0x4291f0
 		void drawMissionStats(Layer2D& layer) const;	// 0x427b60's numbers
 		void drawGameOver(Layer2D& layer) const;		// 0x428b90's comic
 		void drawGameDone(Menu& menu, float seconds, Layer2D& layer);	// 0x428430 and its text, 0x4281c0
-		static void drawLabel(const Menu& menu, const Item& item, Layer2D& layer);	// 0x423e00
+		void drawLabel(const Menu& menu, const Item& item, Layer2D& layer) const;	// 0x423e00
 		// 0x426ae0: a dialog's frame from interface.tga sliding in with the fade, over snow.tga, its cables to the screen's
 		// edges, the title on a tab (title EDI: null, none)
-		static void drawPanel(int x, int y, int width, int height, float fade, const char* title, Layer2D& layer,
-			bool titleText = true);					// (Hanatoka's: false sizes the tab by the title, the caller draws on it)
+		void drawPanel(int x, int y, int width, int height, float fade, const char* title, Layer2D& layer,
+			bool titleText = true) const;			// (Hanatoka's: false sizes the tab by the title, the caller draws on it)
+		// The labels' colours: grey disabled, the highlight focused, else the label colour
+		uint32 labelColor(uint32 flags) const;
+		const char* label(const char* ii, const char* gulf) const	{ return isGulf() ? gulf : ii; }	// a button's, by the look
+		bool isGulf() const							{ return mLook == MenuLook::GulfThunder; }
 
 	private:
 		Sound& mSound;
+		MenuLook mLook;
+		// (0xAABBGGRR) AirStrike 3D II's orange and green, Gulf Thunder's red and light grey; the sheet
+		uint32 mHighlightColor = 0xff00a0ffu, mLabelColor = 0xff00b000u;
+		HudTexture mInterface = HudTexture::Interface;
+		std::array<float, 4> mBackdropColor = { 1.0f, 1.0f, 1.0f, 1.0f };	// Gulf Thunder's logo colour (0x49c4d8)
 		Menu mMain;
 		Menu mQuitConfirm;
 		Menu mStartGame;

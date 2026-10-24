@@ -35,7 +35,8 @@ namespace hanatoka::airstrike
 	// texture handle 0: also the sheet for characters from 0x80, which this build never loads)
 	enum class HudTexture : uint8 { None, MainBar, Life, Weapons, Missiles, Items, Font, FontAlpha, Cursor1, Cursor2,
 		Logo, Glow, Two3, Clouds, Interface, Snow, Grid, HelicNa, GameOver11, GameOver12, GameOver21, GameOver22, GameOver31,
-		GameOver32, GameOverTitle, Portraits, GameDone11, GameDone12, GameDone21, GameDone22, GameDone31, GameDone32 };
+		GameOver32, GameOverTitle, Portraits, GameDone11, GameDone12, GameDone21, GameDone22, GameDone31, GameDone32,
+		InterfaceGulf, LogoGulf, LinesGulf };		// (the last three Gulf Thunder's menus')
 
 	struct HudTextureFile
 	{

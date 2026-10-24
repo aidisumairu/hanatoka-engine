@@ -728,6 +728,18 @@ Helicopter by keys and pad, tabs by Left / Right and LB / RB; then "the next tas
 (`Sound::set3D` / `hear3D`, `audio::Mixer::setPan` / `oldestPlaying`). Checked: Debug builds clean, the tests pass
 (new: menus_options_tabs, menus_start_keys, sound_3d_hearing, audio_mixer_pan_and_oldest). Not run in the window.
 
+**2026-10-24 (later), Gulf Thunder's menus** (user: "continue"). Read (docs/game/menus.md "Gulf Thunder's menus", the
+address list docs/re/airstrike-3d-ii-gulf-thunder.md): Gulf's functions paired with II's (their code with the addresses
+masked, then through the calls; 97 of 171 menu functions the same code), the differences: the colours (red, light
+grey), the text button, the panel, the backdrop (bars, the lines band, the logo's eased colour), the slider, the list,
+the arrows, the labels and rows, the credits, the executable's tables (progress defaults, helicopter names, the talk,
+7 pages, the game's end). Method: Gulf's draw functions run under an emulator (Unicorn, in the scratch folder) with
+the 2D calls recorded. Built: `MenuLook` (`AirStrikeTitle::mMenuLook`), the look's colours and sheet as `Menus`
+members (the static draw helpers now members), Gulf's branches, `HudTexture::InterfaceGulf` / `LogoGulf` /
+`LinesGulf`, `readExecutableText(executable, look)`; Gulf Thunder's repo: the menus on, its progress, names and
+executable. Checked: Debug builds clean (the engine and both sequels' repos), the tests pass (new: menus_gulf_thunder_look),
+a `-windowshot` of Gulf's main menu and of II's (unchanged).
+
 - Inventory pages: [docs/games/airstrike-3d.md](docs/games/airstrike-3d.md),
   [docs/games/airstrike-3d-ii.md](docs/games/airstrike-3d-ii.md),
   [docs/games/airstrike-3d-ii-gulf-thunder.md](docs/games/airstrike-3d-ii-gulf-thunder.md); side by side and the
@@ -799,16 +811,13 @@ Helicopter by keys and pad, tabs by Left / Right and LB / RB; then "the next tas
    keys and pad in the menus** (built 2026-10-24: the tabs by mouse, Left / Right, LB / RB; the Device button; Mouse &
    Keyboard hiding the movement rows; Back never focused by keys or pad; the start-game menu's Down / Return; Choose
    Helicopter's Left / Right / Return). **3D Sound** (built 2026-10-24, docs/game/sound.md: General's 3D Sound, Apply,
-   then the effects by distance and side, the music halved). **Next**: Gulf Thunder's and AirStrike 3D's menus. Gulf Thunder, found 2026-10-24
-   (strings and the sheets compared): its executable has **its own** radio talk, Information pages (primary weapons on
-   2 pages, not 3), game's-end text, 24 missions, 3 helicopters (Red Hawk among them), its own button labels (wider
-   padding: "     Back   "), `gfx\ui\interface_gulf.tga`, `logo_gulf.tga` / `lines_gulf.tga`, `loading1_*` comics;
-   its `.text` is 0x7c7c5 against II's 0x7dec5, so **every address moves** (functions to match by their strings and
-   calls). `interface_gulf.tga` is **laid out differently throughout** (the text button, the panel's rails and title
-   tab, the slider, the cycler's arrows, the list's scroll bar): each draw routine (0x423f00, 0x426ae0, the types' draws)
-   to read again in Gulf's executable. Plan: the title's menu data in `AirStrikeTitle` (the sheet, its rectangles, the
-   executable's text addresses, the progress' defaults, the helicopters' names), Gulf's read into it, then
-   `mMenus = true` in its repo. AirStrike 3D's player record (20 weapon slots, the helicopter choice) with its game.
+   then the effects by distance and side, the music halved). **Gulf Thunder's menus** (built 2026-10-24, docs/game/menus.md
+   "Gulf Thunder's menus"): **the user tests** each menu against the sandbox's Gulf Thunder (the backdrop's bars and
+   band, the logo dimming in the submenus, the buttons, the panels and their title tabs, Options' tabs on Gulf's tab,
+   the sliders, the level list, Choose Helicopter's three helicopters and arrows, the credits, Information's 7 pages,
+   the radio talk in missions 10 and 24, the game's end after mission 24). Left in Gulf: Choose Helicopter's preview
+   numbers, the loading comics. **Next**: AirStrike 3D's menus (its own engine version: to read from its executable);
+   AirStrike 3D's player record (20 weapon slots, the helicopter choice) with its game.
 3. **The draw code, open points**: whether the shadows are as faint as the original's (a sandbox screenshot), the terrain's texture
    orientation against a screenshot from the sandbox, AirStrike 3D's OpenGL renderer and its water, the `water`
    value, the 14 32-bit TGAs with 0 alpha bits in AirStrike 3D II (D3DX would load them opaque).

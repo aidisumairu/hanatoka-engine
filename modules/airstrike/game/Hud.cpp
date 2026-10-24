@@ -119,6 +119,9 @@ namespace hanatoka::airstrike
 		case HudTexture::GameDone22:	return { "gfx\\ui\\comix\\gamedone_2_2.tga", false };
 		case HudTexture::GameDone31:	return { "gfx\\ui\\comix\\gamedone_3_1.tga", false };
 		case HudTexture::GameDone32:	return { "gfx\\ui\\comix\\gamedone_3_2.tga", false };
+		case HudTexture::InterfaceGulf:	return { "gfx\\ui\\interface_gulf.tga", true };
+		case HudTexture::LogoGulf:	return { "gfx\\logo\\logo_gulf.tga", true };
+		case HudTexture::LinesGulf:	return { "gfx\\logo\\lines_gulf.tga", true };
 		default:					return { "", false };
 		}
 	}

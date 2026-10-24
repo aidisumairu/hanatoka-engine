@@ -659,7 +659,7 @@ namespace hanatoka::airstrike
 				bytes ? "not the known version" : "not found");
 			return;
 		}
-		mMenus.setExecutableText(Menus::readExecutableText(executable));
+		mMenus.setExecutableText(Menus::readExecutableText(executable, mTitle.mMenuLook));
 	}
 
 	void AirStrikeGame::readKeys(const platform::Input& input, float seconds)

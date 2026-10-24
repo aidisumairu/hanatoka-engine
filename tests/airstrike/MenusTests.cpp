@@ -690,3 +690,33 @@ HANATOKA_TEST(progress_top_scores)
 	progress.insertScore({ "low", 1, 1 });
 	HANATOKA_CHECK(progress.mScores.size() == 15 && progress.mScores[14].mName != "low");
 }
+
+HANATOKA_TEST(menus_gulf_thunder_look)
+{
+	// Gulf Thunder's look (0x429b00, 0x422950, 0x4252f0): the backdrop first, its band of lines at (0, 100) 800 × 440;
+	// Start Game 180 wide centred at 400 on row 250, its caps 17 and 51 wide from interface_gulf.tga
+	FileSystem files;
+	Sound sound{ files };
+	Menus menus{ sound, MenuLook::GulfThunder };
+	Layer2D layer;
+	menus.openMain();
+	menus.frame(0.25f, layer);
+	const auto has = [&layer](HudTexture texture, float x, float y, float width, float u) {
+		return std::any_of(layer.quads().begin(), layer.quads().end(), [&](const Quad2D& quad) {
+			return quad.mTexture == texture && quad.mX == x && quad.mY == y && quad.mWidth == width
+				&& (u < 0.0f || std::abs(quad.mTexRect[0] - u) < 0.001f); });
+	};
+	HANATOKA_CHECK(!layer.quads().empty() && layer.quads()[2].mTexture == HudTexture::LinesGulf);
+	HANATOKA_CHECK(has(HudTexture::LinesGulf, 0.0f, 100.0f, 800.0f, -1.0f));
+	HANATOKA_CHECK(has(HudTexture::InterfaceGulf, 310.0f, 250.0f, 17.0f, 9.0f));
+	HANATOKA_CHECK(has(HudTexture::InterfaceGulf, 439.0f, 250.0f, 51.0f, 102.0f));
+	HANATOKA_CHECK(!has(HudTexture::Interface, 310.0f, 250.0f, 23.0f, 18.0f));
+	// Top Scores (row 295): its panel at (120, 170) 560 × 318, the top's corner at (117, 145) 67 wide from texel
+	// (4, 181), the title's tab from (137, 113)
+	menus.mouseMoved(400, 310);
+	menus.leftClick();
+	layer.clear();
+	menus.frame(1.0f, layer);
+	HANATOKA_CHECK(has(HudTexture::InterfaceGulf, 117.0f, 145.0f, 67.0f, 4.0f / 256.0f));
+	HANATOKA_CHECK(has(HudTexture::InterfaceGulf, 137.0f, 113.0f, 45.0f, 4.0f / 256.0f));
+}

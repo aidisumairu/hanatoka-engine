@@ -51,15 +51,16 @@ namespace hanatoka::airstrike
 		// The upgrades a new game starts with, a row per start level (later levels the last row), from the game's
 		// executable (the sequels' G_StartingUpgrades tables); empty: the first weapon only (AirStrike 3D's new game)
 		std::vector<std::array<int32, PlayerRecord::UPGRADE_KINDS>> mStartingUpgrades;
-		// The menus as read from AirStrike 3D II (docs/game/menus.md); off: the first level at once (Gulf Thunder's own
-		// interface.tga is laid out differently, AirStrike 3D's menus aren't read)
+		// The menus as read from AirStrike 3D II (docs/game/menus.md), in II's or Gulf Thunder's look; off: the first
+		// level at once (AirStrike 3D's menus aren't read)
 		bool mMenus = false;
+		MenuLook mMenuLook = MenuLook::AirStrike3DII;
 		// The progress' defaults (the executable's tables: the levels and helicopters open, the top scores) and the
 		// helicopters' names as Choose Helicopter shows them (0x49cbec), in the progress' helicopter order
 		Progress mProgress;
 		std::vector<std::string> mHelicopterNames;
-		// The executable the menus read their text from (the radio talk, the information pages: AirStrike 3D II's, user
-		// decision 2026-10-24), with the SHA-1 their addresses are for; a missing or other copy leaves them out
+		// The executable the menus read their text from (the radio talk, the information pages, the game's end: user
+		// decision 2026-10-24), with the SHA-1 their addresses are for (the look's); a missing or other copy leaves them out
 		app::GameFile mExecutable;
 	};
 
@@ -120,7 +121,7 @@ namespace hanatoka::airstrike
 		std::unique_ptr<World> mWorld;
 		std::unique_ptr<LevelRenderer> mRenderer;
 		Hud mHud;
-		Menus mMenus{ mSound };
+		Menus mMenus{ mSound, mTitle.mMenuLook };
 		Progress mProgress;
 		std::filesystem::path mProgressPath;
 		Layer2D mMenuLayer;

@@ -526,4 +526,78 @@ confirmation 0x428090 skipped); the other four log that they aren't built.
 
 Next: the start-game menu (above: types 5, 6, 8 and its handlers), options (Hanatoka's own options drawn
 the same way: user decision 2026-10-19), top scores (game.bin), information, credits; the other item types; the pause
-menu (Escape in play), end of level, game over; the tooltips; Gulf Thunder's and AirStrike 3D's menus.
+menu (Escape in play), end of level, game over; the tooltips; AirStrike 3D's menus (Gulf Thunder's: below).
+
+## Gulf Thunder's menus
+
+Read 2026-10-24 from `AirStrike3D II - Gulf.exe` 2.71 (SHA-1 `d503799a2f68570229d90510bca62cb29d452ad2`; its addresses
+in [../re/airstrike-3d-ii-gulf-thunder.md](../re/airstrike-3d-ii-gulf-thunder.md), paired with II's). The same menu
+code as II's; 97 of the 171 menu functions read are unchanged, the rest differ in their look and a few numbers. The
+draw calls' arguments were taken by running Gulf's functions under an emulator with the 2D calls recorded (a reading
+aid, as the decompiler's output).
+
+**The colours** (0xAABBGGRR): focused red 0xff0000ff (II orange), idle light grey 0xffbfbfbf (II green), disabled
+0xff404040; the panel's title red. (Both games' "white" label flag 0x10000 computes 0x000000ff: the original's sum
+carries.)
+
+**The sheet**: `gfx\ui\interface_gulf.tga` (256 × 256, laid out unlike II's), `gfx\logo\logo_gulf.tga`, and
+`gfx\logo\lines_gulf.tga` loaded by `UI_Init` (0x4296d0) after the sheet.
+
+**The text button** (setup 0x4228a0, draw 0x422950): the box is the label's width, or the minimum when larger (the
+label's width then kept as the minimum), 37 high (no + 46); drawn: a left cap 17 × 37 from texel (9, 216), middles of
+at most 77 from (25, 216) across the minimum − 68, a right cap 51 × 37 from (102, 216); the label centred between the
+box's ends at y + 10; none of II's four 26 × 15 pieces. The slide as II's. The labels carry their own padding (e.g.
+"   Back   ", "  Start  "; the main menu's and the pause menu's none).
+
+**The dialog panel** (0x4252f0; the title on the stack, II in EDI): the snow and the frame's rise as II's; the frame
+from x − 3: the top at top − 25 and the bottom at top + frame height − 6, each a left corner 67 × 31, middles of at
+most 132 across width − 98 from x + 64, a right corner 37 × 31 at x + width − 34 (texels: top (4, 181), (72, 181),
+(204, 181); bottom (4, 147), (72, 147), (204, 147)); rails 3 wide at x − 1 and x + width − 1 from top + 6 down
+frame height − 11, in pieces of at most 50 (texels u 8 … 11, v up to 140); no cables. A title (only then): its tab at
+top − 57, a start 45 × 40 at x + 17 from (4, 212), middles of at most 45 across the title's width from x + 62 from
+(49, 212), an end 37 × 40 from (94, 212); the title red, centred at (x + 32 + (title width + 61) / 2, top − 45).
+
+**The backdrop** (0x429b00, the colour and a band flag as arguments; II's frames call 0x42b610 instead): black bars
+across the top (0, 0, 800 × 97) and the bottom (0, 543, 800 × 97), each with a grey 0x5f5f5f line 3 high next to it
+(y 97 and 540); with the flag the band (0, 100, 800 × 440) tiled with `lines_gulf.tga` (UVs 0 … 200 × 0 … 110,
+blend 1); the logo `logo_gulf.tga` with the clouds (as II's: the drift 0.1 of the half-speed clock, twice across) at
+(144, 0) 512 × 256 in a colour easing toward the argument's at 3 a second. The main menu and the pause menu pass white
+(−1), the other menus 0xb0808080.
+
+**The main menu** (0x42a200): Start Game, Top Scores, Options, Information, Credits, Quit (ids 1, 2, 3, 4, 7, 5) at
+x 400, y 250 … 475 45 apart, minimum width 180. **The pause menu** (0x428f00): Resume, Options, Restart, Quit (ids 1,
+2, 4, 3) at y 300, 345, 390, 435, minimum width 160. **Mission Complete** (0x4263d0): "  Choose Helicopter  " (id 4,
+(400, 440)), "   Restart   " (2, (120, 520)), "   Quit   " (1, (400, 520)), "   Next   " (3, (680, 520)). **Choose
+Helicopter** (0x427b70): the arrows at (600, 278) and (180, 278), "  Start  " (id 1, (760, 520), right-aligned),
+"   Back   " (2, (40, 520)); 3 helicopters (0x4275e0); the preview's numbers differ (to read). **Information**
+(0x428c90): 7 pages (primary weapons on 2), "Page:" at (400, 520), "   Back   " at (50, 520). **Name entry**
+(0x42a560): the field at (275, 285), "   Ok   " at (400, 520). **The quit confirmation** (0x4266c0): " YES " (300,
+330), " NO " (500, 330). **The levels**: 24 (the start game's lists 0x18, II 0x12). **Credits** (0x4226e0): II's
+names and Artyom Chernov under additional art.
+
+**The slider** (0x422e80): II's, the track from texel (117, 121), the knob from (249, 119), no pulse. **The list**
+(0x423430): II's, the scroll bar's texels 10 right and 35 down ((163, 148) the up arrow, (163, 173) the track, (163,
+165) the thumb, (163, 189) the down arrow), grey 0xffbfbfbf with a hovered arrow red, the selected row on a fill of
+112 / 255 (all four), a disabled row 0xff404040. **The cycler, the label, the image, `UI_DrawMenu`, the binding rows,
+the pages' lines, the credits**: II's with the colours swapped. **Choose Helicopter's arrows**: the right one's UVs
+(0.546875, 0.265625) … (0.609375, 0.421875), the left one's (0.46875, 0.265625) … (0.53125, 0.421875), sizes as II's.
+
+**The frames** (0x42a160 main, 0x428ec0 pause, 0x4226e0 credits, 0x426620 the quit confirmation, 0x42c160 the start
+game, 0x427820 Choose Helicopter, 0x42c7d0 top scores, 0x426180 Mission Complete, 0x42b0f0 Options, 0x422440 Configure
+Controls, 0x428bb0 Information): II's, the backdrop first (white for the main and pause menus, 0x60808080 for the
+credits, 0xb0808080 the others) instead of II's last; the name entry, Game Over, the game's end and the radio talk have
+none, as in II.
+
+**The executable's tables**: the progress' defaults (game.bin's: helicopters 0x49bc70 — player_1 open, player_2,
+player_3 —, levels 0x49bd78 — mission1 … 24, the first two open —, top scores 0x49b9f0, II's names and numbers); the
+helicopters' names 0x49abec (Red Hawk, Sky Keeper, Steel Falcon); the radio talk 0x49b378 (24 levels × 2: only
+mission 10's start and end and mission 24's start); the pages (0x427ed0, 0x427f90, 0x428210, 0x428430, 0x4286b0,
+0x4287b0, 0x428a20: the overview, primary weapons 1 … 2, missiles 1 … 2, items 1 … 2; their pictures II's without II's
+third weapons page); the game's end 0x4267f0 (II's lines; blank 0x48a018).
+
+**Built** (2026-10-24): `MenuLook` (`AirStrikeTitle::mMenuLook`, Gulf Thunder's repo on), the colours, the sheet,
+`logo_gulf.tga` and `lines_gulf.tga` (`HudTexture::InterfaceGulf`, `LogoGulf`, `LinesGulf`), the text button, the
+panel, the backdrop, the slider, the list, the arrows, the labels and rows above, the credits, the text tables, the
+title's data. The top scores' header bar (0x80006000) and the Information hints (0x808080) are II's. Not read yet:
+Choose Helicopter's preview numbers (0x427820's diff: the 3D view's place), the loading comics (`loading1_*`, Gulf's
+own), the radio talk's panel (0x421bf0: the title argument on the stack, II's otherwise).

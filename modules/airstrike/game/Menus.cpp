@@ -7,6 +7,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <span>
 
 
 namespace hanatoka::airstrike
@@ -25,13 +26,9 @@ namespace hanatoka::airstrike
 		constexpr const char* CLICK_SOUND = "sounds\\menu1.wav";
 		constexpr const char* FOCUS_SOUND = "sounds\\menu2.wav";
 
-		// The labels' colours (0xAABBGGRR): grey disabled, orange focused, green
-		constexpr uint32 GREY = 0x404040u, ORANGE = 0xff00a0ffu, GREEN = 0xff00b000u;
-
-		uint32 labelColor(uint32 flags)
-		{
-			return (flags & DISABLED) ? GREY : (flags & FOCUSED) ? ORANGE : GREEN;
-		}
+		// The disabled labels' colour (0xAABBGGRR; the others the look's: Menus::mHighlightColor, mLabelColor)
+		constexpr uint32 GREY = 0x404040u;
+		constexpr uint32 GULF_RED = 0xff0000ffu, GULF_GREY = 0xffbfbfbfu;	// Gulf Thunder's highlight and labels
 
 		// The executable's tables for the start menus (0x49e6d8, 0x49e6f0, 0x49e678)
 		constexpr const char* DIFFICULTIES[] = { "Very Easy", "Easy", "Normal", "Hard", "Nightmare" };
@@ -85,6 +82,11 @@ namespace hanatoka::airstrike
 			"3D MODELING & LEVEL DESIGN", "{Evgeny Yakhin}", "{Anton Vakhlachev}", " ", "2D ART & TEXTURING", "{Ilya Borisov}",
 			" ", "ADDITIONAL ART", "{Evgeny Khlunev}", " ", "MUSIC", "{Alexander Khomutovskiy}", " ", "SOUND EFFECTS",
 			"{Konstantin Elgazin}" };
+		// Gulf Thunder's (0x4226e0): Artyom Chernov added under the additional art
+		constexpr const char* CREDITS_GULF[] = { "PROJECT LEADER", "{Dmitry Zakharov}", " ", "PROGRAMMING", "{Anton Petrov}",
+			"{Alexey Trusov}", " ", "3D MODELING & LEVEL DESIGN", "{Evgeny Yakhin}", "{Anton Vakhlachev}", " ",
+			"2D ART & TEXTURING", "{Ilya Borisov}", " ", "ADDITIONAL ART", "{Evgeny Khlunev}", "{Artyom Chernov}", " ", "MUSIC",
+			"{Alexander Khomutovskiy}", " ", "SOUND EFFECTS", "{Konstantin Elgazin}" };
 
 		// The executable's text (AirStrike 3D II 2.51), by address: the radio talk's table (0x49d530: per level, its start
 		// then its end, a list of (speaker, text) pairs ended by a null text, or null for none) and the information pages'
@@ -111,6 +113,27 @@ namespace hanatoka::airstrike
 		constexpr uint32 GAME_DONE_TEXT[] = { 0x48db10, BLANK, 0x48db24, 0x48db60, 0x48db9c, BLANK, 0x48dbd0, 0x48dc14, 0x48dc50,
 			BLANK, 0x48dc68 };
 
+		// Gulf Thunder 2.71's: the talk's table 0x49b378 (24 levels: only missions 10 and 24 have talk), the seven pages
+		// (0x427ed0 … 0x428a20: the primary weapons on two), the game's end (0x4267f0); 0x48a018 the blank lines
+		constexpr uint32 TALK_TABLE_GULF = 0x49b378;
+		constexpr size_t TALK_LISTS_GULF = 24 * 2;
+		constexpr uint32 BLANK_GULF = 0x48a018;
+		constexpr PageText PAGE_TEXT_GULF[] = {
+			{ 0x48c0d0, { 0x48be88, 0x48bed0, 0x48bf10, 0x48bf50, BLANK_GULF, 0x48bf60, 0x48bfa0, BLANK_GULF, 0x48bfe8, 0x48c030,
+				0x48c078, 0x48c0bc } },
+			{ 0x48c2c0, { 0x48c0dc, 0x48c0ec, 0x48c128, 0x48c164, BLANK_GULF, 0x48c180, 0x48c190, 0x48c1cc, BLANK_GULF, 0x48c1e0,
+				0x48c1f0, 0x48c224, BLANK_GULF, 0x48c260, 0x48c270, 0x48c2a8 } },
+			{ 0x48c48c, { 0x48c2e0, 0x48c2ec, 0x48c32c, 0x48c368, 0x48c3a0, BLANK_GULF, 0x48c3c0, 0x48c3d0, 0x48c40c, BLANK_GULF,
+				0x48c43c, 0x48c448, 0x48c478 } },
+			{ 0x48c6e4, { 0x48c4ac, 0x48c4c0, 0x48c4fc, BLANK_GULF, 0x48c53c, 0x48c54c, BLANK_GULF, 0x48c584, 0x48c5a4, 0x48c5e4,
+				0x48c620, BLANK_GULF, 0x48c628, 0x48c644, 0x48c680, 0x48c6b8 } },
+			{ 0x48c77c, { 0x48c6fc, 0x48c710, 0x48c748 } },
+			{ 0x48c940, { 0x48c794, 0x48c7a4, 0x48c7e0, BLANK_GULF, 0x48c80c, 0x48c81c, BLANK_GULF, 0x48c848, 0x48c858, BLANK_GULF,
+				0x48c894, 0x48c8a8, 0x48c8e0, 0x48c918 } },
+			{ 0x48ca2c, { 0x48c954, 0x48c968, 0x48c99c, BLANK_GULF, 0x48c9cc, 0x48c9dc, 0x48ca08 } } };
+		constexpr uint32 GAME_DONE_TEXT_GULF[] = { 0x48ba68, BLANK_GULF, 0x48ba7c, 0x48bab8, 0x48baf4, BLANK_GULF, 0x48bb28,
+			0x48bb6c, 0x48bba8, BLANK_GULF, 0x48bbc0 };
+
 		// The information pages' pictures (0x4179f0, white, 66 × 35 at x 60): the page, the sheet, y, the UVs, the blend
 		struct PageIcon { int mPage; HudTexture mTexture; int mY; std::array<float, 4> mUv; BlendMode mBlend; };
 		constexpr HudTexture W = HudTexture::Weapons, M = HudTexture::Missiles, I = HudTexture::Items;
@@ -129,8 +152,14 @@ namespace hanatoka::airstrike
 			{ 7, I, 194, { 0.516f, 0.453f, 0.774f, 0.727f }, ALPHA }, { 7, I, 256, { 0.774f, 0.453f, 0.998f, 0.727f }, ALPHA } };
 	}
 
-	Menus::Menus(Sound& sound) : mSound(sound)
+	Menus::Menus(Sound& sound, MenuLook look) : mSound(sound), mLook(look)
 	{
+		if (isGulf())
+		{
+			mHighlightColor = GULF_RED;
+			mLabelColor = GULF_GREY;
+			mInterface = HudTexture::InterfaceGulf;
+		}
 		mMain.mKind = Kind::Main;
 		buildMain(false);
 
@@ -169,10 +198,12 @@ namespace hanatoka::airstrike
 	{
 		// UI_BuildMenus (0x42b950): the main menu's text buttons, white, at least 200 wide, centred at x 400, 45 apart.
 		// " Information " (id 4, y 365) only with the executable's pages (user decision 2026-10-24: read from the player's
-		// copy); without them Credits and Quit move up a row into its place
-		struct Button { int mId; const char* mLabel; int mY; };
-		static constexpr Button BUTTONS[] = { { 1, " Start Game ", 230 }, { 2, " Top Scores ", 275 }, { 3, " Options ", 320 },
-			{ 4, " Information ", 365 }, { 7, " Credits ", 410 }, { 5, " Quit ", 455 } };
+		// copy); without them Credits and Quit move up a row into its place. (Gulf Thunder's 0x42a200: the labels unpadded,
+		// 20 lower, at least 180 wide)
+		struct Button { int mId; const char* mLabel; const char* mGulfLabel; int mY; };
+		static constexpr Button BUTTONS[] = { { 1, " Start Game ", "Start Game", 230 }, { 2, " Top Scores ", "Top Scores", 275 },
+			{ 3, " Options ", "Options", 320 }, { 4, " Information ", "Information", 365 }, { 7, " Credits ", "Credits", 410 },
+			{ 5, " Quit ", "Quit", 455 } };
 		mMain.mItems.clear();
 		for (const Button& button : BUTTONS)
 		{
@@ -181,10 +212,10 @@ namespace hanatoka::airstrike
 			Item& item = mMain.mItems.emplace_back();
 			item.mId = button.mId;
 			item.mFlags = CENTRED;
-			item.mLabel = button.mLabel;
+			item.mLabel = label(button.mLabel, button.mGulfLabel);
 			item.mX = 400;
-			item.mY = (button.mY > 365 && !information) ? button.mY - 45 : button.mY;
-			item.mMinWidth = 200;
+			item.mY = ((button.mY > 365 && !information) ? button.mY - 45 : button.mY) + (isGulf() ? 20 : 0);
+			item.mMinWidth = isGulf() ? 180 : 200;
 			setUpButton(item);
 		}
 		mMain.mFocused = -1;
@@ -198,13 +229,18 @@ namespace hanatoka::airstrike
 		mHelicopters = std::move(helicopters);
 	}
 
-	Menus::ExecutableText Menus::readExecutableText(const Executable& executable)
+	Menus::ExecutableText Menus::readExecutableText(const Executable& executable, MenuLook look)
 	{
+		const bool gulf = look == MenuLook::GulfThunder;
+		const uint32 table = gulf ? TALK_TABLE_GULF : TALK_TABLE;
+		const std::span<const PageText> pages = gulf ? std::span<const PageText>(PAGE_TEXT_GULF) : std::span<const PageText>(PAGE_TEXT);
+		const std::span<const uint32> gameDone = gulf ? std::span<const uint32>(GAME_DONE_TEXT_GULF)
+			: std::span<const uint32>(GAME_DONE_TEXT);
 		ExecutableText text;
-		for (size_t i = 0; i < TALK_LISTS; ++i)
+		for (size_t i = 0; i < (gulf ? TALK_LISTS_GULF : TALK_LISTS); ++i)
 		{
 			std::vector<ExecutableText::Line>& lines = text.mTalk.emplace_back();
-			for (uint32 entry = executable.word(TALK_TABLE + uint32(i) * 4).value_or(0); entry != 0; entry += 8)
+			for (uint32 entry = executable.word(table + uint32(i) * 4).value_or(0); entry != 0; entry += 8)
 			{
 				const uint32 address = executable.word(entry + 4).value_or(0);
 				if (address == 0)
@@ -212,14 +248,14 @@ namespace hanatoka::airstrike
 				lines.push_back({ int(executable.word(entry).value_or(0)), executable.string(address) });
 			}
 		}
-		for (const PageText& page : PAGE_TEXT)
+		for (const PageText& page : pages)
 		{
 			ExecutableText::Page& out = text.mPages.emplace_back();
 			out.mTitle = executable.string(page.mTitle);
 			for (size_t i = 0; i < page.mLines.size() && page.mLines[i] != 0; ++i)
 				out.mLines.push_back(executable.string(page.mLines[i]));
 		}
-		for (uint32 address : GAME_DONE_TEXT)
+		for (uint32 address : gameDone)
 			text.mGameDone.push_back(executable.string(address));
 		return text;
 	}
@@ -230,7 +266,12 @@ namespace hanatoka::airstrike
 		buildMain(!mText.mPages.empty());
 	}
 
-	void Menus::setUpButton(Item& item)
+	uint32 Menus::labelColor(uint32 flags) const
+	{
+		return (flags & DISABLED) ? GREY : (flags & FOCUSED) ? mHighlightColor : mLabelColor;
+	}
+
+	void Menus::setUpButton(Item& item) const
 	{
 		// 0x423e40: the label's width (at least the minimum), the caps 23 each side, 30 high; never a focus sound; then
 		// placed by 0x42ad40
@@ -238,6 +279,17 @@ namespace hanatoka::airstrike
 		item.mFlags |= NO_HOVER_SOUND;
 		item.mWidth = float(label);
 		item.mSlide = 0.0f;
+		if (isGulf())
+		{
+			// Gulf Thunder's 0x4228a0: the box the label's width (or the minimum, else the label's width kept as it), 37
+			// high, the caps inside it
+			if (item.mMinWidth > label)
+				item.mWidth = float(item.mMinWidth);
+			else
+				item.mMinWidth = label;
+			place(item, item.mMinWidth, 37);
+			return;
+		}
 		int width = label + 46;
 		if (float(item.mMinWidth) > float(label))
 		{
@@ -356,14 +408,14 @@ namespace hanatoka::airstrike
 		menu.mItems[1].mValue = 2;
 		menu.mItems[2].mValue = mChoices.mCoop ? 1 : 0;
 
-		struct Button { int mId; const char* mLabel; int mX; };
-		static constexpr Button BUTTONS[] = { { 1, " Back ", 40 }, { 2, " Next ", 645 } };
+		struct Button { int mId; const char* mLabel; const char* mGulfLabel; int mX; };
+		static constexpr Button BUTTONS[] = { { 1, " Back ", "   Back   ", 40 }, { 2, " Next ", "   Next   ", 645 } };
 		for (const Button& button : BUTTONS)
 		{
 			Item& item = menu.mItems.emplace_back();
 			item.mId = button.mId;
 			item.mFlags = NO_KEY_FOCUS;			// (Hanatoka's: Escape and Return for the keys and the pad)
-			item.mLabel = button.mLabel;
+			item.mLabel = label(button.mLabel, button.mGulfLabel);
 			item.mX = button.mX;
 			item.mY = 520;
 			setUpButton(item);
@@ -382,14 +434,16 @@ namespace hanatoka::airstrike
 		struct Arrow { int mId; int mX, mWidth, mHeight; std::array<float, 4> mUv; };
 		const Arrow arrows[] = { { 6, 600, 16, 40, { 0.5078125f, 0.40234375f, 0.5703125f, 0.55859375f } },
 			{ 7, 180, 20, 44, { 0.4296875f, 0.40234375f, 0.4921875f, 0.55859375f } } };
-		for (const Arrow& arrow : arrows)
+		const Arrow gulfArrows[] = { { 6, 600, 16, 40, { 0.546875f, 0.265625f, 0.609375f, 0.421875f } },
+			{ 7, 180, 20, 44, { 0.46875f, 0.265625f, 0.53125f, 0.421875f } } };	// (Gulf Thunder's 0x427b70)
+		for (const Arrow& arrow : isGulf() ? gulfArrows : arrows)
 		{
 			Item& item = menu.mItems.emplace_back();
 			item.mType = 2;
 			item.mId = arrow.mId;
 			item.mX = arrow.mX;
 			item.mY = 278;
-			item.mTexture = HudTexture::Interface;
+			item.mTexture = mInterface;
 			item.mFlags = NO_KEY_FOCUS;			// (Hanatoka's: Left / Right for the keys and the pad)
 			item.mImageWidth = arrow.mWidth;
 			item.mImageHeight = arrow.mHeight;
@@ -400,7 +454,7 @@ namespace hanatoka::airstrike
 		Item& start = menu.mItems.emplace_back();
 		start.mId = inGame ? 8 : 1;
 		start.mFlags = RIGHT | NO_KEY_FOCUS;	// (Hanatoka's: Return for the keys and the pad)
-		start.mLabel = inGame ? " Accept " : resume ? " Continue " : " Start ";
+		start.mLabel = inGame ? label(" Accept ", "  Accept  ") : resume ? " Continue " : label(" Start ", "  Start  ");
 		start.mX = 760;
 		start.mY = 520;
 		setUpButton(start);
@@ -409,7 +463,7 @@ namespace hanatoka::airstrike
 			Item& back = menu.mItems.emplace_back();
 			back.mId = 2;
 			back.mFlags |= NO_KEY_FOCUS;			// (Hanatoka's: Escape for the keys and the pad)
-		back.mLabel = " Back ";
+		back.mLabel = label(" Back ", "   Back   ");
 			back.mX = 40;
 			back.mY = 520;
 			setUpButton(back);
@@ -439,7 +493,7 @@ namespace hanatoka::airstrike
 		Item& back = menu.mItems.emplace_back();
 		back.mId = 1;
 		back.mFlags |= NO_KEY_FOCUS;			// (Hanatoka's: Escape for the keys and the pad)
-		back.mLabel = "  Back  ";
+		back.mLabel = label("  Back  ", "   Back   ");
 		back.mX = 50;
 		back.mY = 520;
 		setUpButton(back);
@@ -465,7 +519,7 @@ namespace hanatoka::airstrike
 		Item& back = menu.mItems.emplace_back();
 		back.mId = 1;
 		back.mFlags |= NO_KEY_FOCUS;			// (Hanatoka's: Escape for the keys and the pad)
-		back.mLabel = "  Back  ";
+		back.mLabel = label("  Back  ", "   Back   ");
 		back.mX = 50;
 		back.mY = 520;
 		setUpButton(back);
@@ -482,11 +536,13 @@ namespace hanatoka::airstrike
 		const ExecutableText::Page& text = mText.mPages[size_t(page)];
 		layer.addText(text.mTitle, 60, 120, 0xffffffu);
 		for (size_t i = 0; i < text.mLines.size(); ++i)
-			layer.addText(text.mLines[i], (page == 0) ? 60 : 140, 184 + int(i) * 18, ORANGE, (page == 0) ? 0 : Layer2D::TEXT_MARKUP);
+			layer.addText(text.mLines[i], (page == 0) ? 60 : 140, 184 + int(i) * 18, mHighlightColor, (page == 0) ? 0 : Layer2D::TEXT_MARKUP);
+		// (Gulf Thunder's pages: II's pictures without II's third weapons page, 0x427ed0 … 0x428a20)
+		const int iconPage = (isGulf() && page >= 3) ? page + 1 : page;
 		layer.setColor(1.0f, 1.0f, 1.0f, 1.0f);
 		for (const PageIcon& icon : PAGE_ICONS)
 		{
-			if (icon.mPage == page)
+			if (icon.mPage == iconPage)
 				layer.addQuad(icon.mTexture, 60.0f, float(icon.mY), 66.0f, 35.0f, icon.mUv, icon.mBlend);
 		}
 	}
@@ -602,7 +658,7 @@ namespace hanatoka::airstrike
 		Item& back = menu.mItems.emplace_back();
 		back.mId = 1;
 		back.mFlags |= NO_KEY_FOCUS;			// (Hanatoka's: Escape for the keys and the pad)
-		back.mLabel = " Back ";
+		back.mLabel = label(" Back ", "   Back   ");
 		back.mX = 30;
 		back.mY = 520;
 		setUpButton(back);
@@ -633,17 +689,18 @@ namespace hanatoka::airstrike
 		// wide, the handler 0x42a8c0
 		Menu& menu = mPause;
 		menu.mItems.clear();
-		struct Button { int mId; const char* mLabel; int mY; };
-		static constexpr Button BUTTONS[] = { { 1, " Resume ", 250 }, { 2, " Options ", 295 }, { 4, " Restart ", 340 },
-			{ 3, " Quit ", 385 } };
+		struct Button { int mId; const char* mLabel; const char* mGulfLabel; int mY; };
+		// (Gulf Thunder's 0x428f00: unpadded, 50 lower)
+		static constexpr Button BUTTONS[] = { { 1, " Resume ", "Resume", 250 }, { 2, " Options ", "Options", 295 },
+			{ 4, " Restart ", "Restart", 340 }, { 3, " Quit ", "Quit", 385 } };
 		for (const Button& button : BUTTONS)
 		{
 			Item& item = menu.mItems.emplace_back();
 			item.mId = button.mId;
 			item.mFlags = CENTRED;
-			item.mLabel = button.mLabel;
+			item.mLabel = label(button.mLabel, button.mGulfLabel);
 			item.mX = 400;
-			item.mY = button.mY;
+			item.mY = button.mY + (isGulf() ? 50 : 0);
 			item.mMinWidth = 160;
 			setUpButton(item);
 		}
@@ -660,15 +717,16 @@ namespace hanatoka::airstrike
 		mStats = stats;
 		Menu& menu = mMissionComplete;
 		menu.mItems.clear();
-		struct Button { int mId; const char* mLabel; int mX, mY; };
-		static constexpr Button BUTTONS[] = { { 4, " Choose Helicopter ", 400, 440 }, { 2, " Restart ", 120, 520 },
-			{ 1, "  Quit  ", 400, 520 }, { 3, "  Next  ", 680, 520 } };
+		struct Button { int mId; const char* mLabel; const char* mGulfLabel; int mX, mY; };
+		static constexpr Button BUTTONS[] = { { 4, " Choose Helicopter ", "  Choose Helicopter  ", 400, 440 },
+			{ 2, " Restart ", "   Restart   ", 120, 520 }, { 1, "  Quit  ", "   Quit   ", 400, 520 },
+			{ 3, "  Next  ", "   Next   ", 680, 520 } };
 		for (const Button& button : BUTTONS)
 		{
 			Item& item = menu.mItems.emplace_back();
 			item.mId = button.mId;
 			item.mFlags = CENTRED;
-			item.mLabel = button.mLabel;
+			item.mLabel = label(button.mLabel, button.mGulfLabel);
 			item.mX = button.mX;
 			item.mY = button.mY;
 			setUpButton(item);
@@ -684,14 +742,14 @@ namespace hanatoka::airstrike
 		// 0x428db0: Restart (1) centred at (550, 520), Quit (2) at (250, 520); the handler 0x428ac0
 		Menu& menu = mGameOver;
 		menu.mItems.clear();
-		struct Button { int mId; const char* mLabel; int mX; };
-		static constexpr Button BUTTONS[] = { { 1, " Restart ", 550 }, { 2, "  Quit  ", 250 } };
+		struct Button { int mId; const char* mLabel; const char* mGulfLabel; int mX; };
+		static constexpr Button BUTTONS[] = { { 1, " Restart ", "  Restart  ", 550 }, { 2, "  Quit  ", "   Quit   ", 250 } };
 		for (const Button& button : BUTTONS)
 		{
 			Item& item = menu.mItems.emplace_back();
 			item.mId = button.mId;
 			item.mFlags = CENTRED;
-			item.mLabel = button.mLabel;
+			item.mLabel = label(button.mLabel, button.mGulfLabel);
 			item.mX = button.mX;
 			item.mY = 520;
 			setUpButton(item);
@@ -711,7 +769,7 @@ namespace hanatoka::airstrike
 		Item& item = menu.mItems.emplace_back();
 		item.mId = 1;
 		item.mFlags = CENTRED;
-		item.mLabel = " Continue ";
+		item.mLabel = label(" Continue ", "  Continue  ");
 		item.mX = 400;
 		item.mY = 520;
 		setUpButton(item);
@@ -741,7 +799,7 @@ namespace hanatoka::airstrike
 		Item& ok = menu.mItems.emplace_back();
 		ok.mId = 1;
 		ok.mFlags = CENTRED;
-		ok.mLabel = "  Ok  ";
+		ok.mLabel = label("  Ok  ", "   Ok   ");
 		ok.mX = 400;
 		ok.mY = 520;
 		setUpButton(ok);
@@ -1420,6 +1478,28 @@ namespace hanatoka::airstrike
 			menu.mHoverY = mMouseY;
 		}
 
+		// Gulf Thunder's frames start with its backdrop: white under the main and pause menus, 0x60808080 under the
+		// credits, 0xb0808080 under the others that have one (II's frames draw II's instead)
+		if (isGulf())
+		{
+			switch (menu.mKind)
+			{
+			case Kind::Main:
+			case Kind::Pause:				drawGulfBackdrop(seconds, 0xffffffffu, layer);	break;
+			case Kind::Credits:				drawGulfBackdrop(seconds, 0x60808080u, layer);	break;
+			case Kind::QuitConfirm:
+			case Kind::StartGame:
+			case Kind::ChooseHelicopter:
+			case Kind::TopScores:
+			case Kind::MissionComplete:
+			case Kind::Options:
+			case Kind::Enhancements:
+			case Kind::Controls:
+			case Kind::Information:			drawGulfBackdrop(seconds, 0xb0808080u, layer);	break;
+			default:						break;
+			}
+		}
+
 		// The menu's frame handler
 		switch (menu.mKind)
 		{
@@ -1433,7 +1513,7 @@ namespace hanatoka::airstrike
 			// panel at (210, 230) 380 × 160, then the main menu's backdrop over it all
 			layer.setColor(1.0f, 1.0f, 1.0f, 1.0f);
 			if (fadedIn(menu.mFade))
-				layer.addText("Are you sure you want to quit?", 400, 250, GREEN, Layer2D::TEXT_CENTRED);
+				layer.addText("Are you sure you want to quit?", 400, 250, mLabelColor, Layer2D::TEXT_CENTRED);
 			drawItems(menu, seconds, layer);
 			drawPanel(210, 230, 380, 160, menu.mFade, "Confirm Exit", layer);
 			drawMainBackdrop(seconds, layer);
@@ -1449,12 +1529,16 @@ namespace hanatoka::airstrike
 			drawChooseHelicopter(menu, seconds, layer);
 			break;
 		case Kind::Credits:
+		{
 			// 0x423ca0: the lines, orange with the markup, centred at x 400 from y 120, 18 apart; the items; the backdrop
-			for (size_t i = 0; i < std::size(CREDITS); ++i)
-				layer.addText(CREDITS[i], 400, 120 + int(i) * 18, ORANGE, Layer2D::TEXT_CENTRED | Layer2D::TEXT_MARKUP);
+			const std::span<const char* const> credits = isGulf() ? std::span<const char* const>(CREDITS_GULF)
+				: std::span<const char* const>(CREDITS);
+			for (size_t i = 0; i < credits.size(); ++i)
+				layer.addText(credits[i], 400, 120 + int(i) * 18, mHighlightColor, Layer2D::TEXT_CENTRED | Layer2D::TEXT_MARKUP);
 			drawItems(menu, seconds, layer);
 			drawMainBackdrop(seconds, layer);
 			break;
+		}
 		case Kind::TopScores:
 			// 0x42deb0: white; the table once faded in; the items; the "Top Scores" panel at (120, 170) 560 × 318; the
 			// backdrop
@@ -1571,52 +1655,75 @@ namespace hanatoka::airstrike
 			item.mSlide = std::max(item.mSlide - seconds * 4.0f, 0.0f);
 		const float y = 600.0f - float(600 - item.mY) * item.mSlide;
 
+		if (isGulf())
+		{
+			// Gulf Thunder's 0x422950: a cap 17 wide, middles at most 77 wide across the box less 68, a cap 51 wide, all 37
+			// high; the label centred, 10 down
+			layer.setColor(1.0f, 1.0f, 1.0f, 1.0f);
+			float x = float(item.mLeft);
+			layer.addTexels(mInterface, x, y, 17.0f, 37.0f, 9.0f, 216.0f, BlendMode::Alpha);
+			x += 17.0f;
+			for (float left = float(item.mMinWidth - 68); left > 0.0f; )
+			{
+				const float piece = (left > 77.0f) ? 77.0f : left;
+				layer.addTexels(mInterface, x, y, piece, 37.0f, 25.0f, 216.0f, BlendMode::Alpha);
+				x += piece;
+				left -= piece;
+			}
+			layer.addTexels(mInterface, x, y, 51.0f, 37.0f, 102.0f, 216.0f, BlendMode::Alpha);
+			layer.addText(item.mLabel, int(float(item.mLeft + item.mRight) * 0.5f), int(y + 10.0f), labelColor(item.mFlags),
+				Layer2D::TEXT_CENTRED);
+			return;
+		}
+
 		// The frame from gfx\ui\interface.tga: a cap, middles at most 40 wide across the width, a cap
 		layer.setColor(1.0f, 1.0f, 1.0f, 1.0f);
 		float x = float(item.mLeft);
-		layer.addTexels(HudTexture::Interface, x, y, 23.0f, 30.0f, 18.0f, 79.0f, BlendMode::Alpha);
+		layer.addTexels(mInterface, x, y, 23.0f, 30.0f, 18.0f, 79.0f, BlendMode::Alpha);
 		x += 23.0f;
 		for (float left = item.mWidth; left > 0.0f; )
 		{
 			const float piece = (left > 40.0f) ? 40.0f : left;
-			layer.addTexels(HudTexture::Interface, x, y, piece, 30.0f, 41.0f, 79.0f, BlendMode::Alpha);
+			layer.addTexels(mInterface, x, y, piece, 30.0f, 41.0f, 79.0f, BlendMode::Alpha);
 			x += piece;
 			left -= piece;
 		}
-		layer.addTexels(HudTexture::Interface, x, y, 23.0f, 30.0f, 80.0f, 79.0f, BlendMode::Alpha);
+		layer.addTexels(mInterface, x, y, 23.0f, 30.0f, 80.0f, 79.0f, BlendMode::Alpha);
 
 		// The label centred, 7 down: grey when disabled, orange when focused, else green (white with 0x10000)
-		const uint32 color = (item.mFlags & DISABLED) ? GREY : (item.mFlags & FOCUSED) ? ORANGE
-			: (item.mFlags & WHITE_LABEL) ? 0xffffffffu : GREEN;
+		const uint32 color = (item.mFlags & DISABLED) ? GREY : (item.mFlags & FOCUSED) ? mHighlightColor
+			: (item.mFlags & WHITE_LABEL) ? 0xffffffffu : mLabelColor;
 		layer.addText(item.mLabel, int(float(item.mLeft + item.mRight) * 0.5f), int(y + 7.0f), color, Layer2D::TEXT_CENTRED);
 
 		// Four 26 × 15 pieces at the ends, below and above
 		layer.setColor(1.0f, 1.0f, 1.0f, 1.0f);
 		const float right = float(item.mLeft) + item.mWidth - 6.0f;
-		layer.addTexels(HudTexture::Interface, float(item.mLeft + 25), y + 21.0f, 26.0f, 15.0f, 0.0f, 230.0f, BlendMode::Alpha);
-		layer.addTexels(HudTexture::Interface, right, y + 21.0f, 26.0f, 15.0f, 0.0f, 230.0f, BlendMode::Alpha);
-		layer.addTexels(HudTexture::Interface, float(item.mLeft + 25), y - 5.0f, 26.0f, 15.0f, 0.0f, 215.0f, BlendMode::Alpha);
-		layer.addTexels(HudTexture::Interface, right, y - 5.0f, 26.0f, 15.0f, 0.0f, 215.0f, BlendMode::Alpha);
+		layer.addTexels(mInterface, float(item.mLeft + 25), y + 21.0f, 26.0f, 15.0f, 0.0f, 230.0f, BlendMode::Alpha);
+		layer.addTexels(mInterface, right, y + 21.0f, 26.0f, 15.0f, 0.0f, 230.0f, BlendMode::Alpha);
+		layer.addTexels(mInterface, float(item.mLeft + 25), y - 5.0f, 26.0f, 15.0f, 0.0f, 215.0f, BlendMode::Alpha);
+		layer.addTexels(mInterface, right, y - 5.0f, 26.0f, 15.0f, 0.0f, 215.0f, BlendMode::Alpha);
 	}
 
 	void Menus::drawList(const Item& item, Layer2D& layer) const
 	{
-		// 0x424bb0: the outline; the scrollbar (green, a hovered arrow orange) from interface.tga at the box's right
+		// 0x424bb0: the outline; the scrollbar (green, a hovered arrow orange) from interface.tga at the box's right.
+		// (Gulf Thunder's 0x423430: its texels 10 right and 35 down on its sheet, the colours its own)
 		const float barX = float(item.mRight - 18);
-		const auto green = [&layer]() { layer.setColor(0.0f, float(176.0 / 255.0), 0.0f, 1.0f); };
+		const float du = isGulf() ? 10.0f : 0.0f, dv = isGulf() ? 35.0f : 0.0f;
+		const auto green = [this, &layer]() { layer.setColor(mLabelColor, false); };
 		const auto hovered = [this, &item](int top) {
 			return item.mRight - 18 <= mMouseX && mMouseX <= item.mRight - 3 && top <= mMouseY && mMouseY <= top + 15; };
 		layer.addOutline(float(item.mX), float(item.mY), float(item.mBoxWidth), float(item.mBoxHeight), 0x5000ff00u, BlendMode::Alpha);
 		green();
 		if (hovered(item.mTop + 3))
-			layer.setColor(ORANGE, false);
-		layer.addTexels(HudTexture::Interface, barX, float(item.mY + 3), 15.0f, 15.0f, 153.0f, 113.0f, BlendMode::Alpha);
+			layer.setColor(mHighlightColor, false);
+		layer.addTexels(mInterface, barX, float(item.mY + 3), 15.0f, 15.0f, 153.0f + du, 113.0f + dv, BlendMode::Alpha);
 		green();
 		int pieceY = item.mTop + 21;
 		for (float rest = float(item.mBoxHeight - 42); rest > 0.0f; )
 		{
 			const float piece = std::min(rest, 15.0f);
-			layer.addTexels(HudTexture::Interface, barX, float(pieceY), 15.0f, piece, 153.0f, 138.0f, BlendMode::Alpha);
+			layer.addTexels(mInterface, barX, float(pieceY), 15.0f, piece, 153.0f + du, 138.0f + dv, BlendMode::Alpha);
 			rest -= piece;
 			pieceY = int(piece + float(pieceY));
 		}
@@ -1627,24 +1734,29 @@ namespace hanatoka::airstrike
 		if (pages > 0)
 		{
 			const int thumb = int(float(item.mBoxHeight - 48) * float(item.mFirst) / float(pages));
-			layer.addTexels(HudTexture::Interface, barX, float(thumb + item.mY + 21), 15.0f, 6.0f, 153.0f, 130.0f, BlendMode::Alpha);
+			layer.addTexels(mInterface, barX, float(thumb + item.mY + 21), 15.0f, 6.0f, 153.0f + du, 130.0f + dv, BlendMode::Alpha);
 		}
 		green();
 		if (hovered(item.mBottom - 18))
-			layer.setColor(ORANGE, false);
-		layer.addTexels(HudTexture::Interface, barX, float(item.mBottom - 19), 15.0f, 15.0f, 153.0f, 154.0f, BlendMode::Alpha);
+			layer.setColor(mHighlightColor, false);
+		layer.addTexels(mInterface, barX, float(item.mBottom - 19), 15.0f, 15.0f, 153.0f + du, 154.0f + dv, BlendMode::Alpha);
 
-		// The rows shown: the selected one orange on a dark green fill, a disabled one grey, the others green
+		// The rows shown: the selected one orange on a dark green fill, a disabled one grey, the others green (Gulf
+		// Thunder: red on grey 112 / 255, translucent the same, the disabled 0x404040)
 		const int end = std::min(item.mFirst + item.mRows, int(item.mValues.size()));
 		for (int entry = item.mFirst, row = 0; entry < end; ++entry, ++row)
 		{
 			const int y = item.mY + 4 + row * 20;
-			uint32 color = item.mEnabled[size_t(entry)] ? GREEN : 0x808080u;
+			uint32 color = item.mEnabled[size_t(entry)] ? mLabelColor : isGulf() ? GREY : 0x808080u;
 			if (entry == item.mValue)
 			{
-				layer.setColor(0.0f, float(96.0 / 255.0), 0.0f, float(128.0 / 255.0));
+				constexpr float GULF_FILL = float(112.0 / 255.0);
+				if (isGulf())
+					layer.setColor(GULF_FILL, GULF_FILL, GULF_FILL, GULF_FILL);
+				else
+					layer.setColor(0.0f, float(96.0 / 255.0), 0.0f, float(128.0 / 255.0));
 				layer.addQuad(HudTexture::None, float(item.mX + 4), float(y - 1), float(item.mBoxWidth - 25), 18.0f, {}, BlendMode::Alpha);
-				color = ORANGE;
+				color = mHighlightColor;
 			}
 			layer.addText(item.mValues[size_t(entry)], item.mX + 10, y, color);
 		}
@@ -1656,10 +1768,10 @@ namespace hanatoka::airstrike
 		// 15 scores from y 204, 18 apart: the place orange, the name green, the score in digits (0x4263e0), the rank by
 		// the level reached green
 		layer.addFill(130.0f, 180.0f, 540.0f, 20.0f, 0x80006000u, BlendMode::Alpha);
-		layer.addText("#", 138, 182, ORANGE);
-		layer.addText("Name", 168, 182, ORANGE);
-		layer.addText("Score", 393, 182, ORANGE);
-		layer.addText("Rank", 533, 182, ORANGE);
+		layer.addText("#", 138, 182, mHighlightColor);
+		layer.addText("Name", 168, 182, mHighlightColor);
+		layer.addText("Score", 393, 182, mHighlightColor);
+		layer.addText("Rank", 533, 182, mHighlightColor);
 		if (nullptr == mProgress)
 			return;
 		const size_t count = std::min<size_t>(mProgress->mScores.size(), 15);
@@ -1667,11 +1779,11 @@ namespace hanatoka::airstrike
 		{
 			const Progress::Score& score = mProgress->mScores[i];
 			const int y = 204 + int(i) * 18;
-			layer.addText(std::to_string(i + 1), 138, y, ORANGE);
-			layer.addText(score.mName, 168, y, GREEN);
+			layer.addText(std::to_string(i + 1), 138, y, mHighlightColor);
+			layer.addText(score.mName, 168, y, mLabelColor);
 			layer.addDigits(std::to_string(score.mScore), 393, y, 1.0f);
 			const size_t rank = size_t(std::clamp<int32>(score.mLevel, 0, int32(std::size(RANKS)) - 1));
-			layer.addText(RANKS[rank], 533, y, GREEN);
+			layer.addText(RANKS[rank], 533, y, mLabelColor);
 		}
 	}
 
@@ -1765,7 +1877,7 @@ namespace hanatoka::airstrike
 		cycler(6, "Camera:", 400, std::vector<std::string>(std::begin(CAMERAS), std::end(CAMERAS)), mOptions.mCamera);
 		Item& apply = menu.mItems.emplace_back();
 		apply.mId = 9;
-		apply.mLabel = " Apply ";
+		apply.mLabel = label(" Apply ", "   Apply   ");
 		apply.mX = 620;
 		apply.mY = 520;
 		setUpButton(apply);
@@ -1807,8 +1919,8 @@ namespace hanatoka::airstrike
 	void Menus::addTabs(Menu& menu, int tab)
 	{
 		// The tabs on the panel's title tab (drawn by drawTabs), the mouse's alone; Back at (50, 520), Escape's for the
-		// keys and the pad
-		int x = OPTIONS_X + 28;
+		// keys and the pad. (Gulf Thunder's title over its tab's middles: from x + 62, at top − 45)
+		int x = OPTIONS_X + (isGulf() ? 62 : 28);
 		for (int i = 0; i < int(std::size(TABS)); ++i)
 		{
 			Item& item = menu.mItems.emplace_back();
@@ -1818,7 +1930,7 @@ namespace hanatoka::airstrike
 			item.mFlags = NO_KEY_FOCUS | ((i == tab) ? DISABLED : 0u);
 			item.mLabel = TABS[i];
 			item.mX = x;
-			item.mY = OPTIONS_Y - 35;
+			item.mY = OPTIONS_Y - (isGulf() ? 45 : 35);
 			item.mLeft = x - 4;
 			item.mRight = x + textWidth(TABS[i]) + 4;
 			item.mTop = item.mY - 4;
@@ -1828,7 +1940,7 @@ namespace hanatoka::airstrike
 		Item& back = menu.mItems.emplace_back();
 		back.mId = 1;
 		back.mFlags = NO_KEY_FOCUS;
-		back.mLabel = "  Back  ";
+		back.mLabel = label("  Back  ", "   Back   ");
 		back.mX = 50;
 		back.mY = 520;
 		setUpButton(back);
@@ -1875,7 +1987,7 @@ namespace hanatoka::airstrike
 		{
 			if (item.mTab < 0)
 				continue;
-			const uint32 color = (item.mFlags & DISABLED) ? ORANGE : (item.mFlags & FOCUSED) ? 0xffffffu : GREEN;
+			const uint32 color = (item.mFlags & DISABLED) ? mHighlightColor : (item.mFlags & FOCUSED) ? 0xffffffu : mLabelColor;
 			layer.addText(item.mLabel, item.mX, item.mY + rise, color);
 		}
 	}
@@ -2212,15 +2324,18 @@ namespace hanatoka::airstrike
 		// position (x + 5 + 128 × the value's share, y + 1). (Its focused frame leaves the colour pulsing for the next
 		// draw: every draw after it sets its own)
 		constexpr float TEXEL = 1.0f / 256.0f;
-		const uint32 color = (item.mFlags & FOCUSED) ? ORANGE : GREEN;
+		const uint32 color = (item.mFlags & FOCUSED) ? mHighlightColor : mLabelColor;
 		layer.addText(item.mLabel, item.mX - 10, item.mY, color, item.mFlags);
-		layer.addQuad(HudTexture::Interface, float(item.mX + 8), float(item.mY + 3), 128.0f, 11.0f,
-			{ 107.0f * TEXEL, 156.0f * TEXEL, 235.0f * TEXEL, 167.0f * TEXEL }, BlendMode::Alpha);
+		// (Gulf Thunder's 0x422e80: the track from (117, 121), the knob from (249, 119))
+		const float tu = isGulf() ? 117.0f : 107.0f, tv = isGulf() ? 121.0f : 156.0f;
+		const float ku = isGulf() ? 249.0f : 239.0f, kv = isGulf() ? 119.0f : 154.0f;
+		layer.addQuad(mInterface, float(item.mX + 8), float(item.mY + 3), 128.0f, 11.0f,
+			{ tu * TEXEL, tv * TEXEL, (tu + 128.0f) * TEXEL, (tv + 11.0f) * TEXEL }, BlendMode::Alpha);
 		item.mSlider = std::clamp(item.mSlider, float(item.mMinimum), float(item.mMaximum));
 		const int knob = int((item.mSlider - float(item.mMinimum)) * 128.0f / float(item.mMaximum - item.mMinimum));
 		layer.setColor(color, false);
-		layer.addQuad(HudTexture::Interface, float(item.mX + knob + 5), float(item.mY + 1), 6.0f, 15.0f,
-			{ 239.0f * TEXEL, 154.0f * TEXEL, 245.0f * TEXEL, 169.0f * TEXEL }, BlendMode::Alpha);
+		layer.addQuad(mInterface, float(item.mX + knob + 5), float(item.mY + 1), 6.0f, 15.0f,
+			{ ku * TEXEL, kv * TEXEL, (ku + 6.0f) * TEXEL, (kv + 15.0f) * TEXEL }, BlendMode::Alpha);
 	}
 
 	void Menus::drawBindingRow(const Item& item, Layer2D& layer) const
@@ -2228,14 +2343,14 @@ namespace hanatoka::airstrike
 		// 0x4236d0 (drawn whatever the fade): grey disabled; focused on a dark green fill, orange; else green. The name
 		// right-aligned before x, the first key after it, " or " the second when both are set; while capturing, a
 		// blinking "=" (every quarter second) on the row that isn't disabled
-		uint32 color = GREEN;
+		uint32 color = mLabelColor;
 		if (item.mFlags & DISABLED)
 			color = GREY;
 		else if (item.mFlags & FOCUSED)
 		{
 			layer.addFill(float(item.mLeft - 2), float(item.mTop), float(item.mRight - item.mLeft + 4), float(item.mBottom - item.mTop),
 				0x80006000u, BlendMode::Alpha);
-			color = ORANGE;
+			color = mHighlightColor;
 		}
 		const ControlRow& row = CONTROL_ROWS[size_t(item.mId)];
 		layer.addText(row.mName, item.mX - 8, item.mY, color, 0x2100);
@@ -2256,19 +2371,19 @@ namespace hanatoka::airstrike
 		// rank:" (240, 280) and the rank's name; all orange
 		if (mClock >= 1.0f)
 		{
-			layer.addText("Enemies destroyed:", 240, 220, ORANGE);
+			layer.addText("Enemies destroyed:", 240, 220, mHighlightColor);
 			if (mStats.mEnemies != 0)
-				layer.addText(std::to_string(mStats.mKills * 100 / mStats.mEnemies) + "%", 560, 220, ORANGE, Layer2D::TEXT_RIGHT);
+				layer.addText(std::to_string(mStats.mKills * 100 / mStats.mEnemies) + "%", 560, 220, mHighlightColor, Layer2D::TEXT_RIGHT);
 		}
 		if (double(mClock) > 1.4)
 		{
-			layer.addText("Stars collected:", 240, 250, ORANGE);
-			layer.addText(std::to_string(mStats.mStars) + "/" + std::to_string(mStats.mStarsTotal), 560, 250, ORANGE, Layer2D::TEXT_RIGHT);
+			layer.addText("Stars collected:", 240, 250, mHighlightColor);
+			layer.addText(std::to_string(mStats.mStars) + "/" + std::to_string(mStats.mStarsTotal), 560, 250, mHighlightColor, Layer2D::TEXT_RIGHT);
 		}
 		if (double(mClock) > 1.8)
 		{
-			layer.addText("Your current rank:", 240, 280, ORANGE);
-			layer.addText(RANKS[size_t(rank(mStats.mRating))], 560, 280, ORANGE, Layer2D::TEXT_RIGHT);
+			layer.addText("Your current rank:", 240, 280, mHighlightColor);
+			layer.addText(RANKS[size_t(rank(mStats.mRating))], 560, 280, mHighlightColor, Layer2D::TEXT_RIGHT);
 		}
 	}
 
@@ -2358,7 +2473,7 @@ namespace hanatoka::airstrike
 		draw(shown, textWidth(line), y);
 	}
 
-	void Menus::drawCycler(Item& item, Layer2D& layer)
+	void Menus::drawCycler(Item& item, Layer2D& layer) const
 	{
 		// 0x425250: the value clamped; the label before x (its flags: right-aligned), the value after it (flags 0x100)
 		item.mValue = std::clamp(item.mValue, 0, std::max(int(item.mValues.size()) - 1, 0));
@@ -2368,10 +2483,10 @@ namespace hanatoka::airstrike
 			layer.addText(item.mValues[size_t(item.mValue)], item.mX + 10, item.mY, color, 0x100);
 	}
 
-	void Menus::drawImage(const Item& item, Layer2D& layer)
+	void Menus::drawImage(const Item& item, Layer2D& layer) const
 	{
 		// UI_DrawMenu, type 2: tinted as a label (disabled 0x808080), alpha 1, its texture's rectangle
-		layer.setColor((item.mFlags & DISABLED) ? 0x808080u : (item.mFlags & FOCUSED) ? ORANGE : GREEN, false);
+		layer.setColor((item.mFlags & DISABLED) ? 0x808080u : (item.mFlags & FOCUSED) ? mHighlightColor : mLabelColor, false);
 		layer.addQuad(item.mTexture, float(item.mX), float(item.mY), float(item.mImageWidth), float(item.mImageHeight), item.mUv,
 			BlendMode::Alpha);
 	}
@@ -2411,9 +2526,9 @@ namespace hanatoka::airstrike
 			else
 				mPreview = { true, layer.quads().size(), int(shown), angles };
 			const Helicopter helicopter = (shown < mHelicopters.size()) ? mHelicopters[shown] : Helicopter {};
-			layer.addText(helicopter.mName, 220, 200, GREEN);
-			layer.addText("Speed:", 220, 378, GREEN);
-			layer.addText("Armor:", 220, 398, GREEN);
+			layer.addText(helicopter.mName, 220, 200, mLabelColor);
+			layer.addText("Speed:", 220, 378, mLabelColor);
+			layer.addText("Armor:", 220, 398, mLabelColor);
 			layer.addOutline(300.0f, 381.0f, 280.0f, 10.0f, 0x6000ff00u, BlendMode::Alpha);
 			layer.addOutline(300.0f, 401.0f, 280.0f, 10.0f, 0x6000ff00u, BlendMode::Alpha);
 			layer.addFill(300.0f, 381.0f, float(double(helicopter.mSpeed) * 280.0 / 1.5), 10.0f, 0x6000ff00u, BlendMode::Alpha);
@@ -2429,7 +2544,7 @@ namespace hanatoka::airstrike
 		drawMainBackdrop(seconds, layer);
 	}
 
-	void Menus::drawLabel(const Menu& menu, const Item& item, Layer2D& layer)
+	void Menus::drawLabel(const Menu& menu, const Item& item, Layer2D& layer) const
 	{
 		// 0x423e00, once the menu has faded in: the label at its x, y with the item's flags (centred, right, markup), grey
 		// when disabled, orange when focused, else green
@@ -2438,7 +2553,7 @@ namespace hanatoka::airstrike
 		layer.addText(item.mLabel, item.mX, item.mY, labelColor(item.mFlags), item.mFlags);
 	}
 
-	void Menus::drawPanel(int x, int y, int width, int height, float fade, const char* title, Layer2D& layer, bool titleText)
+	void Menus::drawPanel(int x, int y, int width, int height, float fade, const char* title, Layer2D& layer, bool titleText) const
 	{
 		// 0x426ae0. Two random offsets into the snow (rand() / 32767, taken first); the fade clamped to 0 … 1; the
 		// frame's top rises from 0 and its bottom from the screen's bottom (600) as the fade does
@@ -2450,9 +2565,9 @@ namespace hanatoka::airstrike
 		const float centre = (bottom + float(y)) * 0.5f;
 		const int top = int(float(y) * f);
 		const int frameHeight = int(bottom + (1.0f - f) * (600.0f - bottom) - float(top));
-		const auto piece = [&layer](float px, float py, float pw, float ph, float u0, float v0, float u1, float v1)
+		const auto piece = [this, &layer](float px, float py, float pw, float ph, float u0, float v0, float u1, float v1)
 		{
-			layer.addQuad(HudTexture::Interface, px, py, pw, ph, { u0 * TEXEL, v0 * TEXEL, u1 * TEXEL, v1 * TEXEL },
+			layer.addQuad(mInterface, px, py, pw, ph, { u0 * TEXEL, v0 * TEXEL, u1 * TEXEL, v1 * TEXEL },
 				BlendMode::Alpha);
 		};
 
@@ -2461,6 +2576,57 @@ namespace hanatoka::airstrike
 		const float snow = f * float(frameHeight);
 		layer.addQuad(HudTexture::Snow, float(x), centre - snow * 0.5f, float(width), snow,
 			{ r1, r2, r1 + float(width) * TEXEL, r2 + snow * TEXEL }, BlendMode::Filter);
+
+		if (isGulf())
+		{
+			// Gulf Thunder's frame (0x4252f0): its top and bottom from x − 3, each a corner 67 wide, middles at most 132
+			// wide across the width less 98, a corner 37 wide, all 31 high; the rails 3 wide down both sides in pieces at
+			// most 50 long (their texels end at v 140); no cables
+			const float left = float(x - 3);
+			const float upper = float(top - 25), lower = float(top + frameHeight - 6);
+			const float middles = float(width - 98);
+			for (const auto [rowY, v] : { std::pair{ upper, 181.0f }, std::pair{ lower, 147.0f } })
+			{
+				piece(left, rowY, 67.0f, 31.0f, 4.0f, v, 71.0f, v + 31.0f);
+				for (float rest = middles; rest > 0.0f; )
+				{
+					const float pw = std::min(rest, 132.0f);
+					piece(middles - rest + float(x + 64), rowY, pw, 31.0f, 72.0f, v, 72.0f + pw, v + 31.0f);
+					rest -= pw;
+				}
+				piece(float(x + width - 34), rowY, 37.0f, 31.0f, 204.0f, v, 241.0f, v + 31.0f);
+			}
+			float railY = float(top + 6);
+			for (float rest = float(frameHeight - 11); rest > 0.0f; )
+			{
+				const float length = std::min(rest, 50.0f);
+				piece(float(x - 1), railY, 3.0f, length, 8.0f, 140.0f - length, 11.0f, 140.0f);
+				piece(float(x + width - 1), railY, 3.0f, length, 8.0f, 140.0f - length, 11.0f, 140.0f);
+				railY += length;
+				rest -= length;
+			}
+			// The title's tab: a start 45 wide at x + 17, middles at most 45 wide across the title, an end 37 wide, all 40
+			// high at top − 57; the title centred on it in the highlight at top − 45
+			if (!title)
+				return;
+			const float tab = float(top - 57);
+			piece(float(x + 17), tab, 45.0f, 40.0f, 4.0f, 212.0f, 49.0f, 252.0f);
+			const int titleWidth = textWidth(title);
+			float px = float(x + 62);
+			for (float rest = float(titleWidth); rest > 0.0f; )
+			{
+				const float pw = std::min(rest, 45.0f);
+				piece(px, tab, pw, 40.0f, 49.0f, 212.0f, 49.0f + pw, 252.0f);
+				px += pw;
+				rest -= pw;
+			}
+			piece(px, tab, 37.0f, 40.0f, 94.0f, 212.0f, 131.0f, 252.0f);
+			if (titleText)
+				layer.addText(title, int((float(titleWidth) + 61.0f) * 0.5f + float(x + 32)), top - 45, mHighlightColor,
+					Layer2D::TEXT_CENTRED);
+			layer.setColor(0xffffffu, false);
+			return;
+		}
 
 		// The frame's top: a corner (wider under a title's tab), middles at most 111 wide, a corner
 		const float left = float(x - 4);
@@ -2527,7 +2693,7 @@ namespace hanatoka::airstrike
 		piece(px, tab, 15.0f, 39.0f, 234.0f, 37.0f, 249.0f, 76.0f);
 		const int titleX = int((float(titleWidth) + 65.0f) * 0.5f + float(x + 1));
 		if (titleText)
-			layer.addText(title, titleX, top - 35, ORANGE, Layer2D::TEXT_CENTRED);
+			layer.addText(title, titleX, top - 35, mHighlightColor, Layer2D::TEXT_CENTRED);
 		layer.setColor(0xffffffu, false);
 	}
 
@@ -2535,7 +2701,9 @@ namespace hanatoka::airstrike
 	{
 		// 0x42b610, its clock at half speed: the glow added at (124, 0); two3 pulsing (s = 15 + 15 sin(c + 0.2), 2s + 128
 		// square, centred on (580 + 64, 64)) and swinging (sin 2c × 15 + 20 degrees); the logo with the clouds added and
-		// drifting (0.1 a second of the clock, twice across)
+		// drifting (0.1 a second of the clock, twice across). (Gulf Thunder's menus call their own instead, first)
+		if (isGulf())
+			return;
 		layer.setColor(1.0f, 1.0f, 1.0f, 1.0f);
 		layer.addPicture(HudTexture::Glow, 124, 0, BlendMode::Add);
 		layer.setColor(1.0f, 1.0f, 1.0f, 1.0f);
@@ -2549,6 +2717,46 @@ namespace hanatoka::airstrike
 		mBackdropClock += float(double(seconds) * 0.5);
 		const float drift = float(double(mBackdropClock) * 0.1);
 		if (Quad2D* quad = layer.addQuad(HudTexture::Logo, 124.0f, 0.0f, 512.0f, 128.0f, { 0.0f, 0.0f, 1.0f, 1.0f }, BlendMode::Alpha))
+		{
+			quad->mTexture2 = HudTexture::Clouds;
+			quad->mTexRect2 = { float(double(drift) + 0.0), 0.0f, float(double(drift) + 2.0), 1.0f };
+			quad->mStage2 = 2;
+		}
+	}
+
+	void Menus::drawGulfBackdrop(float seconds, uint32 color, Layer2D& layer)
+	{
+		// 0x429b00: black bars 97 high across the top and the bottom, a grey line 3 high on each; between them the band
+		// tiled with lines_gulf.tga (200 × 110 repeats), white
+		layer.addFill(0.0f, 0.0f, 800.0f, 97.0f, 0u, BlendMode::None);
+		layer.addFill(0.0f, 97.0f, 800.0f, 3.0f, 0x5f5f5fu, BlendMode::None);
+		layer.setColor(1.0f, 1.0f, 1.0f, 1.0f);
+		layer.addQuad(HudTexture::LinesGulf, 0.0f, 100.0f, 800.0f, 440.0f, { 0.0f, 0.0f, 200.0f, 110.0f }, BlendMode::Alpha);
+		layer.addFill(0.0f, 540.0f, 800.0f, 3.0f, 0x5f5f5fu, BlendMode::None);
+		layer.addFill(0.0f, 543.0f, 800.0f, 97.0f, 0u, BlendMode::None);
+
+		// The logo's colour (0x49c4d8, white at the start) steps 3 a second toward the menu's: up when below, then down
+		// when above (so it wavers within a step of it); taken to bytes and back
+		const float step = float(double(seconds) * 3.0);
+		for (size_t i = 0; i < 4; ++i)
+		{
+			const float target = float((color >> (8 * i)) & 0xffu) / 255.0f;
+			float& value = mBackdropColor[i];
+			if (target > value)
+				value += step;
+			if (target < value)
+				value -= step;
+		}
+		uint32 shown = 0;
+		for (size_t i = 0; i < 4; ++i)
+			shown |= (uint32(int(mBackdropColor[i] * 255.0f)) & 0xffu) << (8 * i);
+		layer.setColor(shown, false);
+
+		// The logo (logo_gulf.tga) at (144, 0) 512 × 256 with the clouds as II's
+		mBackdropClock += float(double(seconds) * 0.5);
+		const float drift = float(double(mBackdropClock) * 0.1);
+		if (Quad2D* quad = layer.addQuad(HudTexture::LogoGulf, 144.0f, 0.0f, 512.0f, 256.0f, { 0.0f, 0.0f, 1.0f, 1.0f },
+			BlendMode::Alpha))
 		{
 			quad->mTexture2 = HudTexture::Clouds;
 			quad->mTexRect2 = { float(double(drift) + 0.0), 0.0f, float(double(drift) + 2.0), 1.0f };
