@@ -13,8 +13,8 @@
 *	Built: the stack; the item types 0 (a label), 2 (an image), 5 (a list), 6 (a cycler), 7 (a slider) and 9 (a text
 *	button); the main menu with its backdrop, the quit confirmation and the dialog panel (0x426ae0), the start-game menu,
 *	Choose Helicopter with its preview, the credits, the top scores (without Post Scores: the online service), Options
-*	and Configure Controls, the pause menu, Mission Complete, Game Over, the information pages and the levels' radio talk
-*	(both from the executable's text, when the player's copy could be read: setExecutableText). Not yet: the item types
+*	and Configure Controls, the pause menu, Mission Complete, Game Over, the game's end, the information pages and the
+*	levels' radio talk (the three texts from the executable, when the player's copy could be read: setExecutableText). Not yet: the item types
 *	1, 3 and 8, the tooltips (no item built has one), the main menu's extra images (0x422eb0) and its two corner texts
 *	(0x22192b8 / 0x22192d4).
 */
@@ -49,7 +49,8 @@ namespace hanatoka::airstrike
 
 		// The text AirStrike 3D II keeps only in its executable, read from the player's copy (user decision 2026-10-24):
 		// the levels' radio talk (0x49d530: per level, its start then its end, a list of speaker and text; Snake 0, the
-		// pilot 1) and the information pages (0x429890 … 0x42a550: a title and lines, " " the blank ones)
+		// pilot 1), the information pages (0x429890 … 0x42a550: a title and lines, " " the blank ones) and the game's end
+		// (0x4281c0: "Congratulations!" and its lines)
 		struct ExecutableText
 		{
 			struct Line
@@ -64,6 +65,7 @@ namespace hanatoka::airstrike
 				std::vector<std::string> mLines;
 			};
 			std::vector<Page> mPages;
+			std::vector<std::string> mGameDone;
 		};
 		// Read from AirStrike 3D II 2.51's executable (the caller checks it is that one); empty where it reads nothing
 		static ExecutableText readExecutableText(const Executable& executable);
@@ -155,6 +157,8 @@ namespace hanatoka::airstrike
 		// A level's end (0x427f40): Mission Complete (0x427db0) pushed; the players out of lives: Game Over (0x428db0)
 		void openMissionComplete(const MissionStats& stats);
 		void openGameOver();
+		// After the last level (0x427f40 with the level 17): the game's end (0x4289c0) pushed instead of Mission Complete
+		void openGameDone();
 		// G_StartLevel's end and EndLevel (0x4234b0): the level's radio talk (level: the progress' index), the game paused
 		// meanwhile; false if it has none (the game goes on: at the end, Mission Complete). Over: frame()'s Briefing- /
 		// DebriefingClosed
@@ -180,7 +184,7 @@ namespace hanatoka::airstrike
 		// the quit confirmation (0x2111390), the start-game menu (0x21137a0), Choose Helicopter (0x2111f90), the credits
 		// (0x2110e48), the top scores (0x21141c8), …, the information (0x21121e8), the radio talk (0x21104d0)
 		enum class Kind : uint8 { Main, QuitConfirm, StartGame, ChooseHelicopter, Credits, TopScores, Options, Controls, Pause,
-			MissionComplete, GameOver, Information, Talk };
+			MissionComplete, GameOver, GameDone, Information, Talk };
 
 		struct Item
 		{
@@ -268,6 +272,7 @@ namespace hanatoka::airstrike
 		void drawChooseHelicopter(Menu& menu, float seconds, Layer2D& layer);	// 0x4291f0
 		void drawMissionStats(Layer2D& layer) const;	// 0x427b60's numbers
 		void drawGameOver(Layer2D& layer) const;		// 0x428b90's comic
+		void drawGameDone(Menu& menu, float seconds, Layer2D& layer);	// 0x428430 and its text, 0x4281c0
 		static void drawLabel(const Menu& menu, const Item& item, Layer2D& layer);	// 0x423e00
 		// 0x426ae0: a dialog's frame from interface.tga sliding in with the fade, over snow.tga, its cables to the screen's
 		// edges, the title on a tab (title EDI: null, none)
@@ -286,6 +291,7 @@ namespace hanatoka::airstrike
 		Menu mPause;
 		Menu mMissionComplete;
 		Menu mGameOver;
+		Menu mGameDone;
 		Menu mInformation;
 		Menu mTalk;
 		MissionStats mStats;
@@ -298,6 +304,11 @@ namespace hanatoka::airstrike
 		float mTalkTimer = 0.0f;
 		float mTalkFade = 0.0f;
 		bool mTalkClosing = false;
+		// The game's end's text (0x4281c0): the line typed (0x2219468), its clock (0x221946c), its last character typed
+		// (0x2219470)
+		size_t mDoneLine = 0;
+		float mDoneTimer = 0.0f;
+		int mDoneTyped = 0;
 		bool mInLevel = false;						// opened from a level (0x54329a clear): Options' display rows disabled
 		std::vector<Menu*> mStack;					// 0x2112698 (at most 16)
 		float mClock = 0.0f;						// 0x2111ef4

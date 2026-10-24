@@ -682,6 +682,14 @@ Checked: Debug builds clean (engine, the three games), the tests pass (new: the 
 and the smoke test; window shots of mission 1 at 2.5 s and 12.7 s: Snake's portrait and his first line typed in the
 panel over the paused level.
 
+**2026-10-24, the game's end** (user: "continue"). Read: 0x427f40's branch (level 17), 0x4289c0 (six gamedone_* panels,
+" Continue "), its frame 0x428430 (2 s to black, the comic fading in to 4 s, then opaque with the button), the text's
+tail 0x4281c0 (eleven lines in the executable, typed 8 a second with type.wav, centred from y 160 with a shadow), the
+keys 0x428190 and Continue 0x428140 (Game Over's Quit). Built: `Menus::openGameDone` / `drawGameDone`,
+`ExecutableText::mGameDone` (read from the player's copy like the talk), `HudTexture::GameDone11` … `32`;
+`AirStrikeGame::missionComplete` opens it after the progress' level 17 instead of Mission Complete. Checked: Debug
+builds clean (engine, the three games), the tests pass (new: menus_game_done). Not run in the window.
+
 - Inventory pages: [docs/games/airstrike-3d.md](docs/games/airstrike-3d.md),
   [docs/games/airstrike-3d-ii.md](docs/games/airstrike-3d-ii.md),
   [docs/games/airstrike-3d-ii-gulf-thunder.md](docs/games/airstrike-3d-ii-gulf-thunder.md); side by side and the
@@ -739,8 +747,9 @@ panel over the paused level.
    (built 2026-10-24: compare it with the sandbox's: the helicopter's angle, size, turning and light), **the radio talk**
    (built 2026-10-24: mission 1's start and end against the sandbox: the typing speed, the 3 s hold, Return / Space /
    clicks skipping, the panel's place; Mission Complete after the closing talk; a level without one starting at once)
-   and **Information** (the 8 pages, Page Up / Down and Left / Right, the icons' sheets and blends). **Next**: the game's
-   end after mission 18 (0x4289c0), the top scores' name entry (0x414610, item type 3), the joystick bindings,
+   and **Information** (the 8 pages, Page Up / Down and Left / Right, the icons' sheets and blends). **The game's end** (built
+   2026-10-24: finish mission 18, or the dev mode's "End the level" in it: 2 s to black, the comic fading in, the text
+   typed with its sound, Continue after 4 s to the main menu; against the sandbox). **Next**: the top scores' name entry (0x414610, item type 3), the joystick bindings,
    Brightness (no gamma yet) and 3D sound; then Gulf Thunder's and AirStrike 3D's menus (whether Gulf Thunder's
    executable has a talk table: to check). AirStrike 3D's player record (20 weapon slots, the helicopter choice) with its game.
 3. **The draw code, open points**: whether the shadows are as faint as the original's (a sandbox screenshot), the terrain's texture

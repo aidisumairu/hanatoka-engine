@@ -439,16 +439,18 @@ namespace hanatoka::airstrike
 	void AirStrikeGame::missionComplete()
 	{
 		// 0x427f40: the level's helicopter (enable_helic 0 … 5) and the next of the progress' levels (round) open; the
-		// last game's level (0x49ddf4, the world's next) kept; the game paused (0x543298); Mission Complete with player
-		// 1's numbers (shortcut: after the last level the game's end, 0x4289c0, isn't built: Mission Complete every time).
-		// The progress is written now too (the original at quitting only)
+		// last game's level (0x49ddf4, the world's next) kept; the game paused (0x543298); after the last level (17) the
+		// game's end (0x4289c0), else Mission Complete with player 1's numbers. The progress is written now too (the
+		// original at quitting only)
 		mPaused = true;
 		const LevelDef& level = *mWorld->level();
 		const auto current = std::find_if(mProgress.mLevels.begin(), mProgress.mLevels.end(),
 			[&](const Progress::Entry& e) { return e.mId == level.mId; });
+		bool gameDone = false;
 		if (current != mProgress.mLevels.end())
 		{
 			const size_t index = size_t(current - mProgress.mLevels.begin());
+			gameDone = index == 17;
 			mProgress.mLevels[(index + 1) % mProgress.mLevels.size()].mOpen = true;
 			mProgress.mLastLevel = int32(index + 1);
 		}
@@ -457,6 +459,11 @@ namespace hanatoka::airstrike
 			mProgress.mHelicopters[size_t(level.mEnableHelic)].mOpen = true;
 		if (!mProgressPath.empty())
 			mProgress.save(mProgressPath);
+		if (gameDone)
+		{
+			mMenus.openGameDone();
+			return;
+		}
 		// 0x427b60's numbers: the kills of the level's enemies, the stars of the map's, the rating (half the score's
 		// share plus the saved rating plus the stars' share, × the difficulty's rank factor)
 		Menus::MissionStats stats;

@@ -322,8 +322,7 @@ confirmation). P and Pause toggle the pause without the menu (0x410cb0). Built (
 
 At the level's end (after its radio talk, 0x4234b0, below, when the level has one): the level's
 `enable_helic` (+0x110, 0 … 5) opens that helicopter, the next level ((0x2219140 + 1) mod 18) opens, the game paused;
-after the last level (0x2219140 = 17) the game's end (0x4289c0: "Congratulations!", comic panels gamedone_*, typed;
-**not built**), else the menu 0x21110a0 (frame 0x427b60, key handler 0x427b30: Escape and the right button ignored,
+after the last level (0x2219140 = 17) the game's end (0x4289c0, below), else the menu 0x21110a0 (frame 0x427b60, key handler 0x427b30: Escape and the right button ignored,
 handler 0x427a20). Items, centred: " Choose Helicopter " (4, (400, 440): Choose Helicopter in a game, AL 1: " Accept "
 (id 8) pops, no Back), " Restart " (2, (120, 520): as the pause menu's), "  Quit  " (1, (400, 520): to the main menu),
 "  Next  " (3, (680, 520): every menu popped, the level ended, 0x414540 (per player: the saved score + the score, the
@@ -335,8 +334,30 @@ past 1.4 s "Stars collected:" (240, 250) and "%i/%i" (+0xa0, the map's 0x543294)
 difficulty's fourth factor 0x49dee4: the cheat flag 0x2219146 gives 0, else the first of the thresholds 0x49e654
 (0, 3, 7.5, 14, 22, 30) above it, 1 … 5, else 6; the names 0x49cba4); all orange; "New helicopter is available." white
 centred at (400, 400) with an `enable_helic`; `UI_DrawMenu`; the panel (180, 160, 440 × 200, "Mission Complete"); the
-main backdrop. Built (2026-10-24; the game's end not: Mission Complete after every level; the progress is written at
-once too).
+main backdrop. Built (2026-10-24; the progress is written at once too).
+
+## The game's end (0x4289c0)
+
+Built and pushed by 0x427f40 after the last level (its closing radio talk first), the game paused. Textures
+`gfx\ui\comix\gamedone_1_1.tga` … `gamedone_3_2.tga` (one level, 0x211184c …), `sounds\type.wav` registered
+(0x2110c7c). The menu 0x2111868 (frame 0x428430, key handler 0x428190: Escape and the right button ignored, else the
+default): " Continue " (type 9, id 1, centred at (400, 520), handler 0x428140: the level ended, 0x414540, the background
+level, popped, the main menu, then the top scores' check 0x414610; as Game Over's Quit). Frame by the menu's clock c:
+under 2 s a fill (0, 0, 800 × 600) black with alpha (int)(c × 0.5 × 255), blend 1, nothing else (the paused level shows
+through); to 4 s a black fill, blend 0, then the colour white with alpha 255 − (int)((1 − (c − 2) × 0.5) × 255) and the
+six panels, blend 1, 267 wide at x 0 / 267 / 534: the top ones (`_1`) at y 80, 267 high, UVs 1/512 … 511/512 both
+ways; the bottom ones (`_2`) at y 347, 133 high, V 1/256 … 255/256; from 4 s opaque (blend 0, white) and `UI_DrawMenu`
+(so Continue is hidden for 4 s but can be pointed at and clicked: a quirk). No panel, no backdrop. Then the text
+(0x4281c0): under 4 s its line, clock and last character zeroed (0x2219468, 0x221946c, 0x2219470), nothing drawn. From
+4 s, eleven lines (the executable's, " " the blank ones: "Congratulations!", " ", three lines, " ", three lines, " ",
+"We are proud of you!"): those done drawn centred (flags 0x4000) at x 400 from y 160, 18 apart, white, after a shadow
+(0x426230) at (402, y + 2) in 0xff000000; the current one's clock + the frame time; while below its length × 0.125 the
+characters shown are (int)(clock × 8) + 1 (a new one plays type.wav unless a space), else the line is done (the next,
+the clock 0); the part shown drawn without flags at x 400 − (the whole line's width) / 2 (the shadow + 2, + 2).
+
+**Built (2026-10-24)**, the text read from the player's executable (user decision, as the radio talk):
+`Menus::openGameDone`, `AirStrikeGame::missionComplete` at the progress' level 17. Continue is QuitToMenu (shortcut:
+no top scores' check yet).
 
 ## The radio talk (0x4234b0)
 

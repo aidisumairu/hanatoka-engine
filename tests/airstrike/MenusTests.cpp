@@ -1,7 +1,8 @@
 /*
 *	The menus: the main menu's buttons where the original puts them, focus by the mouse and by the keys (round the
 *	ends), activation by Return and by a click over an item, the button rising from the screen's bottom; the quit
-*	confirmation (its panel, NO back, YES quits); … the radio talk (typed, skipped, closed), the information pages.
+*	confirmation (its panel, NO back, YES quits); … the radio talk (typed, skipped, closed), the information pages, the
+*	game's end.
 */
 
 #include "framework/Test.h"
@@ -538,4 +539,38 @@ HANATOKA_TEST(menus_information_pages)
 	f.mLayer.clear();
 	f.mMenus.frame(0.25f, f.mLayer);
 	HANATOKA_CHECK(nullptr != leftCap(f.mLayer, 455.0f));
+}
+
+HANATOKA_TEST(menus_game_done)
+{
+	Fixture f;
+	Menus::ExecutableText text = testText();
+	text.mGameDone = { "Ab", " " };
+	f.mMenus.setExecutableText(text);
+	f.mMenus.closeAll();
+	f.mMenus.openGameDone();
+	// 1 s: only the black fill; 3.95 s: the panels fading in, Continue and the text not drawn yet
+	f.mMenus.frame(1.0f, f.mLayer);
+	HANATOKA_CHECK(!hasQuad(f.mLayer, HudTexture::GameDone11, 0.0f, 80.0f));
+	f.mLayer.clear();
+	f.mMenus.frame(2.95f, f.mLayer);
+	HANATOKA_CHECK(hasQuad(f.mLayer, HudTexture::GameDone11, 0.0f, 80.0f) && hasQuad(f.mLayer, HudTexture::GameDone32, 534.0f, 347.0f));
+	HANATOKA_CHECK(std::none_of(f.mLayer.quads().begin(), f.mLayer.quads().end(), [](const Quad2D& q) { return q.mTexture == HudTexture::Font; }));
+	// From 4 s the first line typed from where the whole line, centred, starts: "A" at once (8 a second), all of it past 0.25 s
+	const float x = float(400 - textWidth("Ab") / 2);
+	const auto glyphsAt = [&](float y)
+	{
+		const auto& quads = f.mLayer.quads();
+		return std::count_if(quads.begin(), quads.end(), [&](const Quad2D& q) { return q.mTexture == HudTexture::Font && q.mY == y; });
+	};
+	f.mLayer.clear();
+	f.mMenus.frame(0.1f, f.mLayer);
+	HANATOKA_CHECK(hasQuad(f.mLayer, HudTexture::Font, x, 160.0f) && glyphsAt(160.0f) == 1);
+	f.mLayer.clear();
+	f.mMenus.frame(0.2f, f.mLayer);
+	HANATOKA_CHECK(glyphsAt(160.0f) == 2);
+	// Escape is ignored; Continue (400, 520) goes to the main menu
+	HANATOKA_CHECK(f.mMenus.keyDown(Menus::KEY_ESCAPE) == Menus::Action::None && f.mMenus.isOpen());
+	f.mMenus.mouseMoved(400, 530);
+	HANATOKA_CHECK(f.mMenus.leftClick() == Menus::Action::QuitToMenu);
 }

@@ -317,7 +317,8 @@ functions (0x41f290 … 0x421ba0), not named one by one here.
 | 0x414540 | `G_CarryOver` | Per player: the saved score, rating and lives updated (Next, Game Over's Quit) |
 | 0x4145d0 | `G_Rank` | A rating's rank index (thresholds 0x49e654; the cheat flag: 0) |
 | 0x428db0 / 0x428b90 / 0x428b60 / 0x428ac0 | `M_BuildGameOver` / `M_GameOverFrame` / `M_GameOverKey` / `M_GameOverEvent` | Game Over and its comic |
-| 0x4289c0 | `M_BuildGameDone` | The game's end (comic, "Congratulations!"; not read further) |
+| 0x4289c0 / 0x428430 / 0x428190 / 0x428140 | `M_BuildGameDone` / `M_GameDoneFrame` / `M_GameDoneKey` / `M_GameDoneEvent` | The game's end: its comic, Continue ([../game/menus.md](../game/menus.md)) |
+| 0x4281c0 | `M_GameDoneText` | The game's end's text typed ("Congratulations!" …), the tail of 0x428430 |
 | 0x4234b0 / 0x4231b0 / 0x423050 | `M_OpenTalk` / `M_TalkFrame` / `M_TalkKey` | The levels' radio talk (0x21104d0; the table 0x49d530: level × 2 + end, (speaker, text) pairs; portraits2.tga); docs/game/menus.md |
 | 0x4079c0 | `M_DrawHelicopterPreview` | Choose Helicopter's 3D preview: its own viewport and the entity drawn |
 | 0x438550 | `R_RegisterTextureNoMips` | `R_RegisterTexture` with one mip level |

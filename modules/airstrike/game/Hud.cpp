@@ -113,6 +113,12 @@ namespace hanatoka::airstrike
 		case HudTexture::GameOver32:	return { "gfx\\ui\\comix\\gameover_3_2.tga", false };
 		case HudTexture::GameOverTitle:	return { "gfx\\ui\\comix\\gamov.tga", false };
 		case HudTexture::Portraits:	return { "gfx\\ui\\portraits2.tga", false };
+		case HudTexture::GameDone11:	return { "gfx\\ui\\comix\\gamedone_1_1.tga", false };
+		case HudTexture::GameDone12:	return { "gfx\\ui\\comix\\gamedone_1_2.tga", false };
+		case HudTexture::GameDone21:	return { "gfx\\ui\\comix\\gamedone_2_1.tga", false };
+		case HudTexture::GameDone22:	return { "gfx\\ui\\comix\\gamedone_2_2.tga", false };
+		case HudTexture::GameDone31:	return { "gfx\\ui\\comix\\gamedone_3_1.tga", false };
+		case HudTexture::GameDone32:	return { "gfx\\ui\\comix\\gamedone_3_2.tga", false };
 		default:					return { "", false };
 		}
 	}

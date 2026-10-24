@@ -89,6 +89,9 @@ namespace hanatoka::airstrike
 			{ 0x48ea84, { 0x48e8d8, 0x48e8e8, 0x48e924, BLANK, 0x48e950, 0x48e960, BLANK, 0x48e98c, 0x48e99c, BLANK, 0x48e9d8,
 				0x48e9ec, 0x48ea24, 0x48ea5c } },
 			{ 0x48eb70, { 0x48ea98, 0x48eaac, 0x48eae0, BLANK, 0x48eb10, 0x48eb20, 0x48eb4c } } };
+		// The game's end's lines, as 0x4281c0 lists them
+		constexpr uint32 GAME_DONE_TEXT[] = { 0x48db10, BLANK, 0x48db24, 0x48db60, 0x48db9c, BLANK, 0x48dbd0, 0x48dc14, 0x48dc50,
+			BLANK, 0x48dc68 };
 
 		// The information pages' pictures (0x4179f0, white, 66 × 35 at x 60): the page, the sheet, y, the UVs, the blend
 		struct PageIcon { int mPage; HudTexture mTexture; int mY; std::array<float, 4> mUv; BlendMode mBlend; };
@@ -137,6 +140,7 @@ namespace hanatoka::airstrike
 		mPause.mKind = Kind::Pause;
 		mMissionComplete.mKind = Kind::MissionComplete;
 		mGameOver.mKind = Kind::GameOver;
+		mGameDone.mKind = Kind::GameDone;
 		mInformation.mKind = Kind::Information;
 		mTalk.mKind = Kind::Talk;
 	}
@@ -195,6 +199,8 @@ namespace hanatoka::airstrike
 			for (size_t i = 0; i < page.mLines.size() && page.mLines[i] != 0; ++i)
 				out.mLines.push_back(executable.string(page.mLines[i]));
 		}
+		for (uint32 address : GAME_DONE_TEXT)
+			text.mGameDone.push_back(executable.string(address));
 		return text;
 	}
 
@@ -670,6 +676,25 @@ namespace hanatoka::airstrike
 		push(menu);
 	}
 
+	void Menus::openGameDone()
+	{
+		// 0x4289c0: the comic's six panels (gamedone_*.tga) registered; " Continue " (1) centred at (400, 520); the
+		// handler 0x428140
+		Menu& menu = mGameDone;
+		menu.mItems.clear();
+		Item& item = menu.mItems.emplace_back();
+		item.mId = 1;
+		item.mFlags = CENTRED;
+		item.mLabel = " Continue ";
+		item.mX = 400;
+		item.mY = 520;
+		setUpButton(item);
+		menu.mFocused = -1;
+		menu.mHovered = -1;
+		mInLevel = true;
+		push(menu);
+	}
+
 	int Menus::rank(float rating)
 	{
 		// 0x4145d0 (the cheat flag 0x2219146 would give 0: no cheats here): the first of the thresholds 0x49e654 above the
@@ -813,8 +838,10 @@ namespace hanatoka::airstrike
 				page.mValue = (key == KEY_PAGE_UP || key == KEY_LEFT) ? (page.mValue + count - 1) % count : (page.mValue + 1) % count;
 			return Action::None;
 		}
-		// Mission Complete's and Game Over's key handlers (0x427b30, 0x428b60) ignore Escape and the right button
-		if ((menu.mKind == Kind::MissionComplete || menu.mKind == Kind::GameOver) && (key == KEY_ESCAPE || key == MOUSE_RIGHT))
+		// Mission Complete's, Game Over's and the game's end's key handlers (0x427b30, 0x428b60, 0x428190) ignore Escape
+		// and the right button
+		if ((menu.mKind == Kind::MissionComplete || menu.mKind == Kind::GameOver || menu.mKind == Kind::GameDone)
+			&& (key == KEY_ESCAPE || key == MOUSE_RIGHT))
 			return Action::None;
 		// The pause menu's key handler (0x42a9a0): Escape and the right button resume (the pause cleared), then the default
 		if (menu.mKind == Kind::Pause && (key == KEY_ESCAPE || key == MOUSE_RIGHT))
@@ -1160,6 +1187,10 @@ namespace hanatoka::airstrike
 				return Action::Restart;
 			}
 			return (item.mId == 2) ? Action::QuitToMenu : Action::None;
+		case Kind::GameDone:
+			// 0x428140: Continue (1) as Game Over's Quit (shortcut: the top scores' check and name entry, 0x414610, aren't
+			// built)
+			return (item.mId == 1) ? Action::QuitToMenu : Action::None;
 		case Kind::Controls:
 			// A row (0x4236b0): its key captured next. 0x4238c0: Back (1) pops; the set (2) shows that player's bindings
 			if (item.mBindingRow)
@@ -1269,6 +1300,9 @@ namespace hanatoka::airstrike
 			drawGameOver(layer);
 			drawPanel(16, 108, 768, 384, mClock, "Game Over", layer);
 			drawItems(menu, seconds, layer);
+			break;
+		case Kind::GameDone:
+			drawGameDone(menu, seconds, layer);
 			break;
 		case Kind::Pause:
 			// 0x42a9e0: white, the items, the main backdrop
@@ -1822,6 +1856,75 @@ namespace hanatoka::airstrike
 		if (fading)
 			layer.setColor((255u - shade) * 0x10101u, true);
 		layer.addPicture(HudTexture::GameOverTitle, 144, 260, BlendMode::Add);
+	}
+
+	void Menus::drawGameDone(Menu& menu, float seconds, Layer2D& layer)
+	{
+		// 0x428430, by the menu's clock: for 2 s the scene darkens to black (alpha half the clock); then over black the
+		// comic's six panels (267 wide at 0 / 267 / 534 across, 80 down 267 high and 347 down 133 high, half a texel in)
+		// fade in to 4 s, then opaque with the items (Continue is hidden till then, not disabled: a quirk)
+		struct Panel { HudTexture mTexture; float mX, mY, mHeight; std::array<float, 4> mUv; };
+		static constexpr std::array<float, 4> TOP = { 0.001953125f, 0.001953125f, 0.998046875f, 0.998046875f };
+		static constexpr std::array<float, 4> BOTTOM = { 0.001953125f, 0.00390625f, 0.998046875f, 0.99609375f };
+		static constexpr Panel PANELS[] = { { HudTexture::GameDone11, 0.0f, 80.0f, 267.0f, TOP },
+			{ HudTexture::GameDone12, 0.0f, 347.0f, 133.0f, BOTTOM }, { HudTexture::GameDone21, 267.0f, 80.0f, 267.0f, TOP },
+			{ HudTexture::GameDone22, 267.0f, 347.0f, 133.0f, BOTTOM }, { HudTexture::GameDone31, 534.0f, 80.0f, 267.0f, TOP },
+			{ HudTexture::GameDone32, 534.0f, 347.0f, 133.0f, BOTTOM } };
+		if (mClock < 2.0f)
+			layer.addFill(0.0f, 0.0f, 800.0f, 600.0f, uint32(int(mClock * 0.5f * 255.0f)) << 24, BlendMode::Alpha);
+		else
+		{
+			const bool fading = mClock < 4.0f;
+			layer.addFill(0.0f, 0.0f, 800.0f, 600.0f, 0u, BlendMode::None);
+			const uint32 shade = fading ? uint32(int((1.0f - (mClock - 2.0f) * 0.5f) * 255.0f)) : 0u;
+			layer.setColor(fading ? (((255u - shade) << 24) | 0xffffffu) : 0xffffffu, fading);
+			for (const Panel& panel : PANELS)
+				layer.addQuad(panel.mTexture, panel.mX, panel.mY, 267.0f, panel.mHeight, panel.mUv, fading ? BlendMode::Alpha : BlendMode::None);
+			if (!fading)
+				drawItems(menu, seconds, layer);
+		}
+
+		// 0x4281c0: from 4 s the lines typed in turn, 8 characters a second (type.wav for each but a space), white with a
+		// shadow 2 pixels down and right, centred at x 400 from y 160, 18 apart; the line being typed starts where the
+		// whole line would, centred
+		if (mClock < 4.0f)
+		{
+			mDoneLine = 0;
+			mDoneTimer = 0.0f;
+			mDoneTyped = 0;
+			return;
+		}
+		const auto draw = [&](std::string_view text, int width, int y)
+		{
+			layer.addTextShadow(text, 402 - width / 2, y + 2, 0xff000000u);
+			layer.addText(text, 400 - width / 2, y, 0xffffffu);
+		};
+		const std::vector<std::string>& lines = mText.mGameDone;
+		int y = 160;
+		for (size_t i = 0; i < mDoneLine && i < lines.size(); ++i, y += 18)
+			draw(lines[i], textWidth(lines[i]), y);
+		if (mDoneLine >= lines.size())
+			return;
+		const std::string& line = lines[mDoneLine];
+		std::string_view shown = line;
+		mDoneTimer += seconds;
+		if (float(line.size()) * 0.125f > mDoneTimer)
+		{
+			const int typed = int(mDoneTimer * 8.0f);
+			if (typed != mDoneTyped)
+			{
+				mDoneTyped = typed;
+				if (line[size_t(typed)] != ' ')
+					mSound.play(mSound.registerSound("sounds\\type.wav", true));
+			}
+			shown = shown.substr(0, size_t(typed) + 1);
+		}
+		else
+		{
+			++mDoneLine;
+			mDoneTimer = 0.0f;
+		}
+		draw(shown, textWidth(line), y);
 	}
 
 	void Menus::drawCycler(Item& item, Layer2D& layer)
