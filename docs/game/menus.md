@@ -298,7 +298,7 @@ Refresh rate the frame-rate cap, Fullscreen borderless), Color Depth goes, Hanat
 **Hanatoka's Options** (user, 2026-10-24): **three tabs** on one panel ((190, 165) 420 × 320, Configure Controls'
 size), the tabs' names on the panel's title tab (the shown one orange, the others green, white under the mouse; the
 mouse clicks them; Left / Right from the keyboard unless the focused row is a cycler or slider, LB / RB from the pad,
-Page Up / Down too), "Options" at the panel's top right; Back at (50, 520) leaves from any tab. **General**: Renderer
+Page Up / Down too), no "Options" title (user decision, 2026-10-24: cleaner); Back at (50, 520) leaves from any tab. **General**: Renderer
 (200), Resolution (220), "FPS Limit:" (240: "60 fps" … "Unlocked"), Fullscreen (260), Brightness (280), Sound / Music
 Volume (320, 340), 3D Sound (360), Camera (400); Apply (620, 520). **Enhancements**: Button Labels (200), Trigger Fire
 Rate (220: Off / Primary / Missile / Both). **Controls**: Configure Controls (below), its Device as a button at (400,

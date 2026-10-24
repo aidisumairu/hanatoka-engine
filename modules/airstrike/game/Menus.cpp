@@ -1493,7 +1493,7 @@ namespace hanatoka::airstrike
 		case Kind::Enhancements:
 		case Kind::Controls:
 			// 0x42c860 / 0x423a00: (General: Apply's state) white, the items, the panel (Hanatoka's: one for the three
-			// tabs, at (190, 165) 420 × 320, the tabs on its title's tab, "Options" at its right end), (Controls: the outline
+			// tabs, at (190, 165) 420 × 320, the tabs on its title's tab, no title: user decision), (Controls: the outline
 			// round the rows, 200, 205, 400 × 270), the backdrop
 			if (menu.mKind == Kind::Options)
 				updateOptions(menu);
@@ -1502,8 +1502,6 @@ namespace hanatoka::airstrike
 			drawPanel(OPTIONS_X, OPTIONS_Y, OPTIONS_WIDTH, OPTIONS_HEIGHT, menu.mFade, "General      Enhancements      Controls", layer,
 				false);
 			drawTabs(menu, layer);
-			layer.addText("Options", OPTIONS_X + OPTIONS_WIDTH - 12, int(float(OPTIONS_Y) * std::clamp(menu.mFade, 0.0f, 1.0f)) - 35,
-				ORANGE, Layer2D::TEXT_RIGHT);
 			if (menu.mKind == Kind::Controls)
 				layer.addOutline(200.0f, 205.0f, 400.0f, 270.0f, 0x5000ff00u, BlendMode::Alpha);
 			drawMainBackdrop(seconds, layer);

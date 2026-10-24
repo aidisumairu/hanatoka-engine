@@ -721,7 +721,7 @@ Debug builds clean, the tests pass (menus_gamepad updated). Not run in the windo
 
 **2026-10-24, Options' tabs, menu keys, 3D sound** (user: Mouse & Keyboard as a device hiding the movement rows, Mouse
 Control removed, the Device a button, Options in tabs, Back only by Escape / B, the start-game menu and Choose
-Helicopter by keys and pad, tabs by Left / Right and LB / RB; then "the next task"). Built: `Menus::openOptions` /
+Helicopter by keys and pad, tabs by Left / Right and LB / RB; then "the next task") Then: no "Options" title over the tabs. Built: `Menus::openOptions` /
 `buildEnhancements` / `addTabs` / `showTab` / `drawTabs` (`Kind::Enhancements`), `updateControlRows`,
 `bindMouseButtons(player)`, `NO_KEY_FOCUS` with `nextKeyFocus` / `setFocus` (no endless focus loop), `startKey`;
 `drawPanel`'s title text optional. Read: S_Update's entity fields (+0x98 / +0x9c, POSITION). Built: the 3D path
