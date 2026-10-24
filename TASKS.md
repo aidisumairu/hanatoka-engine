@@ -104,8 +104,8 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
       upgrades per game; the menus' framework reverse engineered, docs/game/menus.md; 2026-10-24: AirStrike 3D II's main
       menu built, `game/Menus`; the quit confirmation and the dialog panel;
       the start-game menu, Choose Helicopter, the credits, the progress file; top scores, Options and Configure
-      Controls, the pause menu, Mission Complete, Game Over; left: the helicopter preview, the portrait dialogs, the
-      game's end, the score entry)
+      Controls, the pause menu, Mission Complete, Game Over; the helicopter preview; the levels' radio talk and the
+      information pages, from the player's executable; left: the game's end, the score entry)
 
 ## H6 — Enhancements (each an option, off by default)
 - [ ] Widescreen without a stretched UI (the 3D view widens; HUD, menus and full-screen images keep their

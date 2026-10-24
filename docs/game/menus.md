@@ -231,14 +231,19 @@ apart: the place (%i) orange at 138, the name green at 168, the score in digits 
 by the score's level (0x49cba4: Cheater, Rookie, Junior Pilot, Pilot, Master Pilot, Berserker, Elite) green at 533; then
 `UI_DrawMenu`, the panel (120, 170, 560 × 318, "Top Scores"), the main backdrop. Built (2026-10-24), without Post Scores.
 
-## Information (0x42a880) — left out
+## Information (0x42a880)
 
-The menu 0x21121e8 (frame 0x42a6e0, keys 0x429820: Page Up / Page Down step the page round, the rest default): "Page:"
-(type 6, flags 0x2100, (400, 520), "1 of 8" … "8 of 8"), "  Back  " (type 9, id 1, (50, 520)); weapons.tga,
-missiles.tga, items.tga registered. Its frame: the page's draw (0x429890 … 0x42a550: a white title at (60, 120), orange
-lines from y 184, 18 apart, and pictures), "PgUp - Previous Page" (570, 520) and "PgDown - Next Page" (570, 540) grey.
-**Not built (user decision 2026-10-24)**: the pages are the game's manual, text in the executable; the main menu's
-button is removed (Credits and Quit move up a row).
+The menu 0x21121e8 (frame 0x42a6e0, keys 0x429820: Page Up and Left a page back, Page Down and Right a page on, round,
+on the cycler's value (+0x54 of 0x21120b8, its count +0x50); the rest default): "Page:" (type 6, flags 0x2100, (400,
+520), "1 of 8" … "8 of 8", 0x49e684), "  Back  " (type 9, id 1, (50, 520), handler 0x429800: pops); weapons.tga,
+missiles.tga, items.tga registered (0x211109c, 0x211125c, 0x2111004). Its frame: the colour white, the page's draw by
+the cycler's value (0x429890, 0x429950, 0x429bd0, 0x429df0, 0x429f60, 0x42a1e0, 0x42a2e0, 0x42a550: overview, primary
+weapons 1 … 3, missiles 1 … 2, items 1 … 2), "PgUp - Previous Page" (570, 520) and "PgDown - Next Page" (570, 540) grey,
+`UI_DrawMenu`, the main backdrop (no panel). **Each page**: its title white at (60, 120); its lines (string addresses in
+the code, " " 0x48b728 the blank ones) orange from y 184, 18 apart, the overview's at x 60 without flags, the others' at
+140 with the markup (0x10000: the `{names}` white); then the pictures, white, 66 × 35 at x 60 through 0x4179f0 (the
+sheet, y, UVs, blend 1 or 2; the table in `Menus.cpp`). **Built (2026-10-24, user decision: the text read from the
+player's executable)**; without a readable copy the main menu's button is left out (Credits and Quit a row up).
 
 ## Options (0x42cd30)
 
@@ -315,7 +320,7 @@ confirmation). P and Pause toggle the pause without the menu (0x410cb0). Built (
 
 ## Mission Complete (0x427f40, 0x427db0)
 
-At the level's end (after its portrait dialog, 0x4234b0, when the level has one: **not built**): the level's
+At the level's end (after its radio talk, 0x4234b0, below, when the level has one): the level's
 `enable_helic` (+0x110, 0 … 5) opens that helicopter, the next level ((0x2219140 + 1) mod 18) opens, the game paused;
 after the last level (0x2219140 = 17) the game's end (0x4289c0: "Congratulations!", comic panels gamedone_*, typed;
 **not built**), else the menu 0x21110a0 (frame 0x427b60, key handler 0x427b30: Escape and the right button ignored,
@@ -330,8 +335,38 @@ past 1.4 s "Stars collected:" (240, 250) and "%i/%i" (+0xa0, the map's 0x543294)
 difficulty's fourth factor 0x49dee4: the cheat flag 0x2219146 gives 0, else the first of the thresholds 0x49e654
 (0, 3, 7.5, 14, 22, 30) above it, 1 … 5, else 6; the names 0x49cba4); all orange; "New helicopter is available." white
 centred at (400, 400) with an `enable_helic`; `UI_DrawMenu`; the panel (180, 160, 440 × 200, "Mission Complete"); the
-main backdrop. Built (2026-10-24; the portrait dialog and the game's end not: Mission Complete every time; the progress
-is written at once too).
+main backdrop. Built (2026-10-24; the game's end not: Mission Complete after every level; the progress is written at
+once too).
+
+## The radio talk (0x4234b0)
+
+Called with (the start level 0x2219140, end) by `G_StartLevel`'s end (0x40e639, end 0, unless the menus' background
+level 0x54329a) and by `EndLevel` (0x40e7c6, end 1, after setting 0x54329b). The list is the table 0x49d530's entry
+level × 2 + end (0x2219170): 36 pointers, each null (no talk) or a list of 8-byte pairs (speaker, text), ended by a
+null text; speaker 0 is Snake (the commander), 1 the pilot. 26 of the 36 have one. No list: at an end, the game paused
+and Mission Complete's 0x427f40 at once; at a start, nothing. Else the game paused (0x543298), `gfx\ui\portraits2.tga`
+registered (one level, 0x21104c8), the clocks and counters zeroed (0x21104cc, 0x2219174, 0x21105fc, 0x21105f8,
+0x20fedb5) and the menu 0x21104d0 (no items; frame 0x4231b0, keys 0x423050) pushed.
+
+**Frame** (0x4231b0): closing (0x20fedb5): while the fade (0x2219174) is above 0 it drops by 4 × the frame time (the
+panel drawn); at 0 the menu pops and, at an end, 0x427f40 (Mission Complete), at a start the pause and both players'
+`p_action` (0x20c5b5c, 0x20c5cc0) cleared, nothing drawn. Opening: below 1 the fade rises by 4 × the frame time (not
+clamped; the panel clamps it). Then, the colour white (0x417970): the line's speaker's portrait at (120, 420) 80 × 120,
+blend 1, UVs (0, 0, 0.3125, 0.9375) for Snake, (0.3125, 0, 0.625, 0.9375) for the pilot; the clock (0x21104cc) + the
+frame time; the text not all shown: past 0.05 s one more character (0x21105f8) and the clock 0; all shown: past 3 s the
+next line (0x21105fc), the clock and characters 0, after the last line closing set. The characters shown are drawn a
+row at a time: each copied to a buffer, and where the next character is `\n` or the end the buffer is drawn (0x425d50,
+no flags, white) at (220, y) from 430, y + 20; the `\n` then starts the next row's buffer (drawn as a glyph, blank in
+font.tga); the rest drawn at the end. The fade set to 1. Last: the panel (0x426ae0: (100, 400) 600 × 160, no title) and
+`UI_DrawMenu`.
+
+**Keys** (0x423050): Return, Escape, Space, 200 and 201 (both buttons): unless closing, the line shown at once (the
+characters to its length) or, shown, its hold ended (the clock to 4); every other key to the default handler.
+
+**Built (2026-10-24)**, the text read from the player's executable (user decision): `Menus::openTalk`, the actions
+`BriefingClosed` / `DebriefingClosed`. G_Frame paused still runs the camera and the 3D pass with its clocks held
+(0x410ff2: only the two clocks wound back): ours keeps the camera and the view (`World::holdFrame`) so a level paused
+from its start is drawn.
 
 ## Game Over (0x428db0)
 
@@ -345,14 +380,23 @@ c: under 1 s the panels in white with alpha 255 − (int)((1 − c) × 255), ble
 and white; the panel (16, 108, 768 × 384, "Game Over") with the clock as its fade; from 2 s the two buttons' hidden and
 disabled flags cleared; `UI_DrawMenu`. No backdrop. Built (2026-10-24; without the score entry).
 
-## Choose Helicopter's preview (0x4079c0, read in part)
+## Choose Helicopter's preview (0x4079c0)
 
 After the grid, with the 2D records drawn so far flushed (0x4309b0): the preview entity (0x2219178, spawned by 0x428f10
 from the shown player's helicopter type) placed and turned (the frame: 5 sin(2 clock) + 100, and a turn 0x221917c
 rising 60 a second), then its own view: the viewport (170, 160) 460 × 270 × the display's width / 800, fov 60, near /
 far −100 / 100 (0x430e00), the entity and its attached ones drawn (0x407850 → 0x430740), the view ended (0x430a20).
-**Not built**: it needs the 2D pass split around a model pass in `LevelRenderer` (all four backends) and the preview
-entity spawned in the running world.
+The record (0x38 bytes): the viewport ints at +0, the field of view +0x10, position and angles 0, −100 and 100 at +0x2c /
++0x30 (not read by R_SetupScene), +0x34 = 1: **models only** (R_SetupScene skips the terrain, the frustum, the marks, the
+skid marks, the shadows, the water and the particles; the depth cleared by 0x430e00, the model lists, the sprites and the
+2D layer as ever). The caller (0x4291f0) passes the position (0, 0, −100) and the angles (5 sin(2 clock) + 100, the turn
+− 120, 0) into the entity's +0x98 and +0xbc; 0x407850 places it (no parent: the axes from the angles, 0x416eb0) and adds
+it and its attachments (0x430740). **Built (2026-10-24)**: `World::createPreview` (the entity outside the world's list,
+its thread freed; the original's is spawned in the world at the origin, out of view, script-less) and `placePreview`;
+`Menus::preview()` (the 2D records' split, the helicopter, the angles); `LevelRenderer::draw` with the preview: the
+records before it, the depth cleared, the viewport per axis of the 800 × 600 layer (the original: × width / 800 on both),
+fov 60, the camera at the origin, the model lists' draw for the entity and its attachments (the environment map by this
+view), then the rest of the records.
 
 ## Input (the window procedure 0x415d20)
 
@@ -376,7 +420,8 @@ read: nothing drawn there for an open helicopter) and the credits; Start launche
 helicopters (co-op: one per player); `game/Progress` (the original's game.bin tables, kept as `progress.json` in the user
 data folder; written on quitting, as G_SaveBin; **nothing updates it yet**: the level's end, which opens levels and
 helicopters, comes with the end-of-level menu). `Layer2D::addFill` / `addOutline` (shortcut: an outline is four
-one-pixel fills). Then Top Scores; Information left out (user); the main menu's Credits and Quit a row up.
+one-pixel fills). Then Top Scores; Information left out (user; restored the same day, read from the executable with
+the radio talk); the main menu's Credits and Quit a row up.
 
 Later the same day: the quit confirmation (`Menus::Kind::QuitConfirm`, the panel `Menus::drawPanel`, the text label);
 YES asks the game to quit (**shortcut**: no `game.bin` is written, nothing of it is built), NO pops.

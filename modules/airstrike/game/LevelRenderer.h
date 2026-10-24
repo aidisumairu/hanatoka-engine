@@ -25,6 +25,7 @@
 
 #include <array>
 #include <map>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -47,7 +48,10 @@ namespace hanatoka::airstrike
 
 		// The level's terrain (kept by reference) and its textures' sources
 		void setLevel(const LevelDef& level, const LevelMap& map, const Terrain& terrain);
-		void draw(gpu::Renderer& renderer, World& world, const std::vector<Quad2D>& quads, int width, int height);
+		// The level, then the 2D records; with a preview entity (Choose Helicopter's), the records up to `previewSplit`,
+		// the entity in its own view, then the rest
+		void draw(gpu::Renderer& renderer, World& world, const std::vector<Quad2D>& quads, int width, int height,
+			const Entity* preview = nullptr, size_t previewSplit = 0);
 
 	private:
 		struct NormalAxes
@@ -95,7 +99,8 @@ namespace hanatoka::airstrike
 		void drawSprite(gpu::Renderer& renderer, World& world, const Entity& e);
 		void drawParticleSystem(gpu::Renderer& renderer, World& world, const ParticleSystem& system);
 		void drawBeam(gpu::Renderer& renderer, World& world, const Beam& beam);
-		void draw2D(gpu::Renderer& renderer, const std::vector<Quad2D>& quads, int width, int height);
+		void draw2D(gpu::Renderer& renderer, std::span<const Quad2D> quads, int width, int height);
+		void drawPreview(gpu::Renderer& renderer, World& world, const Entity& e, int width, int height);
 		const TileSheet& hudTexture(gpu::Renderer& renderer, HudTexture texture);
 		void setBlend(gpu::Renderer& renderer, gpu::DrawState& state, BlendMode blend);
 		const std::vector<gpu::Vertex>& modelVertices(const Model& model);
@@ -104,6 +109,7 @@ namespace hanatoka::airstrike
 		FileSystem& mFiles;
 		EngineVersion mVersion;
 		const LevelDef* mLevel = nullptr;
+		gpu::Matrix mCurrentView = {};				// the view the models are drawn with (the environment map's)
 		const LevelMap* mMap = nullptr;
 		const Terrain* mTerrain = nullptr;
 		std::vector<TerrainChunk> mChunks;

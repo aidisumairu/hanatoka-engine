@@ -1,10 +1,14 @@
 #include "airstrike/game/AirStrikeGame.h"
 
+#include "airstrike/formats/Executable.h"
 #include "airstrike/formats/TgaImage.h"
 #include "airstrike/game/DevPanels.h"
 #include "hanatoka/app/Application.h"
+#include "hanatoka/app/GameFolder.h"
 #include "hanatoka/Hanahanu.h"
+#include "hanahanu/core/File.h"
 #include "hanahanu/core/Log.h"
+#include "hanahanu/core/Sha1.h"
 #include "hanahanu/platform/Platform.h"
 
 #include <SDL3/SDL.h>
@@ -170,14 +174,19 @@ namespace hanatoka::airstrike
 		const bool menus = level.empty() && mTitle.mMenus;
 		std::srand(unsigned(SDL_GetTicks() & 0xffff));		// (Sys_Init's srand(timeGetTime() & 0xFFFF))
 		mBackgroundLevel = (std::rand() & 1) ? "intro2" : "intro1";
+		if (mTitle.mMenus)
+		{
+			// G_LoadBin (0x4069e0): the progress over the title's defaults (with -level too: its pause menu leads to them);
+			// the executable's text (before the first level: -level's radio talk)
+			mProgress = mTitle.mProgress;
+			mProgressPath = application.getUserDataPath() / "progress.json";
+			mProgress.load(mProgressPath);
+			readExecutableText(gameFolder);
+		}
 		if (!loadLevel(menus ? mBackgroundLevel : level))
 			platform::showErrorMessage(mTitle.mInfo.mName, "The level couldn't be started (see log.txt).");
 		if (mTitle.mMenus)
 		{
-			// G_LoadBin (0x4069e0): the progress over the title's defaults (with -level too: its pause menu leads to them)
-			mProgress = mTitle.mProgress;
-			mProgressPath = application.getUserDataPath() / "progress.json";
-			mProgress.load(mProgressPath);
 			setMenuContent();
 			if (menus)
 				mMenus.openMain();
@@ -242,6 +251,8 @@ namespace hanatoka::airstrike
 		// The original's frame loop caps the step at 100 ms; paused, the world stands still (its clocks wound back)
 		if (!mPaused)
 			mWorld->runFrame(float(std::min(context.mSeconds, 0.1)));
+		else
+			mWorld->holdFrame();
 		// The level's end and the game over open their menus (the titles with the menus)
 		if (mTitle.mMenus && !mWorld->level()->mIntermission)
 		{
@@ -264,11 +275,26 @@ namespace hanatoka::airstrike
 			mHud.update(*mWorld);
 		// UI_Frame after the HUD (0x42b3c0): the menus' records follow the HUD's in the one 2D pass
 		mMenuLayer.clear();
-		mMenus.frame(float(std::min(context.mSeconds, 0.1)), mMenuLayer);
+		menuAction(mMenus.frame(float(std::min(context.mSeconds, 0.1)), mMenuLayer));
 		mQuads = mHud.quads();
 		mQuads.insert(mQuads.end(), mMenuLayer.quads().begin(), mMenuLayer.quads().end());
 		const auto drawStart = std::chrono::steady_clock::now();
-		mRenderer->draw(*context.mRenderer, *mWorld, mQuads, width, height);
+		// Choose Helicopter's preview: its entity made for the helicopter shown (again when it changes, 0x428f10), placed
+		// at (0, 0, −100) with the menu's angles, drawn among the 2D records after the HUD's
+		const Menus::Preview& preview = mMenus.preview();
+		const int previewType = (preview.mActive && size_t(preview.mHelicopter) < mProgress.mHelicopters.size())
+			? mObjects.find(mProgress.mHelicopters[size_t(preview.mHelicopter)].mId) : 0;
+		if (nullptr != mPreview && previewType != mPreviewType)
+		{
+			mWorld->freePreview(*mPreview);
+			mPreview = nullptr;
+		}
+		if (nullptr == mPreview && previewType > 0)
+			mPreview = mWorld->createPreview(previewType);
+		mPreviewType = (nullptr != mPreview) ? previewType : 0;
+		if (nullptr != mPreview)
+			mWorld->placePreview(*mPreview, { 0.0f, 0.0f, -100.0f }, { preview.mAngles[0], preview.mAngles[1], preview.mAngles[2] });
+		mRenderer->draw(*context.mRenderer, *mWorld, mQuads, width, height, mPreview, mHud.quads().size() + preview.mSplit);
 		const auto audioStart = std::chrono::steady_clock::now();
 		context.mRenderMs = std::chrono::duration<double, std::milli>(audioStart - drawStart).count();
 
@@ -332,6 +358,11 @@ namespace hanatoka::airstrike
 			if (nullptr != mApplication)
 				mApplication->requestQuit();
 			break;
+		case Menus::Action::DebriefingClosed:
+			missionComplete();
+			break;
+		case Menus::Action::BriefingClosed:
+			// 0x423223: the pause over, both players' p_action cleared (as Resume)
 		case Menus::Action::Resume:
 			// 0x42a909 / 0x42a9a0: the pause and its menu over, the players' actions cleared
 			mPaused = false;
@@ -398,11 +429,19 @@ namespace hanatoka::airstrike
 
 	void AirStrikeGame::levelEnded()
 	{
+		// EndLevel (0x40e7c6): the game paused, the level's closing radio talk (0x4234b0), else Mission Complete at once
+		mLevelEndSeen = true;
+		mPaused = true;
+		if (!mMenus.openTalk(progressIndex(mWorld->level()->mId), true))
+			missionComplete();
+	}
+
+	void AirStrikeGame::missionComplete()
+	{
 		// 0x427f40: the level's helicopter (enable_helic 0 … 5) and the next of the progress' levels (round) open; the
 		// last game's level (0x49ddf4, the world's next) kept; the game paused (0x543298); Mission Complete with player
-		// 1's numbers (shortcut: the level's end dialog, 0x4234b0, and after the last level the game's end, 0x4289c0,
-		// aren't built: Mission Complete every time). The progress is written now too (the original at quitting only)
-		mLevelEndSeen = true;
+		// 1's numbers (shortcut: after the last level the game's end, 0x4289c0, isn't built: Mission Complete every time).
+		// The progress is written now too (the original at quitting only)
 		mPaused = true;
 		const LevelDef& level = *mWorld->level();
 		const auto current = std::find_if(mProgress.mLevels.begin(), mProgress.mLevels.end(),
@@ -459,6 +498,8 @@ namespace hanatoka::airstrike
 		mDifficulty = difficulty;
 		mHelicopters = helicopters;
 		mTerrain = buildTerrain(mMap, *level, mTitle.mEngine);
+		mPreview = nullptr;						// (the world's start frees every entity: made again when needed)
+		mPreviewType = 0;
 		mLevelEndSeen = false;
 		mGameOverSeen = false;
 		if (start == Start::NewGame || !mWorld)
@@ -490,7 +531,32 @@ namespace hanatoka::airstrike
 		mRenderer = std::make_unique<LevelRenderer>(mFiles, mTitle.mEngine);
 		mRenderer->setLevel(*level, mMap, mTerrain);
 		HANAHANU_LOG_INFO("Level '{}' ({}) started", level->mId, level->mName);
+		// G_StartLevel's end (0x40e639): the level's radio talk, the game paused meanwhile (not the menus' background)
+		if (mTitle.mMenus && !level->mIntermission && mMenus.openTalk(progressIndex(level->mId), false))
+			mPaused = true;
 		return true;
+	}
+
+	int AirStrikeGame::progressIndex(const std::string& levelId) const
+	{
+		const auto found = std::find_if(mProgress.mLevels.begin(), mProgress.mLevels.end(),
+			[&](const Progress::Entry& e) { return e.mId == levelId; });
+		return (found != mProgress.mLevels.end()) ? int(found - mProgress.mLevels.begin()) : -1;
+	}
+
+	void AirStrikeGame::readExecutableText(const std::filesystem::path& gameFolder)
+	{
+		// The text the menus take from the player's executable, if it's the one the addresses are for
+		const std::filesystem::path path = app::findGameFile(gameFolder, mTitle.mExecutable.mPath);
+		std::optional<std::vector<uint8>> bytes = path.empty() ? std::nullopt : file::readBinary(path);
+		Executable executable;
+		if (!bytes || sha1Hex(bytes->data(), bytes->size()) != mTitle.mExecutable.mSha1 || !executable.load(std::move(*bytes)))
+		{
+			HANAHANU_LOG_WARNING("{}: {}; the radio talk and the information pages are left out", mTitle.mExecutable.mPath,
+				bytes ? "not the known version" : "not found");
+			return;
+		}
+		mMenus.setExecutableText(Menus::readExecutableText(executable));
 	}
 
 	void AirStrikeGame::readKeys(const platform::Input& input)

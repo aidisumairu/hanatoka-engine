@@ -9,6 +9,8 @@ add_library(hanatoka_airstrike STATIC
 	formats/Apk.cpp
 	formats/Apk.h
 	formats/ByteReader.h
+	formats/Executable.cpp
+	formats/Executable.h
 	formats/FileSystem.cpp
 	formats/FileSystem.h
 	formats/LevelList.cpp

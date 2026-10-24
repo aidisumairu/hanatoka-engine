@@ -12,6 +12,7 @@ add_executable(hanatoka_tests
 	audio/TestWav.h
 	airstrike/ApkTests.cpp
 	airstrike/DefinitionsTests.cpp
+	airstrike/ExecutableTests.cpp
 	airstrike/FileSystemTests.cpp
 	airstrike/HudTests.cpp
 	airstrike/MenusTests.cpp

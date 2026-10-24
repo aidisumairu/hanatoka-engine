@@ -141,7 +141,7 @@ matters for checking against the original (seed it the same, or record the value
 | 0x413710 / 0x413800 | `G_UsePowerUp` / `G_UseMissile` | One of the player's current kind (EDX / ECX the player): at 0 left, on to the next kind; 1, or 0 if none |
 | 0x4138f0 | `G_StartingUpgrades` | Both players' 9 upgrades from the row of the table at 0x48b3a8 for the start level (0x2219140, clamped 0 … 17); `p_weapon` = the last non-zero. Gulf Thunder: 0x412320, the table at 0x489bc0, start level 0x2216f88 clamped 0 … 23 (rows 5 … 23 alike). The tables are in the game repos (`AirStrikeTitle::mStartingUpgrades`) |
 | 0x410dc0 | `G_NewGame` | Unless the start level (not 0) is the one the last `EndLevel` led to (0x49ddf4): both players' +0x158 / +0x15c / +0x160 = 2, 0, 0 and 0x49ddf4 = −1; then +0x158 → +0x98, +0x15c / +0x160 → +0x140 / +0x144; `G_StartingUpgrades`; then `G_RestartLevel` |
-| 0x40e730 | `SL_EndLevel` | 0x49ddf4 = start level + 1; per player record: +0x158 lives, +0x15c score so far, +0x160 rating so far (score share × 0.5 + stars share); 0x54329b; the end-of-level screen (0x4234b0); pause |
+| 0x40e730 | `SL_EndLevel` | 0x49ddf4 = start level + 1; per player record: +0x158 lives, +0x15c score so far, +0x160 rating so far (score share × 0.5 + stars share); 0x54329b; the level's closing radio talk (0x4234b0); pause |
 | 0x410e70 | `SL_GameOver` | The game-over flag 0x543299, 0x54329b, pause, the sound stopped (0x422880), the game-over menu (0x2111ac0) |
 | 0x420e20 | `SL_CameraQuake` | Amplitude (0x20c5da4) = the argument, timer (0x2219148) 3, the shake's clock (0x20df108, camera + 0x60) 0 |
 | 0x410bf0 | (in `G_Init`'s path) | The key bindings' bits in the player records (+0x04, 12 bytes each): 1, 0x400, 2, 0x100, 4, 0x200, 0x10, 0x20, 0x40, 0x80 for bindings 1 … 10 |
@@ -303,7 +303,7 @@ functions (0x41f290 … 0x421ba0), not named one by one here.
 | 0x423d90 / 0x423ca0 | `M_BuildCredits` / `M_CreditsFrame` | The credits |
 | 0x429800 | `M_BackEvent` | Id 1 pops (the credits' Back) |
 | 0x42e0d0 / 0x42deb0 / 0x42de60 | `M_BuildTopScores` / `M_TopScoresFrame` / `M_TopScoresEvent` | The top scores (0x21141c8) |
-| 0x42a880 / 0x42a7b0 / 0x42a6e0 | `M_OpenInformation` / `M_BuildInformation` / `M_InformationFrame` | The information pages (not built: user decision) |
+| 0x42a880 / 0x42a7b0 / 0x42a6e0 / 0x429820 | `M_OpenInformation` / `M_BuildInformation` / `M_InformationFrame` / `M_InformationKey` | The information pages (0x21121e8); the pages' draws 0x429890, 0x429950, 0x429bd0, 0x429df0, 0x429f60, 0x42a1e0, 0x42a2e0, 0x42a550 (`M_InfoPage1` … `M_InfoPage8`) |
 | 0x42cd30 / 0x42c8d0 / 0x42c860 / 0x42c700 | `M_OpenOptions` / `M_BuildOptions` / `M_OptionsFrame` / `M_OptionsEvent` | The options (0x2113240) |
 | 0x42c3d0 / 0x42c4a0 | `M_OptionsValues` / `M_OptionsApply` | The options' values from the settings; Apply (to read) |
 | 0x424300 / 0x4245a0 / 0x424370 | `UI_SetupSlider` / `UI_DrawSlider` / `UI_SliderKey` | Type 7, a slider |
@@ -318,7 +318,7 @@ functions (0x41f290 … 0x421ba0), not named one by one here.
 | 0x4145d0 | `G_Rank` | A rating's rank index (thresholds 0x49e654; the cheat flag: 0) |
 | 0x428db0 / 0x428b90 / 0x428b60 / 0x428ac0 | `M_BuildGameOver` / `M_GameOverFrame` / `M_GameOverKey` / `M_GameOverEvent` | Game Over and its comic |
 | 0x4289c0 | `M_BuildGameDone` | The game's end (comic, "Congratulations!"; not read further) |
-| 0x4234b0 | `M_OpenPortraitDialog` | A dialog with a portrait (portraits2.tga, the messages 0x49d530); its close 0x4231b0 (not read further) |
+| 0x4234b0 / 0x4231b0 / 0x423050 | `M_OpenTalk` / `M_TalkFrame` / `M_TalkKey` | The levels' radio talk (0x21104d0; the table 0x49d530: level × 2 + end, (speaker, text) pairs; portraits2.tga); docs/game/menus.md |
 | 0x4079c0 | `M_DrawHelicopterPreview` | Choose Helicopter's 3D preview: its own viewport and the entity drawn |
 | 0x438550 | `R_RegisterTextureNoMips` | `R_RegisterTexture` with one mip level |
 | 0x417970 | `R_SetColor` | The current 2D colour (0x20e4500, four floats) from EAX (0xAABBGGRR); the stack byte 0: alpha 1 |

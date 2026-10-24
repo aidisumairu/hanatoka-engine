@@ -58,6 +58,9 @@ namespace hanatoka::airstrike
 		// helicopters' names as Choose Helicopter shows them (0x49cbec), in the progress' helicopter order
 		Progress mProgress;
 		std::vector<std::string> mHelicopterNames;
+		// The executable the menus read their text from (the radio talk, the information pages: AirStrike 3D II's, user
+		// decision 2026-10-24), with the SHA-1 their addresses are for; a missing or other copy leaves them out
+		app::GameFile mExecutable;
 	};
 
 	class AirStrikeGame : public app::Game
@@ -78,9 +81,12 @@ namespace hanatoka::airstrike
 		enum class Start : uint8 { NewGame, Restart, Next };
 		bool loadLevel(const std::string& id, int difficulty = 2, std::vector<std::string> helicopters = {},
 			Start start = Start::NewGame);
-		// The level's end (0x427f40): the progress (the next level and the level's helicopter open, the last game's
-		// level), then Mission Complete
+		// The level's end (EndLevel): its radio talk, then (0x427f40) the progress (the next level and the level's
+		// helicopter open, the last game's level) and Mission Complete
 		void levelEnded();
+		void missionComplete();
+		int progressIndex(const std::string& levelId) const;	// -1: not one of the progress' levels
+		void readExecutableText(const std::filesystem::path& gameFolder);
 		// The helicopters Choose Helicopter picked, as object names (one per player)
 		std::vector<std::string> chosenHelicopters() const;
 		void setMenuContent();
@@ -132,6 +138,8 @@ namespace hanatoka::airstrike
 		int mDifficulty = 2;
 		std::vector<std::string> mHelicopters;
 		std::string mBackgroundLevel;
+		Entity* mPreview = nullptr;					// Choose Helicopter's preview entity and its type
+		int mPreviewType = 0;
 		bool mLevelEndSeen = false;					// the world's level end / game over already answered
 		bool mGameOverSeen = false;
 		SDL_Window* mWindow = nullptr;

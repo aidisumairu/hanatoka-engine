@@ -844,6 +844,39 @@ namespace hanatoka::airstrike
 			setPlayerAction(player, 0);
 	}
 
+	Entity* World::createPreview(int type)
+	{
+		Entity* e = initObject(type, { 0.0f, 0.0f, 0.0f });
+		if (nullptr == e)
+			return nullptr;
+		mEntities.remove(e);
+		if (e->mHasThread)
+			mMachine.freeThread(e->mThread);			// (0x428f10 frees its thread, +0x5c)
+		e->mHasThread = false;
+		return e;
+	}
+
+	void World::placePreview(Entity& e, const Vector3& position, const Vector3& angles)
+	{
+		// 0x4079c0 / 0x407850: the position and angles set; with no parent the world position is the position and the axes
+		// the angles' (0x416eb0); the attachments placed on it
+		setVector(e, Field::POSITION, position);
+		setVector(e, Field::ANGLES, angles);
+		setVector(e, Field::WORLD_POSITION, position);
+		const Axes axes = anglesToAxis(angles);
+		for (uint32 i = 0; i < 9; ++i)
+			set(e, Field::AXES + i, axes[i]);
+		const auto attach = [this](const auto& self, Entity& parent) -> void
+		{
+			for (std::unique_ptr<Entity>& child : parent.mChildren)
+			{
+				attachToParent(*child);
+				self(self, *child);
+			}
+		};
+		attach(attach, e);
+	}
+
 	void World::carryOver(int nextStartLevel)
 	{
 		// 0x414540, for the players in the game: the saved score + this level's (truncated), the saved rating + the stars'
@@ -1092,6 +1125,16 @@ namespace hanatoka::airstrike
 		runSkidMarks(seconds);
 		runParticleSystems(seconds);
 		setupView();				// R_SetupScene: the next frame's thinks project through it
+	}
+
+	void World::holdFrame()
+	{
+		// (G_Frame paused still runs G_UpdateCamera and R_SetupScene: a level paused from its start, by its radio talk,
+		// has its view. Shortcut: the other updates aren't run with the clocks held, the world just stands still)
+		if (mGameOver || mLevelEnded)
+			return;
+		updateCamera(0.0f);
+		setupView();
 	}
 
 	void World::updateCamera(float seconds)

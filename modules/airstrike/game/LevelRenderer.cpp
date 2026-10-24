@@ -318,7 +318,8 @@ namespace hanatoka::airstrike
 		}
 	}
 
-	void LevelRenderer::draw(Renderer& renderer, World& world, const std::vector<Quad2D>& quads, int width, int height)
+	void LevelRenderer::draw(Renderer& renderer, World& world, const std::vector<Quad2D>& quads, int width, int height,
+		const Entity* preview, size_t previewSplit)
 	{
 		makeTextures(renderer, world);
 		const View& view = world.view();
@@ -333,6 +334,7 @@ namespace hanatoka::airstrike
 		renderer.setTransform(Transform::Projection, view.mProjection);
 		renderer.setTransform(Transform::View, view.mView);
 		renderer.setTransform(Transform::World, IDENTITY_MATRIX);
+		mCurrentView = view.mView;
 		// The fog (0x42f620): linear per pixel from the level's near to its far distance
 		renderer.setFog(fog ? Fog::Table : Fog::None, fogColor, fog ? mLevel->mFogNear : 0.0f, fog ? mLevel->mFogFar : 1.0f);
 
@@ -388,8 +390,44 @@ namespace hanatoka::airstrike
 			drawParticleSystem(renderer, world, system);
 		for (const Entity* e : lists[SPRITE_LIST])
 			drawSprite(renderer, world, *e);
-		draw2D(renderer, quads, width, height);
+		const size_t split = (nullptr != preview) ? std::min(previewSplit, quads.size()) : quads.size();
+		draw2D(renderer, std::span<const Quad2D>(quads).first(split), width, height);
+		if (nullptr != preview)
+		{
+			drawPreview(renderer, world, *preview, width, height);
+			draw2D(renderer, std::span<const Quad2D>(quads).subspan(split), width, height);
+		}
 		renderer.endFrame();
+	}
+
+	void LevelRenderer::drawPreview(Renderer& renderer, World& world, const Entity& e, int width, int height)
+	{
+		// 0x4079c0: R_SetupScene (0x430a20) again with a view record of its own, models only (+0x34): the depth cleared
+		// (0x430e00), the viewport (170, 160) 460 × 270 of the 800 × 600 layer (the original: × the display's width / 800,
+		// both axes; here per axis, as the 2D layer is stretched), the field of view 60, the camera at the origin unturned
+		// (the far plane as the level's); the entity and its attachments in the main lists' way
+		ViewSettings settings = world.view().mSettings;
+		const float sx = float(width) / SCREEN_2D_WIDTH, sy = float(height) / SCREEN_2D_HEIGHT;
+		settings.mViewport = { int32(170.0f * sx), int32(160.0f * sy), int32(460.0f * sx), int32(270.0f * sy) };
+		settings.mWindowWidth = width;
+		settings.mWindowHeight = height;
+		settings.mFieldOfView = 60.0f;
+		settings.mPosition = {};
+		settings.mAngles = {};
+		const View view = setupView(settings);
+		renderer.clear(false, 0, true);
+		renderer.setViewport(settings.mViewport[0], settings.mViewport[1], settings.mViewport[2], settings.mViewport[3]);
+		renderer.setTransform(Transform::Projection, view.mProjection);
+		renderer.setTransform(Transform::View, view.mView);
+		mCurrentView = view.mView;
+		const auto drawTree = [&](const auto& self, const Entity& entity) -> void
+		{
+			if (recordList(world, entity) >= 0)
+				drawModel(renderer, world, entity);
+			for (const std::unique_ptr<Entity>& child : entity.mChildren)
+				self(self, *child);
+		};
+		drawTree(drawTree, e);
 	}
 
 	void LevelRenderer::drawBeam(Renderer& renderer, World& world, const Beam& beam)
@@ -451,7 +489,7 @@ namespace hanatoka::airstrike
 		return it->second;
 	}
 
-	void LevelRenderer::draw2D(Renderer& renderer, const std::vector<Quad2D>& quads, int width, int height)
+	void LevelRenderer::draw2D(Renderer& renderer, std::span<const Quad2D> quads, int width, int height)
 	{
 		// R_Setup2D (0x430880): the viewport the whole screen, an orthographic projection of 800 × 600 with y down
 		// (D3DXMatrixOrthoOffCenterLH, z ±99,999), view and world identity, no depth; fog off. The culling stays the
@@ -887,7 +925,7 @@ namespace hanatoka::airstrike
 		// with the skin over it by its alpha; QUAD the map × colour alone, turned 30° a second of `time`; else the skin
 		if (flags & RenderFlags::ENVIRONMENT_MAP)
 		{
-			const Matrix m = multiply(matrix, world.view().mView);
+			const Matrix m = multiply(matrix, mCurrentView);
 			std::vector<std::array<float, 2>> coords(e.mModel->mNormals.size());
 			for (size_t n = 0; n < coords.size(); ++n)
 			{

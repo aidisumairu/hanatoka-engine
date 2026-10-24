@@ -198,6 +198,12 @@ namespace hanatoka::airstrike
 		void keyAction(int player, uint32 bit, bool down);
 		// The pause menu's Resume (0x42a909): every player's p_action cleared
 		void clearActions();
+		// Choose Helicopter's preview (0x428f10, 0x4079c0): an entity of the type outside the world's list (no script, no
+		// thought, not drawn with the level; the original spawns it script-less at the origin, out of view), placed by hand
+		// (its attachments with it) and freed with freePreview. Invalid after startLevel
+		Entity* createPreview(int type);
+		void placePreview(Entity& e, const Vector3& position, const Vector3& angles);
+		void freePreview(Entity& e)							{ free(e); }
 		// Mission Complete's Next (0x414540): each player's score, rating and lives carried into the saved ones, the
 		// start level the next
 		void carryOver(int nextStartLevel);
@@ -229,6 +235,7 @@ namespace hanatoka::airstrike
 
 		// G_Frame's part: the camera's scroll, map objects spawned, the players' input, every entity's think
 		void runFrame(float seconds);
+		void holdFrame();									// a paused frame: the camera and the view only
 
 		float clock()										{ return mMachine.memory().getFloat(mClockCell); }	// `time` (0x49f924)
 		float levelTime() const								{ return mLevelTime; }		// 0x49f90c: since the level started

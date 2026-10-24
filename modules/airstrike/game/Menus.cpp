@@ -1,5 +1,6 @@
 #include "airstrike/game/Menus.h"
 
+#include "airstrike/formats/Executable.h"
 #include "airstrike/game/Sound.h"
 
 #include <algorithm>
@@ -66,28 +67,51 @@ namespace hanatoka::airstrike
 			"3D MODELING & LEVEL DESIGN", "{Evgeny Yakhin}", "{Anton Vakhlachev}", " ", "2D ART & TEXTURING", "{Ilya Borisov}",
 			" ", "ADDITIONAL ART", "{Evgeny Khlunev}", " ", "MUSIC", "{Alexander Khomutovskiy}", " ", "SOUND EFFECTS",
 			"{Konstantin Elgazin}" };
+
+		// The executable's text (AirStrike 3D II 2.51), by address: the radio talk's table (0x49d530: per level, its start
+		// then its end, a list of (speaker, text) pairs ended by a null text, or null for none) and the information pages'
+		// title and lines (0x48b728 is the blank lines' " "), as each page's draw (0x429890 … 0x42a550) lists them
+		constexpr uint32 TALK_TABLE = 0x49d530;
+		constexpr size_t TALK_LISTS = 18 * 2;
+		struct PageText { uint32 mTitle; std::array<uint32, 16> mLines; };	// the lines up to the first 0
+		constexpr uint32 BLANK = 0x48b728;
+		constexpr PageText PAGE_TEXT[] = {
+			{ 0x48e150, { 0x48df18, 0x48df60, 0x48dfa0, 0x48dfe0, BLANK, 0x48dff0, 0x48e020, BLANK, 0x48e068, 0x48e0b0, 0x48e0f8,
+				0x48e13c } },
+			{ 0x48e340, { 0x48e15c, 0x48e16c, 0x48e1a8, 0x48e1e4, BLANK, 0x48e200, 0x48e210, 0x48e24c, BLANK, 0x48e260, 0x48e270,
+				0x48e2a4, BLANK, 0x48e2e0, 0x48e2f0, 0x48e328 } },
+			{ 0x48e50c, { 0x48e360, 0x48e36c, 0x48e3ac, 0x48e3e8, 0x48e420, BLANK, 0x48e440, 0x48e450, 0x48e48c, BLANK, 0x48e4bc,
+				0x48e4c8, 0x48e4f8 } },
+			{ 0x48e5d0, { 0x48e52c, 0x48e53c, 0x48e578, BLANK, 0x48e5ac, 0x48e5bc } },
+			{ 0x48e828, { 0x48e5f0, 0x48e604, 0x48e640, BLANK, 0x48e680, 0x48e690, BLANK, 0x48e6c8, 0x48e6e8, 0x48e728, 0x48e764,
+				BLANK, 0x48e76c, 0x48e788, 0x48e7c4, 0x48e7fc } },
+			{ 0x48e8c0, { 0x48e840, 0x48e854, 0x48e88c } },
+			{ 0x48ea84, { 0x48e8d8, 0x48e8e8, 0x48e924, BLANK, 0x48e950, 0x48e960, BLANK, 0x48e98c, 0x48e99c, BLANK, 0x48e9d8,
+				0x48e9ec, 0x48ea24, 0x48ea5c } },
+			{ 0x48eb70, { 0x48ea98, 0x48eaac, 0x48eae0, BLANK, 0x48eb10, 0x48eb20, 0x48eb4c } } };
+
+		// The information pages' pictures (0x4179f0, white, 66 × 35 at x 60): the page, the sheet, y, the UVs, the blend
+		struct PageIcon { int mPage; HudTexture mTexture; int mY; std::array<float, 4> mUv; BlendMode mBlend; };
+		constexpr HudTexture W = HudTexture::Weapons, M = HudTexture::Missiles, I = HudTexture::Items;
+		constexpr BlendMode ALPHA = BlendMode::Alpha, ADD = BlendMode::Add;
+		constexpr PageIcon PAGE_ICONS[] = {
+			{ 1, W, 194, { 0.0f, 0.727f, 0.258f, 1.0f }, ADD }, { 1, W, 286, { 0.516f, 0.727f, 0.774f, 1.0f }, ADD },
+			{ 1, W, 358, { 0.774f, 0.453f, 1.0f, 0.727f }, ADD }, { 1, W, 430, { 0.0f, 0.453f, 0.258f, 0.727f }, ADD },
+			{ 2, W, 194, { 0.258f, 0.453f, 0.516f, 0.727f }, ADD }, { 2, W, 295, { 0.516f, 0.453f, 0.774f, 0.727f }, ADD },
+			{ 2, W, 365, { 0.258f, 0.727f, 0.516f, 1.0f }, ADD },
+			{ 3, W, 194, { 0.774f, 0.727f, 1.0f, 1.0f }, ADD }, { 3, W, 260, { 0.0f, 0.18f, 0.258f, 0.453f }, ADD },
+			{ 4, M, 194, { 0.0f, 0.727f, 0.258f, 1.0f }, ALPHA }, { 4, M, 260, { 0.516f, 0.727f, 0.774f, 1.0f }, ALPHA },
+			{ 4, M, 328, { 0.258f, 0.727f, 0.516f, 1.0f }, ALPHA }, { 4, M, 418, { 0.774f, 0.727f, 0.998f, 1.0f }, ALPHA },
+			{ 5, M, 194, { 0.0f, 0.501f, 0.258f, 0.727f }, ALPHA },
+			{ 6, I, 194, { 0.258f, 0.453f, 0.516f, 0.727f }, ALPHA }, { 6, I, 256, { 0.774f, 0.727f, 0.998f, 1.0f }, ALPHA },
+			{ 6, I, 310, { 0.258f, 0.727f, 0.516f, 1.0f }, ALPHA }, { 6, I, 378, { 0.0f, 0.453f, 0.258f, 0.727f }, ADD },
+			{ 7, I, 194, { 0.516f, 0.453f, 0.774f, 0.727f }, ALPHA }, { 7, I, 256, { 0.774f, 0.453f, 0.998f, 0.727f }, ALPHA } };
 	}
 
 	Menus::Menus(Sound& sound) : mSound(sound)
 	{
-		// UI_BuildMenus (0x42b950): the main menu's text buttons, white, at least 200 wide, centred at x 400, 45 apart.
-		// " Information " (id 4, y 365: the game's manual, 8 pages of the executable's text) is left out (user decision
-		// 2026-10-24); Credits and Quit move up a row into its place (the original's 410 and 455)
-		struct Button { int mId; const char* mLabel; int mY; };
-		static constexpr Button BUTTONS[] = { { 1, " Start Game ", 230 }, { 2, " Top Scores ", 275 }, { 3, " Options ", 320 },
-			{ 7, " Credits ", 365 }, { 5, " Quit ", 410 } };
 		mMain.mKind = Kind::Main;
-		for (const Button& button : BUTTONS)
-		{
-			Item& item = mMain.mItems.emplace_back();
-			item.mId = button.mId;
-			item.mFlags = CENTRED;
-			item.mLabel = button.mLabel;
-			item.mX = 400;
-			item.mY = button.mY;
-			item.mMinWidth = 200;
-			setUpButton(item);
-		}
+		buildMain(false);
 
 		// 0x428090: the quit confirmation's two labels, centred, YES (1) at x 300 and NO (2) at x 500, y 330
 		mQuitConfirm.mKind = Kind::QuitConfirm;
@@ -113,6 +137,34 @@ namespace hanatoka::airstrike
 		mPause.mKind = Kind::Pause;
 		mMissionComplete.mKind = Kind::MissionComplete;
 		mGameOver.mKind = Kind::GameOver;
+		mInformation.mKind = Kind::Information;
+		mTalk.mKind = Kind::Talk;
+	}
+
+	void Menus::buildMain(bool information)
+	{
+		// UI_BuildMenus (0x42b950): the main menu's text buttons, white, at least 200 wide, centred at x 400, 45 apart.
+		// " Information " (id 4, y 365) only with the executable's pages (user decision 2026-10-24: read from the player's
+		// copy); without them Credits and Quit move up a row into its place
+		struct Button { int mId; const char* mLabel; int mY; };
+		static constexpr Button BUTTONS[] = { { 1, " Start Game ", 230 }, { 2, " Top Scores ", 275 }, { 3, " Options ", 320 },
+			{ 4, " Information ", 365 }, { 7, " Credits ", 410 }, { 5, " Quit ", 455 } };
+		mMain.mItems.clear();
+		for (const Button& button : BUTTONS)
+		{
+			if (button.mId == 4 && !information)
+				continue;
+			Item& item = mMain.mItems.emplace_back();
+			item.mId = button.mId;
+			item.mFlags = CENTRED;
+			item.mLabel = button.mLabel;
+			item.mX = 400;
+			item.mY = (button.mY > 365 && !information) ? button.mY - 45 : button.mY;
+			item.mMinWidth = 200;
+			setUpButton(item);
+		}
+		mMain.mFocused = -1;
+		mMain.mHovered = -1;
 	}
 
 	void Menus::setContent(const Progress* progress, std::vector<std::string> levelNames, std::vector<Helicopter> helicopters)
@@ -120,6 +172,36 @@ namespace hanatoka::airstrike
 		mProgress = progress;
 		mLevelNames = std::move(levelNames);
 		mHelicopters = std::move(helicopters);
+	}
+
+	Menus::ExecutableText Menus::readExecutableText(const Executable& executable)
+	{
+		ExecutableText text;
+		for (size_t i = 0; i < TALK_LISTS; ++i)
+		{
+			std::vector<ExecutableText::Line>& lines = text.mTalk.emplace_back();
+			for (uint32 entry = executable.word(TALK_TABLE + uint32(i) * 4).value_or(0); entry != 0; entry += 8)
+			{
+				const uint32 address = executable.word(entry + 4).value_or(0);
+				if (address == 0)
+					break;
+				lines.push_back({ int(executable.word(entry).value_or(0)), executable.string(address) });
+			}
+		}
+		for (const PageText& page : PAGE_TEXT)
+		{
+			ExecutableText::Page& out = text.mPages.emplace_back();
+			out.mTitle = executable.string(page.mTitle);
+			for (size_t i = 0; i < page.mLines.size() && page.mLines[i] != 0; ++i)
+				out.mLines.push_back(executable.string(page.mLines[i]));
+		}
+		return text;
+	}
+
+	void Menus::setExecutableText(ExecutableText text)
+	{
+		mText = std::move(text);
+		buildMain(!mText.mPages.empty());
 	}
 
 	void Menus::setUpButton(Item& item)
@@ -333,6 +415,151 @@ namespace hanatoka::airstrike
 		setUpButton(back);
 		menu.mFocused = -1;
 		menu.mHovered = -1;
+	}
+
+	void Menus::buildInformation()
+	{
+		// 0x42a7b0: "Page:" (a cycler, flags 0x2100, at (400, 520): "1 of 8" … "8 of 8"), "  Back  " (id 1) at (50, 520).
+		// (0x42a880 then registers weapons.tga, missiles.tga, items.tga: the HUD's sheets)
+		Menu& menu = mInformation;
+		menu.mItems.clear();
+		Item& page = menu.mItems.emplace_back();
+		page.mType = 6;
+		page.mFlags = 0x2100;
+		page.mLabel = "Page:";
+		page.mX = 400;
+		page.mY = 520;
+		for (size_t i = 0; i < mText.mPages.size(); ++i)
+			page.mValues.push_back(std::to_string(i + 1) + " of " + std::to_string(mText.mPages.size()));
+		setUpCycler(page);
+		Item& back = menu.mItems.emplace_back();
+		back.mId = 1;
+		back.mLabel = "  Back  ";
+		back.mX = 50;
+		back.mY = 520;
+		setUpButton(back);
+		menu.mFocused = -1;
+		menu.mHovered = -1;
+	}
+
+	void Menus::drawInformationPage(int page, Layer2D& layer) const
+	{
+		// The page's title white at (60, 120); its lines orange from y 184, 18 apart (the overview's at x 60, the others'
+		// at 140 with the markup); its pictures, white
+		if (page < 0 || size_t(page) >= mText.mPages.size())
+			return;
+		const ExecutableText::Page& text = mText.mPages[size_t(page)];
+		layer.addText(text.mTitle, 60, 120, 0xffffffu);
+		for (size_t i = 0; i < text.mLines.size(); ++i)
+			layer.addText(text.mLines[i], (page == 0) ? 60 : 140, 184 + int(i) * 18, ORANGE, (page == 0) ? 0 : Layer2D::TEXT_MARKUP);
+		layer.setColor(1.0f, 1.0f, 1.0f, 1.0f);
+		for (const PageIcon& icon : PAGE_ICONS)
+		{
+			if (icon.mPage == page)
+				layer.addQuad(icon.mTexture, 60.0f, float(icon.mY), 66.0f, 35.0f, icon.mUv, icon.mBlend);
+		}
+	}
+
+	bool Menus::openTalk(int level, bool end)
+	{
+		// 0x4234b0: the list for the level's start or end; none: nothing (the caller goes on to Mission Complete at an
+		// end). Else the talk (no items) pushed with its state cleared
+		const int index = level * 2 + (end ? 1 : 0);
+		if (level < 0 || size_t(index) >= mText.mTalk.size() || mText.mTalk[size_t(index)].empty())
+			return false;
+		mTalkIndex = index;
+		mTalkLine = 0;
+		mTalkChars = 0;
+		mTalkTimer = 0.0f;
+		mTalkFade = 0.0f;
+		mTalkClosing = false;
+		mTalk.mFocused = -1;
+		mTalk.mHovered = -1;
+		push(mTalk);
+		return true;
+	}
+
+	Menus::Action Menus::talkKey(Menu& menu, int key)
+	{
+		// 0x423050: Return, Escape, Space and both buttons show the line at once, or, shown, end its hold (the clock to 4);
+		// nothing while closing. The other keys: the default
+		if (key != KEY_RETURN && key != KEY_ESCAPE && key != ' ' && key != MOUSE_LEFT && key != MOUSE_RIGHT)
+			return defaultKey(menu, key);
+		if (!mTalkClosing)
+		{
+			const std::string& text = mText.mTalk[size_t(mTalkIndex)][mTalkLine].mText;
+			if (mTalkChars >= text.size())
+				mTalkTimer = 4.0f;
+			else
+				mTalkChars = text.size();
+		}
+		return Action::None;
+	}
+
+	Menus::Action Menus::drawTalk(Menu& menu, float seconds, Layer2D& layer)
+	{
+		// 0x4231b0: the panel fades in at 4 a second; then, white, the speaker's portrait (portraits2.tga: Snake's left
+		// third, the pilot's middle) at (120, 420) 80 × 120 and the line typed a character per 0.05 s (one a frame at
+		// most), held 3 s once typed, then the next; after the last the panel fades out, the talk pops and the game goes on
+		const std::vector<ExecutableText::Line>& lines = mText.mTalk[size_t(mTalkIndex)];
+		if (mTalkClosing)
+		{
+			if (!(mTalkFade > 0.0f))
+			{
+				pop();
+				return (mTalkIndex & 1) ? Action::DebriefingClosed : Action::BriefingClosed;
+			}
+			mTalkFade -= seconds * 4.0f;
+		}
+		else if (mTalkFade < 1.0f)
+			mTalkFade += seconds * 4.0f;
+		else
+		{
+			layer.setColor(0xffffffu, false);
+			const ExecutableText::Line& line = lines[mTalkLine];
+			if (line.mSpeaker == 0 || line.mSpeaker == 1)
+			{
+				const float u = (line.mSpeaker == 0) ? 0.0f : 0.3125f;
+				layer.addQuad(HudTexture::Portraits, 120.0f, 420.0f, 80.0f, 120.0f, { u, 0.0f, u + 0.3125f, 0.9375f }, BlendMode::Alpha);
+			}
+			mTalkTimer += seconds;
+			std::string_view text = line.mText;
+			if (mTalkChars < text.size())
+			{
+				if (mTalkTimer > 0.05f)
+				{
+					++mTalkChars;
+					mTalkTimer = 0.0f;
+				}
+			}
+			else if (mTalkTimer > 3.0f)
+			{
+				mTalkTimer = 0.0f;
+				mTalkChars = 0;
+				mTalkClosing = ++mTalkLine >= lines.size();
+				text = mTalkClosing ? std::string_view() : std::string_view(lines[mTalkLine].mText);
+			}
+			// The characters shown, a row drawn before each '\n' (which then starts the next row's text, as the original
+			// copies it), white from (220, 430), 20 apart
+			std::string row;
+			int y = 430;
+			for (size_t i = 0; i < mTalkChars; ++i)
+			{
+				row.push_back(text[i]);
+				const char next = (i + 1 < text.size()) ? text[i + 1] : '\0';
+				if (next == '\n' || next == '\0')
+				{
+					layer.addText(row, 220, y, 0xffffffu);
+					y += 20;
+					row.clear();
+				}
+			}
+			layer.addText(row, 220, y, 0xffffffu);
+			mTalkFade = 1.0f;
+		}
+		drawPanel(100, 400, 600, 160, mTalkFade, nullptr, layer);
+		drawItems(menu, seconds, layer);
+		return Action::None;
 	}
 
 	void Menus::buildTopScores()
@@ -574,6 +801,18 @@ namespace hanatoka::airstrike
 			return Action::None;
 		if (menu.mKind == Kind::Controls)
 			return controlsKey(menu, key);
+		if (menu.mKind == Kind::Talk)
+			return talkKey(menu, key);
+		// The information's key handler (0x429820): Page Up and Left a page back, Page Down and Right a page on (round:
+		// the cycler's value), the rest to the default
+		if (menu.mKind == Kind::Information && (key == KEY_PAGE_UP || key == KEY_LEFT || key == KEY_PAGE_DOWN || key == KEY_RIGHT))
+		{
+			Item& page = menu.mItems[0];
+			const int count = int(page.mValues.size());
+			if (count > 0)
+				page.mValue = (key == KEY_PAGE_UP || key == KEY_LEFT) ? (page.mValue + count - 1) % count : (page.mValue + 1) % count;
+			return Action::None;
+		}
 		// Mission Complete's and Game Over's key handlers (0x427b30, 0x428b60) ignore Escape and the right button
 		if ((menu.mKind == Kind::MissionComplete || menu.mKind == Kind::GameOver) && (key == KEY_ESCAPE || key == MOUSE_RIGHT))
 			return Action::None;
@@ -785,6 +1024,7 @@ namespace hanatoka::airstrike
 			case 1:		buildStartGame();	push(mStartGame);	return Action::None;
 			case 2:		buildTopScores();	push(mTopScores);	return Action::None;
 			case 3:		buildOptions();		push(mOptionsMenu);	return Action::None;
+			case 4:		buildInformation();	push(mInformation);	return Action::None;
 			case 5:		push(mQuitConfirm);	return Action::None;
 			case 7:		buildCredits();		push(mCredits);		return Action::None;
 			default:	return Action::None;
@@ -840,9 +1080,12 @@ namespace hanatoka::airstrike
 			return Action::None;
 		case Kind::Credits:
 		case Kind::TopScores:
-			// 0x429800 and 0x42de60: Back (id 1) pops
+		case Kind::Information:
+			// 0x429800 (the credits' and the information's) and 0x42de60: Back (id 1) pops
 			if (item.mId == 1)
 				pop();
+			return Action::None;
+		case Kind::Talk:
 			return Action::None;
 		case Kind::Options:
 		{
@@ -933,12 +1176,14 @@ namespace hanatoka::airstrike
 		return Action::None;
 	}
 
-	void Menus::frame(float seconds, Layer2D& layer)
+	Menus::Action Menus::frame(float seconds, Layer2D& layer)
 	{
 		// UI_Frame (0x42b3c0)
 		mTimeMs += double(seconds) * 1000.0;
+		mPreview.mActive = false;
 		if (mStack.empty())
-			return;
+			return Action::None;
+		Action action = Action::None;
 		Menu& menu = *mStack.back();
 		mClock += seconds;
 		// The fade: up at 4 a second, and again unless closing (8 a second, the original's double step, kept), down at 4
@@ -1047,12 +1292,26 @@ namespace hanatoka::airstrike
 			layer.addOutline(200.0f, 205.0f, 400.0f, 270.0f, 0x5000ff00u, BlendMode::Alpha);
 			drawMainBackdrop(seconds, layer);
 			break;
+		case Kind::Information:
+			// 0x42a6e0: white, the page shown (the cycler's value), the two hints grey at (570, 520) and (570, 540), the
+			// items, the main backdrop
+			layer.setColor(1.0f, 1.0f, 1.0f, 1.0f);
+			drawInformationPage(menu.mItems[0].mValue, layer);
+			layer.addText("PgUp - Previous Page", 570, 520, 0x808080u);
+			layer.addText("PgDown - Next Page", 570, 540, 0x808080u);
+			drawItems(menu, seconds, layer);
+			drawMainBackdrop(seconds, layer);
+			break;
+		case Kind::Talk:
+			action = drawTalk(menu, seconds, layer);
+			break;
 		}
 
 		// The drawn cursor (the system cursor setting 0x49f904 off): white, menu\cursor_1 blended then cursor_2 added
 		layer.setColor(0xffffffu, false);
 		layer.addPicture(HudTexture::Cursor1, mMouseX - 4, mMouseY - 2, BlendMode::Alpha);
 		layer.addPicture(HudTexture::Cursor2, mMouseX - 4, mMouseY - 2, BlendMode::Add);
+		return action;
 	}
 
 	void Menus::drawItems(Menu& menu, float seconds, Layer2D& layer)
@@ -1585,9 +1844,13 @@ namespace hanatoka::airstrike
 
 	void Menus::drawChooseHelicopter(Menu& menu, float seconds, Layer2D& layer)
 	{
-		// 0x4291f0, once faded in: the grid; the helicopter (locked: helicna.tga and NOT AVAILABLE; shortcut: open, its 3D
-		// preview 0x4079c0 isn't built, nothing is drawn); its name, the speed and armour bars; Start disabled while a
-		// shown helicopter is locked; the items. Always the panel and the backdrop
+		// 0x4291f0: the preview's angles (pitch 5 sin(2 clock) + 100, the turn − 120, 0), the turn on 60 a second; once
+		// faded in: the grid; the helicopter (locked: helicna.tga and NOT AVAILABLE; else its 3D preview, 0x4079c0, after
+		// the 2D records so far); its name, the speed and armour bars; Start disabled while a shown helicopter is locked;
+		// the items. Always the panel and the backdrop
+		const std::array<float, 3> angles = { float(double(std::sin(double(mClock + mClock))) * 5.0 + 100.0),
+			float(double(mPreviewTurn) - 120.0), 0.0f };
+		mPreviewTurn = float(double(mPreviewTurn) + double(seconds) * 60.0);
 		if (fadedIn(menu.mFade))
 		{
 			// 0x4290c0: grid.tga added in 120 × 120 tiles over x 210 … 591, y 190 … 421, tinted dark green
@@ -1611,6 +1874,8 @@ namespace hanatoka::airstrike
 				layer.addPicture(HudTexture::HelicNa, 272, 241, BlendMode::Alpha);
 				layer.addText("NOT AVAILABLE", 400, 300, 0x000000ffu, Layer2D::TEXT_CENTRED);
 			}
+			else
+				mPreview = { true, layer.quads().size(), int(shown), angles };
 			const Helicopter helicopter = (shown < mHelicopters.size()) ? mHelicopters[shown] : Helicopter {};
 			layer.addText(helicopter.mName, 220, 200, GREEN);
 			layer.addText("Speed:", 220, 378, GREEN);

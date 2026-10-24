@@ -75,8 +75,11 @@ Start here each session. Then [docs/design.md](docs/design.md), [TASKS.md](TASKS
   appear in each game's original options screens, drawn as the game draws its menus (a native feel).
 - **No full / trial check** (user, 2026-10-19): a trial copy whose data is identical to the full version's runs as the
   full game (abandonware).
-- **AirStrike 3D II's Information menu left out** (user, 2026-10-24): it's the game's manual (8 pages of the executable's
-  text); the button is removed, Credits and Quit move up a row.
+- **AirStrike 3D II's Information menu restored** (user, 2026-10-24, replacing "left out" of the same day): its 8 pages
+  are read from the player's executable like the radio talk (next); without a readable copy the button stays out.
+- **Text that lives only in the executable is read from the player's copy at run time** (user, 2026-10-24): AirStrike
+  3D II's levels' radio talk and the information pages; the title names the executable with its SHA-1
+  (`AirStrikeTitle::mExecutable`), the engine keeps only addresses and layout; a missing or other copy leaves both out.
 - **AirStrike 3D II's Options** (user, 2026-10-24): the display rows remapped to Hanatoka (Resolution = window size
   presets, Refresh rate = the frame-rate cap, Fullscreen = borderless, Color Depth removed); Hanatoka's own options
   (renderer, widescreen, …) as extra rows in the same panel.
@@ -638,6 +641,13 @@ quitting; **not updated yet**: the level's end opens levels and helicopters, wit
 (`game.bin` neither read nor written), and the Information menu (the game's manual) is left out of our main menu. Checked: Debug builds
 clean (engine, the three games), 106 tests and the smoke test pass; window shots: the start-game menu, Choose Helicopter
 (open and locked), Mission 1 started from it, the credits.
+**2026-10-24, Choose Helicopter's 3D preview** (user: "continue": the engine work). Read: R_SetupScene's view record
+(+0x34 = models only), the caller's position and angles. Built: `World::createPreview` / `placePreview`, `Menus::preview()`,
+`LevelRenderer::draw` splitting the 2D records around the preview's own view (the depth cleared, viewport (170, 160)
+460 × 270 of the layer, fov 60), `mCurrentView` for the environment map. Checked: Debug builds clean (engine, the three
+games), 115 tests and the smoke test pass; a window shot of Choose Helicopter with the Green Viper drawn in its grid (the
+window automation guarded: input only while the game is the foreground window).
+
 **2026-10-24, the next session's three points** (user: "proceed to the next session that works on the 3 point"). Built:
 **Options** with the user's mapping (Renderer in Color Depth's row, for the next start: `Application::setNextRenderer`;
 Resolution the window size, Refresh rate the frame-rate cap, Fullscreen borderless; Brightness and 3D Sound kept, not
@@ -657,6 +667,20 @@ built (the 15 scores from the progress, ranks by level; Post Scores left out: Di
 set); the main menu without Information (Credits and Quit a row up); **Options read in part** (layout, values, the items'
 handler; docs/game/menus.md "Options"). Checked: Debug builds clean (engine, the three games), 107 tests and the smoke
 test pass; a window shot of Top Scores.
+
+**2026-10-24, the radio talk and Information** (user: "continue"; then the decision above). Read: 0x4234b0 (the table
+0x49d530: per level its start and end, (speaker, text) pairs; called by G_StartLevel's end and EndLevel), its frame
+0x4231b0 and keys 0x423050; Information's eight page draws (a scratch stack / x87 simulation for their string addresses
+and 0x4179f0 calls), its keys 0x429820 (Left / Right too); G_Frame's pause (only the two clocks wound back: the camera
+and the 3D pass still run). Built: `formats/Executable` (a PE's sections by virtual address), `Menus::readExecutableText`
+/ `setExecutableText` / `openTalk` (the talk: fade, portrait, typed text, Return / Space / Escape / the buttons, the
+actions Briefing- / DebriefingClosed), Information (the main menu's button only with the pages), `frame()` returning an
+action, `HudTexture::Portraits`; `AirStrikeGame`: the executable read before the first level (SHA-1 checked), the talk at
+each level start (not the menus' background) and end (then Mission Complete, `missionComplete()`), `World::holdFrame`
+(paused: the camera and view kept, so a level paused from its start is drawn). AirStrike 3D II's repo: `mExecutable`.
+Checked: Debug builds clean (engine, the three games), the tests pass (new: the executable reader, the talk, the pages)
+and the smoke test; window shots of mission 1 at 2.5 s and 12.7 s: Snake's portrait and his first line typed in the
+panel over the paused level.
 
 - Inventory pages: [docs/games/airstrike-3d.md](docs/games/airstrike-3d.md),
   [docs/games/airstrike-3d-ii.md](docs/games/airstrike-3d-ii.md),
@@ -711,12 +735,14 @@ test pass; a window shot of Top Scores.
    Configure Controls' capture with Backspace / Delete, Controls Set: Player 2, co-op with player 2's keys), the pause
    menu (Escape in Mission 1: Resume, Options with the display rows greyed, Restart, Quit), Mission Complete (the dev
    mode's World panel "End the level": the numbers appearing, Next to Mission 2 with the score kept, Restart, Choose
-   Helicopter's Accept, Quit), Game Over (lose every life: the comic, Restart, Quit). **Next**: Choose Helicopter's 3D
-   preview (0x4079c0: a model pass between two 2D batches in LevelRenderer, the preview entity), the level's end portrait
-   dialog (0x4234b0, portraits2.tga, the messages 0x49d530; also used during levels?), the game's end after mission 18
-   (0x4289c0), the top scores' name entry (0x414610, item type 3), the joystick bindings, Brightness (no gamma yet) and
-   3D sound; then Gulf Thunder's and AirStrike 3D's menus. AirStrike 3D's player record (20 weapon slots, the helicopter
-   choice) with its game.
+   Helicopter's Accept, Quit), Game Over (lose every life: the comic, Restart, Quit), **Choose Helicopter's 3D preview**
+   (built 2026-10-24: compare it with the sandbox's: the helicopter's angle, size, turning and light), **the radio talk**
+   (built 2026-10-24: mission 1's start and end against the sandbox: the typing speed, the 3 s hold, Return / Space /
+   clicks skipping, the panel's place; Mission Complete after the closing talk; a level without one starting at once)
+   and **Information** (the 8 pages, Page Up / Down and Left / Right, the icons' sheets and blends). **Next**: the game's
+   end after mission 18 (0x4289c0), the top scores' name entry (0x414610, item type 3), the joystick bindings,
+   Brightness (no gamma yet) and 3D sound; then Gulf Thunder's and AirStrike 3D's menus (whether Gulf Thunder's
+   executable has a talk table: to check). AirStrike 3D's player record (20 weapon slots, the helicopter choice) with its game.
 3. **The draw code, open points**: whether the shadows are as faint as the original's (a sandbox screenshot), the terrain's texture
    orientation against a screenshot from the sandbox, AirStrike 3D's OpenGL renderer and its water, the `water`
    value, the 14 32-bit TGAs with 0 alpha bits in AirStrike 3D II (D3DX would load them opaque).

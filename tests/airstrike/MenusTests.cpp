@@ -1,7 +1,7 @@
 /*
 *	The menus: the main menu's buttons where the original puts them, focus by the mouse and by the keys (round the
 *	ends), activation by Return and by a click over an item, the button rising from the screen's bottom; the quit
-*	confirmation (its panel, NO back, YES quits).
+*	confirmation (its panel, NO back, YES quits); … the radio talk (typed, skipped, closed), the information pages.
 */
 
 #include "framework/Test.h"
@@ -426,4 +426,116 @@ HANATOKA_TEST(menus_game_over)
 	HANATOKA_CHECK(f.mMenus.leftClick() == Menus::Action::QuitToMenu);
 	f.mMenus.mouseMoved(550, 530);
 	HANATOKA_CHECK(f.mMenus.leftClick() == Menus::Action::Restart);
+}
+
+HANATOKA_TEST(menus_helicopter_preview)
+{
+	Fixture f;
+	const Progress progress = startProgress();
+	f.mMenus.setContent(&progress, levelNames(), { { "Green Viper", 0.75f, 400.0f } });
+	f.mMenus.mouseMoved(400, 240);
+	f.mMenus.leftClick();									// Start Game
+	f.mMenus.frame(0.5f, f.mLayer);
+	f.mMenus.mouseMoved(680, 530);
+	f.mMenus.leftClick();									// Next: Choose Helicopter
+	// Faded in, an open helicopter: the preview after the grid's records, pitched 5 sin(2 clock) + 100, turned
+	// turn − 120; the turn on 60 a second
+	f.mLayer.clear();
+	f.mMenus.frame(0.5f, f.mLayer);
+	const Menus::Preview first = f.mMenus.preview();
+	HANATOKA_CHECK(first.mActive && first.mHelicopter == 0);
+	HANATOKA_CHECK(first.mSplit > 0 && first.mSplit < f.mLayer.quads().size());
+	HANATOKA_CHECK(f.mLayer.quads()[first.mSplit - 1].mTexture == HudTexture::Grid);
+	HANATOKA_CHECK(std::abs(first.mAngles[0] - float(std::sin(1.0) * 5.0 + 100.0)) < 1e-4f);
+	f.mLayer.clear();
+	f.mMenus.frame(0.25f, f.mLayer);
+	HANATOKA_CHECK(std::abs(f.mMenus.preview().mAngles[1] - first.mAngles[1] - 30.0f) < 1e-3f);
+	// A locked one: no preview
+	f.mMenus.mouseMoved(605, 290);
+	f.mMenus.leftClick();
+	f.mLayer.clear();
+	f.mMenus.frame(0.1f, f.mLayer);
+	HANATOKA_CHECK(!f.mMenus.preview().mActive);
+}
+
+namespace
+{
+	bool hasQuad(const Layer2D& layer, HudTexture texture, float x, float y)
+	{
+		const auto& quads = layer.quads();
+		return std::any_of(quads.begin(), quads.end(), [&](const Quad2D& q) { return q.mTexture == texture && q.mX == x && q.mY == y; });
+	}
+
+	// The executable's text as a test makes it: level 1's start talks (two lines), the rest none; two pages
+	Menus::ExecutableText testText()
+	{
+		Menus::ExecutableText text;
+		text.mTalk.resize(36);
+		text.mTalk[2] = { { 0, "Hi\nyo" }, { 1, "Ok" } };
+		text.mPages = { { "T0", { "a", " ", "b" } }, { "T1", { "{c}" } } };
+		return text;
+	}
+}
+
+HANATOKA_TEST(menus_radio_talk_types_holds_and_closes)
+{
+	Fixture f;
+	f.mMenus.setExecutableText(testText());
+	HANATOKA_CHECK(!f.mMenus.openTalk(1, true));			// none at level 1's end
+	HANATOKA_CHECK(!f.mMenus.openTalk(0, false));
+	HANATOKA_CHECK(f.mMenus.openTalk(1, false));
+	// The panel fades in (a quarter of a second), then Snake's portrait and the first character after 0.05 s
+	f.mMenus.frame(0.25f, f.mLayer);
+	f.mLayer.clear();
+	f.mMenus.frame(0.06f, f.mLayer);
+	HANATOKA_CHECK(hasQuad(f.mLayer, HudTexture::Portraits, 120.0f, 420.0f));
+	HANATOKA_CHECK(hasQuad(f.mLayer, HudTexture::Font, 220.0f, 430.0f));
+	HANATOKA_CHECK(!hasQuad(f.mLayer, HudTexture::Font, 220.0f, 450.0f));
+	// Return shows the whole line: its second row 20 lower (the '\n' leading it, as the original draws it)
+	HANATOKA_CHECK(f.mMenus.keyDown(Menus::KEY_RETURN) == Menus::Action::None);
+	f.mLayer.clear();
+	f.mMenus.frame(0.0f, f.mLayer);
+	HANATOKA_CHECK(hasQuad(f.mLayer, HudTexture::Font, 220.0f, 450.0f));
+	// Return again ends the hold: the next line (no rows yet); then the same twice more, and the panel fades out
+	f.mMenus.keyDown(Menus::KEY_RETURN);
+	f.mMenus.frame(0.0f, f.mLayer);
+	f.mMenus.keyDown(' ');
+	f.mMenus.keyDown(Menus::MOUSE_LEFT);
+	HANATOKA_CHECK(f.mMenus.frame(0.0f, f.mLayer) == Menus::Action::None);
+	HANATOKA_CHECK(f.mMenus.frame(0.25f, f.mLayer) == Menus::Action::None);
+	HANATOKA_CHECK(f.mMenus.frame(0.0f, f.mLayer) == Menus::Action::BriefingClosed);
+	HANATOKA_CHECK(f.mMenus.isOpen());						// the main menu under it
+}
+
+HANATOKA_TEST(menus_information_pages)
+{
+	Fixture f;
+	// With the pages the main menu has Information at 365, Credits and Quit back at 410 and 455
+	f.mMenus.setExecutableText(testText());
+	f.mMenus.openMain();
+	f.mLayer.clear();
+	f.mMenus.frame(0.25f, f.mLayer);
+	HANATOKA_CHECK(nullptr != leftCap(f.mLayer, 365.0f) && nullptr != leftCap(f.mLayer, 455.0f));
+	f.mMenus.mouseMoved(400, 380);
+	f.mMenus.leftClick();
+	// The first page's title at (60, 120), its lines from (60, 184) 18 apart; Page Down: the second's lines at x 140
+	// with page 1's pictures; Right round to the first again, Left back to the second
+	f.mLayer.clear();
+	f.mMenus.frame(0.5f, f.mLayer);
+	HANATOKA_CHECK(hasQuad(f.mLayer, HudTexture::Font, 60.0f, 120.0f) && hasQuad(f.mLayer, HudTexture::Font, 60.0f, 220.0f));
+	f.mMenus.keyDown(Menus::KEY_PAGE_DOWN);
+	f.mLayer.clear();
+	f.mMenus.frame(0.0f, f.mLayer);
+	HANATOKA_CHECK(hasQuad(f.mLayer, HudTexture::Font, 140.0f, 184.0f) && hasQuad(f.mLayer, HudTexture::Weapons, 60.0f, 194.0f));
+	f.mMenus.keyDown(Menus::KEY_RIGHT);
+	f.mMenus.keyDown(Menus::KEY_LEFT);
+	f.mLayer.clear();
+	f.mMenus.frame(0.0f, f.mLayer);
+	HANATOKA_CHECK(hasQuad(f.mLayer, HudTexture::Weapons, 60.0f, 194.0f));
+	// Back (50, 520) pops to the main menu
+	f.mMenus.mouseMoved(80, 530);
+	f.mMenus.leftClick();
+	f.mLayer.clear();
+	f.mMenus.frame(0.25f, f.mLayer);
+	HANATOKA_CHECK(nullptr != leftCap(f.mLayer, 455.0f));
 }

@@ -10,12 +10,13 @@
 *	  menus.frame(seconds, layer);
 *	  if (action == Menus::Action::StartGame) … menus.choices() …
 *
-*	Built: the stack; the item types 0 (a label), 2 (an image), 5 (a list), 6 (a cycler) and 9 (a text button); the main
-*	menu with its backdrop, the quit confirmation and the dialog panel (0x426ae0), the start-game menu, Choose Helicopter
-*	(without its 3D preview, 0x4079c0: not read), the credits and the top scores (without Post Scores: the online
-*	service); the information (the game's manual) is left out (user decision). Not yet: the item types 1, 3, 7 and 8,
-*	the options, the in-game menus (an action is returned instead), the tooltips (no item built has
-*	one), the main menu's extra images (0x422eb0) and its two corner texts (0x22192b8 / 0x22192d4).
+*	Built: the stack; the item types 0 (a label), 2 (an image), 5 (a list), 6 (a cycler), 7 (a slider) and 9 (a text
+*	button); the main menu with its backdrop, the quit confirmation and the dialog panel (0x426ae0), the start-game menu,
+*	Choose Helicopter with its preview, the credits, the top scores (without Post Scores: the online service), Options
+*	and Configure Controls, the pause menu, Mission Complete, Game Over, the information pages and the levels' radio talk
+*	(both from the executable's text, when the player's copy could be read: setExecutableText). Not yet: the item types
+*	1, 3 and 8, the tooltips (no item built has one), the main menu's extra images (0x422eb0) and its two corner texts
+*	(0x22192b8 / 0x22192d4).
 */
 
 #pragma once
@@ -32,6 +33,7 @@
 namespace hanatoka::airstrike
 {
 
+	class Executable;
 	class Sound;
 
 	class Menus
@@ -41,7 +43,30 @@ namespace hanatoka::airstrike
 		// (OptionsChanged: a live option changed, options() has it; ApplyDisplay: Options' Apply, the display rows to apply)
 		// (Resume, Restart, QuitToMenu: the pause menu's)
 		// (NextLevel: Mission Complete's Next)
-		enum class Action : uint8 { None, StartGame, Quit, OptionsChanged, ApplyDisplay, Resume, Restart, QuitToMenu, NextLevel };
+		// (BriefingClosed, DebriefingClosed: a level's radio talk over, at its start or its end; from frame())
+		enum class Action : uint8 { None, StartGame, Quit, OptionsChanged, ApplyDisplay, Resume, Restart, QuitToMenu, NextLevel,
+			BriefingClosed, DebriefingClosed };
+
+		// The text AirStrike 3D II keeps only in its executable, read from the player's copy (user decision 2026-10-24):
+		// the levels' radio talk (0x49d530: per level, its start then its end, a list of speaker and text; Snake 0, the
+		// pilot 1) and the information pages (0x429890 … 0x42a550: a title and lines, " " the blank ones)
+		struct ExecutableText
+		{
+			struct Line
+			{
+				int mSpeaker = 0;
+				std::string mText;
+			};
+			std::vector<std::vector<Line>> mTalk;	// level × 2 + (the end): empty, none
+			struct Page
+			{
+				std::string mTitle;
+				std::vector<std::string> mLines;
+			};
+			std::vector<Page> mPages;
+		};
+		// Read from AirStrike 3D II 2.51's executable (the caller checks it is that one); empty where it reads nothing
+		static ExecutableText readExecutableText(const Executable& executable);
 
 		// Mission Complete's numbers (0x427b60; player 1's): the kills of the level's enemies, the stars collected of the
 		// map's, the rating (rank: 0x4145d0), co-op (no numbers then), a new helicopter open (the level's enable_helic)
@@ -105,9 +130,21 @@ namespace hanatoka::airstrike
 		// The start menus' content: the progress (levels and helicopters open, the last game's level), the levels' names
 		// (per progress level, empty for one the level list doesn't have) and the helicopters (per progress helicopter)
 		void setContent(const Progress* progress, std::vector<std::string> levelNames, std::vector<Helicopter> helicopters);
+		// The executable's text: with its pages, the main menu has Information again (Credits and Quit back in their rows)
+		void setExecutableText(ExecutableText text);
 		const GameChoices& choices() const					{ return mChoices; }
 		void setOptions(const Options& options)				{ mOptions = options; }
 		const Options& options() const						{ return mOptions; }
+		// Choose Helicopter's 3D preview this frame (0x4079c0): where among this frame's 2D records it's drawn (the records
+		// before it first), the helicopter (an index into the progress' helicopters) and its angles
+		struct Preview
+		{
+			bool mActive = false;
+			size_t mSplit = 0;
+			int mHelicopter = 0;
+			std::array<float, 3> mAngles = {};
+		};
+		const Preview& preview() const						{ return mPreview; }
 		// A key's name as Configure Controls shows it (0x423560: "???" for none)
 		static std::string keyName(int key);
 
@@ -118,6 +155,10 @@ namespace hanatoka::airstrike
 		// A level's end (0x427f40): Mission Complete (0x427db0) pushed; the players out of lives: Game Over (0x428db0)
 		void openMissionComplete(const MissionStats& stats);
 		void openGameOver();
+		// G_StartLevel's end and EndLevel (0x4234b0): the level's radio talk (level: the progress' index), the game paused
+		// meanwhile; false if it has none (the game goes on: at the end, Mission Complete). Over: frame()'s Briefing- /
+		// DebriefingClosed
+		bool openTalk(int level, bool end);
 		// The rank's index (0x49cba4: Cheater … Elite) for a rating (0x4145d0)
 		static int rank(float rating);
 		void closeAll();
@@ -131,15 +172,15 @@ namespace hanatoka::airstrike
 		void leftReleased();								// the left button up (0x415d20): a slider's drag ends
 		Action keyDown(int key);
 
-		// UI_Frame: the clocks, fades and hover timer, the current menu drawn, the cursor
-		void frame(float seconds, Layer2D& layer);
+		// UI_Frame: the clocks, fades and hover timer, the current menu drawn, the cursor; the radio talk's end
+		Action frame(float seconds, Layer2D& layer);
 
 	private:
 		// Which menu a record is (its handlers: frame +0x120, keys +0x124, the items' +0x44): the main menu (0x21128a0),
 		// the quit confirmation (0x2111390), the start-game menu (0x21137a0), Choose Helicopter (0x2111f90), the credits
-		// (0x2110e48), the top scores (0x21141c8)
+		// (0x2110e48), the top scores (0x21141c8), …, the information (0x21121e8), the radio talk (0x21104d0)
 		enum class Kind : uint8 { Main, QuitConfirm, StartGame, ChooseHelicopter, Credits, TopScores, Options, Controls, Pause,
-			MissionComplete, GameOver };
+			MissionComplete, GameOver, Information, Talk };
 
 		struct Item
 		{
@@ -190,7 +231,12 @@ namespace hanatoka::airstrike
 		static void place(Item& item, int width, int height);	// 0x42ad40
 		void buildStartGame();						// 0x42d8b0
 		void buildChooseHelicopter(bool inGame);	// 0x429530 (with 0x4297d0's grid.tga); in a game: Accept, no Back
+		void buildMain(bool information);			// UI_BuildMenus' buttons (without Information: a row up)
 		void buildCredits();						// 0x423d90
+		void buildInformation();					// 0x42a7b0
+		void drawInformationPage(int page, Layer2D& layer) const;	// 0x429890 … 0x42a550
+		Action drawTalk(Menu& menu, float seconds, Layer2D& layer);	// 0x4231b0
+		Action talkKey(Menu& menu, int key);		// 0x423050
 		void buildTopScores();						// 0x42e0d0
 		void buildOptions();						// 0x42cd30 (0x42c8d0, 0x42c3d0)
 		void buildControls();						// 0x423ac0
@@ -240,7 +286,18 @@ namespace hanatoka::airstrike
 		Menu mPause;
 		Menu mMissionComplete;
 		Menu mGameOver;
+		Menu mInformation;
+		Menu mTalk;
 		MissionStats mStats;
+		ExecutableText mText;
+		// The radio talk (0x4234b0): its list (level × 2 + end, 0x2219170), the line (0x21105fc), the characters shown
+		// (0x21105f8), the typing / holding clock (0x21104cc), the panel's fade (0x2219174), closing (0x20fedb5)
+		int mTalkIndex = 0;
+		size_t mTalkLine = 0;
+		size_t mTalkChars = 0;
+		float mTalkTimer = 0.0f;
+		float mTalkFade = 0.0f;
+		bool mTalkClosing = false;
 		bool mInLevel = false;						// opened from a level (0x54329a clear): Options' display rows disabled
 		std::vector<Menu*> mStack;					// 0x2112698 (at most 16)
 		float mClock = 0.0f;						// 0x2111ef4
@@ -253,6 +310,8 @@ namespace hanatoka::airstrike
 		GameChoices mChoices;
 		int mShownPlayer = 0;						// 0x2110dac: whose helicopter Choose Helicopter shows
 		std::array<bool, 2> mLocked = {};			// 0x49cbe8 / 0x49cbe9
+		Preview mPreview;
+		float mPreviewTurn = 0.0f;					// 0x221917c: the preview's turn, 60 degrees a second
 		Options mOptions;
 		// Configure Controls: the rows shown (a copy of the shown set's bindings, 0x49d080), the set shown, capturing
 		std::array<std::array<int, 2>, BINDINGS> mShownBindings = {};
