@@ -122,6 +122,12 @@ namespace hanatoka::airstrike
 		case HudTexture::InterfaceGulf:	return { "gfx\\ui\\interface_gulf.tga", true };
 		case HudTexture::LogoGulf:	return { "gfx\\logo\\logo_gulf.tga", true };
 		case HudTexture::LinesGulf:	return { "gfx\\logo\\lines_gulf.tga", true };
+		// AirStrike 3D's menus' (UI_Init 0x426f50 and the builders: R_RegisterTexture 0x418cf0, with mipmaps)
+		case HudTexture::MainMenu1:	return { "menu\\mmenu_1.tga", true };
+		case HudTexture::MainMenu2:	return { "menu\\mmenu_2.tga", true };
+		case HudTexture::Corner:	return { "menu\\corner.tga", true };
+		case HudTexture::YesNo1:	return { "menu\\yesno_1.tga", true };
+		case HudTexture::YesNo2:	return { "menu\\yesno_2.tga", true };
 		default:					return { "", false };
 		}
 	}

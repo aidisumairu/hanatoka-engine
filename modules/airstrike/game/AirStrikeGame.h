@@ -51,8 +51,7 @@ namespace hanatoka::airstrike
 		// The upgrades a new game starts with, a row per start level (later levels the last row), from the game's
 		// executable (the sequels' G_StartingUpgrades tables); empty: the first weapon only (AirStrike 3D's new game)
 		std::vector<std::array<int32, PlayerRecord::UPGRADE_KINDS>> mStartingUpgrades;
-		// The menus as read from AirStrike 3D II (docs/game/menus.md), in II's or Gulf Thunder's look; off: the first
-		// level at once (AirStrike 3D's menus aren't read)
+		// The menus (docs/game/menus.md), in II's, Gulf Thunder's or AirStrike 3D's look; off: the first level at once
 		bool mMenus = false;
 		MenuLook mMenuLook = MenuLook::AirStrike3DII;
 		// The progress' defaults (the executable's tables: the levels and helicopters open, the top scores) and the

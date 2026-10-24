@@ -106,7 +106,9 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
       the start-game menu, Choose Helicopter, the credits, the progress file; top scores, Options and Configure
       Controls, the pause menu, Mission Complete, Game Over; the helicopter preview; the levels' radio talk and the
       information pages, from the player's executable; the game's end; Gulf Thunder's menus in its own look; left:
-      AirStrike 3D's menus)
+      AirStrike 3D's menus; 2026-10-25: AirStrike 3D's started: its main menu with the banner, the quit confirmation, the
+      pause menu, `MenuLook::AirStrike3D`; left: its start game, Mission Complete, Game Over, Top Scores, Options,
+      Configure Controls, Information, credits)
 
 ## H6 — Enhancements (each an option, off by default)
 - [ ] Widescreen without a stretched UI (the 3D view widens; HUD, menus and full-screen images keep their

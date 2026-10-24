@@ -319,7 +319,7 @@ namespace hanatoka::airstrike
 	}
 
 	void LevelRenderer::draw(Renderer& renderer, World& world, const std::vector<Quad2D>& quads, int width, int height,
-		const Entity* preview, size_t previewSplit)
+		const Entity* preview, size_t previewSplit, const std::array<int, 4>& previewViewport)
 	{
 		makeTextures(renderer, world);
 		const View& view = world.view();
@@ -394,7 +394,7 @@ namespace hanatoka::airstrike
 		draw2D(renderer, std::span<const Quad2D>(quads).first(split), width, height);
 		if (nullptr != preview)
 		{
-			drawPreview(renderer, world, *preview, width, height);
+			drawPreview(renderer, world, *preview, width, height, previewViewport);
 			draw2D(renderer, std::span<const Quad2D>(quads).subspan(split), width, height);
 		}
 		drawBrightness(renderer);
@@ -428,15 +428,18 @@ namespace hanatoka::airstrike
 		renderer.draw(state, Primitive::TriangleStrip, vertices.data(), uint32(vertices.size()));
 	}
 
-	void LevelRenderer::drawPreview(Renderer& renderer, World& world, const Entity& e, int width, int height)
+	void LevelRenderer::drawPreview(Renderer& renderer, World& world, const Entity& e, int width, int height,
+		const std::array<int, 4>& viewport)
 	{
 		// 0x4079c0: R_SetupScene (0x430a20) again with a view record of its own, models only (+0x34): the depth cleared
-		// (0x430e00), the viewport (170, 160) 460 × 270 of the 800 × 600 layer (the original: × the display's width / 800,
-		// both axes; here per axis, as the 2D layer is stretched), the field of view 60, the camera at the origin unturned
-		// (the far plane as the level's); the entity and its attachments in the main lists' way
+		// (0x430e00), the viewport of the 800 × 600 layer (Choose Helicopter's (170, 160) 460 × 270; the original: × the
+		// display's width / 800, both axes; here per axis, as the 2D layer is stretched), the field of view 60, the camera
+		// at the origin unturned (the far plane as the level's); the entity and its attachments in the main lists' way.
+		// (AirStrike 3D's banner, 0x401b30: the same with its own viewport, through 0x40e0d0)
 		ViewSettings settings = world.view().mSettings;
 		const float sx = float(width) / SCREEN_2D_WIDTH, sy = float(height) / SCREEN_2D_HEIGHT;
-		settings.mViewport = { int32(170.0f * sx), int32(160.0f * sy), int32(460.0f * sx), int32(270.0f * sy) };
+		settings.mViewport = { int32(float(viewport[0]) * sx), int32(float(viewport[1]) * sy), int32(float(viewport[2]) * sx),
+			int32(float(viewport[3]) * sy) };
 		settings.mWindowWidth = width;
 		settings.mWindowHeight = height;
 		settings.mFieldOfView = 60.0f;

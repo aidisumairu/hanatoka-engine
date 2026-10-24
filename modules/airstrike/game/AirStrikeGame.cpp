@@ -201,13 +201,24 @@ namespace hanatoka::airstrike
 		mApplication = &application;
 		if (dev::DevMode* const devMode = application.getDevMode())
 			addDevPanels(*devMode, application.getWindow(), [this]() { return mWorld.get(); }, mSound);
-		// G_Init (0x410eb0): the menus over the background level, intro1 or intro2 by rand() & 1; -level starts a level
-		// straight away (no menus)
+		// G_Init (0x410eb0): the menus over the background level, intro1 or intro2 by rand() & 1 (AirStrike 3D's 0x408ce0:
+		// intro1 … intro4, below); -level starts a level straight away (no menus)
 		initOptions(application);
 		const std::string level = application.getCommandLine().getString("level", "");
 		const bool menus = level.empty() && mTitle.mMenus;
 		std::srand(unsigned(SDL_GetTicks() & 0xffff));		// (Sys_Init's srand(timeGetTime() & 0xFFFF))
-		mBackgroundLevel = (std::rand() & 1) ? "intro2" : "intro1";
+		if (mTitle.mEngine != EngineVersion::AirStrike3D)
+			mBackgroundLevel = (std::rand() & 1) ? "intro2" : "intro1";
+		else
+		{
+			// (int)(rand() / 32767 × 4): from 3 intro4, else drawn again (any of the four). Shortcut: the original's 4 for
+			// rand() == 32767 reads past its table; here intro4
+			const auto draw = []() { return std::min(int(float(std::rand()) * float(1.0 / 32767.0) * 4.0), 3); };
+			int index = draw();
+			if (index < 3)
+				index = draw();
+			mBackgroundLevel = "intro" + std::to_string(index + 1);
+		}
 		if (mTitle.mMenus)
 		{
 			// G_LoadBin (0x4069e0): the progress over the title's defaults (with -level too: its pause menu leads to them);
@@ -297,7 +308,14 @@ namespace hanatoka::airstrike
 				// 0x410e70: the game paused, the game-over comic (shortcut: the sounds aren't stopped first, 0x422880)
 				mGameOverSeen = true;
 				mPaused = true;
-				mMenus.openGameOver();
+				if (mTitle.mMenuLook == MenuLook::AirStrike3D)
+				{
+					// Shortcut: AirStrike 3D's Game Over (0x424f50) isn't read yet: straight back to the main menu
+					HANAHANU_LOG_INFO("Menus: AirStrike 3D's Game Over isn't built yet");
+					menuAction(Menus::Action::QuitToMenu);
+				}
+				else
+					mMenus.openGameOver();
 			}
 		}
 		const int width = context.mImage->getWidth();
@@ -314,10 +332,12 @@ namespace hanatoka::airstrike
 		mQuads.insert(mQuads.end(), mMenuLayer.quads().begin(), mMenuLayer.quads().end());
 		const auto drawStart = std::chrono::steady_clock::now();
 		// Choose Helicopter's preview: its entity made for the helicopter shown (again when it changes, 0x428f10), placed
-		// at (0, 0, −100) with the menu's angles, drawn among the 2D records after the HUD's
+		// at (0, 0, −100) with the menu's angles, drawn among the 2D records after the HUD's (AirStrike 3D's main menu
+		// banner the same way: an object by name at its own place)
 		const Menus::Preview& preview = mMenus.preview();
-		const int previewType = (preview.mActive && size_t(preview.mHelicopter) < mProgress.mHelicopters.size())
-			? mObjects.find(mProgress.mHelicopters[size_t(preview.mHelicopter)].mId) : 0;
+		const int previewType = !preview.mActive ? 0 : !preview.mObject.empty() ? mObjects.find(preview.mObject)
+			: (size_t(preview.mHelicopter) < mProgress.mHelicopters.size()) ? mObjects.find(mProgress.mHelicopters[size_t(preview.mHelicopter)].mId)
+			: 0;
 		if (nullptr != mPreview && previewType != mPreviewType)
 		{
 			mWorld->freePreview(*mPreview);
@@ -327,8 +347,10 @@ namespace hanatoka::airstrike
 			mPreview = mWorld->createPreview(previewType);
 		mPreviewType = (nullptr != mPreview) ? previewType : 0;
 		if (nullptr != mPreview)
-			mWorld->placePreview(*mPreview, { 0.0f, 0.0f, -100.0f }, { preview.mAngles[0], preview.mAngles[1], preview.mAngles[2] });
-		mRenderer->draw(*context.mRenderer, *mWorld, mQuads, width, height, mPreview, mHud.quads().size() + preview.mSplit);
+			mWorld->placePreview(*mPreview, { preview.mPosition[0], preview.mPosition[1], preview.mPosition[2] },
+				{ preview.mAngles[0], preview.mAngles[1], preview.mAngles[2] });
+		mRenderer->draw(*context.mRenderer, *mWorld, mQuads, width, height, mPreview, mHud.quads().size() + preview.mSplit,
+			preview.mViewport);
 		const auto audioStart = std::chrono::steady_clock::now();
 		context.mRenderMs = std::chrono::duration<double, std::milli>(audioStart - drawStart).count();
 
@@ -554,6 +576,15 @@ namespace hanatoka::airstrike
 			mProgress.mHelicopters[size_t(level.mEnableHelic)].mOpen = true;
 		if (!mProgressPath.empty())
 			mProgress.save(mProgressPath);
+		if (mTitle.mMenuLook == MenuLook::AirStrike3D)
+		{
+			// Shortcut: AirStrike 3D's Mission Complete (0x423e50) and its game's end aren't read yet: the next level at
+			// once, after its last (mission20) the main menu
+			HANAHANU_LOG_INFO("Menus: AirStrike 3D's Mission Complete isn't built yet");
+			menuAction((current != mProgress.mLevels.end() && current + 1 == mProgress.mLevels.end())
+				? Menus::Action::QuitToMenu : Menus::Action::NextLevel);
+			return;
+		}
 		if (gameDone)
 		{
 			mMenus.openGameDone();
@@ -649,7 +680,10 @@ namespace hanatoka::airstrike
 
 	void AirStrikeGame::readExecutableText(const std::filesystem::path& gameFolder)
 	{
-		// The text the menus take from the player's executable, if it's the one the addresses are for
+		// The text the menus take from the player's executable, if it's the one the addresses are for (none: AirStrike 3D's
+		// menus read none yet)
+		if (mTitle.mExecutable.mPath.empty())
+			return;
 		const std::filesystem::path path = app::findGameFile(gameFolder, mTitle.mExecutable.mPath);
 		std::optional<std::vector<uint8>> bytes = path.empty() ? std::nullopt : file::readBinary(path);
 		Executable executable;

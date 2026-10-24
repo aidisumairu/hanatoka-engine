@@ -720,3 +720,51 @@ HANATOKA_TEST(menus_gulf_thunder_look)
 	HANATOKA_CHECK(has(HudTexture::InterfaceGulf, 117.0f, 145.0f, 67.0f, 4.0f / 256.0f));
 	HANATOKA_CHECK(has(HudTexture::InterfaceGulf, 137.0f, 113.0f, 45.0f, 4.0f / 256.0f));
 }
+
+HANATOKA_TEST(menus_airstrike3d_look)
+{
+	// AirStrike 3D's main menu (0x4272a0): the black bars first, the corner.tga lines; the banner's view after them on the
+	// top 200 pixels; the five strips of mmenu_1.tga at x 240 from y 250, Top Scores' (283) with mmenu_2.tga added once
+	// the mouse focuses it, in the pulse's grey (clock 0.25: sin(π / 2), white)
+	FileSystem files;
+	Sound sound{ files };
+	Menus menus{ sound, MenuLook::AirStrike3D };
+	Layer2D layer;
+	menus.openMain();
+	menus.mouseMoved(400, 290);
+	menus.frame(0.25f, layer);
+	const std::vector<Quad2D>& quads = layer.quads();
+	const auto find = [&quads](HudTexture texture, float y) {
+		return std::find_if(quads.begin(), quads.end(), [&](const Quad2D& q) { return q.mTexture == texture && q.mY == y; });
+	};
+	HANATOKA_CHECK(quads.size() >= 2 && quads[0].mTexture == HudTexture::None && quads[0].mHeight == 100.0f
+		&& quads[1].mY == 500.0f);
+	HANATOKA_CHECK(find(HudTexture::Corner, 487.0f) != quads.end() && find(HudTexture::Corner, 97.0f) != quads.end());
+	const Menus::Preview& preview = menus.preview();
+	HANATOKA_CHECK(preview.mActive && preview.mObject == "banner" && preview.mSplit == 6);
+	HANATOKA_CHECK(preview.mViewport[1] == 0 && preview.mViewport[3] == 200 && preview.mPosition[0] == -34.0f);
+	HANATOKA_CHECK(std::abs(preview.mAngles[0] - float(std::sin(0.25) * 7.0 + 95.0)) < 0.001f);
+	const auto start = find(HudTexture::MainMenu1, 250.0f);
+	HANATOKA_CHECK(start != quads.end() && start->mX == 240.0f && start->mWidth == 320.0f && start->mHeight == 33.0f
+		&& start->mTexRect[1] == 0.8711f);
+	const auto glow = find(HudTexture::MainMenu2, 283.0f);
+	HANATOKA_CHECK(glow != quads.end() && glow->mBlend == BlendMode::Add && glow->mColor[0] == 1.0f);
+	HANATOKA_CHECK(find(HudTexture::MainMenu2, 250.0f) == quads.end());
+	// Exit (row 388): the quit confirmation, its box and YES / NO halves of yesno_1.tga; NO back to the main menu
+	menus.mouseMoved(400, 400);
+	HANATOKA_CHECK(menus.leftClick() == Menus::Action::None);
+	layer.clear();
+	menus.frame(0.1f, layer);
+	HANATOKA_CHECK(find(HudTexture::YesNo1, 320.0f) != quads.end() && !menus.preview().mActive);
+	menus.mouseMoved(500, 340);
+	menus.leftClick();
+	layer.clear();
+	menus.frame(0.1f, layer);
+	HANATOKA_CHECK(find(HudTexture::MainMenu1, 250.0f) != quads.end());
+	// Options isn't built: the game is told; the pause menu's Quit Game goes back to the main menu
+	menus.mouseMoved(400, 330);
+	HANATOKA_CHECK(menus.leftClick() == Menus::Action::NotBuilt);
+	menus.openPause();
+	menus.mouseMoved(400, 350);
+	HANATOKA_CHECK(menus.leftClick() == Menus::Action::QuitToMenu);
+}

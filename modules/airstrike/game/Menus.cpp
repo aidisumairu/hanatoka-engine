@@ -161,23 +161,12 @@ namespace hanatoka::airstrike
 			mInterface = HudTexture::InterfaceGulf;
 		}
 		mMain.mKind = Kind::Main;
-		buildMain(false);
-
-		// 0x428090: the quit confirmation's two labels, centred, YES (1) at x 300 and NO (2) at x 500, y 330
 		mQuitConfirm.mKind = Kind::QuitConfirm;
-		struct Label { int mId; const char* mLabel; int mX; };
-		static constexpr Label LABELS[] = { { 1, " YES ", 300 }, { 2, " NO ", 500 } };
-		for (const Label& label : LABELS)
-		{
-			Item& item = mQuitConfirm.mItems.emplace_back();
-			item.mType = 0;
-			item.mId = label.mId;
-			item.mFlags = CENTRED;
-			item.mLabel = label.mLabel;
-			item.mX = label.mX;
-			item.mY = 330;
-			setUpLabel(item);
-		}
+		if (isAirStrike3D())
+			buildAirStrike3D();
+		else
+			buildConfirmLabels();
+
 		mStartGame.mKind = Kind::StartGame;
 		mChooseHelicopter.mKind = Kind::ChooseHelicopter;
 		mCredits.mKind = Kind::Credits;
@@ -192,6 +181,57 @@ namespace hanatoka::airstrike
 		mEnhancements.mKind = Kind::Enhancements;
 		mInformation.mKind = Kind::Information;
 		mTalk.mKind = Kind::Talk;
+	}
+
+	void Menus::buildConfirmLabels()
+	{
+		buildMain(false);
+		// 0x428090: the quit confirmation's two labels, centred, YES (1) at x 300 and NO (2) at x 500, y 330
+		struct Label { int mId; const char* mLabel; int mX; };
+		static constexpr Label LABELS[] = { { 1, " YES ", 300 }, { 2, " NO ", 500 } };
+		for (const Label& label : LABELS)
+		{
+			Item& item = mQuitConfirm.mItems.emplace_back();
+			item.mType = 0;
+			item.mId = label.mId;
+			item.mFlags = CENTRED;
+			item.mLabel = label.mLabel;
+			item.mX = label.mX;
+			item.mY = 330;
+			setUpLabel(item);
+		}
+	}
+
+	Menus::Item& Menus::addPicture(Menu& menu, int id, int x, int y, int width, int height, HudTexture texture,
+		HudTexture focused, const std::array<float, 4>& uv)
+	{
+		Item& item = menu.mItems.emplace_back();
+		item.mType = 1;
+		item.mId = id;
+		item.mX = x;
+		item.mY = y;
+		item.mImageWidth = width;
+		item.mImageHeight = height;
+		item.mTexture = texture;
+		item.mTexture2 = focused;
+		item.mUv = uv;
+		setUpImage(item);			// (UI_AddItem 0x426b20, type 1: placed by its size)
+		return item;
+	}
+
+	void Menus::buildAirStrike3D()
+	{
+		// 0x4275e0: the main menu's picture buttons, strips of mmenu_1.tga (mmenu_2.tga added when focused) 320 wide at x
+		// 240, the handler 0x4271b0: Start Game, Top Scores, Options, Information, Exit
+		struct Strip { int mId; int mY; int mHeight; float mV0, mV1; };
+		static constexpr Strip MAIN[] = { { 1, 250, 33, 0.8711f, 1.0f }, { 2, 283, 35, 0.7344f, 0.8711f },
+			{ 3, 318, 35, 0.5977f, 0.7344f }, { 4, 353, 35, 0.461f, 0.5977f }, { 5, 388, 35, 0.3242f, 0.461f } };
+		for (const Strip& strip : MAIN)
+			addPicture(mMain, strip.mId, 240, strip.mY, 320, strip.mHeight, HudTexture::MainMenu1, HudTexture::MainMenu2,
+				{ 0.0f, strip.mV0, 1.0f, strip.mV1 });
+		// 0x424340: YES (1) and NO (2), the halves of yesno_1.tga (yesno_2.tga focused), the handler 0x4240d0
+		addPicture(mQuitConfirm, 1, 250, 320, 95, 64, HudTexture::YesNo1, HudTexture::YesNo2, { 0.0f, 0.0f, 0.5278f, 1.0f });
+		addPicture(mQuitConfirm, 2, 465, 320, 85, 64, HudTexture::YesNo1, HudTexture::YesNo2, { 0.5278f, 0.0f, 1.0f, 1.0f });
 	}
 
 	void Menus::buildMain(bool information)
@@ -263,7 +303,8 @@ namespace hanatoka::airstrike
 	void Menus::setExecutableText(ExecutableText text)
 	{
 		mText = std::move(text);
-		buildMain(!mText.mPages.empty());
+		if (!isAirStrike3D())
+			buildMain(!mText.mPages.empty());
 	}
 
 	uint32 Menus::labelColor(uint32 flags) const
@@ -689,6 +730,19 @@ namespace hanatoka::airstrike
 		// wide, the handler 0x42a8c0
 		Menu& menu = mPause;
 		menu.mItems.clear();
+		if (isAirStrike3D())
+		{
+			// AirStrike 3D's 0x426630: Resume Game (1), Options (2), Quit Game (3), strips of mmenu_1.tga at x 240 from y
+			// 270, 35 apart, the handler 0x4263f0 (no Restart)
+			addPicture(menu, 1, 240, 270, 320, 35, HudTexture::MainMenu1, HudTexture::MainMenu2, { 0.0f, 0.1874f, 1.0f, 0.3242f });
+			addPicture(menu, 2, 240, 305, 320, 35, HudTexture::MainMenu1, HudTexture::MainMenu2, { 0.0f, 0.5977f, 1.0f, 0.7344f });
+			addPicture(menu, 3, 240, 340, 320, 35, HudTexture::MainMenu1, HudTexture::MainMenu2, { 0.0f, 0.0506f, 1.0f, 0.1874f });
+			menu.mFocused = -1;
+			menu.mHovered = -1;
+			mInLevel = true;
+			push(menu);
+			return;
+		}
 		struct Button { int mId; const char* mLabel; const char* mGulfLabel; int mY; };
 		// (Gulf Thunder's 0x428f00: unpadded, 50 lower)
 		static constexpr Button BUTTONS[] = { { 1, " Resume ", "Resume", 250 }, { 2, " Options ", "Options", 295 },
@@ -1252,6 +1306,18 @@ namespace hanatoka::airstrike
 		switch (menu.mKind)
 		{
 		case Kind::Main:
+			// AirStrike 3D's 0x4271b0: Exit (5) the quit confirmation (0x424340); Start Game (1: 0x428db0), Top Scores (2:
+			// 0x429d00), Options (3: 0x428a30) and Information (4: 0x4263b0) not built yet. Shortcut: Start Game starts the
+			// progress' first level on Normal (its start menu isn't read yet)
+			if (isAirStrike3D())
+			{
+				switch (item.mId)
+				{
+				case 1:		mChoices = {};	return Action::StartGame;
+				case 5:		push(mQuitConfirm);	return Action::None;
+				default:	return Action::NotBuilt;
+				}
+			}
 			// M_MainMenuEvent (0x42b7c0): each opens its menu; the ones not built yet ask the game instead
 			switch (item.mId)
 			{
@@ -1369,7 +1435,18 @@ namespace hanatoka::airstrike
 		case Kind::Pause:
 			// 0x42a8c0: Resume pops (the pause cleared); Options opens Options; Quit ends the level, loads the menus'
 			// background level and opens the main menu; Restart ends the level and starts it again from the starting
-			// upgrades (0x4138f0, 0x410cd0)
+			// upgrades (0x4138f0, 0x410cd0). AirStrike 3D's 0x4263f0: Resume, Options (not built yet), Quit Game (3: the
+			// level ended, the background level, the main menu: 0x4278e0)
+			if (isAirStrike3D())
+			{
+				switch (item.mId)
+				{
+				case 1:		pop();	return Action::Resume;
+				case 2:		return Action::NotBuilt;
+				case 3:		return Action::QuitToMenu;
+				default:	return Action::None;
+				}
+			}
 			switch (item.mId)
 			{
 			case 1:		pop();	return Action::Resume;
@@ -1457,6 +1534,9 @@ namespace hanatoka::airstrike
 		Action action = Action::None;
 		Menu& menu = *mStack.back();
 		mClock += seconds;
+		// (AirStrike 3D's UI_Frame 0x427080 has no fade: its menus are drawn whole at once)
+		if (isAirStrike3D())
+			menu.mFade = 1.0f;
 		// The fade: up at 4 a second, and again unless closing (8 a second, the original's double step, kept), down at 4
 		// when closing
 		if (menu.mFade < 1.0f)
@@ -1500,8 +1580,44 @@ namespace hanatoka::airstrike
 			}
 		}
 
-		// The menu's frame handler
-		switch (menu.mKind)
+		// The menu's frame handler (AirStrike 3D's: its main menu 0x4272a0, the quit confirmation 0x424120, the pause menu
+		// 0x4264a0; its others aren't built)
+		if (isAirStrike3D())
+		{
+			switch (menu.mKind)
+			{
+			case Kind::Main:
+				// The bars and lines; the banner (0x401b30): the object "banner" at (−34, 7, −30), turned (7 sin c + 95,
+				// 3 sin(0.7 c + 0.5), 0) by the menu's clock c, in a view of its own on the screen's top 200 pixels (fov
+				// 60); then the buttons
+				drawAirStrike3DBars(true, layer);
+				mPreview.mActive = true;
+				mPreview.mSplit = layer.quads().size();
+				mPreview.mObject = "banner";
+				mPreview.mPosition = { -34.0f, 7.0f, -30.0f };
+				mPreview.mAngles = { float(std::sin(double(mClock)) * 7.0 + 95.0),
+					float(std::sin(double(mClock) * 0.7 + 0.5) * 3.0), 0.0f };
+				mPreview.mViewport = { 0, 0, 800, 200 };
+				drawItems(menu, seconds, layer);
+				break;
+			case Kind::QuitConfirm:
+				// The bars and lines, a black box (210, 220) 380 × 160 at alpha 0x50, the question centred at (400, 240) in
+				// orange, the buttons
+				drawAirStrike3DBars(false, layer);
+				layer.addFill(210.0f, 220.0f, 380.0f, 160.0f, 0x50000000u, BlendMode::Alpha);
+				layer.addText("Are you sure you want to quit?", 400, 240, 0xff00a0ffu, Layer2D::TEXT_CENTRED);
+				drawItems(menu, seconds, layer);
+				break;
+			case Kind::Pause:
+				drawAirStrike3DBars(false, layer);
+				drawItems(menu, seconds, layer);
+				break;
+			default:
+				drawItems(menu, seconds, layer);
+				break;
+			}
+		}
+		else switch (menu.mKind)
 		{
 		case Kind::Main:
 			// 0x42b8c0: its backdrop, then the items
@@ -1632,6 +1748,7 @@ namespace hanatoka::airstrike
 			switch (item.mType)
 			{
 			case 0:		if (item.mBindingRow) drawBindingRow(item, layer); else if (item.mTab < 0) drawLabel(menu, item, layer);	break;
+			case 1:		drawPicture(item, layer);		break;
 			case 2:		drawImage(item, layer);			break;
 			case 3:		if (fadedIn(menu.mFade)) drawTextField(item, layer);	break;
 			case 5:		if (fadedIn(menu.mFade)) drawList(item, layer);		break;
@@ -2489,6 +2606,42 @@ namespace hanatoka::airstrike
 		layer.setColor((item.mFlags & DISABLED) ? 0x808080u : (item.mFlags & FOCUSED) ? mHighlightColor : mLabelColor, false);
 		layer.addQuad(item.mTexture, float(item.mX), float(item.mY), float(item.mImageWidth), float(item.mImageHeight), item.mUv,
 			BlendMode::Alpha);
+	}
+
+	void Menus::drawPicture(const Item& item, Layer2D& layer) const
+	{
+		// AirStrike 3D's UI_DrawMenu, type 1: white (0x808080 disabled), its texture blended; focused, its second texture
+		// added in a grey pulsing once a second with the menu's clock c: (sin(2πc) × 0.5 + 0.5) × 255
+		layer.setColor((item.mFlags & DISABLED) ? 0x808080u : 0xffffffu, false);
+		const float x = float(item.mX), y = float(item.mY), w = float(item.mImageWidth), h = float(item.mImageHeight);
+		layer.addQuad(item.mTexture, x, y, w, h, item.mUv, BlendMode::Alpha);
+		if (item.mFlags & FOCUSED)
+		{
+			const uint32 grey = uint32(int((std::sin(double(mClock + mClock) * 3.141592653589793) * 0.5 + 0.5) * 255.0));
+			layer.setColor(grey * 0x10101u, false);
+			layer.addQuad(item.mTexture2, x, y, w, h, item.mUv, BlendMode::Add);
+		}
+	}
+
+	void Menus::drawAirStrike3DBars(bool corners, Layer2D& layer) const
+	{
+		// Black, opaque (blend 0); then white, corner.tga blended: the main menu's lines with their 128-pixel corners (the
+		// bottom's at the left, the top's turned round at the right), the other menus' the stretch alone across
+		layer.addFill(0.0f, 0.0f, 800.0f, 100.0f, 0u, BlendMode::None);
+		layer.addFill(0.0f, 500.0f, 800.0f, 100.0f, 0u, BlendMode::None);
+		layer.setColor(1.0f, 1.0f, 1.0f, 1.0f);
+		if (corners)
+		{
+			layer.addQuad(HudTexture::Corner, 0.0f, 487.0f, 128.0f, 16.0f, { 0.0f, 0.0f, 0.99f, 0.97f }, BlendMode::Alpha);
+			layer.addQuad(HudTexture::Corner, 128.0f, 487.0f, 672.0f, 16.0f, { 0.97f, 0.0f, 0.99f, 0.97f }, BlendMode::Alpha);
+			layer.addQuad(HudTexture::Corner, 672.0f, 97.0f, 128.0f, 16.0f, { 0.99f, 0.97f, 0.0f, 0.0f }, BlendMode::Alpha);
+			layer.addQuad(HudTexture::Corner, 0.0f, 97.0f, 672.0f, 16.0f, { 0.99f, 0.97f, 0.97f, 0.0f }, BlendMode::Alpha);
+		}
+		else
+		{
+			layer.addQuad(HudTexture::Corner, 0.0f, 487.0f, 800.0f, 16.0f, { 0.97f, 0.0f, 0.99f, 0.97f }, BlendMode::Alpha);
+			layer.addQuad(HudTexture::Corner, 0.0f, 97.0f, 800.0f, 16.0f, { 0.99f, 0.97f, 0.97f, 0.0f }, BlendMode::Alpha);
+		}
 	}
 
 	void Menus::drawChooseHelicopter(Menu& menu, float seconds, Layer2D& layer)

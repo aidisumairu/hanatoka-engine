@@ -17,7 +17,9 @@
 *	levels' radio talk (the three texts from the executable, when the player's copy could be read: setExecutableText). Not yet: the item types
 *	1, 3 and 8, the tooltips (no item built has one), the main menu's extra images (0x422eb0) and its two corner texts
 *	(0x22192b8 / 0x22192d4). Gulf Thunder's look (MenuLook::GulfThunder): its sheet, colours, button, panel, backdrop,
-*	slider, list and labels on the same menus.
+*	slider, list and labels on the same menus. AirStrike 3D's look (MenuLook::AirStrike3D, its own engine branch: docs/game/
+*	menus.md "AirStrike 3D's menus"): the picture buttons (type 1), the main menu with its bars and the 3D banner, the quit
+*	confirmation and the pause menu; its other menus not built yet (NotBuilt).
 */
 
 #pragma once
@@ -37,9 +39,9 @@ namespace hanatoka::airstrike
 	class Executable;
 	class Sound;
 
-	// Whose menus: AirStrike 3D II's, or Gulf Thunder's (its own sheet, colours, backdrop and labels on the same code:
-	// docs/game/menus.md "Gulf Thunder's menus")
-	enum class MenuLook : uint8 { AirStrike3DII, GulfThunder };
+	// Whose menus: AirStrike 3D II's, Gulf Thunder's (its own sheet, colours, backdrop and labels on the same code:
+	// docs/game/menus.md "Gulf Thunder's menus") or AirStrike 3D's (the same framework with picture buttons, no fade)
+	enum class MenuLook : uint8 { AirStrike3DII, GulfThunder, AirStrike3D };
 
 	class Menus
 	{
@@ -51,8 +53,9 @@ namespace hanatoka::airstrike
 		// (GameEnded: Game Over's Quit and the game's end's Continue: QuitToMenu, then the top scores' check, 0x414610)
 		// (NameEntered: the name entry's Ok, enteredName() has it, for 0x4146c0)
 		// (BriefingClosed, DebriefingClosed: a level's radio talk over, at its start or its end; from frame())
+		// (NotBuilt: a menu of AirStrike 3D's look not built yet)
 		enum class Action : uint8 { None, StartGame, Quit, OptionsChanged, ApplyDisplay, Resume, Restart, QuitToMenu, NextLevel,
-			BriefingClosed, DebriefingClosed, GameEnded, NameEntered };
+			BriefingClosed, DebriefingClosed, GameEnded, NameEntered, NotBuilt };
 
 		// The text AirStrike 3D II keeps only in its executable, read from the player's copy (user decision 2026-10-24):
 		// the levels' radio talk (0x49d530: per level, its start then its end, a list of speaker and text; Snake 0, the
@@ -165,14 +168,19 @@ namespace hanatoka::airstrike
 		// The gamepads connected, by name (Configure Controls' Device values)
 		void setPadNames(std::vector<std::string> names)	{ mPadNames = std::move(names); }
 		const Options& options() const						{ return mOptions; }
-		// Choose Helicopter's 3D preview this frame (0x4079c0): where among this frame's 2D records it's drawn (the records
-		// before it first), the helicopter (an index into the progress' helicopters) and its angles
+		// A 3D model in its own view this frame, Choose Helicopter's preview (0x4079c0) or AirStrike 3D's main menu banner
+		// (0x401b30): where among this frame's 2D records it's drawn (the records before it first), the helicopter (an
+		// index into the progress' helicopters) or else an object by name, its position and angles, the view's viewport
+		// (in the 800 × 600 space, from the top left)
 		struct Preview
 		{
 			bool mActive = false;
 			size_t mSplit = 0;
 			int mHelicopter = 0;
 			std::array<float, 3> mAngles = {};
+			std::string mObject;
+			std::array<float, 3> mPosition = { 0.0f, 0.0f, -100.0f };
+			std::array<int, 4> mViewport = { 170, 160, 460, 270 };
 		};
 		const Preview& preview() const						{ return mPreview; }
 		// A key's name as Configure Controls shows it (0x423560: "???" for none), a pad code's (Hanatoka's)
@@ -238,8 +246,10 @@ namespace hanatoka::airstrike
 			float mWidth = 0.0f;					// +0x50: a button's label width, at least the minimum
 			float mSlide = 0.0f;					// +0x58: a button's rise, 0 … 1
 			int mMinWidth = 0;						// +0x5c: a button's
-			// An image (type 2): its texture (+0x4c), size (+0x54, +0x58) and UVs (+0x5c)
+			// An image (type 2) or a picture button (type 1): its texture (+0x4c), size (+0x54, +0x58) and UVs (+0x5c); a
+			// picture button's focused texture (+0x50), added over it
 			HudTexture mTexture = HudTexture::None;
+			HudTexture mTexture2 = HudTexture::None;
 			int mImageWidth = 0, mImageHeight = 0;
 			std::array<float, 4> mUv = {};
 			// A list's entries or a cycler's values (+0x4c), a list's enabled ones; the value or selection (+0x54 / +0x58),
@@ -283,6 +293,15 @@ namespace hanatoka::airstrike
 		void buildStartGame();						// 0x42d8b0
 		void buildChooseHelicopter(bool inGame);	// 0x429530 (with 0x4297d0's grid.tga); in a game: Accept, no Back
 		void buildMain(bool information);			// UI_BuildMenus' buttons (without Information: a row up)
+		void buildConfirmLabels();					// the main menu (no Information yet), the quit confirmation (0x428090)
+		// AirStrike 3D's picture buttons (type 1) from one of its menu pictures: id, place, size, the picture's v range
+		static Item& addPicture(Menu& menu, int id, int x, int y, int width, int height, HudTexture texture,
+			HudTexture focused, const std::array<float, 4>& uv);
+		void buildAirStrike3D();					// AirStrike 3D's main menu (0x4275e0), quit confirmation (0x424340)
+		void drawPicture(const Item& item, Layer2D& layer) const;	// AirStrike 3D's UI_DrawMenu type 1 (0x423135)
+		// AirStrike 3D's frames' bars (0, 0) and (0, 500) 800 × 100 in black, the corner.tga lines at y 487 and 97 (the
+		// main menu's with their corners, 0x4272a0; the others' across, 0x4264a0)
+		void drawAirStrike3DBars(bool corners, Layer2D& layer) const;
 		void buildCredits();						// 0x423d90
 		void buildInformation();					// 0x42a7b0
 		void drawInformationPage(int page, Layer2D& layer) const;	// 0x429890 … 0x42a550
@@ -344,6 +363,7 @@ namespace hanatoka::airstrike
 		uint32 labelColor(uint32 flags) const;
 		const char* label(const char* ii, const char* gulf) const	{ return isGulf() ? gulf : ii; }	// a button's, by the look
 		bool isGulf() const							{ return mLook == MenuLook::GulfThunder; }
+		bool isAirStrike3D() const					{ return mLook == MenuLook::AirStrike3D; }
 
 	private:
 		Sound& mSound;

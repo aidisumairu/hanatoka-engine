@@ -36,7 +36,8 @@ namespace hanatoka::airstrike
 	enum class HudTexture : uint8 { None, MainBar, Life, Weapons, Missiles, Items, Font, FontAlpha, Cursor1, Cursor2,
 		Logo, Glow, Two3, Clouds, Interface, Snow, Grid, HelicNa, GameOver11, GameOver12, GameOver21, GameOver22, GameOver31,
 		GameOver32, GameOverTitle, Portraits, GameDone11, GameDone12, GameDone21, GameDone22, GameDone31, GameDone32,
-		InterfaceGulf, LogoGulf, LinesGulf };		// (the last three Gulf Thunder's menus')
+		InterfaceGulf, LogoGulf, LinesGulf,			// (Gulf Thunder's menus')
+		MainMenu1, MainMenu2, Corner, YesNo1, YesNo2 };	// (AirStrike 3D's menus')
 
 	struct HudTextureFile
 	{

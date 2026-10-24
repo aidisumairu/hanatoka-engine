@@ -97,3 +97,43 @@ For Hanatoka: no effect (our renderer doesn't log or parse the extension string 
 this build in the sandbox: it would need a driver that reports a short extension list (e.g. the sandbox without its
 GPU, `<vGPU>Disable</vGPU>`, gives Microsoft's software OpenGL 1.1, but the game then takes its "no hardware
 acceleration" path). Not needed: the October build is the one run.
+
+### Menus ([../game/menus.md](../game/menus.md), "AirStrike 3D's menus"; read 2026-10-25)
+
+The same UI_ framework as AirStrike 3D II's (an earlier version), C functions over static menu records.
+
+| Address | Our name | What it does |
+|---|---|---|
+| 0x408ce0 | `G_Init` (part) | The background level: i = (int)(rand() / 32767 × 4); from 3 intro4, else drawn again (any of intro1 … intro4, table 0x456828; rand() = 32767 reads past it); then `UI_Init`, the menus built (0x4278e0), the level started (0x4080b0) or with the argument a new game (`G_NewGame`) |
+| 0x426f50 | `UI_Init` | The cursor scale 800 / width (0x4d4391); `gfx\ui\font.tga`, `font_alpha.tga`, `font_rus.tga`, `menu\corner.tga` (0x1fb55c4), `scroller_1/2`, `slider`, `slidebutt_1/2`, `icons_1/2/3`, `icon_border_1/2`; `sounds\menu1.wav`, `menu2.wav` |
+| 0x4278e0 | `UI_BuildMenus` | The main menu built (0x4275e0), every open menu popped, the main menu pushed |
+| 0x426980 | `UI_PushMenu` | The menu in EAX; at most 16 ("UI_PushMenu: Menu stack overflowm"); the menu clock (0x1fb55c0) to 0; stack 0x1fb5578, count 0x1fda3b0, current 0x1fb55bc; the focus taken again from the mouse. No fade |
+| 0x4269f0 | `UI_PopMenu` | "UI_PopMenu: Menu stack underflow."; the clock to 0; the one below current |
+| 0x426890 | `UI_UpdateFocus` | As II's 0x42ac00 (the focus sound 0x41fe90 unless 0x20000) |
+| 0x426a60 | (the item at the mouse) | As II's 0x42acf0 (mouse 0x4d437d / 0x4d4381) |
+| 0x426b20 | `UI_AddItem` | The menu in EAX, the item in ECX (at most 64); placed (0x426ab0, as II's 0x42ad40) by type: 0 a label 10 × length by 16, 1 a picture by its +0x54 × +0x58, 2 a text field, 4 … 7 (0x421340, 0x421b80, 0x420e30, 0x421e70) |
+| 0x426820 | (the key dispatch) | A key or button to the menu's key handler (+0x11c) or the default; the left button's release ends a slider's drag (type 6) |
+| 0x426cc0 | (the default keys) | As II's 0x42af60: Escape / right button pop; Tab / Up / Down (0xf3 / 0xf4) step the focus round past disabled items, none focused: the first (0x426bf0); Return or a click over an item activates (menu1.wav); the focused item's own keys: type 2 a text field, 5 a cycler, 6 a slider, 7, 4 a list |
+| 0x427080 | `UI_Frame` | The clock += the frame time; the system cursor shown / hidden; the hover timer (+0x10c at the mouse +0x110 / +0x114); the frame handler (+0x118) or `UI_DrawMenu`; the drawn cursor (`menu\cursor_1` blend 1, `cursor_2` blend 2 at the mouse − (4, 2), 0x40ce50); the 2D flush |
+| 0x4230c0 | `UI_DrawMenu` | The menu in EDI: each item not hidden (+8 & 4) by its draw override (+0x48) or type (0 0x420df0, 1 below, 2 0x423840, 4 0x4216e0, 5 0x421d90, 6 0x4210d0, 7 0x4220a0); type 1: white (0x808080 disabled), +0x4c blended at (+0x14, +0x18) +0x54 × +0x58 with the UVs +0x5c … +0x68; focused, +0x50 added in grey (sin(2π clock) × 0.5 + 0.5) × 255. Then the tooltip (setting 0x1fa8330) after 1 s, as II's |
+| 0x422940 | (the label call) | As II's 0x425d50 (the same glyph table, 0x4555e0 = II's 0x49cc50), additive |
+| 0x40cdb0 | (the 2D quad) | Texture EDX; x, y, w, h, u0, v0, u1, v1, blend: a 0x38-byte record at 0x1ec0318 (count 0x1f37a38, at most 0x1000) in the current colour (0x1ec0308, set by 0x40cd30: EAX 0xAABBGGRR, the stack's flag keeps its alpha) |
+| 0x40cee0 | (the 2D record's draw) | GL_QUADS with (u0, v1) at the top left; texture 0 an untextured fill; blend (0x412be0) 0 none, 1 alpha, 2 add |
+| 0x4275e0 | (the main menu, 0x1fb5790) | Five type-1 items at x 240, 320 wide: Start Game (1, y 250, 33 high, v 0.8711 … 1), Top Scores (2, 283), Options (3, 318), Information (4, 353), Exit (5, 388), 35 high, `menu\mmenu_1.tga` with `mmenu_2.tga` focused; frame 0x4272a0, keys 0x427270 (Escape, right button ignored) |
+| 0x4271b0 | `M_MainMenuEvent` | 1 the start-game menu (0x428db0) pushed; 2 Top Scores (0x429d00) pushed, 0x1fb73d8 \|= 2; 3 Options (0x428a30); 4 Information (0x4263b0); 5 the quit confirmation (0x424340) pushed; 6 quits (0x41fba0, 0x429fa0, 0x408df0, 0x42a140) |
+| 0x4272a0 | (the main menu's frame) | Two black bars (0, 0) and (0, 500) 800 × 100, blend 0; white; `corner.tga` (0, 487) 128 × 16 UV (0, 0, 0.99, 0.97), (128, 487) 672 × 16 UV (0.97, 0, 0.99, 0.97), (672, 97) 128 × 16 UV (0.99, 0.97, 0, 0), (0, 97) 672 × 16 UV (0.99, 0.97, 0.97, 0), blend 1; two grey texts at (20, 580) / (780, 580) (0x1fda430 / 0x1fda44c, not built); the extra images (0x4202e0, not built); the 2D flushed; the banner (0x401b30); `UI_DrawMenu` |
+| 0x401b30 | (the banner) | A view record (0x38): viewport (0, 400, 800, 200) × width / 800 (OpenGL's, from the bottom: the screen's top 200 pixels), fov 60, at the origin unturned, models only (+0x34); the object `banner` (0x4099f0: an entity record from its definition) at (−34, 7, −30) turned by the caller's (7 sin c + 95, 3 sin(0.7 c + 0.5), 0) (c the menu clock); the depth cleared, drawn (0x40e0d0) |
+| 0x426630 | (the pause menu, 0x1fb5328) | Resume Game (1, (240, 270), v 0.1874 … 0.3242), Options (2, 305, v 0.5977 … 0.7344), Quit Game (3, 340, v 0.0506 … 0.1874), 320 × 35 of `mmenu_1.tga`; frame 0x4264a0, keys 0x426460, handler 0x4263f0 |
+| 0x4263f0 | (the pause menu's handler) | 1 pops and clears the pause (0x1ebd5a5, 0x1ebd434, 0x457f4b, 0x4d4376); 2 Options (0x428a30); 3 ends the level (0x4074b0), starts the background level (0x4062c0, 0x407080), pops, `UI_BuildMenus` |
+| 0x426460 | (the pause menu's keys) | Escape / right button clear the pause, then the default keys |
+| 0x4264a0 | (the pause menu's frame) | The two bars, `corner.tga` across: (0, 487) 800 × 16 UV (0.97, 0, 0.99, 0.97), (0, 97) 800 × 16 UV (0.99, 0.97, 0.97, 0); `UI_DrawMenu` |
+| 0x424340 | (the quit confirmation, 0x1fb4830) | YES (1, (250, 320) 95 × 64, u 0 … 0.5278) and NO (2, (465, 320) 85 × 64, u 0.5278 … 1) of `menu\yesno_1.tga` (`yesno_2.tga` focused); frame 0x424120, handler 0x4240d0 |
+| 0x4240d0 | (its handler) | YES: a level running (0x1fda332) ended (0x4074b0, 0x41c730, 0x4011b0), then WM_CLOSE posted; NO pops |
+| 0x424120 | (its frame) | The bars and lines as the pause menu's; a black fill (210, 220) 380 × 160 at alpha 0x50, blend 1; "Are you sure you want to quit?" centred at (400, 240), orange 0xff00a0ff; `UI_DrawMenu` |
+| 0x456660, 0x456840 | (game.bin's tables) | 0x21-byte records (a 32-byte name, an open flag): the helicopters (p_apache open, p_comanche, p_apache_white, p_apache_impala, p_comanche_white, p_comanche_lava, p_apache_blue, p_comanche_sand, p_comanche_blue, p_comanche_green), the levels (mission1 open … mission20) |
+
+Not read yet: the start-game menu (0x428db0, `starth_*`, "Choose mission:", "Game mode:"), Top Scores (0x429d00, Post
+Scores `post_*`), Options (0x428a30 / 0x428520: Resolution … Mouse Control, `confkeys_*`, `apply_ok_*`), Configure
+Controls (0x420bd0), Information (0x4263b0, 0x426f50's icons), the credits (0x425f90), Mission Complete (0x423e50,
+0x424ba0: `miscompl_*`, `continue_*`, `quit_*`), Game Over (0x424f50: `restart_*`, `quit_*`, `gameover_*`), the
+loading picture (0x404230).

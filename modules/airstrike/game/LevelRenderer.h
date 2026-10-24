@@ -48,10 +48,10 @@ namespace hanatoka::airstrike
 
 		// The level's terrain (kept by reference) and its textures' sources
 		void setLevel(const LevelDef& level, const LevelMap& map, const Terrain& terrain);
-		// The level, then the 2D records; with a preview entity (Choose Helicopter's), the records up to `previewSplit`,
-		// the entity in its own view, then the rest
+		// The level, then the 2D records; with a preview entity (Choose Helicopter's, AirStrike 3D's banner), the records up
+		// to `previewSplit`, the entity in its own view (the viewport in the 800 × 600 space), then the rest
 		void draw(gpu::Renderer& renderer, World& world, const std::vector<Quad2D>& quads, int width, int height,
-			const Entity* preview = nullptr, size_t previewSplit = 0);
+			const Entity* preview = nullptr, size_t previewSplit = 0, const std::array<int, 4>& previewViewport = { 170, 160, 460, 270 });
 		// Options' Brightness (the gamma 0x49f898 / 0x49cb98, 0 … 1; 0.5 leaves the image as it is)
 		void setBrightness(float brightness)			{ mBrightness = brightness; }
 
@@ -102,7 +102,8 @@ namespace hanatoka::airstrike
 		void drawParticleSystem(gpu::Renderer& renderer, World& world, const ParticleSystem& system);
 		void drawBeam(gpu::Renderer& renderer, World& world, const Beam& beam);
 		void draw2D(gpu::Renderer& renderer, std::span<const Quad2D> quads, int width, int height);
-		void drawPreview(gpu::Renderer& renderer, World& world, const Entity& e, int width, int height);
+		void drawPreview(gpu::Renderer& renderer, World& world, const Entity& e, int width, int height,
+			const std::array<int, 4>& viewport);
 		void drawBrightness(gpu::Renderer& renderer);
 		const TileSheet& hudTexture(gpu::Renderer& renderer, HudTexture texture);
 		void setBlend(gpu::Renderer& renderer, gpu::DrawState& state, BlendMode blend);

@@ -1,4 +1,4 @@
-# The menus (AirStrike 3D II)
+# The menus (AirStrike 3D II; Gulf Thunder's and AirStrike 3D's at the end)
 
 Reverse engineered from `AirStrike3D II.exe` 2.51 (addresses in [../re/airstrike-3d-ii.md](../re/airstrike-3d-ii.md)).
 2026-10-23: the framework, the main menu and the text button read. 2026-10-24: the draw calls' arguments read in the
@@ -601,3 +601,56 @@ panel, the backdrop, the slider, the list, the arrows, the labels and rows above
 title's data. The top scores' header bar (0x80006000) and the Information hints (0x808080) are II's. Not read yet:
 Choose Helicopter's preview numbers (0x427820's diff: the 3D view's place), the loading comics (`loading1_*`, Gulf's
 own), the radio talk's panel (0x421bf0: the title argument on the stack, II's otherwise).
+
+## AirStrike 3D's menus
+
+Read 2026-10-25 from AirStrike 3D's January 2007 build (`AirStrike3D.orig.exe`; addresses in
+[../re/airstrike-3d.md](../re/airstrike-3d.md), "Menus"). **The same UI_ framework, an earlier version**: the menu
+record without II's closing and fade fields (the frame handler at +0x118, the key handler at +0x11c), so **no fade**:
+a menu is drawn whole as soon as it's pushed; the stack, focus, default keys, hover timer, tooltip, drawn cursor and
+label call as II's (the same glyph table). The draw calls' arguments were taken by running the functions under an
+emulator and reading the 2D record list they fill (a reading aid).
+
+**The look**: pictures instead of the sheet and text buttons. The buttons are **type 1** (II has the type too, unused
+there): an image at its place and size with a UV rectangle of a picture, white (0x808080 disabled), blended; focused,
+a second picture (the same rectangle of its `_2` twin, a glow) added in a grey pulsing once a second with the menu's
+clock c: (sin(2πc) × 0.5 + 0.5) × 255. Placed by its size (UI_AddItem). Item types otherwise numbered differently
+from II's (2 a text field, 5 a cycler, 6 a slider, …: to read with the menus that use them).
+
+**The bars** (the frames): black opaque bars (0, 0) and (0, 500) 800 × 100, then white `menu\corner.tga` lines 16 high
+at y 487 and 97: the main menu's with a 128-wide corner (the bottom's at the left, the top's turned round at the right;
+UVs in the address list), the other menus' the line alone across.
+
+**The main menu** (0x4275e0): strips of `menu\mmenu_1.tga` (`mmenu_2.tga` focused), 320 wide at x 240: Start Game
+(1, y 250, 33 high), Top Scores (2, 283), Options (3, 318), Information (4, 353), Exit (5, 388), 35 high. Escape and the
+right button do nothing. Its frame (0x4272a0): the bars with corners; two grey corner texts and the extra images
+(as II's, not built); **the banner** (0x401b30): the object `banner` (`models/banner/banner.mdl`, additive) at
+(−34, 7, −30), turned (7 sin c + 95, 3 sin(0.7 c + 0.5), 0), in a view of its own on the screen's top 200 pixels (fov 60,
+the camera at the origin, models only, the depth cleared), as Choose Helicopter's preview in II; then the buttons.
+
+**The background level** (0x408ce0): i = (int)(rand() / 32767 × 4); from 3 intro4, else drawn again: intro1 … intro4
+(the level list's names; their maps intro2.hsc, intro.hsc, intro4.hsc, intro3.hsc).
+
+**The quit confirmation** (0x424340): YES (1, (250, 320) 95 × 64) and NO (2, (465, 320) 85 × 64), the halves of
+`menu\yesno_1.tga`. Its frame (0x424120): the bars, a black box (210, 220) 380 × 160 at alpha 0x50, "Are you sure you
+want to quit?" centred at (400, 240) in orange (additive), the buttons. YES ends a running level and closes the window,
+NO pops.
+
+**The pause menu** (0x426630, Escape in a level): Resume Game (1, (240, 270)), Options (2, 305), Quit Game (3, 340),
+strips of `mmenu_1.tga`; no Restart. Escape and the right button resume; Quit Game ends the level, starts the background
+level and opens the main menu. Its frame (0x4264a0): the bars, the buttons.
+
+**Built** (2026-10-25): `MenuLook::AirStrike3D` (AirStrike 3D's repo: `mMenus` on), type 1 (`Menus::addPicture`,
+`drawPicture`), the bars (`drawAirStrike3DBars`), the main menu with the banner (`Menus::Preview`'s object, position and
+viewport; the renderer's preview pass takes the viewport), the quit confirmation, the pause menu, the background level,
+the progress' defaults (the helicopters and levels, game.bin's tables). **Shortcuts**: Start Game starts mission1 on
+Normal with p_apache (the start menu 0x428db0 not read); Top Scores, Options and Information (and the pause menu's
+Options) log that they aren't built (`Action::NotBuilt`); a level's end goes straight to the next level (after mission20
+the main menu) and the game over to the main menu (Mission Complete 0x423e50 and Game Over 0x424f50 not read).
+
+**Next**: the start-game menu (0x428db0: `starth_0/1/2.tga` the header, "Choose mission:", "Game mode:", `start_1/2`)
+and its helicopter choice, Mission Complete (0x423e50, `miscompl_*`, `continue_*`, `quit_*`), Game Over (0x424f50,
+`gameover_0 … 3`, `restart_*`), Top Scores (0x429d00; Post Scores left out as II's), Options (0x428520: the rows as
+II's remapped to Hanatoka, `confkeys_*`, `apply_ok_*`; Hanatoka's tabs and enhancements in this look to decide),
+Configure Controls (0x420bd0, `controlsh_*`), Information (0x4263b0, the icons), the credits (0x425f90), the loading
+picture (`menu\loading.tga`, 0x404230), the corner texts and extra images (Settings.xml's), the tooltips.

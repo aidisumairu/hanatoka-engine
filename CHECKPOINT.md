@@ -1,4 +1,4 @@
-# Checkpoint — 2026-10-24 (formats, entities, the script interpreter, H2, the world, the level's end, H4: the level drawn, the HUD, D3D12MA, the frame rate cap, the dev mode, the render hitches, Vulkan's pipeline cache, the backends' modern paths, the starting upgrades, the menus)
+# Checkpoint — 2026-10-25 (formats, entities, the script interpreter, H2, the world, the level's end, H4: the level drawn, the HUD, D3D12MA, the frame rate cap, the dev mode, the render hitches, Vulkan's pipeline cache, the backends' modern paths, the starting upgrades, the menus)
 
 Start here each session. Then [docs/design.md](docs/design.md), [TASKS.md](TASKS.md) and
 [docs/reverse-engineering.md](docs/reverse-engineering.md).
@@ -816,8 +816,20 @@ a `-windowshot` of Gulf's main menu and of II's (unchanged).
    band, the logo dimming in the submenus, the buttons, the panels and their title tabs, Options' tabs on Gulf's tab,
    the sliders, the level list, Choose Helicopter's three helicopters and arrows, the credits, Information's 7 pages,
    the radio talk in missions 10 and 24, the game's end after mission 24). Left in Gulf: Choose Helicopter's preview
-   numbers, the loading comics. **Next**: AirStrike 3D's menus (its own engine version: to read from its executable);
-   AirStrike 3D's player record (20 weapon slots, the helicopter choice) with its game.
+   numbers, the loading comics. **AirStrike 3D's menus started** (2026-10-25, docs/game/menus.md "AirStrike 3D's
+   menus"; the address list in docs/re/airstrike-3d.md): the framework is II's earlier version (no fade), the buttons are
+   pictures (item type 1). Built: `MenuLook::AirStrike3D` (AirStrike 3D's repo now has `mMenus` on and the progress'
+   defaults: 10 helicopters, mission1 … 20), the main menu (the bars and corner lines, the 3D `banner` on the top 200
+   pixels through the preview pass, the five strips of `mmenu_1/2.tga`), the quit confirmation (YES / NO), the pause
+   menu (Resume Game, Options, Quit Game), the background level (intro1 … intro4, 0x408ce0). **The user tests**
+   (`hanatoka-airstrike3d`, Debug or Release) against the sandbox's AirStrike 3D (the October build): the main menu's
+   look (the banner's place, size and wobble; the lines; the buttons' glow pulsing on hover), Exit's confirmation, Escape
+   in a level (the pause menu, Resume / Quit Game). **Shortcuts meanwhile**: Start Game starts mission1 (Normal,
+   p_apache); Top Scores, Options, Information and the pause menu's Options log "not built"; a level's end goes on to
+   the next level, a game over back to the main menu. **Next**: AirStrike 3D's start-game menu (0x428db0) and helicopter
+   choice, Mission Complete (0x423e50), Game Over (0x424f50), then Top Scores, Options, Configure Controls, Information,
+   the credits, the loading picture (the list in menus.md); AirStrike 3D's player record (20 weapon slots, the
+   helicopter choice) with its game.
 3. **The draw code, open points**: whether the shadows are as faint as the original's (a sandbox screenshot), the terrain's texture
    orientation against a screenshot from the sandbox, AirStrike 3D's OpenGL renderer and its water, the `water`
    value, the 14 32-bit TGAs with 0 alpha bits in AirStrike 3D II (D3DX would load them opaque).
