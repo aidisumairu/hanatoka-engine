@@ -97,7 +97,7 @@ namespace hanatoka::airstrike
 		void saveOptions();
 		void applyDisplay();
 		void drawLogo(Framebuffer& image);
-		void readKeys(const platform::Input& input);
+		void readKeys(const platform::Input& input, float seconds);
 		// The menus' input (0x415d20's messages: the mouse in the 800 × 600 space, the presses since the last frame) and
 		// what an activated item asks for
 		void runMenus(const platform::Input& input);
@@ -129,6 +129,10 @@ namespace hanatoka::airstrike
 		std::array<bool, 256> mMenuKeysHeld = {};	// per virtual key (200 … the mouse buttons), held last frame
 		std::array<bool, 256> mGameKeysHeld = {};	// the same for the game's own keys (F5 … F9)
 		std::array<bool, 2 * Menus::BINDINGS> mKeysHeld = {};	// per player and binding (the ten actions of the settings)
+		std::array<bool, Menus::PAD_CODES> mPadsHeld = {};	// per gamepad code, held last frame on any gamepad
+		std::array<float, 4> mTriggerPhase = {};
+		std::vector<std::string> mPadNames;			// the gamepads connected, as the menus have them
+		Progress::Score mEndScore;					// the ended game's player 1 score and rank, for the name entry		// per player, Primary and Missile Attack: Trigger Fire Rate's pulse
 		Menus::Options mOptions;
 		// The pause (0x543298) and its menu (0x54329b: no HUD meanwhile); the level running and how it started, for the
 		// pause menu's Restart, and the menus' background level, for its Quit

@@ -1090,10 +1090,13 @@ namespace hanatoka::airstrike
 					input[1] = input[1] - 1.0f;
 				if (input[0] != 0.0f && input[1] != 0.0f)
 					setVectorLengthSingle(input, 1.0f);
+				// (Hanatoka's: else the gamepad's, as it is)
+				if (input[0] == 0.0f && input[1] == 0.0f && player < 2)
+					input = { mPadMove[size_t(player)][0], mPadMove[size_t(player)][1], 0.0f };
 			}
-			// Then the mouse (MouseControl on): player 1 not disabled and no direction held, the cursor's offset set to
-			// length 2
-			if (mMouseControl && player == 0 && memory.at(record + PlayerRecord::ACTIONS_DISABLED) == 0 && input[0] == 0.0f && input[1] == 0.0f)
+			// Then the mouse (MouseControl on): player 1 (Hanatoka's: the mouse's player) not disabled and no direction
+			// held, the cursor's offset set to length 2
+			if (player == mMousePlayer && memory.at(record + PlayerRecord::ACTIONS_DISABLED) == 0 && input[0] == 0.0f && input[1] == 0.0f)
 			{
 				input = { mCursorOffset[0], mCursorOffset[1], 0.0f };
 				setVectorLengthSingle(input, 2.0f);

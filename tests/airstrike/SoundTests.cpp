@@ -99,3 +99,15 @@ HANATOKA_TEST(sound_registers_by_name_and_limits_voices)
 	sound.render(half, 1, 1000);
 	HANATOKA_CHECK(std::abs(int(full[0]) - 2 * int(half[0])) <= 1);
 }
+
+HANATOKA_TEST(sound_3d_hearing)
+{
+	// The listener at the origin facing +y: full within 400, 400 / (400 + 2 × 200) = 0.5 at 600, held from 700
+	// (400 / 1000); a sound at +x fully right, ahead centred
+	using A = std::array<float, 2>;
+	HANATOKA_CHECK_EQUAL(Sound::hear3D(A{ 0.0f, 300.0f }, A{ 0.0f, 1.0f })[0], 1.0f);
+	HANATOKA_CHECK(std::abs(Sound::hear3D(A{ 0.0f, 600.0f }, A{ 0.0f, 1.0f })[0] - 0.5f) < 1e-6f);
+	HANATOKA_CHECK(std::abs(Sound::hear3D(A{ 0.0f, 5000.0f }, A{ 0.0f, 1.0f })[0] - 0.4f) < 1e-6f);
+	HANATOKA_CHECK(std::abs(Sound::hear3D(A{ 100.0f, 0.0f }, A{ 0.0f, 1.0f })[1] - 1.0f) < 1e-6f);
+	HANATOKA_CHECK_EQUAL(Sound::hear3D(A{ 0.0f, 100.0f }, A{ 0.0f, 1.0f })[1], 0.0f);
+}

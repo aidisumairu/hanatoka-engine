@@ -77,5 +77,14 @@ and ramping are libopenmpt's own (to compare by ear).
 
 ## Not built
 
-The 3D path (Sound3D 1); F5 … F8; the menus' sounds and music changes (0x422880); pausing (`BASS_Pause` with the
+F5 … F8 (built since, in AirStrikeGame); the menus' sounds and music changes (0x422880); pausing (`BASS_Pause` with the
 game's pause).
+
+## Built: the 3D path (2026-10-24)
+
+Options' 3D Sound (applied with Apply; at once, where the original waits for its next start): the music × 50; the 3D
+samples override their oldest playback at their 4; each frame (`Sound::update`, 0x422790) a slot's voice heard from the
+listener at the origin facing (the view matrix's [1], [5]): the gain 1 within 400, 400 / (400 + 2 (d − 400)) to 700,
+then held; the pan the direction's share across the listener's right (up × front), linear (`audio::Mixer::setPan`).
+**Shortcut**: DirectSound 3D's own panning (its no-virtualization algorithm) not modelled beyond that; the gain applied
+from the first update after the play (the same frame).

@@ -85,9 +85,18 @@ Start here each session. Then [docs/design.md](docs/design.md), [TASKS.md](TASKS
   (renderer, widescreen, …) as extra rows in the same panel.
 - **The progress is Hanatoka's own `progress.json`** in the user data folder (user, 2026-10-24): `game.bin` is neither
   read nor written.
-- **Gamepads through SDL as the original's joystick, named by their own buttons** (user, 2026-10-24): Configure
-  Controls shows Xbox's A / B / X / Y by default, PlayStation's Cross / Circle / Square / Triangle or Nintendo's letters
-  by the connected pad's type.
+- **Gamepads: SDL only, their own bindings, no WinMM joystick** (user, 2026-10-24, replacing the same day's "as the
+  original's joystick"): defaults RT fire, RB switch weapon, LT missile, LB switch missile, A / B use item, X / Y switch
+  item, d-pad and left stick to move (360°, speed by the stick's depth); **each player on one device** (Configure
+  Controls' Device: Keyboard, Mouse, or a gamepad by name; the mouse and a gamepad for one player only, the keyboard
+  shared; user, 2026-10-24, replacing the separate gamepad sets); the button names chosen in Options' Button
+  Labels (Xbox default, PlayStation, Nintendo), not detected; Trigger Fire Rate an Options enhancement; the pad
+  navigates the menus (A activates the focused item), Start pauses.
+- **Options**: Renderer the top row, Refresh rate labelled "FPS Limit" with "… fps"; three tabs on the panel's title tab
+  (General, Enhancements, Controls; Left / Right, LB / RB); Mouse Control removed for the Mouse & Keyboard device
+  (the mouse steers, the movement rows hidden); the Device a button in Configure Controls' place (user, 2026-10-24).
+- **Menus by keys and pad**: Back only by Escape / B; the start-game menu Down into Difficulty / Game mode and Return /
+  A Next; Choose Helicopter Left / Right the helicopter and Return / A Start (user, 2026-10-24).
 - **Game repos use hanatoka-engine as a git submodule**; **dev mode in every build, off by default**; **all the
   proposed third-party libraries allowed** (SDL3, Dear ImGui, Vulkan SDK, libopenmpt, stb_image or libjpeg / libpng,
   zlib) (user, 2026-10-19).
@@ -693,6 +702,32 @@ keys 0x428190 and Continue 0x428140 (Game Over's Quit). Built: `Menus::openGameD
 `AirStrikeGame::missionComplete` opens it after the progress' level 17 instead of Mission Complete. Checked: Debug
 builds clean (engine, the three games), the tests pass (new: menus_game_done). Not run in the window.
 
+**2026-10-24, gamepads and the name entry** (user: gamepads through SDL only, the defaults, Button Labels and Trigger
+Fire Rate as options, the pad in the menus, Start pausing, Options' Renderer first and "FPS Limit"; then "continue").
+Read: the original's joystick (`Joy_Init` 0x416540, `Joy_Frame` 0x416a80, `Joy_Pov` 0x416700: the codes, the
+thresholds' 0.3) to leave it out; the player's script's firing timers (0.1 s guns, 0.3 s missiles); the name entry
+(0x414610, 0x4146c0, 0x42bcd0 and its handlers, item type 3: 0x427630 / 0x427860 / 0x427940, WM_CHAR 0x4110a0). Built:
+`Menus::Options::mPadBindings` / `mPadLabels` / `mTriggerFire`, `Menus::padName` / `padDown`, Configure Controls'
+Gamepad 1 / 2 sets, `World::setPadMove`, `AirStrikeGame` reading the pads (settings.json "PadControls",
+"PadControls2", "ButtonLabels", "TriggerFireRate"); `Menus::openNameEntry` / `charTyped` / `openTopScores`,
+`Action::GameEnded` / `NameEntered`, `Progress::scorePlace` / `insertScore`. Checked: Debug builds clean, the tests
+pass (new: menus_gamepad, menus_name_entry, progress_top_scores). Not run in the window, no pad tried.
+
+**2026-10-24, devices and Brightness** (user: the pad still didn't steer, one device per player instead of the
+gamepad sets; then Brightness). The log showed two gamepads ("PS4 Controller" first, "XInput Guitar #1"): player 1 read
+the first. Built: Configure Controls' Device row (`Menus::Options::mDevices`, `setPadNames`, settings.json "Devices"),
+`World::setMousePlayer`. Read: the brightness (0x431110 → 0x430eb0). Built: `LevelRenderer::drawBrightness`. Checked:
+Debug builds clean, the tests pass (menus_gamepad updated). Not run in the window.
+
+**2026-10-24, Options' tabs, menu keys, 3D sound** (user: Mouse & Keyboard as a device hiding the movement rows, Mouse
+Control removed, the Device a button, Options in tabs, Back only by Escape / B, the start-game menu and Choose
+Helicopter by keys and pad, tabs by Left / Right and LB / RB; then "the next task"). Built: `Menus::openOptions` /
+`buildEnhancements` / `addTabs` / `showTab` / `drawTabs` (`Kind::Enhancements`), `updateControlRows`,
+`bindMouseButtons(player)`, `NO_KEY_FOCUS` with `nextKeyFocus` / `setFocus` (no endless focus loop), `startKey`;
+`drawPanel`'s title text optional. Read: S_Update's entity fields (+0x98 / +0x9c, POSITION). Built: the 3D path
+(`Sound::set3D` / `hear3D`, `audio::Mixer::setPan` / `oldestPlaying`). Checked: Debug builds clean, the tests pass
+(new: menus_options_tabs, menus_start_keys, sound_3d_hearing, audio_mixer_pan_and_oldest). Not run in the window.
+
 - Inventory pages: [docs/games/airstrike-3d.md](docs/games/airstrike-3d.md),
   [docs/games/airstrike-3d-ii.md](docs/games/airstrike-3d-ii.md),
   [docs/games/airstrike-3d-ii-gulf-thunder.md](docs/games/airstrike-3d-ii-gulf-thunder.md); side by side and the
@@ -752,11 +787,19 @@ builds clean (engine, the three games), the tests pass (new: menus_game_done). N
    clicks skipping, the panel's place; Mission Complete after the closing talk; a level without one starting at once)
    and **Information** (the 8 pages, Page Up / Down and Left / Right, the icons' sheets and blends). **The game's end** (built
    2026-10-24: finish mission 18, or the dev mode's "End the level" in it: 2 s to black, the comic fading in, the text
-   typed with its sound, Continue after 4 s to the main menu; against the sandbox). **The gamepads** (built 2026-10-24, user decision: SDL's gamepads as the original's
-   joystick, Configure Controls naming them Xbox-style by default, PlayStation's / Nintendo's by the pad's type; docs/game/menus.md
-   "Input"): the user tests a pad in play (stick and buttons with the defaults: A fire, B missile, X item, Y / LB / RB
-   switch, with Mouse Control off) and in Configure Controls (capture, the names). **Next**: the top scores' name entry (0x414610, item type 3),
-   Brightness (no gamma yet) and 3D sound; then Gulf Thunder's and AirStrike 3D's menus (whether Gulf Thunder's
+   typed with its sound, Continue after 4 s to the main menu; against the sandbox). **The gamepads** (rebuilt 2026-10-24, user decisions above; docs/game/menus.md
+   "Input"): the user tests a pad in play (RT / LT firing, Trigger Fire Rate on and off, the stick's 360° movement and
+   speed, the d-pad, the switches, Start pausing), in the menus (d-pad / stick, A, B, Start in the pause menu) and in
+   Configure Controls (each player's Device, with "PS4 Controller" and "XInput Guitar #1" connected: which one moves;
+   a gamepad's capture, Button Labels' names); Options' new layout. **Brightness** (built 2026-10-24, the original's
+   end-of-frame quad, docs/game/rendering.md: the default 0.6 is now 1.2 × brighter than before; the slider against the
+   sandbox). **The name entry**
+   (built 2026-10-24: lose every life or finish the game with a score in the top 15: "Enter Your Name", typing,
+   Backspace / Delete / Home / End / Insert, Ok or Return, then Top Scores with it). **Options' tabs, the devices, the
+   keys and pad in the menus** (built 2026-10-24: the tabs by mouse, Left / Right, LB / RB; the Device button; Mouse &
+   Keyboard hiding the movement rows; Back never focused by keys or pad; the start-game menu's Down / Return; Choose
+   Helicopter's Left / Right / Return). **3D Sound** (built 2026-10-24, docs/game/sound.md: General's 3D Sound, Apply,
+   then the effects by distance and side, the music halved). **Next**: Gulf Thunder's and AirStrike 3D's menus (whether Gulf Thunder's
    executable has a talk table: to check). AirStrike 3D's player record (20 weapon slots, the helicopter choice) with its game.
 3. **The draw code, open points**: whether the shadows are as faint as the original's (a sandbox screenshot), the terrain's texture
    orientation against a screenshot from the sandbox, AirStrike 3D's OpenGL renderer and its water, the `water`

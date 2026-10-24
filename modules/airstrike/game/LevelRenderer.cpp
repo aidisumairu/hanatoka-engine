@@ -397,7 +397,35 @@ namespace hanatoka::airstrike
 			drawPreview(renderer, world, *preview, width, height);
 			draw2D(renderer, std::span<const Quad2D>(quads).subspan(split), width, height);
 		}
+		drawBrightness(renderer);
 		renderer.endFrame();
+	}
+
+	void LevelRenderer::drawBrightness(Renderer& renderer)
+	{
+		// 0x430eb0 at the frame's end (0x431110, before EndScene), over the 2D layer's transforms: a quad over the screen in
+		// grey c = (int)(the brightness × 255), no texture, blended DESTCOLOR / SRCCOLOR: every pixel × 2c / 255 (0.5
+		// leaves it, config.ini's 0.6 brightens by 1.2, 0 is black)
+		DrawState state = defaultState(false);
+		state.mDepthTest = false;
+		state.mDepthWrite = false;
+		state.mBlend = true;
+		state.mSrcBlend = Blend::DestColor;
+		state.mDestBlend = Blend::SrcColor;
+		state.mStages[0].mColorOp = TextureOp::SelectArg2;
+		state.mStages[0].mColorArg2 = TextureArg::Diffuse;
+		const uint32 c = uint32(std::clamp(int(mBrightness * 255.0f), 0, 255));
+		const uint32 color = 0xff000000u | (c << 16) | (c << 8) | c;
+		const auto corner = [color](float x, float y)
+		{
+			Vertex out;
+			out.mPosition = { x, y, 0.0f };
+			out.mColor = color;
+			return out;
+		};
+		const std::array<Vertex, 4> vertices = { corner(-0.5f, -0.5f), corner(-0.5f, SCREEN_2D_HEIGHT - 0.5f),
+			corner(SCREEN_2D_WIDTH - 0.5f, -0.5f), corner(SCREEN_2D_WIDTH - 0.5f, SCREEN_2D_HEIGHT - 0.5f) };
+		renderer.draw(state, Primitive::TriangleStrip, vertices.data(), uint32(vertices.size()));
 	}
 
 	void LevelRenderer::drawPreview(Renderer& renderer, World& world, const Entity& e, int width, int height)

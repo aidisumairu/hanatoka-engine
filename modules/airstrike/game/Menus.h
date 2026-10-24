@@ -43,9 +43,11 @@ namespace hanatoka::airstrike
 		// (OptionsChanged: a live option changed, options() has it; ApplyDisplay: Options' Apply, the display rows to apply)
 		// (Resume, Restart, QuitToMenu: the pause menu's)
 		// (NextLevel: Mission Complete's Next)
+		// (GameEnded: Game Over's Quit and the game's end's Continue: QuitToMenu, then the top scores' check, 0x414610)
+		// (NameEntered: the name entry's Ok, enteredName() has it, for 0x4146c0)
 		// (BriefingClosed, DebriefingClosed: a level's radio talk over, at its start or its end; from frame())
 		enum class Action : uint8 { None, StartGame, Quit, OptionsChanged, ApplyDisplay, Resume, Restart, QuitToMenu, NextLevel,
-			BriefingClosed, DebriefingClosed };
+			BriefingClosed, DebriefingClosed, GameEnded, NameEntered };
 
 		// The text AirStrike 3D II keeps only in its executable, read from the player's copy (user decision 2026-10-24):
 		// the levels' radio talk (0x49d530: per level, its start then its end, a list of speaker and text; Snake 0, the
@@ -84,6 +86,10 @@ namespace hanatoka::airstrike
 		// The Options menu's values (docs/game/menus.md "Options"; user decision 2026-10-24: the display rows are
 		// Hanatoka's). The game fills them before the menus open and reads them back on OptionsChanged / ApplyDisplay
 		static constexpr size_t BINDINGS = 10;		// Configure Controls' rows: the settings' ten actions
+		enum class PadStyle { Xbox, PlayStation, Nintendo };	// a gamepad's buttons named as on these (Options' Button Labels)
+		static constexpr const char* DEVICE_KEYBOARD = "Keyboard";
+		static constexpr const char* DEVICE_MOUSE = "Mouse";
+		static bool isPadDevice(const std::string& device)	{ return device != DEVICE_KEYBOARD && device != DEVICE_MOUSE; }
 		struct Options
 		{
 			std::vector<std::string> mResolutions;	// "%dx%d": window size presets
@@ -97,11 +103,19 @@ namespace hanatoka::airstrike
 			float mSfxVolume = 0.5f, mMusicVolume = 0.5f;
 			bool mSound3D = false;
 			int mCamera = 1;						// 0 Low Pitch, 1 Default, 2 High Pitch, 3 Top-Down
-			bool mMouseControl = true;
 			// Per player ([Controls], [Controls2]), per row (Primary Attack, Switch Weapon, Missile Attack, Switch
 			// Missiles, Use Item, Switch Item, Move Forward, Move Backward, Move Left, Move Right): two key codes
-			// (Windows' virtual keys, 200 … the mouse buttons, 203 … the joystick; −1 none)
+			// (Windows' virtual keys, 200 … the mouse buttons, 203 … the original's joystick, unused; −1 none)
 			std::array<std::array<std::array<int, 2>, BINDINGS>, 2> mBindings = {};
+			// Hanatoka's: each player's device (Configure Controls' Device: "Keyboard", "Mouse" (Mouse & Keyboard: the mouse
+			// steers, the movement rows unused; in place of the original's Mouse Control) or a gamepad's name; the mouse and a
+			// gamepad for one player only), the same rows for a gamepad as pad codes
+			// (PAD_…), the buttons' names, and the triggers setting the fire rate by their depth (0 off, 1 Primary Attack,
+			// 2 Missile Attack, 3 both)
+			std::array<std::string, 2> mDevices = { "Mouse", "Keyboard" };
+			std::array<std::array<std::array<int, 2>, BINDINGS>, 2> mPadBindings = {};
+			PadStyle mPadLabels = PadStyle::Xbox;
+			int mTriggerFire = 0;
 		};
 
 		// A helicopter as Choose Helicopter shows it: its name (0x49cbec) and its definition's speed and health (the
@@ -126,13 +140,12 @@ namespace hanatoka::airstrike
 		static constexpr int KEY_TAB = 0x09, KEY_RETURN = 0x0d, KEY_ESCAPE = 0x1b, KEY_PAGE_UP = 0x21, KEY_PAGE_DOWN = 0x22,
 			KEY_END = 0x23, KEY_HOME = 0x24, KEY_LEFT = 0x25, KEY_UP = 0x26, KEY_RIGHT = 0x27, KEY_DOWN = 0x28;
 		static constexpr int MOUSE_LEFT = 200, MOUSE_RIGHT = 201;	// the mouse buttons as keys (0x415d20)
-		// The joystick as keys (0x416a80): button i at 0xcb + i (from the fifth, 0xd3 + i − 4), the POV's up, right,
-		// down, left at 0xeb … 0xee (0x416700), the X / Y axes past their threshold at 0xf1 … 0xf4 (left, right, up, down)
-		static constexpr int JOY_BUTTON = 0xcb, JOY_POV = 0xeb, JOY_AXES = 0xf1;
-		static constexpr int joyButtonKey(int button)		{ return JOY_BUTTON + button + ((button > 3) ? 4 : 0); }
-
-		// How the joystick's keys are named (Hanatoka's: the gamepad's own buttons in place of joy1 … / Joy5 …)
-		enum class PadStyle { Xbox, PlayStation, Nintendo };
+		// A gamepad's codes (Hanatoka's, through SDL): its buttons as SDL_GamepadButton (0 … 25: A, B, X, Y by position,
+		// Back, Guide, Start, the sticks' clicks, LB, RB, the d-pad's up, down, left, right, …), then the triggers and the
+		// sticks' directions (left, right, up, down)
+		static constexpr int PAD_A = 0, PAD_B = 1, PAD_X = 2, PAD_Y = 3, PAD_START = 6, PAD_LB = 9, PAD_RB = 10, PAD_UP = 11,
+			PAD_DOWN = 12, PAD_LEFT = 13, PAD_RIGHT = 14, PAD_LT = 26, PAD_RT = 27, PAD_LEFT_STICK = 28, PAD_RIGHT_STICK = 32,
+			PAD_CODES = 36;
 
 		explicit Menus(Sound& sound);
 
@@ -143,6 +156,8 @@ namespace hanatoka::airstrike
 		void setExecutableText(ExecutableText text);
 		const GameChoices& choices() const					{ return mChoices; }
 		void setOptions(const Options& options)				{ mOptions = options; }
+		// The gamepads connected, by name (Configure Controls' Device values)
+		void setPadNames(std::vector<std::string> names)	{ mPadNames = std::move(names); }
 		const Options& options() const						{ return mOptions; }
 		// Choose Helicopter's 3D preview this frame (0x4079c0): where among this frame's 2D records it's drawn (the records
 		// before it first), the helicopter (an index into the progress' helicopters) and its angles
@@ -154,9 +169,9 @@ namespace hanatoka::airstrike
 			std::array<float, 3> mAngles = {};
 		};
 		const Preview& preview() const						{ return mPreview; }
-		// A key's name as Configure Controls shows it (0x423560: "???" for none; the joystick's by the pad style)
-		static std::string keyName(int key, PadStyle style = PadStyle::Xbox);
-		void setPadStyle(PadStyle style)					{ mPadStyle = style; }
+		// A key's name as Configure Controls shows it (0x423560: "???" for none), a pad code's (Hanatoka's)
+		static std::string keyName(int key);
+		static std::string padName(int code, PadStyle style);
 
 		// G_Init (0x410eb0): every open menu popped, the main menu (0x21128a0, built by UI_BuildMenus 0x42b950) pushed
 		void openMain();
@@ -183,6 +198,17 @@ namespace hanatoka::airstrike
 		Action rightClick()									{ return keyDown(MOUSE_RIGHT); }
 		void leftReleased();								// the left button up (0x415d20): a slider's drag ends
 		Action keyDown(int key);
+		// A typed character (WM_CHAR, 0x4110a0): to the top menu's focused text field (0x427860)
+		void charTyped(char c);
+		// The top scores' name entry (0x414610 after Game Over's Quit or the game's end; the game checks the place and
+		// inserts the score, 0x4146c0): "Enter Your Name" pushed, its field focused; Ok or Return pop it with NameEntered
+		void openNameEntry();
+		const std::string& enteredName() const				{ return mNameEntry.mItems[0].mText; }
+		// Top Scores pushed (0x4146c0's end)
+		void openTopScores();
+		// A gamepad's press (Hanatoka's): Configure Controls' capture for a gamepad set, else the menus' keys (the d-pad and
+		// the left stick as the arrows, A as Return, B as Escape, Start as Escape in the pause menu)
+		Action padDown(int code);
 
 		// UI_Frame: the clocks, fades and hover timer, the current menu drawn, the cursor; the radio talk's end
 		Action frame(float seconds, Layer2D& layer);
@@ -192,7 +218,7 @@ namespace hanatoka::airstrike
 		// the quit confirmation (0x2111390), the start-game menu (0x21137a0), Choose Helicopter (0x2111f90), the credits
 		// (0x2110e48), the top scores (0x21141c8), …, the information (0x21121e8), the radio talk (0x21104d0)
 		enum class Kind : uint8 { Main, QuitConfirm, StartGame, ChooseHelicopter, Credits, TopScores, Options, Controls, Pause,
-			MissionComplete, GameOver, GameDone, Information, Talk };
+			MissionComplete, GameOver, GameDone, Information, Talk, NameEntry, Enhancements };
 
 		struct Item
 		{
@@ -221,6 +247,11 @@ namespace hanatoka::airstrike
 			int mMinimum = 0, mMaximum = 10, mStep = 1;
 			bool mDragged = false;
 			bool mBindingRow = false;				// a Configure Controls row (its draw 0x4236d0, handler 0x4236b0)
+			// A text field (type 3): its text (+0x4c, at most 63), the cursor (+0x8c) and overwrite (+0x90, Insert toggles)
+			std::string mText;
+			int mCursor = 0;
+			bool mOverwrite = false;
+			int mTab = -1;							// Options' tabs (Hanatoka's): 0 General, 1 Enhancements, 2 Controls
 		};
 
 		struct Menu
@@ -240,6 +271,8 @@ namespace hanatoka::airstrike
 		static void setUpImage(Item& item);			// UI_AddItem's type 2 and 0x42ad40
 		static void setUpList(Item& item);			// 0x424800
 		static void setUpCycler(Item& item);		// 0x425020
+		static void textKey(Item& item, int key);	// 0x427630
+		void drawTextField(const Item& item, Layer2D& layer) const;	// 0x427940
 		static void place(Item& item, int width, int height);	// 0x42ad40
 		void buildStartGame();						// 0x42d8b0
 		void buildChooseHelicopter(bool inGame);	// 0x429530 (with 0x4297d0's grid.tga); in a game: Accept, no Back
@@ -250,16 +283,29 @@ namespace hanatoka::airstrike
 		Action drawTalk(Menu& menu, float seconds, Layer2D& layer);	// 0x4231b0
 		Action talkKey(Menu& menu, int key);		// 0x423050
 		void buildTopScores();						// 0x42e0d0
-		void buildOptions();						// 0x42cd30 (0x42c8d0, 0x42c3d0)
-		void buildControls();						// 0x423ac0
+		void openOptions();							// the three tabs built, General pushed
+		void buildOptions();						// 0x42cd30 (0x42c8d0, 0x42c3d0): the General tab
+		void buildEnhancements();					// (Hanatoka's tab)
+		void buildControls();						// 0x423ac0: the Controls tab
+		void addTabs(Menu& menu, int tab);			// the tabs' items on the panel's title tab, the Back button
+		void showTab(int tab);						// the stack's top replaced by that tab's menu
+		int currentTab() const;						// −1 when the top isn't an Options tab
+		void drawTabs(const Menu& menu, Layer2D& layer) const;
+		void updateControlRows();					// the device button's label, the movement rows hidden for Mouse & Keyboard
+		static int nextKeyFocus(const Menu& menu, int from, int step);	// the next item keys and the pad may focus, or −1
+		void setFocus(Menu& menu, int index);
 		void updateOptions(Menu& menu);				// 0x42c560: Apply shown only when a display row changed
 		void setCapturing(bool capturing);			// 0x423630: the other rows and Back disabled while capturing
 		Action controlsKey(Menu& menu, int key);	// 0x423930
+		Action startKey(Menu& menu, int key);		// (Hanatoka's) the start-game menu's and Choose Helicopter's keys
+		Action bindFocused(Menu& menu, int code);	// the focused row's first key / code, its old one the second
+		std::array<std::array<int, 2>, BINDINGS>& shownSet();	// the bindings of the set shown (its player's device's)
+		bool showingPad() const						{ return isPadDevice(mOptions.mDevices[size_t(mControlsSet)]); }
 		static void setUpSlider(Item& item);		// 0x424300
 		static void sliderKey(Item& item, int key, int mouseX);	// 0x424370 (without the handler call)
 		void drawSlider(Item& item, Layer2D& layer) const;		// 0x4245a0
 		void drawBindingRow(const Item& item, Layer2D& layer) const;	// 0x4236d0
-		void bindMouseButtons();					// 0x42c690 × 3: Mouse Control's buttons
+		void bindMouseButtons(int player);			// 0x42c690 × 3: Mouse Control's buttons (Hanatoka's: the mouse player's)
 		void drawTopScores(const Menu& menu, Layer2D& layer) const;	// 0x42deb0's table
 		void updateLocks();							// 0x49cbe8 / 0x49cbe9: each player's helicopter locked
 		void push(Menu& menu);						// UI_PushMenu 0x42b2c0
@@ -284,7 +330,8 @@ namespace hanatoka::airstrike
 		static void drawLabel(const Menu& menu, const Item& item, Layer2D& layer);	// 0x423e00
 		// 0x426ae0: a dialog's frame from interface.tga sliding in with the fade, over snow.tga, its cables to the screen's
 		// edges, the title on a tab (title EDI: null, none)
-		static void drawPanel(int x, int y, int width, int height, float fade, const char* title, Layer2D& layer);
+		static void drawPanel(int x, int y, int width, int height, float fade, const char* title, Layer2D& layer,
+			bool titleText = true);					// (Hanatoka's: false sizes the tab by the title, the caller draws on it)
 
 	private:
 		Sound& mSound;
@@ -300,6 +347,8 @@ namespace hanatoka::airstrike
 		Menu mMissionComplete;
 		Menu mGameOver;
 		Menu mGameDone;
+		Menu mNameEntry;
+		Menu mEnhancements;
 		Menu mInformation;
 		Menu mTalk;
 		MissionStats mStats;
@@ -335,8 +384,8 @@ namespace hanatoka::airstrike
 		// Configure Controls: the rows shown (a copy of the shown set's bindings, 0x49d080), the set shown, capturing
 		std::array<std::array<int, 2>, BINDINGS> mShownBindings = {};
 		int mControlsSet = 0;						// 0x21108ac
+		std::vector<std::string> mPadNames;
 		bool mCapturing = false;					// 0x221915e
-		PadStyle mPadStyle = PadStyle::Xbox;		// the joystick keys' names
 		double mTimeMs = 0.0;						// 0x49f91c: the clock the capture's marker blinks by
 	};
 

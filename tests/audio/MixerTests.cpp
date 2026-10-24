@@ -90,6 +90,25 @@ HANATOKA_TEST(audio_pcm16_clamps)
 	HANATOKA_CHECK_EQUAL(out[2], int16(32767));
 }
 
+HANATOKA_TEST(audio_mixer_pan_and_oldest)
+{
+	// Panned fully right: the left side silent, the right at full; the oldest voice of a sound found
+	auto sound = std::make_shared<PcmSound>();
+	sound->mRate = 1000;
+	sound->mSamples = { 16384, 16384, 16384, 16384 };
+	Mixer mixer;
+	const Mixer::VoiceId first = mixer.play(sound, 1.0f, false);
+	mixer.play(sound, 1.0f, false);
+	HANATOKA_CHECK_EQUAL(mixer.oldestPlaying(sound.get()), first);
+	mixer.stopAll();
+	const Mixer::VoiceId voice = mixer.play(sound, 1.0f, false);
+	mixer.setPan(voice, 1.0f);
+	std::vector<float> out(2, 0.0f);
+	mixer.mixInto(out.data(), 1, 1000);
+	HANATOKA_CHECK_EQUAL(out[0], 0.0f);
+	HANATOKA_CHECK_EQUAL(out[1], 0.5f);
+}
+
 HANATOKA_TEST(audio_module_player_loads_and_refuses)
 {
 	// A ProTracker module: title, 31 empty sample headers, one order, "M.K.", one empty pattern of 64 rows × 4 channels

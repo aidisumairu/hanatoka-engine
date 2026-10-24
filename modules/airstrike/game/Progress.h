@@ -41,6 +41,11 @@ namespace hanatoka::airstrike
 		// (it's set aside as progress.json.bad). No file: true, the defaults kept
 		bool load(const std::filesystem::path& path);
 		bool save(const std::filesystem::path& path) const;
+		// The top scores' place for a score (0x414610: before the first it isn't below; 15 or more: none)
+		size_t scorePlace(int32 score) const;
+		// 0x4146c0: the score inserted at its place, the ones below it moved down, at most 15 kept
+		void insertScore(const Score& score);
+		static constexpr size_t TOP_SCORES = 15;
 	};
 
 }

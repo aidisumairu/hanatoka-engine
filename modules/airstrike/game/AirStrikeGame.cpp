@@ -89,16 +89,8 @@ namespace hanatoka::airstrike
 			}
 		}
 
-		// The gamepad's buttons in the joystick's numbering (Menus::PAD_BUTTONS: Windows' XInput order through WinMM, then
-		// the triggers and the guide)
-		constexpr SDL_GamepadButton PAD_BUTTONS[] = { SDL_GAMEPAD_BUTTON_SOUTH, SDL_GAMEPAD_BUTTON_EAST, SDL_GAMEPAD_BUTTON_WEST,
-			SDL_GAMEPAD_BUTTON_NORTH, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, SDL_GAMEPAD_BUTTON_BACK,
-			SDL_GAMEPAD_BUTTON_START, SDL_GAMEPAD_BUTTON_LEFT_STICK, SDL_GAMEPAD_BUTTON_RIGHT_STICK };
-		constexpr float JOYSTICK_THRESHOLD = 0.3f;		// config.ini's [Joystick] ThresholdX / ThresholdY default (0x401b90)
-
-		// The virtual keys held, with the mouse buttons as 200 (left), 201 (right) and 202 (middle) and a gamepad as the
-		// joystick (Menus::JOY_BUTTON …): the one at pad (the last connected one when fewer), or every one for pad −1
-		std::array<bool, 256> heldKeys(const platform::Input& input, int pad = -1)
+		// The virtual keys held, with the mouse buttons as 200 (left), 201 (right) and 202 (middle)
+		std::array<bool, 256> heldKeys(const platform::Input& input)
 		{
 			std::array<bool, 256> held = {};
 			for (int scancode = 0; scancode < platform::KEY_COUNT; ++scancode)
@@ -112,50 +104,28 @@ namespace hanatoka::airstrike
 			held[200] = input.isMouseDown(SDL_BUTTON_LEFT - 1);
 			held[201] = input.isMouseDown(SDL_BUTTON_RIGHT - 1);
 			held[202] = input.isMouseDown(SDL_BUTTON_MIDDLE - 1);
-			const std::vector<platform::GamepadState>& pads = input.getGamepads();
-			for (size_t i = 0; i < pads.size(); ++i)
-			{
-				if (pad >= 0 && i != std::min(size_t(pad), pads.size() - 1))
-					continue;
-				const platform::GamepadState& state = pads[i];
-				for (size_t button = 0; button < std::size(PAD_BUTTONS); ++button)
-					held[size_t(Menus::joyButtonKey(int(button)))] |= state.mButtons[size_t(PAD_BUTTONS[button])];
-				held[size_t(Menus::joyButtonKey(10))] |= state.mAxes[SDL_GAMEPAD_AXIS_LEFT_TRIGGER] > 0.5f;
-				held[size_t(Menus::joyButtonKey(11))] |= state.mAxes[SDL_GAMEPAD_AXIS_RIGHT_TRIGGER] > 0.5f;
-				held[size_t(Menus::joyButtonKey(12))] |= state.mButtons[SDL_GAMEPAD_BUTTON_GUIDE];
-				held[Menus::JOY_POV + 0] |= state.mButtons[SDL_GAMEPAD_BUTTON_DPAD_UP];
-				held[Menus::JOY_POV + 1] |= state.mButtons[SDL_GAMEPAD_BUTTON_DPAD_RIGHT];
-				held[Menus::JOY_POV + 2] |= state.mButtons[SDL_GAMEPAD_BUTTON_DPAD_DOWN];
-				held[Menus::JOY_POV + 3] |= state.mButtons[SDL_GAMEPAD_BUTTON_DPAD_LEFT];
-				const float x = state.mAxes[SDL_GAMEPAD_AXIS_LEFTX], y = state.mAxes[SDL_GAMEPAD_AXIS_LEFTY];
-				held[Menus::JOY_AXES + 0] |= x < -JOYSTICK_THRESHOLD;
-				held[Menus::JOY_AXES + 1] |= x > JOYSTICK_THRESHOLD;
-				held[Menus::JOY_AXES + 2] |= y < -JOYSTICK_THRESHOLD;
-				held[Menus::JOY_AXES + 3] |= y > JOYSTICK_THRESHOLD;
-			}
 			return held;
 		}
 
-		// The joystick keys' names by the first gamepad (Xbox's without one)
-		Menus::PadStyle padStyle(const platform::Input& input)
+		// A gamepad code's depth (Menus::PAD_…), 0 … 1: a button 0 or 1, a trigger its pull, a stick's direction past a dead
+		// zone of 0.2, rescaled
+		constexpr float STICK_DEAD_ZONE = 0.2f;
+		constexpr float PAD_PRESSED = 0.5f;			// a trigger or stick direction counts as pressed from here
+		float padValue(const platform::GamepadState& pad, int code)
 		{
-			if (input.getGamepads().empty())
-				return Menus::PadStyle::Xbox;
-			switch (SDL_GetGamepadTypeForID(input.getGamepads().front().mId))
-			{
-			case SDL_GAMEPAD_TYPE_PS3:
-			case SDL_GAMEPAD_TYPE_PS4:
-			case SDL_GAMEPAD_TYPE_PS5:
-				return Menus::PadStyle::PlayStation;
-			case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_PRO:
-			case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_LEFT:
-			case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_RIGHT:
-			case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_PAIR:
-			case SDL_GAMEPAD_TYPE_GAMECUBE:
-				return Menus::PadStyle::Nintendo;
-			default:
-				return Menus::PadStyle::Xbox;
-			}
+			if (code >= 0 && code < platform::GAMEPAD_BUTTON_COUNT)
+				return pad.mButtons[size_t(code)] ? 1.0f : 0.0f;
+			if (code == Menus::PAD_LT || code == Menus::PAD_RT)
+				return pad.mAxes[(code == Menus::PAD_LT) ? SDL_GAMEPAD_AXIS_LEFT_TRIGGER : SDL_GAMEPAD_AXIS_RIGHT_TRIGGER];
+			if (code < Menus::PAD_LEFT_STICK || code >= Menus::PAD_CODES)
+				return 0.0f;
+			// left, right, up, down (SDL's y down)
+			const int direction = (code - Menus::PAD_LEFT_STICK) % 4;
+			const bool left = code < Menus::PAD_RIGHT_STICK;
+			const float axis = pad.mAxes[(direction < 2) ? (left ? SDL_GAMEPAD_AXIS_LEFTX : SDL_GAMEPAD_AXIS_RIGHTX)
+				: (left ? SDL_GAMEPAD_AXIS_LEFTY : SDL_GAMEPAD_AXIS_RIGHTY)];
+			const float along = (direction % 2 == 0) ? -axis : axis;
+			return std::clamp((along - STICK_DEAD_ZONE) / (1.0f - STICK_DEAD_ZONE), 0.0f, 1.0f);
 		}
 
 		// The frame-rate cap's values (Settings::mFrameRate) and the renderers Options offers, as Windows has them
@@ -170,13 +140,27 @@ namespace hanatoka::airstrike
 #endif
 
 		// The default bindings: the original's config.ini as installed (player 1: arrows, Ctrl / Mouse 1, Z, Shift /
-		// Mouse 2, X, Space / Mouse 3, C, the joystick second; player 2: Q, A, W, S, E, D, T, G, F, H. The executable's
-		// own fallbacks, for a config.ini without them, differ: 2, 1 and 2 for the switches, player 2 as player 1)
+		// Mouse 2, X, Space / Mouse 3, C, there the joystick second: left out, Hanatoka's gamepads have their own; player 2:
+		// Q, A, W, S, E, D, T, G, F, H. The executable's own fallbacks, for a config.ini without them, differ: 2, 1 and 2
+		// for the switches, player 2 as player 1)
 		constexpr std::array<std::array<std::array<int, 2>, Menus::BINDINGS>, 2> DEFAULT_BINDINGS = { {
-			{ { { 17, 200 }, { 90, 206 }, { 16, 201 }, { 88, 211 }, { 32, 202 }, { 67, 212 }, { 38, 243 }, { 40, 244 },
-				{ 37, 241 }, { 39, 242 } } },
+			{ { { 17, 200 }, { 90, -1 }, { 16, 201 }, { 88, -1 }, { 32, 202 }, { 67, -1 }, { 38, -1 }, { 40, -1 },
+				{ 37, -1 }, { 39, -1 } } },
 			{ { { 81, -1 }, { 65, -1 }, { 87, -1 }, { 83, -1 }, { 69, -1 }, { 68, -1 }, { 84, -1 }, { 71, -1 }, { 70, -1 },
 				{ 72, -1 } } } } };
+
+		// The gamepads' (user, 2026-10-24): RT fire, RB switch weapon, LT missile, LB switch missile, A / B use item, X / Y
+		// switch item, the d-pad and the left stick to move
+		constexpr std::array<std::array<int, 2>, Menus::BINDINGS> DEFAULT_PAD_BINDINGS = { { { Menus::PAD_RT, -1 },
+			{ Menus::PAD_RB, -1 }, { Menus::PAD_LT, -1 }, { Menus::PAD_LB, -1 }, { Menus::PAD_A, Menus::PAD_B },
+			{ Menus::PAD_X, Menus::PAD_Y }, { Menus::PAD_UP, Menus::PAD_LEFT_STICK + 2 }, { Menus::PAD_DOWN, Menus::PAD_LEFT_STICK + 3 },
+			{ Menus::PAD_LEFT, Menus::PAD_LEFT_STICK }, { Menus::PAD_RIGHT, Menus::PAD_LEFT_STICK + 1 } } };
+
+		// Trigger Fire Rate (Hanatoka's option): a trigger bound to Primary / Missile Attack and pulled part way fires slower,
+		// its bit held through 40 % of each period of these ÷ the pull (the player's script fires every 0.1 s and more
+		// with the guns, 0.3 s and more with the missiles while the bit is held); from 0.95, held
+		constexpr float TRIGGER_PERIODS[] = { 0.1f, 0.3f };
+		constexpr float TRIGGER_FULL = 0.95f;
 	}
 
 	bool AirStrikeGame::startup(app::Application& application, const std::filesystem::path& gameFolder, const app::GameVersion* version)
@@ -280,7 +264,7 @@ namespace hanatoka::airstrike
 			runMenus(*context.mInput);
 		else if (nullptr != context.mInput)
 		{
-			readKeys(*context.mInput);
+			readKeys(*context.mInput, float(std::min(context.mSeconds, 0.1)));
 			// The original puts the cursor back to the window's centre each frame: here SDL's relative mode, the
 			// motion since the last frame as the offset (y up)
 			mWorld->setCursorOffset(context.mInput->getMouseDeltaX(), -context.mInput->getMouseDeltaY());
@@ -349,7 +333,13 @@ namespace hanatoka::airstrike
 		context.mRenderMs = std::chrono::duration<double, std::milli>(audioStart - drawStart).count();
 
 		// The sound's frame (0x422790, after G_Frame), then this frame's share of samples
-		mSound.update();
+		// 0x422790: the slots at their entities' (x, y) (+0x98, +0x9c), the listener facing the view's second column (x, y)
+		const View& view = mWorld->view();
+		mSound.update([this](const void* entity) -> std::array<float, 2>
+			{
+				const Entity& e = *static_cast<const Entity*>(entity);
+				return { mWorld->get(e, Field::POSITION), mWorld->get(e, Field::POSITION + 1) };
+			}, { view.mView[1], view.mView[5] });
 		if (nullptr != context.mAudio)
 		{
 			mAudioFrames += context.mSeconds * double(context.mAudioSampleRate);
@@ -370,9 +360,8 @@ namespace hanatoka::airstrike
 		if (windowWidth > 0 && windowHeight > 0)
 			menuAction(mMenus.mouseMoved(int(input.getMouseX() * SCREEN_2D_WIDTH / float(windowWidth)),
 				int(input.getMouseY() * SCREEN_2D_HEIGHT / float(windowHeight))));
-		// Presses as the window's key-down messages, every key as its virtual key, the buttons as 200 … and the gamepads
-		// as the joystick (shortcut: no key repeat); the left button's release ends a slider's drag
-		mMenus.setPadStyle(padStyle(input));
+		// Presses as the window's key-down messages, every key as its virtual key and the buttons as 200 … (shortcut: no
+		// key repeat); the left button's release ends a slider's drag
 		const std::array<bool, 256> held = heldKeys(input);
 		for (size_t key = 1; key < held.size(); ++key)
 		{
@@ -381,7 +370,34 @@ namespace hanatoka::airstrike
 				mMenus.leftReleased();
 			mMenuKeysHeld[key] = held[key];
 			if (pressed && mMenus.isOpen())
+			{
 				menuAction(mMenus.keyDown(int(key)));
+				// WM_CHAR (0x4110a0) for the text field (shortcut: letters, digits and space from the virtual keys, Shift for
+				// capitals, as a US layout; SDL's text input would give every layout's characters)
+				if (key >= 'A' && key <= 'Z')
+					mMenus.charTyped(char(held[0x10] ? key : key - 'A' + 'a'));
+				else if ((key >= '0' && key <= '9') || key == ' ')
+					mMenus.charTyped(char(key));
+			}
+		}
+		// The gamepads' names for Configure Controls' Device, then every gamepad's presses (Hanatoka's: Menus::padDown)
+		std::vector<std::string> padNames;
+		for (const platform::GamepadState& pad : input.getGamepads())
+			padNames.push_back(pad.mName);
+		if (padNames != mPadNames)
+		{
+			mPadNames = padNames;
+			mMenus.setPadNames(std::move(padNames));
+		}
+		for (int code = 0; code < Menus::PAD_CODES; ++code)
+		{
+			bool down = false;
+			for (const platform::GamepadState& pad : input.getGamepads())
+				down = down || padValue(pad, code) >= PAD_PRESSED;
+			const bool pressed = down && !mPadsHeld[size_t(code)];
+			mPadsHeld[size_t(code)] = down;
+			if (pressed && mMenus.isOpen())
+				menuAction(mMenus.padDown(code));
 		}
 	}
 
@@ -440,6 +456,33 @@ namespace hanatoka::airstrike
 				platform::showErrorMessage(mTitle.mInfo.mName, "The level couldn't be started (see log.txt).");
 			break;
 		}
+		case Menus::Action::GameEnded:
+			// Game Over's Quit (0x428ac0) and the game's end's Continue (0x428140): the scores carried over (0x414540), then
+			// as QuitToMenu; then the top scores' check (0x414610): single player, player 1's saved score with a place among
+			// the 15, the name entry (the rank, 0x4146c0's: the saved rating × the difficulty's rank factor; no cheats here)
+			mWorld->carryOver(0);
+			mEndScore = { "", mWorld->playerInt(0, PlayerRecord::SAVED_SCORE),
+				Menus::rank(mWorld->playerFloat(0, PlayerRecord::SAVED_RATING) * mWorld->rankFactor()) };
+			mPaused = false;
+			mPauseMenu = false;
+			{
+				const bool single = !mWorld->multiplayer();
+				if (!loadLevel(mBackgroundLevel))
+					platform::showErrorMessage(mTitle.mInfo.mName, "The level couldn't be started (see log.txt).");
+				mMenus.openMain();
+				if (single && mProgress.scorePlace(mEndScore.mScore) < Progress::TOP_SCORES)
+					mMenus.openNameEntry();
+			}
+			break;
+		case Menus::Action::NameEntered:
+			// 0x4146c0: the score inserted under the name, Top Scores opened (the progress written as G_SaveBin would on
+			// quitting: here at once)
+			mEndScore.mName = mMenus.enteredName();
+			mProgress.insertScore(mEndScore);
+			if (!mProgressPath.empty())
+				mProgress.save(mProgressPath);
+			mMenus.openTopScores();
+			break;
 		case Menus::Action::QuitToMenu:
 			mPaused = false;
 			mPauseMenu = false;
@@ -455,6 +498,7 @@ namespace hanatoka::airstrike
 		case Menus::Action::ApplyDisplay:
 			mOptions = mMenus.options();
 			applyDisplay();
+			applyOptions();
 			saveOptions();
 			if (nullptr != mApplication)
 				mApplication->saveSettings();
@@ -588,6 +632,7 @@ namespace hanatoka::airstrike
 		mWorld->startLevel(*level, mMap, mTerrain, helicopters);
 		mRenderer = std::make_unique<LevelRenderer>(mFiles, mTitle.mEngine);
 		mRenderer->setLevel(*level, mMap, mTerrain);
+		mRenderer->setBrightness(mOptions.mBrightness);
 		HANAHANU_LOG_INFO("Level '{}' ({}) started", level->mId, level->mName);
 		// G_StartLevel's end (0x40e639): the level's radio talk, the game paused meanwhile (not the menus' background)
 		if (mTitle.mMenus && !level->mIntermission && mMenus.openTalk(progressIndex(level->mId), false))
@@ -617,23 +662,83 @@ namespace hanatoka::airstrike
 		mMenus.setExecutableText(Menus::readExecutableText(executable));
 	}
 
-	void AirStrikeGame::readKeys(const platform::Input& input)
+	void AirStrikeGame::readKeys(const platform::Input& input, float seconds)
 	{
 		// The bindings (Options' Configure Controls; per player, the settings' ten actions in its rows' order), two keys
-		// each as virtual keys; the joystick's keys from player 1's gamepad and player 2's (with one gamepad, both from it, as
-		// the original's one joystick)
+		// each as virtual keys; and Hanatoka's: each player's device (the keyboard; the keyboard and the mouse's buttons; or
+		// a gamepad by name, its own rows: the movement rows as its movement, by the sticks' depth; Trigger Fire Rate's
+		// pulses). Shortcut: of two gamepads with one name, the first
 		static constexpr std::array<uint32, Menus::BINDINGS> BITS = { PlayerAction::FIRE, PlayerAction::NEXT_WEAPON,
 			PlayerAction::MISSILE, PlayerAction::NEXT_MISSILE, PlayerAction::POWER_UP, PlayerAction::NEXT_POWER_UP,
 			PlayerAction::AHEAD, PlayerAction::BACK, PlayerAction::LEFT, PlayerAction::RIGHT };
-		const std::array<bool, 256> held = heldKeys(input, 0);
+		constexpr size_t MOVE_ROWS = 6;
+		const std::array<bool, 256> held = heldKeys(input);
+		const std::vector<platform::GamepadState>& pads = input.getGamepads();
 		const size_t players = mWorld->multiplayer() ? 2 : 1;
 		for (size_t player = 0; player < players; ++player)
 		{
-			const std::array<bool, 256> playerHeld = (player == 0) ? held : heldKeys(input, int(player));
+			const std::string& device = mOptions.mDevices[player];
+			const platform::GamepadState* pad = nullptr;
+			if (Menus::isPadDevice(device))
+			{
+				const auto found = std::find_if(pads.begin(), pads.end(), [&](const platform::GamepadState& p) { return p.mName == device; });
+				pad = (found != pads.end()) ? &*found : nullptr;
+			}
+			const bool keys = !Menus::isPadDevice(device);
+			const bool mouse = device == Menus::DEVICE_MOUSE;
+			std::array<float, Menus::BINDINGS> depth = {};
+			std::array<bool, Menus::BINDINGS> trigger = {};
+			if (nullptr != pad)
+			{
+				for (size_t row = 0; row < Menus::BINDINGS; ++row)
+				{
+					for (int code : mOptions.mPadBindings[player][row])
+					{
+						const float value = padValue(*pad, code);
+						if (value > depth[row])
+						{
+							depth[row] = value;
+							trigger[row] = code == Menus::PAD_LT || code == Menus::PAD_RT;
+						}
+					}
+				}
+			}
+			// The movement: right − left, ahead − back, at most 1
+			float x = depth[9] - depth[8], y = depth[6] - depth[7];
+			if (const float length = std::sqrt(x * x + y * y); length > 1.0f)
+			{
+				x /= length;
+				y /= length;
+			}
+			mWorld->setPadMove(int(player), x, y);
 			for (size_t row = 0; row < Menus::BINDINGS; ++row)
 			{
-				const std::array<int, 2>& keys = mOptions.mBindings[player][row];
-				const bool down = std::any_of(keys.begin(), keys.end(), [&](int key) { return key > 0 && key < 256 && playerHeld[size_t(key)]; });
+				const std::array<int, 2>& bound = mOptions.mBindings[player][row];
+				// (Mouse & Keyboard: the mouse steers, the movement keys do nothing)
+				bool down = keys && !(mouse && row >= MOVE_ROWS) && std::any_of(bound.begin(), bound.end(), [&](int key)
+					{ return key > 0 && key < 256 && held[size_t(key)] && (mouse || key < Menus::MOUSE_LEFT || key > Menus::MOUSE_LEFT + 2); });
+				if (row < MOVE_ROWS)
+				{
+					const size_t attack = (row == 0) ? 0 : (row == 2) ? 1 : 2;
+					float& phase = mTriggerPhase[player * 2 + std::min<size_t>(attack, 1)];
+					if (attack < 2 && trigger[row] && (mOptions.mTriggerFire & (1 << attack)) && depth[row] < TRIGGER_FULL)
+					{
+						// From the pull's start the bit on, then on through 40 % of each period
+						if (depth[row] >= 0.05f)
+						{
+							down = down || phase < 0.4f;
+							phase = std::fmod(phase + seconds * depth[row] / TRIGGER_PERIODS[attack], 1.0f);
+						}
+						else
+							phase = 0.0f;
+					}
+					else
+					{
+						down = down || depth[row] >= PAD_PRESSED;
+						if (attack < 2)
+							phase = 0.0f;
+					}
+				}
 				// Down every frame while held (as Windows' key repeat sends it again), up once
 				bool& was = mKeysHeld[player * Menus::BINDINGS + row];
 				if (down || was)
@@ -649,7 +754,13 @@ namespace hanatoka::airstrike
 			mGameKeysHeld[size_t(key)] = held[size_t(key)];
 			return pressed;
 		};
-		if (pressedOnce(0x1b) && mTitle.mMenus)
+		// (Hanatoka's: a gamepad's Start as Escape)
+		bool start = false;
+		for (const platform::GamepadState& pad : pads)
+			start = start || pad.mButtons[SDL_GAMEPAD_BUTTON_START];
+		const bool startPressed = start && !mPadsHeld[size_t(Menus::PAD_START)];
+		mPadsHeld[size_t(Menus::PAD_START)] = start;
+		if ((pressedOnce(0x1b) || startPressed) && mTitle.mMenus)
 		{
 			mPaused = true;
 			mPauseMenu = true;
@@ -712,11 +823,11 @@ namespace hanatoka::airstrike
 			if (w == width && h == height)
 				mOptions.mResolution = int(mOptions.mResolutions.size()) - 1;
 		}
-		// Refresh rate: the frame-rate cap
+		// Refresh rate: the frame-rate cap ("FPS Limit")
 		mOptions.mFrameRates.clear();
 		for (size_t i = 0; i < std::size(FRAME_RATES); ++i)
 		{
-			mOptions.mFrameRates.push_back((FRAME_RATES[i] > 0) ? std::to_string(FRAME_RATES[i]) + " Hz" : std::string("Unlocked"));
+			mOptions.mFrameRates.push_back((FRAME_RATES[i] > 0) ? std::to_string(FRAME_RATES[i]) + " fps" : std::string("Unlocked"));
 			if (FRAME_RATES[i] == application.getFrameRate())
 				mOptions.mFrameRate = int(i);
 		}
@@ -735,7 +846,6 @@ namespace hanatoka::airstrike
 		mOptions.mMusicVolume = float(std::clamp(game.getNumber("MusicVolume", 0.5), 0.0, 1.0));
 		mOptions.mSound3D = game.getBool("Sound3D", false);
 		mOptions.mCamera = int(std::clamp<int64>(game.getInt("Camera", 1), 0, 3));
-		mOptions.mMouseControl = game.getBool("MouseControl", true);
 		mOptions.mBindings = DEFAULT_BINDINGS;
 		static constexpr const char* SECTIONS[] = { "Controls", "Controls2" };
 		for (size_t player = 0; player < 2; ++player)
@@ -750,18 +860,51 @@ namespace hanatoka::airstrike
 					mOptions.mBindings[player][row] = { int(keys.getArray()[0].asInt(-1)), int(keys.getArray()[1].asInt(-1)) };
 			}
 		}
+		// Hanatoka's: the gamepads' bindings as PadControls and PadControls2, ButtonLabels (0 Xbox, 1 PlayStation, 2
+		// Nintendo), TriggerFireRate (0 off, 1 Primary Attack, 2 Missile Attack, 3 both)
+		static constexpr const char* PAD_SECTIONS[] = { "PadControls", "PadControls2" };
+		for (size_t player = 0; player < 2; ++player)
+		{
+			mOptions.mPadBindings[player] = DEFAULT_PAD_BINDINGS;
+			const JsonValue* rows = game.find(PAD_SECTIONS[player]);
+			if (nullptr == rows || !rows->isArray() || rows->getArray().size() != Menus::BINDINGS)
+				continue;
+			for (size_t row = 0; row < Menus::BINDINGS; ++row)
+			{
+				const JsonValue& codes = rows->getArray()[row];
+				if (codes.isArray() && codes.getArray().size() == 2)
+					mOptions.mPadBindings[player][row] = { int(codes.getArray()[0].asInt(-1)), int(codes.getArray()[1].asInt(-1)) };
+			}
+		}
+		mOptions.mPadLabels = Menus::PadStyle(std::clamp<int64>(game.getInt("ButtonLabels", 0), 0, 2));
+		// Devices: each player's (player 1's mouse as MouseControl says when unset)
+		mOptions.mDevices = { game.getBool("MouseControl", true) ? Menus::DEVICE_MOUSE : Menus::DEVICE_KEYBOARD, Menus::DEVICE_KEYBOARD };
+		if (const JsonValue* devices = game.find("Devices"); nullptr != devices && devices->isArray() && devices->getArray().size() == 2)
+		{
+			for (size_t player = 0; player < 2; ++player)
+			{
+				if (const std::string& device = devices->getArray()[player].asString(); !device.empty())
+					mOptions.mDevices[player] = device;
+			}
+		}
+		if (mOptions.mDevices[1] != Menus::DEVICE_KEYBOARD && mOptions.mDevices[1] == mOptions.mDevices[0])
+			mOptions.mDevices[1] = Menus::DEVICE_KEYBOARD;
+		mOptions.mTriggerFire = int(std::clamp<int64>(game.getInt("TriggerFireRate", 0), 0, 3));
 		mMenus.setOptions(mOptions);
 	}
 
 	void AirStrikeGame::applyOptions()
 	{
-		// The volumes at once (0x4224f0), the camera mode and the mouse steering in the world (Brightness: shortcut, kept
-		// only: no gamma in the renderers yet; Sound3D: kept only, the 3D sound isn't built)
+		// The volumes at once (0x4224f0), the brightness (the frame's last quad), the camera mode and the mouse steering in
+		// the world; Sound3D (the original's at its next start)
+		mSound.set3D(mOptions.mSound3D);
 		mSound.setVolumes(mOptions.mSfxVolume, mOptions.mMusicVolume);
+		if (mRenderer)
+			mRenderer->setBrightness(mOptions.mBrightness);
 		if (mWorld)
 		{
 			mWorld->setCameraMode(mOptions.mCamera);
-			mWorld->setMouseControl(mOptions.mMouseControl);
+			mWorld->setMousePlayer((mOptions.mDevices[0] == Menus::DEVICE_MOUSE) ? 0 : (mOptions.mDevices[1] == Menus::DEVICE_MOUSE) ? 1 : -1);
 		}
 	}
 
@@ -775,19 +918,24 @@ namespace hanatoka::airstrike
 		game["MusicVolume"] = double(mOptions.mMusicVolume);
 		game["Sound3D"] = mOptions.mSound3D;
 		game["Camera"] = int64(mOptions.mCamera);
-		game["MouseControl"] = mOptions.mMouseControl;
-		static constexpr const char* SECTIONS[] = { "Controls", "Controls2" };
-		for (size_t player = 0; player < 2; ++player)
+		game["ButtonLabels"] = int64(mOptions.mPadLabels);
+		JsonValue devices = JsonValue::makeArray();
+		for (const std::string& device : mOptions.mDevices)
+			devices.push(device);
+		game["Devices"] = devices;
+		game["TriggerFireRate"] = int64(mOptions.mTriggerFire);
+		static constexpr const char* SECTIONS[] = { "Controls", "Controls2", "PadControls", "PadControls2" };
+		for (size_t set = 0; set < 4; ++set)
 		{
 			JsonValue rows = JsonValue::makeArray();
-			for (const std::array<int, 2>& keys : mOptions.mBindings[player])
+			for (const std::array<int, 2>& keys : (set < 2) ? mOptions.mBindings[set] : mOptions.mPadBindings[set - 2])
 			{
 				JsonValue pair = JsonValue::makeArray();
 				pair.push(int64(keys[0]));
 				pair.push(int64(keys[1]));
 				rows.push(pair);
 			}
-			game[SECTIONS[player]] = rows;
+			game[SECTIONS[set]] = rows;
 		}
 	}
 

@@ -217,11 +217,14 @@ namespace hanatoka::airstrike
 		// The mouse (G_PlayerInput, with MouseControl on): the cursor's offset from the window's centre since the last
 		// frame (x right, y up), player 1's movement when no direction key is held
 		void setCursorOffset(float x, float y)				{ mCursorOffset = { x, y }; }
+		// A gamepad's movement (Hanatoka's): x right, y ahead, length up to 1 (the stick's depth), a player's movement when
+		// no direction key is held (before the mouse); kept until set again
+		void setPadMove(int player, float x, float y)		{ mPadMove[size_t(player & 1)] = { x, y }; }
 		// The camera mode (0x49db68: 0 Low Pitch, 1 Default, 2 High Pitch, 3 Top-Down; F9 and Options' Camera) and the
 		// mouse steering (MouseControl)
 		void setCameraMode(int mode)						{ mCameraMode = std::clamp(mode, 0, 3); }
 		int cameraMode() const								{ return mCameraMode; }
-		void setMouseControl(bool on)						{ mMouseControl = on; }
+		void setMousePlayer(int player)						{ mMousePlayer = player; }	// (Hanatoka's: −1 none, else whose device it is)
 		bool gameOver() const								{ return mGameOver; }
 		void endGame()										{ mGameOver = true; }	// GameOver (0x410e70): the game-over menu
 		// EndLevel (0x40e730): the world stops; the sequels keep each player's lives, score and rating for the next level
@@ -362,7 +365,7 @@ namespace hanatoka::airstrike
 		std::vector<std::string> mHelicopters;			// per player: the helicopter's object name
 		int mDifficulty = 2;
 		int mCameraMode = 1;
-		bool mMouseControl = true;
+		int mMousePlayer = 0;
 		float mScoreFactor = 1.0f;						// g_score_factor (0x49dee0)
 		bool mGameOver = false;
 		bool mLevelEnded = false;
@@ -375,6 +378,7 @@ namespace hanatoka::airstrike
 		int32 mScreenWidth = 640;
 		int32 mScreenHeight = 480;
 		std::array<float, 2> mCursorOffset = {};
+		std::array<std::array<float, 2>, 2> mPadMove = {};
 		View mView;
 		ViewBounds mViewBounds;
 

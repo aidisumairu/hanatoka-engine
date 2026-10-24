@@ -51,7 +51,10 @@ namespace hanatoka::audio
 		void stopAll();
 		bool isPlaying(VoiceId voice) const;
 		void setGain(VoiceId voice, float gain);
+		// −1 (left) … 1 (right), linear: each side at most full, the other down to silence
+		void setPan(VoiceId voice, float pan);
 		size_t countPlaying(const PcmSound* sound) const;
+		VoiceId oldestPlaying(const PcmSound* sound) const;	// 0: none
 
 		// Adds `frames` stereo frames at `rate` into `stereo`; voices that end are dropped
 		void mixInto(float* stereo, size_t frames, int rate);
@@ -62,6 +65,7 @@ namespace hanatoka::audio
 			VoiceId mId = 0;
 			std::shared_ptr<const PcmSound> mSound;
 			float mGain = 1.0f;
+			float mPan = 0.0f;
 			bool mLoop = false;
 			double mPosition = 0.0;					// in the sound's frames
 		};

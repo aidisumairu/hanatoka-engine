@@ -83,4 +83,22 @@ namespace hanatoka::airstrike
 		return true;
 	}
 
+	size_t Progress::scorePlace(int32 score) const
+	{
+		size_t place = 0;
+		while (place < mScores.size() && score < mScores[place].mScore)
+			++place;
+		return place;
+	}
+
+	void Progress::insertScore(const Score& score)
+	{
+		const size_t place = scorePlace(score.mScore);
+		if (place >= TOP_SCORES)
+			return;
+		mScores.insert(mScores.begin() + std::ptrdiff_t(place), score);
+		if (mScores.size() > TOP_SCORES)
+			mScores.resize(TOP_SCORES);
+	}
+
 }

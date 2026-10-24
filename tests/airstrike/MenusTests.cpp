@@ -45,7 +45,7 @@ namespace
 		f.mLayer.clear();
 		f.mMenus.frame(0.5f, f.mLayer);
 		const auto& quads = f.mLayer.quads();
-		const bool shown = std::any_of(quads.begin(), quads.end(), [](const Quad2D& quad) { return quad.mTexture == HudTexture::Font && quad.mY == 145.0f; });
+		const bool shown = std::any_of(quads.begin(), quads.end(), [](const Quad2D& quad) { return quad.mTexture == HudTexture::Font && quad.mY == 130.0f; });	// (the tabs' row)
 		f.mMenus.keyDown(Menus::KEY_ESCAPE);
 		return shown;
 	}
@@ -220,16 +220,40 @@ HANATOKA_TEST(menus_cycler_keeps_the_keys)
 	f.mMenus.keyDown(Menus::KEY_RETURN);					// Start Game
 	f.mMenus.frame(0.5f, f.mLayer);
 	// The mouse on Difficulty (its box from 16 before the label to 16 past "Very Easy", y 375 … 391): Right on, Left
-	// back, round the ends; Down stays on it (the original's quirk) and steps the value instead of the focus
+	// back, round the ends (Normal − 3 = Nightmare); Down (Hanatoka's: the original's cycler keeps it) to Game mode,
+	// Right there co-op; Return is Next
 	f.mMenus.mouseMoved(380, 380);
 	f.mMenus.keyDown(Menus::KEY_LEFT);
 	f.mMenus.keyDown(Menus::KEY_LEFT);
 	f.mMenus.keyDown(Menus::KEY_LEFT);
+	f.mMenus.mouseMoved(0, 0);
 	f.mMenus.keyDown(Menus::KEY_DOWN);
-	f.mMenus.keyDown(Menus::KEY_RIGHT);						// Normal − 3 = Nightmare, + 1 = Very Easy
-	f.mMenus.mouseMoved(680, 530);
-	f.mMenus.leftClick();									// Next
-	HANATOKA_CHECK(f.mMenus.choices().mDifficulty == 0);
+	f.mMenus.keyDown(Menus::KEY_RIGHT);
+	f.mMenus.keyDown(Menus::KEY_RETURN);
+	HANATOKA_CHECK(f.mMenus.choices().mDifficulty == 4 && f.mMenus.choices().mCoop);
+}
+
+HANATOKA_TEST(menus_start_keys)
+{
+	// (Hanatoka's) Down past the last open mission to Difficulty, then Game mode (and stays); Up back to Difficulty,
+	// Right a step; Return is Next; Choose Helicopter: Right the next helicopter, Return Start
+	Fixture f;
+	const Progress progress = startProgress();
+	f.mMenus.setContent(&progress, levelNames(), {});
+	f.mMenus.keyDown(Menus::KEY_DOWN);
+	f.mMenus.keyDown(Menus::KEY_RETURN);					// Start Game
+	f.mMenus.frame(0.5f, f.mLayer);
+	f.mMenus.mouseMoved(0, 0);
+	for (int i = 0; i < 20; ++i)
+		f.mMenus.keyDown(Menus::KEY_DOWN);
+	f.mMenus.keyDown(Menus::KEY_UP);
+	f.mMenus.keyDown(Menus::KEY_RIGHT);
+	f.mMenus.keyDown(Menus::KEY_RETURN);
+	HANATOKA_CHECK(f.mMenus.choices().mDifficulty == 3);
+	f.mMenus.frame(0.5f, f.mLayer);
+	f.mMenus.keyDown(Menus::KEY_RIGHT);
+	HANATOKA_CHECK(f.mMenus.choices().mHelicopters[0] == 1);
+	HANATOKA_CHECK(f.mMenus.keyDown(Menus::KEY_ESCAPE) == Menus::Action::None);	// back to Start Game
 }
 
 HANATOKA_TEST(menus_credits_and_back)
@@ -275,10 +299,12 @@ namespace
 	{
 		Menus::Options options;
 		options.mResolutions = { "800x600", "1024x768" };
-		options.mFrameRates = { "60 Hz", "Unlocked" };
+		options.mFrameRates = { "60 fps", "Unlocked" };
 		options.mRenderers = { "OpenGL" };
 		options.mBindings[0] = { { { 17, 200 }, { 90, -1 }, { 16, 201 }, { 88, -1 }, { 32, 202 }, { 67, -1 }, { 38, -1 },
 			{ 40, -1 }, { 37, -1 }, { 39, -1 } } };
+		for (auto& set : options.mPadBindings)
+			set.fill({ -1, -1 });
 		return options;
 	}
 
@@ -304,10 +330,10 @@ HANATOKA_TEST(menus_options_slider_and_apply)
 	HANATOKA_CHECK(f.mMenus.leftClick() == Menus::Action::OptionsChanged);
 	HANATOKA_CHECK(std::abs(f.mMenus.options().mSfxVolume - 0.5f) < 1e-5f);
 	// Apply (620, 520) hidden and disabled until a display row changes (a click there goes to the focused slider, as the
-	// original's does): the Resolution's Right, then Apply applies it
+	// original's does): the Resolution's Right (y 220, under the renderer), then Apply applies it
 	f.mMenus.mouseMoved(640, 530);
 	HANATOKA_CHECK(f.mMenus.leftClick() != Menus::Action::ApplyDisplay);
-	f.mMenus.mouseMoved(390, 205);
+	f.mMenus.mouseMoved(390, 225);
 	f.mMenus.keyDown(Menus::KEY_RIGHT);
 	f.mMenus.frame(0.5f, f.mLayer);
 	f.mMenus.mouseMoved(640, 530);
@@ -319,8 +345,8 @@ HANATOKA_TEST(menus_configure_controls)
 {
 	Fixture f;
 	openOptions(f);
-	f.mMenus.mouseMoved(400, 530);
-	f.mMenus.leftClick();									// Configure Controls
+	f.mMenus.mouseMoved(0, 0);
+	f.mMenus.keyDown(Menus::KEY_LEFT);						// the Controls tab (Left from General, nothing focused)
 	f.mMenus.frame(0.5f, f.mLayer);
 	// Primary Attack's row (y 210): a click starts the capture, Q (0x51) becomes its first key, Ctrl its second
 	f.mMenus.mouseMoved(400, 215);
@@ -332,21 +358,70 @@ HANATOKA_TEST(menus_configure_controls)
 	HANATOKA_CHECK((f.mMenus.options().mBindings[0][0] == std::array<int, 2> { -1, 0x51 }));
 	HANATOKA_CHECK(Menus::keyName(-1) == "???" && Menus::keyName(0x51) == "Q" && Menus::keyName(200) == "Mouse 1"
 		&& Menus::keyName(0x70) == "F1");
-	// The joystick's keys by the gamepad (the defaults' 206, 211, 243; the POV), Joy%i past the named buttons
-	HANATOKA_CHECK(Menus::keyName(206) == "Y" && Menus::keyName(211) == "LB" && Menus::keyName(243) == "Stick Up"
-		&& Menus::keyName(203, Menus::PadStyle::PlayStation) == "Cross" && Menus::keyName(203, Menus::PadStyle::Nintendo) == "B"
-		&& Menus::keyName(0xed) == "D-Pad Down" && Menus::keyName(Menus::joyButtonKey(13)) == "Joy14");
+	// The gamepads' names by Button Labels (the face buttons by position)
+	using Style = Menus::PadStyle;
+	HANATOKA_CHECK(Menus::padName(Menus::PAD_A, Style::Xbox) == "A" && Menus::padName(Menus::PAD_A, Style::PlayStation) == "Cross"
+		&& Menus::padName(Menus::PAD_A, Style::Nintendo) == "B" && Menus::padName(Menus::PAD_RT, Style::PlayStation) == "R2"
+		&& Menus::padName(Menus::PAD_LEFT_STICK + 2, Style::Xbox) == "L Stick Up" && Menus::padName(-1, Style::Xbox) == "???");
 }
 
-HANATOKA_TEST(menus_mouse_control_rebinds)
+HANATOKA_TEST(menus_gamepad)
+{
+	Fixture f;
+	Menus::Options options = testOptions();
+	options.mDevices = { "Pad", "Keyboard" };				// player 1 on the gamepad "Pad"
+	f.mMenus.setPadNames({ "Pad" });
+	f.mMenus.setOptions(options);
+	f.mMenus.mouseMoved(400, 335);
+	f.mMenus.leftClick();
+	f.mMenus.frame(0.5f, f.mLayer);
+	f.mMenus.mouseMoved(0, 0);
+	f.mMenus.keyDown(Menus::KEY_LEFT);						// the Controls tab (Left from General, nothing focused)
+	f.mMenus.frame(0.5f, f.mLayer);
+	// The d-pad's Down: the set first, again Primary Attack (past the cycler); A captures, RT binds it (a key doesn't)
+	f.mMenus.mouseMoved(0, 0);
+	f.mMenus.padDown(Menus::PAD_DOWN);
+	f.mMenus.padDown(Menus::PAD_DOWN);
+	f.mMenus.padDown(Menus::PAD_A);
+	HANATOKA_CHECK(f.mMenus.keyDown(0x51) == Menus::Action::None);
+	HANATOKA_CHECK(f.mMenus.padDown(Menus::PAD_RT) == Menus::Action::OptionsChanged);
+	HANATOKA_CHECK((f.mMenus.options().mPadBindings[0][0] == std::array<int, 2> { Menus::PAD_RT, -1 }));
+	HANATOKA_CHECK((f.mMenus.options().mBindings[0][0] == std::array<int, 2> { 17, 200 }));
+	// Player 2 (the set's Right): the Device button (400, 520) Keyboard → Mouse & Keyboard (the mouse's buttons moved to
+	// player 2's attacks) → past player 1's "Pad" → Keyboard
+	f.mMenus.mouseMoved(400, 185);
+	f.mMenus.keyDown(Menus::KEY_RIGHT);
+	f.mMenus.mouseMoved(400, 530);
+	HANATOKA_CHECK(f.mMenus.leftClick() == Menus::Action::OptionsChanged);
+	HANATOKA_CHECK(f.mMenus.options().mDevices[1] == "Mouse");
+	HANATOKA_CHECK((f.mMenus.options().mBindings[0][0] == std::array<int, 2> { 17, -1 }));
+	f.mMenus.leftClick();
+	HANATOKA_CHECK(f.mMenus.options().mDevices[1] == "Keyboard");
+	// RB: the next tab, General
+	f.mMenus.padDown(Menus::PAD_RB);
+	f.mMenus.frame(0.5f, f.mLayer);
+	f.mMenus.mouseMoved(300, 325);							// Sound Volume: the d-pad's Right a step up
+	HANATOKA_CHECK(f.mMenus.padDown(Menus::PAD_RIGHT) == Menus::Action::OptionsChanged);
+}
+
+HANATOKA_TEST(menus_options_tabs)
 {
 	Fixture f;
 	openOptions(f);
-	// Mouse Control (y 440) off: the joystick's button 1 added to Primary Attack as its second key (0x42c690)
-	f.mMenus.mouseMoved(390, 445);
-	HANATOKA_CHECK(f.mMenus.leftClick() == Menus::Action::OptionsChanged);
-	HANATOKA_CHECK(!f.mMenus.options().mMouseControl);
-	HANATOKA_CHECK((f.mMenus.options().mBindings[0][0] == std::array<int, 2> { 17, 203 }));
+	// Right with nothing focused: Enhancements; Button Labels (y 200) focused, Right its next value; LB back to General;
+	// Escape leaves Options from any tab
+	f.mMenus.mouseMoved(0, 0);
+	f.mMenus.keyDown(Menus::KEY_RIGHT);
+	f.mMenus.mouseMoved(390, 205);
+	HANATOKA_CHECK(f.mMenus.keyDown(Menus::KEY_RIGHT) == Menus::Action::OptionsChanged);
+	HANATOKA_CHECK(f.mMenus.options().mPadLabels == Menus::PadStyle::PlayStation);
+	f.mMenus.padDown(Menus::PAD_LB);
+	f.mMenus.mouseMoved(300, 325);							// General's Sound Volume
+	HANATOKA_CHECK(f.mMenus.keyDown(Menus::KEY_RIGHT) == Menus::Action::OptionsChanged);
+	f.mMenus.keyDown(Menus::KEY_ESCAPE);
+	f.mMenus.frame(0.5f, f.mLayer);
+	f.mMenus.mouseMoved(300, 325);
+	HANATOKA_CHECK(f.mMenus.keyDown(Menus::KEY_RIGHT) != Menus::Action::OptionsChanged);
 }
 
 HANATOKA_TEST(menus_pause)
@@ -367,8 +442,8 @@ HANATOKA_TEST(menus_pause)
 	f.mMenus.mouseMoved(400, 305);
 	HANATOKA_CHECK(f.mMenus.leftClick() == Menus::Action::None);	// Options
 	f.mMenus.frame(0.5f, f.mLayer);
-	f.mMenus.mouseMoved(390, 205);
-	HANATOKA_CHECK(f.mMenus.keyDown(Menus::KEY_RIGHT) == Menus::Action::None);
+	f.mMenus.mouseMoved(390, 225);
+	HANATOKA_CHECK(f.mMenus.keyDown(Menus::KEY_RETURN) == Menus::Action::None);
 	f.mMenus.mouseMoved(300, 325);
 	HANATOKA_CHECK(f.mMenus.keyDown(Menus::KEY_RIGHT) == Menus::Action::OptionsChanged);
 	// Back to the pause menu, Quit (y 385) to the main menu
@@ -428,7 +503,7 @@ HANATOKA_TEST(menus_game_over)
 	f.mMenus.frame(0.5f, f.mLayer);
 	HANATOKA_CHECK(f.mMenus.keyDown(Menus::KEY_ESCAPE) == Menus::Action::None && f.mMenus.isOpen());
 	f.mMenus.mouseMoved(250, 530);
-	HANATOKA_CHECK(f.mMenus.leftClick() == Menus::Action::QuitToMenu);
+	HANATOKA_CHECK(f.mMenus.leftClick() == Menus::Action::GameEnded);
 	f.mMenus.mouseMoved(550, 530);
 	HANATOKA_CHECK(f.mMenus.leftClick() == Menus::Action::Restart);
 }
@@ -573,8 +648,44 @@ HANATOKA_TEST(menus_game_done)
 	f.mLayer.clear();
 	f.mMenus.frame(0.2f, f.mLayer);
 	HANATOKA_CHECK(glyphsAt(160.0f) == 2);
-	// Escape is ignored; Continue (400, 520) goes to the main menu
+	// Escape is ignored; Continue (400, 520) ends the game (the main menu, the top scores' check)
 	HANATOKA_CHECK(f.mMenus.keyDown(Menus::KEY_ESCAPE) == Menus::Action::None && f.mMenus.isOpen());
 	f.mMenus.mouseMoved(400, 530);
-	HANATOKA_CHECK(f.mMenus.leftClick() == Menus::Action::QuitToMenu);
+	HANATOKA_CHECK(f.mMenus.leftClick() == Menus::Action::GameEnded);
+}
+
+HANATOKA_TEST(menus_name_entry)
+{
+	Fixture f;
+	f.mMenus.closeAll();
+	f.mMenus.openNameEntry();
+	f.mMenus.frame(0.5f, f.mLayer);
+	// Typed characters at the cursor; Left, Insert (overwrite), Backspace, Home, Delete; Escape ignored
+	for (char c : std::string_view("Pilot"))
+		f.mMenus.charTyped(c);
+	f.mMenus.keyDown(Menus::KEY_LEFT);
+	f.mMenus.charTyped('x');							// Pilox|t
+	f.mMenus.keyDown(0x2d);
+	f.mMenus.charTyped('!');							// Pilox!| (overwrote t)
+	f.mMenus.keyDown(0x08);							// Pilox
+	f.mMenus.keyDown(Menus::KEY_HOME);
+	f.mMenus.keyDown(0x2e);							// ilox
+	HANATOKA_CHECK(f.mMenus.keyDown(Menus::KEY_ESCAPE) == Menus::Action::None && f.mMenus.isOpen());
+	HANATOKA_CHECK(f.mMenus.enteredName() == "ilox");
+	// Return in the field pops it with the name
+	HANATOKA_CHECK(f.mMenus.keyDown(Menus::KEY_RETURN) == Menus::Action::NameEntered);
+	HANATOKA_CHECK(!f.mMenus.isOpen() && f.mMenus.enteredName() == "ilox");
+}
+
+HANATOKA_TEST(progress_top_scores)
+{
+	// 0x414610 / 0x4146c0: the place before the first score not above it; 15 kept
+	Progress progress;
+	for (int i = 0; i < 15; ++i)
+		progress.mScores.push_back({ "x", 1000 - i * 10, 1 });
+	HANATOKA_CHECK(progress.scorePlace(2000) == 0 && progress.scorePlace(990) == 1 && progress.scorePlace(5) == 15);
+	progress.insertScore({ "new", 995, 3 });
+	HANATOKA_CHECK(progress.mScores.size() == 15 && progress.mScores[1].mName == "new" && progress.mScores[14].mScore == 870);
+	progress.insertScore({ "low", 1, 1 });
+	HANATOKA_CHECK(progress.mScores.size() == 15 && progress.mScores[14].mName != "low");
 }

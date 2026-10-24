@@ -1,17 +1,16 @@
 /*
 *	The AirStrike engine's sound (AirStrike 3D II's S_ functions on BASS 2.1; docs/game/sound.md): samples registered by
-*	name, played in 2D (Sound3D off, the games' default; the 3D path is documented, not built), once or looped, at an
-*	entity through the 32 slots of the original's 3D table; the sample and music volumes. Headless: render() mixes
-*	into the frame's samples. The level's music: its module (MO3) looped from the start.
+*	name, played in 2D (Sound3D off, the games' default), once or looped, at an
+*	entity through the 32 slots of the original's 3D table; the sample and music volumes; with Sound3D the 3D path (the
+*	slots at their entities, heard from the listener). Headless: render() mixes into the frame's samples. The level's
+*	music: its module (MO3) looped from the start.
 *
 *	  Sound sound(files);
 *	  sound.setVolumes(0.5f, 0.5f);
 *	  const int shot = sound.registerSound("sounds\\shot.wav", false);
 *	  sound.playAt(shot, &entity, false);
-*	  sound.update();										// each frame, after the game's frame (0x422790)
+*	  sound.update(position, front);						// each frame, after the game's frame (0x422790)
 *	  sound.render(samples, frames, 48000);
-*
-*	Not yet: the 3D path (Sound3D 1: positions, the listener).
 */
 
 #pragma once
@@ -20,6 +19,7 @@
 #include "hanatoka/audio/ModulePlayer.h"
 
 #include <array>
+#include <functional>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -60,11 +60,20 @@ namespace hanatoka::airstrike
 
 		void stop(uint32 voice);							// BASS_ChannelStop
 
-		// 0x4224f0: each clamped to 1, × 100 truncated (BASS's global volumes, linear curves)
+		// 0x4224f0: each clamped to 1, × 100 truncated (BASS's global volumes, linear curves); the music's × 50 with Sound3D
 		void setVolumes(float sfx, float music);
 
-		// 0x422790: slots whose voice has ended are freed
-		void update();
+		// Sound3D (S_Init's BASS 3D flag; the original's takes effect at its next start, Hanatoka's at once)
+		void set3D(bool on);
+
+		// 0x422790: slots whose voice has ended are freed; with Sound3D the others heard at their entity's (x, 0, y) (the
+		// position callback) from the listener at the origin facing (front x, 0, front y)
+		using Position = std::function<std::array<float, 2>(const void* entity)>;
+		void update(const Position& position = {}, std::array<float, 2> front = { 0.0f, 1.0f });
+
+		// DirectSound 3D's attenuation for the samples' distances (min 400, max 700, rolloff factor 2) and its pan (linear
+		// over the direction's share across the listener's right): (gain, pan)
+		static std::array<float, 2> hear3D(std::array<float, 2> position, std::array<float, 2> front);
 
 		// Appends `frames` stereo frames at `rate`
 		void render(std::vector<int16>& out, size_t frames, int rate);
@@ -94,6 +103,8 @@ namespace hanatoka::airstrike
 		std::array<Slot, SLOTS> mSlots = {};
 		int32 mSampleVolume = 50;							// 0 … 100
 		int32 mMusicVolume = 50;
+		float mMusicSetting = 0.5f;
+		bool m3D = false;
 		std::vector<float> mBuffer;
 	};
 

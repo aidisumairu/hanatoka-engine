@@ -113,6 +113,22 @@ namespace hanatoka::audio
 		}
 	}
 
+	void Mixer::setPan(VoiceId voice, float pan)
+	{
+		for (Voice& v : mVoices)
+		{
+			if (v.mId == voice)
+				v.mPan = std::clamp(pan, -1.0f, 1.0f);
+		}
+	}
+
+	Mixer::VoiceId Mixer::oldestPlaying(const PcmSound* sound) const
+	{
+		// (the voices are kept in the order they started)
+		const auto it = std::find_if(mVoices.begin(), mVoices.end(), [&](const Voice& v) { return v.mSound.get() == sound; });
+		return (it != mVoices.end()) ? it->mId : 0;
+	}
+
 	size_t Mixer::countPlaying(const PcmSound* sound) const
 	{
 		return size_t(std::count_if(mVoices.begin(), mVoices.end(), [&](const Voice& v) { return v.mSound.get() == sound; }));
@@ -128,7 +144,7 @@ namespace hanatoka::audio
 			const PcmSound& sound = *v.mSound;
 			const size_t length = sound.frames();
 			const double step = double(sound.mRate) / double(rate);
-			const float scale = v.mGain / 32768.0f;
+			const float sides[2] = { v.mGain * std::min(1.0f, 1.0f - v.mPan) / 32768.0f, v.mGain * std::min(1.0f, 1.0f + v.mPan) / 32768.0f };
 			bool ended = false;
 			for (size_t i = 0; i < frames; ++i)
 			{
@@ -149,7 +165,7 @@ namespace hanatoka::audio
 					const uint32 channel = (sound.mChannels == 2) ? side : 0;
 					const float a = sound.mSamples[index * sound.mChannels + channel];
 					const float b = sound.mSamples[next * sound.mChannels + channel];
-					stereo[i * 2 + side] += (a + (b - a) * t) * scale;
+					stereo[i * 2 + side] += (a + (b - a) * t) * sides[side];
 				}
 				v.mPosition += step;
 			}

@@ -242,3 +242,13 @@ Hanatoka: `world/Marks` (the two builders), `world/ShadowMap` (the shape; the ma
 render target: pixel centres on whole coordinates, the top-left rule, depth ≤, the skin's alpha bilinear from the base
 level: shortcut, Direct3D picks a mip level), `World` (the registry, the marks at spawn), `LevelRenderer::drawMark` /
 `drawShadow`. Shortcut: cells past the terrain's last column or row are skipped (the original reads past its rows).
+
+## Brightness (0x430eb0, from `R_EndFrame` 0x431110)
+
+Options' Brightness is a gamma 0 … 1 (0x49f898, copied to 0x49cb98; config.ini default 0.6), not the display's gamma
+ramp: at each frame's end, after the 2D layer and before `EndScene`, a quad over the screen (six vertices in the 2D
+layer's dynamic buffer) in grey c = (int)(gamma × 255) (truncated), alpha 255, no texture, with blend mode 4: alpha
+blending on, `BLENDOP` add, `SRCBLEND` = `DESTCOLOR`, `DESTBLEND` = `SRCCOLOR`, so every pixel becomes dst × 2c / 255:
+0.5 leaves the image, the default 0.6 brightens it by 1.2, 0 is black, 1 doubles it. (0x410530 sets the gamma to a
+constant for a while: the pre-level sequence.) **Built (2026-10-24)**: `LevelRenderer::drawBrightness`, the last draw
+of the frame, the slider live. Read in AirStrike 3D II; AirStrike 3D's (OpenGL) not checked.

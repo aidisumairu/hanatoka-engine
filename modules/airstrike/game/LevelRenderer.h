@@ -52,6 +52,8 @@ namespace hanatoka::airstrike
 		// the entity in its own view, then the rest
 		void draw(gpu::Renderer& renderer, World& world, const std::vector<Quad2D>& quads, int width, int height,
 			const Entity* preview = nullptr, size_t previewSplit = 0);
+		// Options' Brightness (the gamma 0x49f898 / 0x49cb98, 0 … 1; 0.5 leaves the image as it is)
+		void setBrightness(float brightness)			{ mBrightness = brightness; }
 
 	private:
 		struct NormalAxes
@@ -101,6 +103,7 @@ namespace hanatoka::airstrike
 		void drawBeam(gpu::Renderer& renderer, World& world, const Beam& beam);
 		void draw2D(gpu::Renderer& renderer, std::span<const Quad2D> quads, int width, int height);
 		void drawPreview(gpu::Renderer& renderer, World& world, const Entity& e, int width, int height);
+		void drawBrightness(gpu::Renderer& renderer);
 		const TileSheet& hudTexture(gpu::Renderer& renderer, HudTexture texture);
 		void setBlend(gpu::Renderer& renderer, gpu::DrawState& state, BlendMode blend);
 		const std::vector<gpu::Vertex>& modelVertices(const Model& model);
@@ -114,6 +117,7 @@ namespace hanatoka::airstrike
 		const Terrain* mTerrain = nullptr;
 		std::vector<TerrainChunk> mChunks;
 		std::vector<std::vector<std::vector<gpu::Vertex>>> mChunkWater;	// per chunk its blocks' water strips
+		float mBrightness = 0.6f;					// config.ini's default
 		float mWaterPhase = 0.0f;					// 0x2219360: + π / 10 a second
 
 		gpu::Renderer* mRenderer = nullptr;	// the textures' renderer and generation

@@ -159,8 +159,27 @@ item's handler with event 1 and stops there: a focused cycler keeps Tab / Up / D
 **Type 8** (setup 0x4252d0, draw 0x4254b0, keys 0x4253c0): a 5 × 2 grid of helicopters (72 apart, 64 squares), the
 locked ones dimmed; filled by the start-game menu but never added in 2.51 (dead): not built.
 
-**Type 3** (keys 0x427630: a text field, Backspace / Delete / Home / End / Left / Right / Insert, typed characters):
-for the top scores' name entry; to read with them.
+**Type 3, a text field** (`UI_AddItem`: the box x … x + width (+0x1c), y … y + 16; the text +0x4c, at most 63
+characters, empty; the cursor +0x8c 0; +0x90 overwrite). Keys (0x427630, from the default handler, which stops there:
+it keeps Tab / Up / Down): Backspace the character before the cursor, Delete the one at it, Home / End / Left / Right
+the cursor, Insert toggles overwrite, Return the handler (event 1). Characters (WM_CHAR → 0x4110a0 → 0x427860, for the
+top menu's focused type 3): 0x20 … 0x7f while the cursor is under 63 and the text (glyph widths, `{` `}` not counted)
+narrower than the width − 20: appended at the end, else overwritten or inserted at the cursor, which moves on. Draw
+(0x427940, once faded in): a fill (left − 2, top, w + 4, h) 0x80006000 blend 1; the text white at (x, y); focused,
+not disabled, every other quarter second (0x49f91c ÷ 250 odd) "_" in the digits (0x4263e0, scale 1) at x + the width
+of the text before the cursor (0x425d00). **Shortcut** (Hanatoka): the characters from the virtual keys (letters, Shift
+for capitals, digits, space), not the layout's.
+
+**The name entry** (0x414610, after Game Over's Quit and the game's end's Continue, once the main menu is up): not
+co-op (0x2219145), player 1's saved score (0x20c5c10) has a place among the 15 (before the first entry it isn't below):
+the menu 0x2112cf0 built (0x42bcd0) and pushed, its field focused. Items: a type 3 field (id 2) at (275, 285), 250
+wide; "  Ok  " (type 9, id 1, centred at (400, 520)); both with the handler 0x42bc10: Ok or Return pops it, then
+0x4146c0 with the name. Keys (0x42bc40): Escape and the right button ignored, the rest the default. Frame (0x42bc70):
+white, the panel (210, 220, 380 × 160, "Enter Your Name"), `UI_DrawMenu`. 0x4146c0: the entry {name (32 bytes), the
+score, the rank: 0 with the cheat flag 0x2219146, else 0x4145d0's on the saved rating (0x20c5c14) × the rank factor
+0x49dee4} inserted at its place (the rest moved down, the 15th dropped), Top Scores built and pushed; with a place and
+a rank above 0, 0x49cbc0 = the place and Post Scores (id 2) focused (never shown). **Built (2026-10-24)**: the progress
+written at once.
 
 ## The progress (G_LoadBin 0x4069e0, G_SaveBin 0x406c70)
 
@@ -276,6 +295,15 @@ button (200): past x + 136 the maximum, before x + 8 the minimum, else (mouse x 
 `UI_UpdateFocus` (0x42ac98) with the focused slider still under the mouse clicks again; off it, or the left button up
 (0x415d20), it ends). User decision (2026-10-24): the display rows mean Hanatoka's (Resolution the window size,
 Refresh rate the frame-rate cap, Fullscreen borderless), Color Depth goes, Hanatoka's own options are extra rows.
+**Hanatoka's Options** (user, 2026-10-24): **three tabs** on one panel ((190, 165) 420 × 320, Configure Controls'
+size), the tabs' names on the panel's title tab (the shown one orange, the others green, white under the mouse; the
+mouse clicks them; Left / Right from the keyboard unless the focused row is a cycler or slider, LB / RB from the pad,
+Page Up / Down too), "Options" at the panel's top right; Back at (50, 520) leaves from any tab. **General**: Renderer
+(200), Resolution (220), "FPS Limit:" (240: "60 fps" … "Unlocked"), Fullscreen (260), Brightness (280), Sound / Music
+Volume (320, 340), 3D Sound (360), Camera (400); Apply (620, 520). **Enhancements**: Button Labels (200), Trigger Fire
+Rate (220: Off / Primary / Missile / Both). **Controls**: Configure Controls (below), its Device as a button at (400,
+520). Mouse Control is gone: Configure Controls' Mouse & Keyboard device replaces it. Each tab is its own menu (`Kind::
+Options`, `Enhancements`, `Controls`); a tab replaces the stack's top, already faded in.
 
 ## Configure Controls (0x423ac0)
 
@@ -303,8 +331,8 @@ button added to player 1's row of that action (as the second key when there's a 
 row (player 2's first keys taking player 1's second of that row: a quirk).
 
 **Built (2026-10-24)**: Options with the user's mapping (Renderer in Color Depth's row, for the next start; Brightness
-and 3D Sound kept, not applied: no gamma, no 3D sound yet), the slider with its drag, Configure Controls with the
-capture; the bindings drive both players' input (virtual keys; the gamepads as the joystick: Input above); F5 … F9 in play; the camera modes
+(applied the same day, docs/game/rendering.md "Brightness") and 3D Sound kept, not applied: no 3D sound yet), the slider with its drag, Configure Controls with the
+capture; the bindings drive both players' input (virtual keys; the gamepads their own: Input below); F5 … F9 in play; the camera modes
 (0x49db28) and MouseControl in the world; the game's options in settings.json's "Game".
 
 ## The pause menu (0x42aa20)
@@ -394,12 +422,12 @@ from its start is drawn.
 Opened (0x410e70: the game paused, 0x422880, built, pushed; also from 0x413d47) when the players are out of lives. The
 menu 0x2111ac0 (frame 0x428b90, key handler 0x428b60: Escape and the right button ignored, handler 0x428ac0):
 " Restart " (1, centred at (550, 520): as the pause menu's), "  Quit  " (2, centred at (250, 520): the level ended,
-0x414540, the background level, the main menu, then 0x414610: the top scores' check and name entry, **not built**). Its
+0x414540, the background level, the main menu, then 0x414610: the top scores' check and name entry, below). Its
 textures `gfx\ui\comix\gameover_1_1.tga` … `gameover_3_2.tga` and `gamov.tga` (one level). Frame by the menu's clock
 c: under 1 s the panels in white with alpha 255 − (int)((1 − c) × 255), blend 1, at (16, 108), (16, 364), (272, 108),
 (272, 364), (528, 108), (528, 364), and gamov.tga added at (144, 260) in grey by the same share; then opaque (blend 0)
 and white; the panel (16, 108, 768 × 384, "Game Over") with the clock as its fade; from 2 s the two buttons' hidden and
-disabled flags cleared; `UI_DrawMenu`. No backdrop. Built (2026-10-24; without the score entry).
+disabled flags cleared; `UI_DrawMenu`. No backdrop. Built (2026-10-24; the name entry the same day).
 
 ## Choose Helicopter's preview (0x4079c0)
 
@@ -438,13 +466,40 @@ Up step the focus round the ends past disabled items; Return activates the focus
 the fifth 0xd3 + i − 4 (0xcf … 0xd2 never sent; `UI_KeyName` names 0xcb … 0xce joy1 … joy4, then Joy%i by key − 0xce,
 so button 5 is "Joy5"), the POV's up, right, down, left as 0xeb … 0xee, the X / Y axes past 0.3 as 0xf1 … 0xf4
 (joyLeft, joyRight, joyUp, joyDown). The installed defaults use 206, 211, 212 (buttons 4 … 6) and 241 … 244; Mouse
-Control off binds buttons 1 … 3. **Built (2026-10-24)**: SDL's gamepads as that joystick (user decision): A, B, X, Y,
-LB, RB, Back, Start, LS, RS as buttons 1 … 10 (an XInput pad's WinMM order, so the defaults land on Y / LB / RB and A /
-B / X), LT, RT, Guide as 11 … 13 (Hanatoka's), the d-pad as the POV, the left stick as the axes (0.3); player 1 reads
-the first gamepad, player 2 the second (the first when only one: the original's one joystick); the menus read every
-one. Configure Controls names them by the first gamepad's type: Xbox's (A, LB, …; also with none), PlayStation's
-(Cross, Circle, Square, Triangle, L1, …) or Nintendo's (B, A, Y, X by position, L, ZL, …), the d-pad "D-Pad Up" …, the
-stick "Stick Left" …. **Shortcut**: names in the game's font, no button pictures.
+Control off binds buttons 1 … 3.
+
+**Hanatoka's gamepads** (built 2026-10-24, user decisions): no WinMM joystick: SDL's gamepads with **their own
+bindings**, the same ten rows per player, as codes: SDL's buttons 0 … 25, then LT / RT (26, 27), the left stick's
+left / right / up / down (28 … 31), the right stick's (32 … 35). **Each player's device** (user, 2026-10-24): the
+Controls tab's " Device: … " button (type 9, id 20, centred at (400, 520)) for the shown set's player, each press the
+next of "Keyboard", "Mouse & Keyboard" (stored "Mouse"), the connected gamepads by name (the player's own kept in the
+list while unplugged), past the other player's mouse or gamepad (the keyboard shared). Mouse & Keyboard: the mouse
+steers, the movement rows are hidden and their keys do nothing, Mouse 1 … 3 put on the player's attacks (0x42c690's
+rows, taken from the other player). The rows show and capture the device's bindings (a gamepad's: its presses, Escape
+cancels, keys do nothing). A keyboard player's Mouse 1 … 3 bindings do nothing; a gamepad player reads no keys (the
+game's own keys stay: Escape, P, F5 … F9); the world's mouse steering follows the Mouse player (`World::setMousePlayer`).
+settings.json "Devices" (default from the old "MouseControl": "Mouse" / "Keyboard"). Shortcut: of two gamepads with
+one name, the first. Defaults (user): RT Primary Attack, RB Switch Weapon, LT Missile Attack, LB Switch
+Missiles, A / B Use Item, X / Y Switch Item, the d-pad and the left stick to move. **Movement**: the movement rows'
+depths (a button 1, a stick direction past a 0.2 dead zone, rescaled) as right − left, ahead − back, at most length
+1, the player's movement input when no direction key is held (before the mouse; `World::setPadMove`): 360°, slower
+with less tilt. A trigger or stick direction counts as pressed from 0.5. **Trigger Fire Rate** (Options, off by
+default): a trigger on Primary / Missile Attack pulled part way holds the bit through 40 % of each period of 0.1 s /
+0.3 s ÷ the pull (the player's script fires every 0.1 s and more with the guns, 0.3 s and more with the missiles while
+the bit is held: `s17 += frametime`, a shot once past its interval, the timer reset), from 0.95 held. **Button
+Labels** (Options; Xbox by default, PlayStation, Nintendo): A, B, X, Y, LB, RB, LT, RT, Back, Start, LS, RS / Cross,
+Circle, Square, Triangle, L1, R1, L2, R2, Share, Options, L3, R3 / B, A, Y, X (by position), L, R, ZL, ZR, Minus,
+Plus; "D-Pad Up" …, "L Stick Left" …. **Shortcut**: names in the game's font, no button pictures. In the menus (every
+gamepad): the d-pad and the left stick as the arrows (Up / Down step past a cycler or text field, which keep them
+from the keyboard, a quirk), A as Return (the focused item, wherever the mouse is), B as Escape, Start as Escape in
+the pause menu, LB / RB Options' tabs; in play Start opens the pause menu as Escape does. **Keys and pad** (user,
+2026-10-24): the Back buttons (and the start-game menu's Next, Choose Helicopter's buttons, arrows and player cycler,
+Options' tabs) are the mouse's alone: Tab / Up / Down and the pad never focus them (Escape / B go back). The start-game
+menu: Down from the last open mission (the locked ones skipped) to Difficulty, then Game mode; Up back; Return / A
+Next from anywhere. Choose Helicopter: nothing to focus; Left / Right the helicopter (the arrows' handlers), Up / Down
+the shown player in co-op, Return / A Start (Accept in a game), Escape / B back. Mouse Control off no longer binds anything (the
+original's joystick buttons 0xcb … 0xcd); the installed config's joystick codes are left out of the keyboard
+defaults.
 
 ## Built (2026-10-24) and next
 
