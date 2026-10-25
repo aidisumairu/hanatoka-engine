@@ -947,8 +947,8 @@ the helicopter's texture under the shield.
 1. **Ghidra**: rerun names.py / HanatokaNames.java after new docs/re names (tools/ghidra/README.md; last run
    2026-10-26, all four projects); AirStrike 3D's rows: tag a build-specific address `(January)` / `(October)`. Ghidra
    needs ~2 GB free virtual memory (it failed once with a small paging file).
-2. Left in libhanahanu README's table: d3d12's DRED and GPU-based validation, the backends' own presentation on their
-   modern paths, `VK_EXT_memory_budget`, OpenGL's DSA and SPIR-V, HDR.
+2. Left in libhanahanu README's table: the backends' own presentation on their modern paths, reacting to the memory
+   budget, OpenGL's DSA and SPIR-V, HDR.
 
 Done since: the user tested 2026-10-26's work, **all pass** (the "?" help items in all three, AirStrike 3D's water, its
 particle colours, every backend). The saves: **no import of a player's game.bin** (user, 2026-10-25); progress.json
@@ -978,3 +978,11 @@ normal; built (the terrain axes now for all three, the shortcut gone). Checked: 
 the C runtime (every row's function start compared in both executables); docs/re/airstrike-3d.md now tags the rows
 that hold in one build only (`(January)` / `(October)`), names.py takes the build's name to skip the other's. All four
 projects' names reapplied (October 53, January 74, II 394, Gulf Thunder 67).
+**libhanahanu: DRED, GPU-based validation, the memory budget** (2026-10-26, next step 2): d3d12's DRED (breadcrumbs and
+page faults with the debug layer, `logDeviceRemoved` once at a lost device), GPU-based validation by `HANAHANU_D3D12_GBV=1`
+(`isEnvSet` in D3dCommon); vulkan enables `VK_EXT_memory_budget` where the device has it (VMA's budget flag; the caps
+line says "memory budget yes"); `GpuBackend::getGpuMemory` (D3D12MA's / VMA's device-local usage and budget) in the dev
+mode's Performance window. Checked: Debug builds clean (Hanatoka, AirStrike 3D II), the tests pass; AirStrike 3D II 300
+frames on vulkan (budget yes) and on d3d12 with GPU-based validation (no messages); a forced `RemoveDevice` (a temporary
+hook, removed) logs the loss once without a crash (no breadcrumbs then: no list was unfinished). **Not checked by me**: the
+dev mode's GPU memory line (to test: `-dev`, Performance window, on d3d12 and vulkan).

@@ -105,9 +105,10 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
       UI (2026-10-23: done in libhanahanu, `d3d11` / `d3d12`: caps and tiers, floors, offline shaders, debug layers), the
       3D renderer on each (2026-10-23: `D3d11Renderer`, `D3d12Renderer`, pixel-identical to vulkan); chosen with
       `-renderer`; d3d12 the Windows default on the Agility SDK (2026-10-23); 2026-10-26: markers on every backend, WARP
-      (`HANAHANU_WARP`), vulkan's timeline semaphore and synchronization2, OpenGL's buffer and texture storage. Left: the
-      rest of libhanahanu README's table (DRED, GPU-based validation, the backends' own presentation on their modern paths,
-      `VK_EXT_memory_budget`, OpenGL's DSA and SPIR-V, HDR)
+      (`HANAHANU_WARP`), vulkan's timeline semaphore and synchronization2, OpenGL's buffer and texture storage. DRED,
+      GPU-based validation (`HANAHANU_D3D12_GBV`), `VK_EXT_memory_budget` and the GPU memory in the dev mode. Left: the
+      rest of libhanahanu README's table (the backends' own presentation on their modern paths, reacting to the budget,
+      OpenGL's DSA and SPIR-V, HDR)
 - [ ] Checking against the original (input recordings, state captures)
 
 - [x] The dev mode for monitoring and debugging (user, 2026-10-23): frame times (parts, percentiles, 1% lows, spikes,
