@@ -944,20 +944,18 @@ the helicopter's texture under the shield.
 
 ## Next steps
 
-0. **The user tests** the draw fixes against the sandbox (AirStrike 3D II and Gulf Thunder, e.g. mission 2): the
-   ground lit in pools around the player's lights, fires and lamps; the invincible helicopter textured under its
-   shield's glow. Then say what still differs (the "bloom" and the water's brightness: no separate glow pass found in
-   `R_SetupScene`; if they still differ, a new pair of shots from the same spot, ideally without the briefing).
 1. **Ghidra, the draw, left** (user, 2026-10-25: Ghidra first, then the fixes): the water's waves (0x41d8d0, read, not
    built; also what floats, 0x41d530); AirStrike 3D's OpenGL terrain and model draws (do they light the terrain, gate
-   the environment map?). Then the older open points: the shadows'
-   faintness, the terrain's texture orientation, the 14 32-bit TGAs with 0 alpha bits in AirStrike 3D II (D3DX would
-   load them opaque). For that Ghidra work also: a project of the October AirStrike 3D build (`AirStrike3D.exe`) for
-   its rows in docs/re/airstrike-3d.md (tools/ghidra/README.md); rerun names.py / HanatokaNames.java after new docs/re
-   names (last run 2026-10-25, II and Gulf Thunder; 2026-10-26's names not applied yet).
+   the environment map?). For that Ghidra work also: a project of the October AirStrike 3D build (`AirStrike3D.exe`)
+   for its rows in docs/re/airstrike-3d.md (tools/ghidra/README.md); rerun names.py / HanatokaNames.java after new
+   docs/re names (last run 2026-10-25, II and Gulf Thunder; 2026-10-26's names not applied yet).
 2. Left in libhanahanu README's table: d3d12's DRED and GPU-based validation, the backends' own presentation on their
    modern paths, `VK_EXT_memory_budget`, OpenGL's DSA and SPIR-V, HDR.
 
 Done since: the user tested 2026-10-26's work, **all pass** (the "?" help items in all three, AirStrike 3D's water, its
 particle colours, every backend). The saves: **no import of a player's game.bin** (user, 2026-10-25); progress.json
-only, TASKS H5's `game.bin` item closed.
+only, TASKS H5's `game.bin` item closed. The user tested the sequels' draw fixes (mission 2's lit ground, the
+invincibility shield): **all pass** (2026-10-26). **The older open points closed** (user, 2026-10-26, nothing seen
+differing): the shadows' faintness is the original's (the ground × 0.6 at darkest, rendering.md); the terrain's texture
+orientation is as read (terrain.md); the 14 32-bit TGAs with 0 alpha bits are II's intro comic pieces with real
+cut-out masks over black, drawn with their alpha (Story3 overlaps pieces, which only works with it; tga.md).

@@ -43,8 +43,11 @@ skins; filtering GL_LINEAR, GL_LINEAR_MIPMAP_NEAREST or (a setting) GL_LINEAR_MI
 GL_NEAREST. At most 0x7ff textures in both branches. The reader hands out RGBA, bottom row first, with the format the
 game would upload (`TextureFormat`).
 
-Open: whether D3DX gives the 14 32-bit files with 0 alpha bits an alpha channel (AirStrike 3D would use their alpha
-bytes); check their alpha bytes or the sequels' rendering of them.
+**The 14 32-bit files with 0 alpha bits** (checked 2026-10-26): all are AirStrike 3D II's intro comic pieces
+(`gfx\ui\comix\intro\Frame#3_*`, `Frame#4_2_*`) with real cut-out masks (20 … 99% of the texels alpha 0, the rest
+full or graded), every alpha-0 texel black. Their alpha is used: `IntroPageStory3_Draw` (0x40f410) fades groups in
+over pieces already shown, which only works with it ([../game/intro.md](../game/intro.md)); on the other pages
+(black behind) opaque would look the same. D3DX's own loader not read.
 
 ## Lookup
 
