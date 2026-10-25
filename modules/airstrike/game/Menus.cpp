@@ -48,6 +48,23 @@ namespace hanatoka::airstrike
 		constexpr const char* OFF_ON[] = { "Off", "On" };
 		constexpr const char* CAMERAS[] = { "Low Pitch", "Default", "High Pitch", "Top-Down" };
 
+		// The default bindings: the original's config.ini as installed (player 1: arrows, Ctrl / Mouse 1, Z, Shift /
+		// Mouse 2, X, Space / Mouse 3, C, there the joystick second: left out, Hanatoka's gamepads have their own; player 2:
+		// Q, A, W, S, E, D, T, G, F, H. The executable's own fallbacks, for a config.ini without them, differ: 2, 1 and 2
+		// for the switches, player 2 as player 1)
+		constexpr std::array<std::array<std::array<int, 2>, Menus::BINDINGS>, 2> DEFAULT_BINDINGS = { {
+			{ { { 17, 200 }, { 90, -1 }, { 16, 201 }, { 88, -1 }, { 32, 202 }, { 67, -1 }, { 38, -1 }, { 40, -1 },
+				{ 37, -1 }, { 39, -1 } } },
+			{ { { 81, -1 }, { 65, -1 }, { 87, -1 }, { 83, -1 }, { 69, -1 }, { 68, -1 }, { 84, -1 }, { 71, -1 }, { 70, -1 },
+				{ 72, -1 } } } } };
+
+		// The gamepads' (user, 2026-10-24): RT fire, RB switch weapon, LT missile, LB switch missile, A / B use item, X / Y
+		// switch item, the d-pad and the left stick to move
+		constexpr std::array<std::array<int, 2>, Menus::BINDINGS> DEFAULT_PAD_BINDINGS = { { { Menus::PAD_RT, -1 },
+			{ Menus::PAD_RB, -1 }, { Menus::PAD_LT, -1 }, { Menus::PAD_LB, -1 }, { Menus::PAD_A, Menus::PAD_B },
+			{ Menus::PAD_X, Menus::PAD_Y }, { Menus::PAD_UP, Menus::PAD_LEFT_STICK + 2 }, { Menus::PAD_DOWN, Menus::PAD_LEFT_STICK + 3 },
+			{ Menus::PAD_LEFT, Menus::PAD_LEFT_STICK }, { Menus::PAD_RIGHT, Menus::PAD_LEFT_STICK + 1 } } };
+
 		// Configure Controls' rows (0x49d080): the name and the binding slot (1 … 10; 0 a gap, "-")
 		struct ControlRow { const char* mName; int mSlot; };
 		constexpr ControlRow CONTROL_ROWS[] = { { "Primary Attack", 1 }, { "Switch Weapon", 2 }, { "-", 0 }, { "Missile Attack", 3 },
@@ -326,6 +343,105 @@ namespace hanatoka::airstrike
 		}
 		mMain.mFocused = -1;
 		mMain.mHovered = -1;
+	}
+
+	void Menus::readOptions(const JsonValue& game, Options& options)
+	{
+		// The game's own: config.ini's names and defaults (Brightness 0.6, the volumes 0.5, Sound3D off, Camera 1,
+		// MouseControl on), the bindings as Controls and Controls2
+		options.mBrightness = float(std::clamp(game.getNumber("Brightness", 0.6), 0.0, 1.0));
+		options.mSfxVolume = float(std::clamp(game.getNumber("SfxVolume", 0.5), 0.0, 1.0));
+		options.mMusicVolume = float(std::clamp(game.getNumber("MusicVolume", 0.5), 0.0, 1.0));
+		options.mSound3D = game.getBool("Sound3D", false);
+		options.mCamera = int(std::clamp<int64>(game.getInt("Camera", 1), 0, 3));
+		options.mTextureFilter = int(std::clamp<int64>(game.getInt("TextureFilter", 0), 0, 2));
+		options.mRenderScale = int(std::clamp<int64>(game.getInt("RenderScale", 100), 50, 100)) / 10 * 10;
+		options.mSystemCursor = game.getBool("SystemCursor", false);
+		options.mShowFps = game.getBool("ShowFPS", false);
+		options.mBindings = DEFAULT_BINDINGS;
+		static constexpr const char* SECTIONS[] = { "Controls", "Controls2" };
+		for (size_t player = 0; player < 2; ++player)
+		{
+			const JsonValue* rows = game.find(SECTIONS[player]);
+			if (nullptr == rows || !rows->isArray() || rows->getArray().size() != BINDINGS)
+				continue;
+			for (size_t row = 0; row < BINDINGS; ++row)
+			{
+				const JsonValue& keys = rows->getArray()[row];
+				if (keys.isArray() && keys.getArray().size() == 2)
+					options.mBindings[player][row] = { int(keys.getArray()[0].asInt(-1)), int(keys.getArray()[1].asInt(-1)) };
+			}
+		}
+		// Hanatoka's: the gamepads' bindings as PadControls and PadControls2, ButtonLabels (0 Xbox, 1 PlayStation, 2
+		// Nintendo), TriggerFireRate (0 off, 1 Primary Attack, 2 Missile Attack, 3 both)
+		static constexpr const char* PAD_SECTIONS[] = { "PadControls", "PadControls2" };
+		for (size_t player = 0; player < 2; ++player)
+		{
+			options.mPadBindings[player] = DEFAULT_PAD_BINDINGS;
+			const JsonValue* rows = game.find(PAD_SECTIONS[player]);
+			if (nullptr == rows || !rows->isArray() || rows->getArray().size() != BINDINGS)
+				continue;
+			for (size_t row = 0; row < BINDINGS; ++row)
+			{
+				const JsonValue& codes = rows->getArray()[row];
+				if (codes.isArray() && codes.getArray().size() == 2)
+					options.mPadBindings[player][row] = { int(codes.getArray()[0].asInt(-1)), int(codes.getArray()[1].asInt(-1)) };
+			}
+		}
+		options.mPadLabels = PadStyle(std::clamp<int64>(game.getInt("ButtonLabels", 0), 0, 2));
+		// Devices: each player's (player 1's mouse as MouseControl says when unset)
+		options.mDevices = { game.getBool("MouseControl", true) ? DEVICE_MOUSE : DEVICE_KEYBOARD, DEVICE_KEYBOARD };
+		if (const JsonValue* devices = game.find("Devices"); nullptr != devices && devices->isArray() && devices->getArray().size() == 2)
+		{
+			for (size_t player = 0; player < 2; ++player)
+			{
+				if (const std::string& device = devices->getArray()[player].asString(); !device.empty())
+					options.mDevices[player] = device;
+			}
+		}
+		if (options.mDevices[1] != DEVICE_KEYBOARD && options.mDevices[1] == options.mDevices[0])
+			options.mDevices[1] = DEVICE_KEYBOARD;
+		options.mTriggerFire = int(std::clamp<int64>(game.getInt("TriggerFireRate", 0), 0, 3));
+		options.mMirroredPanels = game.getBool("MirroredPanels", true);
+		options.mAnalogMovement = game.getBool("AnalogMovement", false);
+		options.mMouseMovement = int(std::clamp<int64>(game.getInt("MouseMovement", 0), 0, 1));
+		options.mWeaponSwitchPress = game.getBool("WeaponSwitchPress", false);
+	}
+
+	void Menus::writeOptions(const Options& options, JsonValue& game)
+	{
+		game["Brightness"] = double(options.mBrightness);
+		game["SfxVolume"] = double(options.mSfxVolume);
+		game["MusicVolume"] = double(options.mMusicVolume);
+		game["Sound3D"] = options.mSound3D;
+		game["Camera"] = int64(options.mCamera);
+		game["TextureFilter"] = int64(options.mTextureFilter);
+		game["RenderScale"] = int64(options.mRenderScale);
+		game["SystemCursor"] = options.mSystemCursor;
+		game["ShowFPS"] = options.mShowFps;
+		game["ButtonLabels"] = int64(options.mPadLabels);
+		JsonValue devices = JsonValue::makeArray();
+		for (const std::string& device : options.mDevices)
+			devices.push(device);
+		game["Devices"] = devices;
+		game["TriggerFireRate"] = int64(options.mTriggerFire);
+		game["MirroredPanels"] = options.mMirroredPanels;
+		game["AnalogMovement"] = options.mAnalogMovement;
+		game["MouseMovement"] = int64(options.mMouseMovement);
+		game["WeaponSwitchPress"] = options.mWeaponSwitchPress;
+		static constexpr const char* SECTIONS[] = { "Controls", "Controls2", "PadControls", "PadControls2" };
+		for (size_t set = 0; set < 4; ++set)
+		{
+			JsonValue rows = JsonValue::makeArray();
+			for (const std::array<int, 2>& keys : (set < 2) ? options.mBindings[set] : options.mPadBindings[set - 2])
+			{
+				JsonValue pair = JsonValue::makeArray();
+				pair.push(int64(keys[0]));
+				pair.push(int64(keys[1]));
+				rows.push(pair);
+			}
+			game[SECTIONS[set]] = rows;
+		}
 	}
 
 	void Menus::setContent(const Progress* progress, std::vector<std::string> levelNames, std::vector<Helicopter> helicopters)

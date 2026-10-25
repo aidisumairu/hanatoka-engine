@@ -141,23 +141,6 @@ namespace hanatoka::airstrike
 		constexpr const char* RENDERER_NAMES[] = { "Vulkan", "OpenGL" };
 #endif
 
-		// The default bindings: the original's config.ini as installed (player 1: arrows, Ctrl / Mouse 1, Z, Shift /
-		// Mouse 2, X, Space / Mouse 3, C, there the joystick second: left out, Hanatoka's gamepads have their own; player 2:
-		// Q, A, W, S, E, D, T, G, F, H. The executable's own fallbacks, for a config.ini without them, differ: 2, 1 and 2
-		// for the switches, player 2 as player 1)
-		constexpr std::array<std::array<std::array<int, 2>, Menus::BINDINGS>, 2> DEFAULT_BINDINGS = { {
-			{ { { 17, 200 }, { 90, -1 }, { 16, 201 }, { 88, -1 }, { 32, 202 }, { 67, -1 }, { 38, -1 }, { 40, -1 },
-				{ 37, -1 }, { 39, -1 } } },
-			{ { { 81, -1 }, { 65, -1 }, { 87, -1 }, { 83, -1 }, { 69, -1 }, { 68, -1 }, { 84, -1 }, { 71, -1 }, { 70, -1 },
-				{ 72, -1 } } } } };
-
-		// The gamepads' (user, 2026-10-24): RT fire, RB switch weapon, LT missile, LB switch missile, A / B use item, X / Y
-		// switch item, the d-pad and the left stick to move
-		constexpr std::array<std::array<int, 2>, Menus::BINDINGS> DEFAULT_PAD_BINDINGS = { { { Menus::PAD_RT, -1 },
-			{ Menus::PAD_RB, -1 }, { Menus::PAD_LT, -1 }, { Menus::PAD_LB, -1 }, { Menus::PAD_A, Menus::PAD_B },
-			{ Menus::PAD_X, Menus::PAD_Y }, { Menus::PAD_UP, Menus::PAD_LEFT_STICK + 2 }, { Menus::PAD_DOWN, Menus::PAD_LEFT_STICK + 3 },
-			{ Menus::PAD_LEFT, Menus::PAD_LEFT_STICK }, { Menus::PAD_RIGHT, Menus::PAD_LEFT_STICK + 1 } } };
-
 		// Trigger Fire Rate (Hanatoka's option): a trigger bound to Primary / Missile Attack and pulled part way fires slower,
 		// its bit held through 40 % of each period of these ÷ the pull (the player's script fires every 0.1 s and more
 		// with the guns, 0.3 s and more with the missiles while the bit is held); from 0.95, held
@@ -1149,66 +1132,7 @@ namespace hanatoka::airstrike
 		mOptions.mVSync = window.getVSync();
 		mOptions.mScreenFilter = int(window.getPresentation().mFilter);
 		mOptions.mScreenShader = int(window.getPresentation().mShader);
-		// The game's own: config.ini's names and defaults (Brightness 0.6, the volumes 0.5, Sound3D off, Camera 1,
-		// MouseControl on), the bindings as Controls and Controls2
-		const JsonValue& game = settings.mGame;
-		mOptions.mBrightness = float(std::clamp(game.getNumber("Brightness", 0.6), 0.0, 1.0));
-		mOptions.mSfxVolume = float(std::clamp(game.getNumber("SfxVolume", 0.5), 0.0, 1.0));
-		mOptions.mMusicVolume = float(std::clamp(game.getNumber("MusicVolume", 0.5), 0.0, 1.0));
-		mOptions.mSound3D = game.getBool("Sound3D", false);
-		mOptions.mCamera = int(std::clamp<int64>(game.getInt("Camera", 1), 0, 3));
-		mOptions.mTextureFilter = int(std::clamp<int64>(game.getInt("TextureFilter", 0), 0, 2));
-		mOptions.mRenderScale = int(std::clamp<int64>(game.getInt("RenderScale", 100), 50, 100)) / 10 * 10;
-		mOptions.mSystemCursor = game.getBool("SystemCursor", false);
-		mOptions.mShowFps = game.getBool("ShowFPS", false);
-		mOptions.mBindings = DEFAULT_BINDINGS;
-		static constexpr const char* SECTIONS[] = { "Controls", "Controls2" };
-		for (size_t player = 0; player < 2; ++player)
-		{
-			const JsonValue* rows = game.find(SECTIONS[player]);
-			if (nullptr == rows || !rows->isArray() || rows->getArray().size() != Menus::BINDINGS)
-				continue;
-			for (size_t row = 0; row < Menus::BINDINGS; ++row)
-			{
-				const JsonValue& keys = rows->getArray()[row];
-				if (keys.isArray() && keys.getArray().size() == 2)
-					mOptions.mBindings[player][row] = { int(keys.getArray()[0].asInt(-1)), int(keys.getArray()[1].asInt(-1)) };
-			}
-		}
-		// Hanatoka's: the gamepads' bindings as PadControls and PadControls2, ButtonLabels (0 Xbox, 1 PlayStation, 2
-		// Nintendo), TriggerFireRate (0 off, 1 Primary Attack, 2 Missile Attack, 3 both)
-		static constexpr const char* PAD_SECTIONS[] = { "PadControls", "PadControls2" };
-		for (size_t player = 0; player < 2; ++player)
-		{
-			mOptions.mPadBindings[player] = DEFAULT_PAD_BINDINGS;
-			const JsonValue* rows = game.find(PAD_SECTIONS[player]);
-			if (nullptr == rows || !rows->isArray() || rows->getArray().size() != Menus::BINDINGS)
-				continue;
-			for (size_t row = 0; row < Menus::BINDINGS; ++row)
-			{
-				const JsonValue& codes = rows->getArray()[row];
-				if (codes.isArray() && codes.getArray().size() == 2)
-					mOptions.mPadBindings[player][row] = { int(codes.getArray()[0].asInt(-1)), int(codes.getArray()[1].asInt(-1)) };
-			}
-		}
-		mOptions.mPadLabels = Menus::PadStyle(std::clamp<int64>(game.getInt("ButtonLabels", 0), 0, 2));
-		// Devices: each player's (player 1's mouse as MouseControl says when unset)
-		mOptions.mDevices = { game.getBool("MouseControl", true) ? Menus::DEVICE_MOUSE : Menus::DEVICE_KEYBOARD, Menus::DEVICE_KEYBOARD };
-		if (const JsonValue* devices = game.find("Devices"); nullptr != devices && devices->isArray() && devices->getArray().size() == 2)
-		{
-			for (size_t player = 0; player < 2; ++player)
-			{
-				if (const std::string& device = devices->getArray()[player].asString(); !device.empty())
-					mOptions.mDevices[player] = device;
-			}
-		}
-		if (mOptions.mDevices[1] != Menus::DEVICE_KEYBOARD && mOptions.mDevices[1] == mOptions.mDevices[0])
-			mOptions.mDevices[1] = Menus::DEVICE_KEYBOARD;
-		mOptions.mTriggerFire = int(std::clamp<int64>(game.getInt("TriggerFireRate", 0), 0, 3));
-		mOptions.mMirroredPanels = game.getBool("MirroredPanels", true);
-		mOptions.mAnalogMovement = game.getBool("AnalogMovement", false);
-		mOptions.mMouseMovement = int(std::clamp<int64>(game.getInt("MouseMovement", 0), 0, 1));
-		mOptions.mWeaponSwitchPress = game.getBool("WeaponSwitchPress", false);
+		Menus::readOptions(settings.mGame, mOptions);
 		mMenus.setOptions(mOptions);
 	}
 
@@ -1251,39 +1175,7 @@ namespace hanatoka::airstrike
 	{
 		if (nullptr == mApplication)
 			return;
-		JsonValue& game = mApplication->getSettings().mGame;
-		game["Brightness"] = double(mOptions.mBrightness);
-		game["SfxVolume"] = double(mOptions.mSfxVolume);
-		game["MusicVolume"] = double(mOptions.mMusicVolume);
-		game["Sound3D"] = mOptions.mSound3D;
-		game["Camera"] = int64(mOptions.mCamera);
-		game["TextureFilter"] = int64(mOptions.mTextureFilter);
-		game["RenderScale"] = int64(mOptions.mRenderScale);
-		game["SystemCursor"] = mOptions.mSystemCursor;
-		game["ShowFPS"] = mOptions.mShowFps;
-		game["ButtonLabels"] = int64(mOptions.mPadLabels);
-		JsonValue devices = JsonValue::makeArray();
-		for (const std::string& device : mOptions.mDevices)
-			devices.push(device);
-		game["Devices"] = devices;
-		game["TriggerFireRate"] = int64(mOptions.mTriggerFire);
-		game["MirroredPanels"] = mOptions.mMirroredPanels;
-		game["AnalogMovement"] = mOptions.mAnalogMovement;
-		game["MouseMovement"] = int64(mOptions.mMouseMovement);
-		game["WeaponSwitchPress"] = mOptions.mWeaponSwitchPress;
-		static constexpr const char* SECTIONS[] = { "Controls", "Controls2", "PadControls", "PadControls2" };
-		for (size_t set = 0; set < 4; ++set)
-		{
-			JsonValue rows = JsonValue::makeArray();
-			for (const std::array<int, 2>& keys : (set < 2) ? mOptions.mBindings[set] : mOptions.mPadBindings[set - 2])
-			{
-				JsonValue pair = JsonValue::makeArray();
-				pair.push(int64(keys[0]));
-				pair.push(int64(keys[1]));
-				rows.push(pair);
-			}
-			game[SECTIONS[set]] = rows;
-		}
+		Menus::writeOptions(mOptions, mApplication->getSettings().mGame);
 	}
 
 	void AirStrikeGame::applyDisplay()

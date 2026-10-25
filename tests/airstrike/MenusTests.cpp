@@ -16,6 +16,7 @@
 
 
 using namespace hanatoka::airstrike;
+using namespace hanahanu;		// JsonValue, json::
 
 namespace
 {
@@ -1090,4 +1091,74 @@ HANATOKA_TEST(menus_executable_text_survives_dataexe_entries)
 	HANATOKA_CHECK_EQUAL(back.mPages[1].mTitle, std::string("ITEMS"));
 	HANATOKA_CHECK_EQUAL(back.mGameDone.size(), size_t(2));
 	HANATOKA_CHECK(Menus::ExecutableText::fromEntries({ { "pages/99999/title", "x" }, { "odd", "y" } }).mPages.empty());
+}
+
+HANATOKA_TEST(menus_options_survive_settings_round_trip)
+{
+	// An empty "Game" section gives config.ini's defaults
+	Menus::Options defaults;
+	Menus::readOptions(JsonValue::makeObject(), defaults);
+	HANATOKA_CHECK_EQUAL(defaults.mCamera, 1);
+	HANATOKA_CHECK_EQUAL(defaults.mBindings[0][0][0], 17);
+	HANATOKA_CHECK_EQUAL(defaults.mPadBindings[1][0][0], Menus::PAD_RT);
+	HANATOKA_CHECK_EQUAL(defaults.mDevices[0], std::string(Menus::DEVICE_MOUSE));
+	HANATOKA_CHECK(defaults.mMirroredPanels);
+
+	// Every value off its default, written, through settings.json's text, and read back
+	Menus::Options options = defaults;
+	options.mBrightness = 0.25f;
+	options.mSfxVolume = 0.75f;
+	options.mMusicVolume = 0.0f;
+	options.mSound3D = true;
+	options.mCamera = 3;
+	options.mTextureFilter = 2;
+	options.mRenderScale = 70;
+	options.mSystemCursor = true;
+	options.mShowFps = true;
+	options.mBindings[0][3] = { 65, -1 };
+	options.mBindings[1][9] = { -1, 202 };
+	options.mPadBindings[0][4] = { Menus::PAD_Y, -1 };
+	options.mPadBindings[1][6] = { Menus::PAD_RIGHT_STICK + 2, Menus::PAD_UP };
+	options.mPadLabels = Menus::PadStyle::Nintendo;
+	options.mDevices = { "Keyboard", "Xbox Controller" };
+	options.mTriggerFire = 3;
+	options.mMirroredPanels = false;
+	options.mAnalogMovement = true;
+	options.mMouseMovement = 1;
+	options.mWeaponSwitchPress = true;
+	JsonValue game = JsonValue::makeObject();
+	Menus::writeOptions(options, game);
+	JsonValue parsed;
+	HANATOKA_CHECK(json::parse(json::write(game), parsed));
+	Menus::Options back;
+	Menus::readOptions(parsed, back);
+	HANATOKA_CHECK_EQUAL(back.mBrightness, 0.25f);
+	HANATOKA_CHECK_EQUAL(back.mSfxVolume, 0.75f);
+	HANATOKA_CHECK_EQUAL(back.mMusicVolume, 0.0f);
+	HANATOKA_CHECK(back.mSound3D && back.mSystemCursor && back.mShowFps);
+	HANATOKA_CHECK_EQUAL(back.mCamera, 3);
+	HANATOKA_CHECK_EQUAL(back.mTextureFilter, 2);
+	HANATOKA_CHECK_EQUAL(back.mRenderScale, 70);
+	HANATOKA_CHECK(back.mBindings == options.mBindings);
+	HANATOKA_CHECK(back.mPadBindings == options.mPadBindings);
+	HANATOKA_CHECK(back.mPadLabels == Menus::PadStyle::Nintendo);
+	HANATOKA_CHECK(back.mDevices == options.mDevices);
+	HANATOKA_CHECK_EQUAL(back.mTriggerFire, 3);
+	HANATOKA_CHECK(!back.mMirroredPanels && back.mAnalogMovement && back.mWeaponSwitchPress);
+	HANATOKA_CHECK_EQUAL(back.mMouseMovement, 1);
+
+	// Out of range clamped, Render Scale to its tens, one device for both players: player 2 back to the keyboard
+	JsonValue odd = JsonValue::makeObject();
+	odd["Brightness"] = 4.0;
+	odd["Camera"] = int64(9);
+	odd["RenderScale"] = int64(77);
+	JsonValue devices = JsonValue::makeArray();
+	devices.push(std::string("Mouse"));
+	devices.push(std::string("Mouse"));
+	odd["Devices"] = devices;
+	Menus::readOptions(odd, back);
+	HANATOKA_CHECK_EQUAL(back.mBrightness, 1.0f);
+	HANATOKA_CHECK_EQUAL(back.mCamera, 3);
+	HANATOKA_CHECK_EQUAL(back.mRenderScale, 70);
+	HANATOKA_CHECK_EQUAL(back.mDevices[1], std::string(Menus::DEVICE_KEYBOARD));
 }

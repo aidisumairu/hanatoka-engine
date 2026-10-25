@@ -29,6 +29,7 @@
 #include "airstrike/game/Hud.h"
 #include "airstrike/game/Progress.h"
 #include "hanatoka/Hanahanu.h"
+#include "hanahanu/core/Json.h"
 
 #include <array>
 #include <optional>
@@ -204,6 +205,10 @@ namespace hanatoka::airstrike
 		// The gamepads connected, by name (Configure Controls' Device values)
 		void setPadNames(std::vector<std::string> names)	{ mPadNames = std::move(names); }
 		const Options& options() const						{ return mOptions; }
+		// The options in settings.json's "Game" (config.ini's names and defaults, Hanatoka's own beside them): read,
+		// each value clamped and a missing one its default (the display rows left alone: the window's), and written back
+		static void readOptions(const JsonValue& game, Options& options);
+		static void writeOptions(const Options& options, JsonValue& game);
 		// A 3D model in its own view this frame, Choose Helicopter's preview (0x4079c0) or AirStrike 3D's main menu banner
 		// (0x401b30): where among this frame's 2D records it's drawn (the records before it first), the helicopter (an
 		// index into the progress' helicopters) or else an object by name, its position and angles, the view's viewport

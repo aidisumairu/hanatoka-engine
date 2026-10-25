@@ -972,8 +972,10 @@ a 3440 × 1440 window, pillarboxed). **Not checked by me**: Options, the wheel a
    only config.ini's `[Debug]` developer counters (ShowTris 0x49f8dc one number (0x20e4540, likely the triangles
    drawn), ShowTexBinds 0x49f8e0 (0x20e4548, likely the texture binds), ShowCounters 0x49f8e4: the model lists' records
    and three more numbers); the dev mode's Performance and Renderer panels cover them. The originals' window
-   procedure is **not checked** for the wheel (Hanatoka's input, user). Still open: no settings round-trip test (the
-   options' load and save live in `AirStrikeGame`, outside the unit tests).
+   procedure is **not checked** for the wheel (Hanatoka's input, user). The settings round-trip test done
+   (2026-10-26): the options' settings.json "Game" read and write moved to `Menus::readOptions` / `writeOptions` (with
+   the default bindings), `menus_options_survive_settings_round_trip` (defaults, every value through the file's text,
+   the clamps).
 
 **The user's own** (user, 2026-10-26): checking against the original (TASKS H4) and H5's play-through of every level
 and boss are done by the user and their friends as testers; their reports come back as next steps.
