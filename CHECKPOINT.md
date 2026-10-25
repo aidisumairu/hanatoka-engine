@@ -86,7 +86,7 @@ Start here each session. Then [docs/design.md](docs/design.md), [TASKS.md](TASKS
 - **AirStrike 3D II's Options** (user, 2026-10-24): the display rows remapped to Hanatoka (Resolution = window size
   presets, Refresh rate = the frame-rate cap, Fullscreen = borderless, Color Depth removed); Hanatoka's own options
   (renderer, widescreen, …) as extra rows in the same panel.
-- **The progress is Hanatoka's own `progress.json`** in the user data folder (user, 2026-10-24): `game.bin` is neither
+- **The progress is Hanatoka's own `progress.json`** in the user data folder (user, 2026-10-24): `game.bin` is never imported (user, 2026-10-25) and neither
   read nor written.
 - **Gamepads: SDL only, their own bindings, no WinMM joystick** (user, 2026-10-24, replacing the same day's "as the
   original's joystick"): defaults RT fire, RB switch weapon, LT missile, LB switch missile, A / B use item, X / Y switch
@@ -931,19 +931,21 @@ mission 1 on every backend (rendering.md: vulkan modern = floor = validation, sy
 
 ## Next steps
 
-0. **The user tests** (2026-10-26's work; the three game repos): **the "?" help items** in mission 1 of each game (the
-   "Tutorial Tip" dialog: the game paused, the text's lines and colours, Ok / Return / Escape / Space closing it, the game
-   going on; AirStrike 3D's black box widening over 0.3 s, its Ok picture) against the sandbox; **AirStrike 3D's water**
-   (every level but 12: the lakes, the swamp of mission 16, the lava of 19 and 20; its drift, the bob, the colour)
-   against the sandbox; AirStrike 3D's particle colours (clamped as its OpenGL's). The libhanahanu paths: nothing to see
-   but the same pictures (each backend; `HANAHANU_WARP=1` for d3d11 / d3d12 on the software rasterizer; RenderDoc or PIX
-   now show the passes' markers).
-1. **The draw code, open points**: whether the shadows are as faint as the original's (a sandbox screenshot), the
-   terrain's texture orientation against a screenshot from the sandbox, the 14 32-bit TGAs with 0 alpha bits in AirStrike
-   3D II (D3DX would load them opaque). Left in libhanahanu README's table: d3d12's DRED and GPU-based validation, the
-   backends' own presentation on their modern paths, `VK_EXT_memory_budget`, OpenGL's DSA and SPIR-V, HDR.
-2. **The saves' `game.bin`** (TASKS H5: read and written as the original's, or kept as Hanatoka's progress.json:
-   user decision 2026-10-24 keeps progress.json; open whether to import a player's game.bin once).
-3. Ghidra: a project of the October AirStrike 3D build (`AirStrike3D.exe`) for its rows in docs/re/airstrike-3d.md
-   (tools/ghidra/README.md); rerun names.py / HanatokaNames.java after new docs/re names (last run 2026-10-25, II and
-   Gulf Thunder; 2026-10-26's names not applied yet).
+0. **Ghidra first: trace how the sequels draw** (user, 2026-10-25), then fix our draw code from it. The user's
+   AirStrike 3D II mission 2 shots (the sandbox against Hanatoka, same spot) show: **the invincible helicopter** drawn
+   by us as its glow only (orange, no helicopter under it; the original draws the textured helicopter with the glow);
+   **the lighting**: the original's terrain is lit in pools (around the player, the fires, the enemy helicopter's
+   lights) and brighter overall, ours flat and dark; **the bloom / glow** not as the original's; the water brighter
+   and more contrasted in the original. Trace the frame's draw order, the invincibility pass, the dynamic lights
+   (count, range, the D3D8 light / material states), the glow / bloom pass, and the water's states; record the names
+   in docs/re/ and the behaviour in docs/game/rendering.md before coding. Then the older open points: the shadows'
+   faintness, the terrain's texture orientation, the 14 32-bit TGAs with 0 alpha bits in AirStrike 3D II (D3DX would
+   load them opaque). For that Ghidra work also: a project of the October AirStrike 3D build (`AirStrike3D.exe`) for
+   its rows in docs/re/airstrike-3d.md (tools/ghidra/README.md); rerun names.py / HanatokaNames.java after new docs/re
+   names (last run 2026-10-25, II and Gulf Thunder; 2026-10-26's names not applied yet).
+1. Left in libhanahanu README's table: d3d12's DRED and GPU-based validation, the backends' own presentation on their
+   modern paths, `VK_EXT_memory_budget`, OpenGL's DSA and SPIR-V, HDR.
+
+Done since: the user tested 2026-10-26's work, **all pass** (the "?" help items in all three, AirStrike 3D's water, its
+particle colours, every backend). The saves: **no import of a player's game.bin** (user, 2026-10-25); progress.json
+only, TASKS H5's `game.bin` item closed.
