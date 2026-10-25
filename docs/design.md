@@ -40,6 +40,9 @@
 | Intros and the menu's lines | **The originals' intros** (DivoGames, II's comic; docs/game/intro.md); the main menu's version and copyright as Settings.xml's with Hanatoka's lines under them: "Hanatoka v<engine>", "Hanatoka <game> v<repo>", "2026 aidisumairu"; AirStrike 3D's copyright "Copyright 2003-2007 DivoGames" (not GameTonic's repackaging line); no menu music during the intros (user, 2026-10-25) |
 | Settings.xml's Logotypes | **Not built** (user, 2026-10-26: AirStrike 3D's is GameTonic's logo) |
 | Graphics backends' open items | **Done now** (user, 2026-10-26): debug markers, WARP, Vulkan synchronization2 and timeline semaphores, OpenGL 4.x paths (buffer and texture storage, samplers) |
+| HDR output | **Not built** (user, 2026-10-26): the games are old, their images SDR; libhanahanu stays SDR |
+| Testing against the originals | **By the user and their friends** (user, 2026-10-26): no recording or capture tooling for it; the levels, bosses and the comparison played by them, their reports become tasks |
+| The launcher's options | **In Hanatoka's Options** (user, 2026-10-26): the originals' Video Setup dialog's Wait for VSYNC, Use System Mouse Cursor, Show FPS and Texture Filter (Bilinear / Trilinear), with Hanatoka's screen filter and screen shader; no launcher dialog |
 | Sequel Effects (AirStrike 3D) | **Dropped** (user, 2026-10-25: considering not doing it; the plan stays in docs/game/particles.md): the particle engine is the same; the sequels' effects would come from a set-up sequel's data |
 | Option and header names | AirStrike 3D's Options header on every tab; the sequels' Mirrored Panels labelled **"Fix Missing HUD"** (user, 2026-10-25) |
 | Name | **hanatoka-engine** (user, 2026-10-18) |

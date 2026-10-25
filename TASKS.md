@@ -108,9 +108,12 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
       (`HANAHANU_WARP`), vulkan's timeline semaphore and synchronization2, OpenGL's buffer and texture storage. DRED,
       GPU-based validation (`HANAHANU_D3D12_GBV`), `VK_EXT_memory_budget` and the GPU memory in the dev mode; vulkan's present pass and ImGui on dynamic rendering.
       The rest of libhanahanu README's table (2026-10-26): d3d12's presentation bindless, the budget refreshed each present
-      and its crossings logged (`isOverBudget`), OpenGL's DSA and SPIR-V (tier Modern). HDR left out by choice (SDR
-      images; to confirm with the user)
-- [ ] Checking against the original (input recordings, state captures)
+      and its crossings logged (`isOverBudget`), OpenGL's DSA and SPIR-V (tier Modern). HDR not built (user,
+      2026-10-26: old games, SDR images); the dev mode's GPU memory line tested good by the user
+- [ ] Checking against the original: by the user and their friends as testers (user, 2026-10-26); their reports
+      become tasks. First: the launcher's options in Options (VSync, System Cursor, Show FPS, Texture Filter,
+      Hanatoka's screen filter and shader) and Choose Helicopter's preview (too dark, no red glow) in II and Gulf
+      Thunder (CHECKPOINT's plan)
 
 - [x] The dev mode for monitoring and debugging (user, 2026-10-23): frame times (parts, percentiles, 1% lows, spikes,
       the cap, CSV, hitch log, overlay; libhanahanu's DevMode), the Renderer, World and Entities panels (`game/DevPanels`)

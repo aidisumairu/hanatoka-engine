@@ -947,10 +947,47 @@ the helicopter's texture under the shield.
 1. **Ghidra**: rerun names.py / HanatokaNames.java after new docs/re names (tools/ghidra/README.md; last run
    2026-10-26, all four projects); AirStrike 3D's rows: tag a build-specific address `(January)` / `(October)`. Ghidra
    needs ~2 GB free virtual memory (it failed once with a small paging file).
-2. libhanahanu's table is done but for HDR, left out by choice (the games' images are SDR; Windows composes an SDR
-   swap chain on an HDR display): **the user to confirm**. To test: the dev mode's GPU memory line on d3d12 and vulkan.
+2. **The launcher's options in Options' General** (user, 2026-10-26; plan, not built). All three originals' first-start
+   "Video Setup" dialog has Wait for VSYNC, Use System Mouse Cursor, Show FPS and Texture Filter (Bilinear /
+   Trilinear); they become General rows, beside Hanatoka's screen filter and screen shader:
+   - **VSync**: `Settings::mVSync` (exists, settings.json `Window.VSync`), now as a row too; applied live (the backend's
+     swap interval / present mode, a swapchain rebuild on vulkan / d3d).
+   - **System Cursor**: config.ini's setting (II 0x49f904, `UI_Frame` 0x42b3c0; AirStrike 3D's `UI_Frame` 0x427080):
+     on, the OS cursor shown over menus and the drawn `cursor_1/2` skipped. Read: where else the flag is used (the HUD's
+     `mc_cur`?).
+   - **Show FPS**: the original's own counter (`[Debug] ShowFPS`, II's `HUD_DrawStats` 0x40aa40, flags 0x49f8d8 …): read
+     where and how it draws, then draw it so; not the dev mode's overlay.
+   - **Texture Filter**: Bilinear (GL_LINEAR_MIPMAP_NEAREST; II's point mip filter, `R_DeviceDefaults` 0x42f620) /
+     Trilinear (GL_LINEAR_MIPMAP_LINEAR, AirStrike 3D's 0x1fa82f4, `R_UploadTexture` 0x418a20); the original's
+     default kept (to read in the dialog's code / config.ini `[Graphics] TextureFilter`). Applied in the three
+     renderers' samplers (all four backends), live; maybe anisotropic as a Hanatoka extra (to ask).
+   - **Screen Filter** (Hanatoka's, `Presentation::mFilter`: Pixel Art / Nearest / Linear) and **Screen Shader**
+     (`Presentation::mShader`: None / Scanlines / CRT / Scale2x; not on software): settings.json `Window.Filter` /
+     `Window.Shader` exist, now rows.
+   - **Layout**: General holds 9 rows from y 200 to 400 (gaps at 300 and 380), the panel ends at 485, Apply at 520;
+     6 more don't fit at 20 apart. **To decide with the user**: a fourth tab "Display" (Renderer, Resolution, FPS
+     Limit, Fullscreen, VSync, Brightness, Texture Filter, Screen Filter, Screen Shader; General keeps sound, Camera,
+     System Cursor, Show FPS), or General's rows packed tighter. `Menus::buildOptions`, its handler, `Options` /
+     settings.json load and save, the three looks (AirStrike 3D's rows 25 higher).
+   - Docs: menus.md (Hanatoka's Options), design.md's decisions; a settings round-trip test.
+3. **Choose Helicopter's preview too dark, no red glow** (II and Gulf Thunder; user's shot 2026-10-26: the original's
+   helicopter bright, its camo clear, red glowing lights at the nose and tail; ours dark and glowless). Read
+   `R_SetupScene` with +0x34 = 1 and the preview path (0x4079c0 → 0x407850 → 0x430740, 0x430e00 / 0x430a20) for what
+   differs from our `LevelRenderer::draw` preview pass. Likely causes, to check in that order:
+   - **The sprites**: menus.md says models only, but "the model lists, the sprites and the 2D layer as ever": the
+     helicopter's attached light sprites (the red glow) probably are drawn; we draw the model lists only.
+   - **Fog**: the background level's night fog probably on our preview (the dark blue cast); the original's may turn it
+     off or skip it for the preview.
+   - **Lighting**: the light the model gets (the level's sun / ambient, the dynamic lights, or a fixed light for the
+     preview); ours may take the night level's.
+   Then fix in the shared renderers (all three backends' paths), compare against the user's shot. AirStrike 3D's
+   preview (0x407920) checked for the same.
 
-Done since: the user tested 2026-10-26's work, **all pass** (the "?" help items in all three, AirStrike 3D's water, its
+**The user's own** (user, 2026-10-26): checking against the original (TASKS H4) and H5's play-through of every level
+and boss are done by the user and their friends as testers; their reports come back as next steps.
+
+Done since: libhanahanu's table **closed** (user, 2026-10-26): HDR not built (old games, SDR images), the dev mode's
+GPU memory line on d3d12 and vulkan tested good. The user tested 2026-10-26's work, **all pass** (the "?" help items in all three, AirStrike 3D's water, its
 particle colours, every backend). The saves: **no import of a player's game.bin** (user, 2026-10-25); progress.json
 only, TASKS H5's `game.bin` item closed. The user tested the sequels' draw fixes (mission 2's lit ground, the
 invincibility shield): **all pass** (2026-10-26). **The older open points closed** (user, 2026-10-26, nothing seen
