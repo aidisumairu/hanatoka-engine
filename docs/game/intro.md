@@ -18,10 +18,13 @@ during the intros), the main menu. No menu music plays during the intros (user, 
 stops the background level's music when they start and starts it when they end. `-nointro` skips the intros (for
 checks).
 
-**Hanatoka's splash** (user, 2026-10-26; planned, not built: CHECKPOINT's next steps): the engine's animated splash
-(`hanatoka::splash`, ported from the user's Remotion project, drawn natively with its jingle) as a page after the
-original's developer / publisher pages and before the rest: in all three games DivoGames, then Hanatoka, then (II)
-Story1 … 4. Its own fade in from black and out to black; a press skips to its fade out; `-nointro` skips it as well.
+**Hanatoka's splash** (user, 2026-10-26; built): the engine's animated splash (`hanatoka::splash`, ported from the
+user's Remotion project, drawn natively with its jingle) as a page after the original's developer / publisher pages
+and before the rest: in all three games DivoGames, then Hanatoka (`Intro::Page::Hanatoka`, always, even without a
+DivoGames entry), then (II) Story1 … 4. 4.5 s on its own clock: a fade in from black over 0.5 s with the animation and
+the jingle from 0, the fade out to black over the last 0.5 s (the jingle's gain with it, stopped at the page's end);
+a press doesn't speed it up but skips to its fade out (`Intro::splashEnd`: the clock + 0.5). It draws its whole frame
+through the renderer (not the 2D layer, no brightness); `-nointro` skips it as well.
 
 ## The pages (800 × 600 2D layer)
 

@@ -118,10 +118,10 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
       Built, to test (2026-10-26): the 2D layer sharper (the original's −0.5 dropped; quads snapped to image pixels,
       Screen Filter Nearest samples it nearest), the mouse with Integer scaling; performance measured (held at the
       display's refresh by the system, Release's CPU 1 … 3 ms a frame: nothing to optimise; docs/game/rendering.md)
-- [ ] Hanatoka's branding (user, 2026-10-26; CHECKPOINT's next steps): the animated splash drawn natively (ported from
-      `../hanatoka-splash`: layers, springs, jingle) after the original's developer screen in every game (AirStrike:
-      after DivoGames), fading in and out; Hanatoka's icon on every engine executable (a game's own wins); the README
-      with the promotional screen, the game repos' READMEs "Powered by Hanatoka Engine"
+- [x] Hanatoka's branding (user, 2026-10-26): the animated splash drawn natively (ported from
+      `../hanatoka-splash`: layers by nanosvg, springs, jingle) after the original's developer screen in every game
+      (AirStrike: after DivoGames), fading in and out; Hanatoka's icon on every engine executable (a game's own wins);
+      the README with the promotional screen, the game repos' READMEs "Powered by Hanatoka Engine". Built, to test
 
 - [x] The dev mode for monitoring and debugging (user, 2026-10-23): frame times (parts, percentiles, 1% lows, spikes,
       the cap, CSV, hitch log, overlay; libhanahanu's DevMode), the Renderer, World and Entities panels (`game/DevPanels`)

@@ -39,6 +39,8 @@ include(HanatokaCompilerOptions)
 include(HanatokaAddGame)
 include(HanatokaOpenMpt)
 include(HanatokaZlib)
+include(HanatokaNanoSvg)
+include(HanatokaEmbed)
 
 # Executables of the top-level build in one folder (tools, test runner)
 if (PROJECT_IS_TOP_LEVEL)

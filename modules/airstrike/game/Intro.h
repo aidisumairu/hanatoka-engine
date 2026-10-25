@@ -12,6 +12,7 @@
 #pragma once
 
 #include "airstrike/game/Hud.h"
+#include "hanatoka/splash/Splash.h"
 
 #include <string>
 #include <vector>
@@ -23,13 +24,13 @@ namespace hanatoka::airstrike
 	class Intro
 	{
 	public:
-		enum class Page { DivoGames, Story1, Story2, Story3, Story4 };
+		enum class Page { DivoGames, Hanatoka, Story1, Story2, Story3, Story4 };
 
 		// The pages: each BuiltIn:DivoGames entry its page (Image and Video entries not built: none of the games' files
-		// has one), then the comic's four
+		// has one), Hanatoka's splash, then the comic's four
 		void start(const std::vector<std::string>& intros, bool comic);
 		bool isRunning() const							{ return mPage < mPages.size(); }
-		void speedUp()									{ mSpeed *= 4.0f; }		// 0x4110f0 / 0x416041
+		void speedUp();									// 0x4110f0 / 0x416041
 		void stop()										{ mPage = mPages.size(); }
 		// The frame (0x410850): the clock on, the next page when it's over, then the page's records. True on the frame
 		// a page starts that plays its own music (Story1: music\track02.mo3, musicPath)
@@ -38,6 +39,7 @@ namespace hanatoka::airstrike
 
 		Page page() const								{ return mPages[mPage]; }
 		float clock() const								{ return mClock; }
+		float splashEnd() const							{ return mSplashEnd; }	// the splash's end on its clock
 
 	private:
 		void begin();
@@ -54,6 +56,7 @@ namespace hanatoka::airstrike
 		bool mBegun = false;							// the page's start done (its first frame drawn at clock 0 or −0.5)
 		float mClock = 0.0f;
 		float mSpeed = 1.0f;
+		float mSplashEnd = splash::Splash::LENGTH;
 	};
 
 }

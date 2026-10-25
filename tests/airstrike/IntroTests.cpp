@@ -4,6 +4,7 @@
 #include "airstrike/game/Intro.h"
 
 #include <algorithm>
+#include <cmath>
 
 
 using namespace hanatoka::airstrike;
@@ -44,6 +45,19 @@ HANATOKA_TEST(intro_runs_its_pages_and_speeds_up)
 		layer.clear();
 		music = intro.frame(0.1f, layer);
 	}
+	HANATOKA_CHECK(music);							// Hanatoka's splash next, its start its jingle
+	HANATOKA_CHECK(intro.page() == Intro::Page::Hanatoka);
+	HANATOKA_CHECK(layer.quads().empty());			// (the game draws it)
+	HANATOKA_CHECK_EQUAL(intro.splashEnd(), 4.5f);
+	intro.frame(0.1f, layer);
+	intro.speedUp();								// a press: its fade out from here
+	HANATOKA_CHECK(std::abs(intro.splashEnd() - 0.6f) < 1e-5f);
+	music = false;
+	for (int i = 0; i < 7 && !music; ++i)
+	{
+		layer.clear();
+		music = intro.frame(0.1f, layer);
+	}
 	HANATOKA_CHECK(music);							// Story1's start plays its track
 	HANATOKA_CHECK(intro.page() == Intro::Page::Story1);
 	// The pieces at their own size on black, eight of them, then the fade from white
@@ -55,7 +69,9 @@ HANATOKA_TEST(intro_runs_its_pages_and_speeds_up)
 	intro.stop();
 	HANATOKA_CHECK(!intro.isRunning());
 
-	Intro none;
+	Intro none;										// no developer's page, no comic: the splash alone
 	none.start({}, false);
+	HANATOKA_CHECK(none.isRunning() && none.page() == Intro::Page::Hanatoka);
+	none.stop();
 	HANATOKA_CHECK(!none.isRunning());
 }

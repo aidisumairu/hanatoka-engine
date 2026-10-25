@@ -11,7 +11,13 @@
 #include <cstdio>
 #include <cstdlib>
 #include <format>
+#include <span>
 
+
+namespace hanatoka::embedded
+{
+	std::span<const uint8_t> hanatokaIcon();			// assets/hanatoka.png
+}
 
 namespace hanatoka::app
 {
@@ -102,6 +108,9 @@ namespace hanatoka::app
 		config.mFullscreen = mSettings.mFullscreen;
 		config.mVSync = mSettings.mVSync;
 		config.mBackend = mSettings.mRenderer;
+#ifndef _WIN32
+		config.mIconPng = embedded::hanatokaIcon();		// (Windows: SDL takes the executable's, hanatoka_add_icon)
+#endif
 		if (const std::optional<std::string> renderer = mCommandLine.getString("renderer"))
 		{
 			if (const std::optional<platform::gpu::BackendType> type = platform::gpu::findBackend(*renderer))

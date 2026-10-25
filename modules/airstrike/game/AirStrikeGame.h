@@ -175,6 +175,8 @@ namespace hanatoka::airstrike
 		bool mLoadingShown = false;					// its loading picture drawn: the level loads the next frame
 		bool mPrepareShown = false;					// the loading screen of a renderer not yet prepared drawn: prepared the next frame
 		Intro mIntro;								// before the main menu (Settings.xml's intros, II's comic)
+		std::unique_ptr<splash::Splash> mSplash;	// while the intros run
+		uint32 mJingle = 0;							// the splash's jingle's voice
 		std::array<bool, 256> mIntroKeysHeld = {};
 		std::array<bool, Menus::PAD_CODES> mIntroPadsHeld = {};
 		float mWheelRest = 0.0f;					// the wheel's part of a notch carried over (precise wheels, touchpads)

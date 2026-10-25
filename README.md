@@ -1,5 +1,7 @@
 # Hanatoka Engine
 
+![Hanatoka Engine](assets/promotional_screen.jpg)
+
 A native engine for Windows XP-era PC games, starting with three helicopter shoot 'em ups that share an engine:
 DivoGames' **AirStrike 3D**, **AirStrike 3D II** and **AirStrike 3D II: Gulf Thunder**. Their executables are reverse
 engineered and their engine is rebuilt as our own code, which runs natively on modern Windows (Linux and Android to
@@ -89,6 +91,7 @@ packages):
 | [libopenmpt](https://lib.openmpt.org) | 0.7.13 | the sequels' MO3 tracker music | BSD-3-Clause (OpenMPT Devs) |
 | [minimp3](https://github.com/lieff/minimp3), [stb_vorbis](https://github.com/nothings/stb) | bundled with libopenmpt | MO3's compressed samples | CC0 (lieff); public domain or MIT (Sean Barrett) |
 | [zlib](https://zlib.net) | 1.3.1 | the data setup's zips | zlib (Jean-loup Gailly and Mark Adler) |
+| [nanosvg](https://github.com/memononen/nanosvg) | commit 239e102 | Hanatoka's splash (its logo's layers rasterised) | zlib (Mikko Mononen) |
 | [Vulkan headers](https://github.com/KhronosGroup/Vulkan-Headers) | Vulkan SDK 1.4 | the Vulkan backend (through libhanahanu) | Apache-2.0 or MIT (The Khronos Group) |
 | [VulkanMemoryAllocator](https://github.com/GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator) | 3.4.0 | Vulkan memory (through libhanahanu) | MIT (Advanced Micro Devices) |
 | [D3D12MemoryAllocator](https://github.com/GPUOpen-LibrariesAndSDKs/D3D12MemoryAllocator) | 3.2.0 | Direct3D 12 memory (through libhanahanu) | MIT (Advanced Micro Devices) |
@@ -98,4 +101,5 @@ Build tools: the Windows SDK's FXC and DXC (Direct3D shaders), the Vulkan SDK's 
 
 ## License
 
-MIT, by aidisumairu ([LICENSE](LICENSE)).
+MIT, by aidisumairu ([LICENSE](LICENSE)). The logo, icon, splash and jingle in `assets/` are aidisumairu's own work,
+under the same license.

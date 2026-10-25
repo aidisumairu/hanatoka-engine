@@ -44,6 +44,7 @@ namespace hanatoka::airstrike
 			if (intro == "BuiltIn:DivoGames")
 				mPages.push_back(Page::DivoGames);
 		}
+		mPages.push_back(Page::Hanatoka);			// Hanatoka's, after the developer's page
 		if (comic)
 			mPages.insert(mPages.end(), { Page::Story1, Page::Story2, Page::Story3, Page::Story4 });
 		mPage = 0;
@@ -55,6 +56,15 @@ namespace hanatoka::airstrike
 		// The page's init: its clock (the DivoGames page from −0.5: 0x40ed10) and the speed 1 (0x410984)
 		mClock = (page() == Page::DivoGames) ? -0.5f : 0.0f;
 		mSpeed = 1.0f;
+		mSplashEnd = splash::Splash::LENGTH;
+	}
+
+	void Intro::speedUp()
+	{
+		if (isRunning() && page() == Page::Hanatoka)
+			mSplashEnd = std::min(mSplashEnd, mClock + splash::Splash::FADE);
+		else
+			mSpeed *= 4.0f;
 	}
 
 	bool Intro::over() const
@@ -63,6 +73,7 @@ namespace hanatoka::airstrike
 		switch (page())
 		{
 		case Page::DivoGames:	return mClock > 8.0f;
+		case Page::Hanatoka:	return mClock >= mSplashEnd;
 		case Page::Story1:
 		case Page::Story2:		return mClock >= 7.0f;
 		case Page::Story3:		return mClock >= 20.0f;
@@ -91,7 +102,7 @@ namespace hanatoka::airstrike
 		{
 			begin();
 			mBegun = true;
-			music = page() == Page::Story1;		// (0x40f1e0: BASS stopped, then the track)
+			music = page() == Page::Story1 || page() == Page::Hanatoka;	// (Story1, 0x40f1e0: BASS stopped, then the track; the splash: its jingle)
 		}
 		draw(layer);
 		return music;
@@ -102,6 +113,7 @@ namespace hanatoka::airstrike
 		switch (page())
 		{
 		case Page::DivoGames:	drawDivoGames(layer);	break;
+		case Page::Hanatoka:	break;					// (the game draws the splash)
 		case Page::Story1:		drawSimple(layer, 0, 0xffffffu, 0xffffffu);	break;	// (0x40f1e0: in and out white)
 		case Page::Story2:		drawSimple(layer, 8, 0xffffffu, 0x000000u);	break;	// (0x40f280: in white, out black)
 		case Page::Story3:		drawStory3(layer);		break;

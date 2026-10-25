@@ -254,6 +254,7 @@ namespace hanatoka::airstrike
 				mIntro.start(settings.mIntros, mTitle.mMenuLook == MenuLook::AirStrike3DII);
 				if (mIntro.isRunning())
 					mSound.stopMusic();
+				mSplash = std::make_unique<splash::Splash>();
 			}
 			if (menus)
 				mMenus.openMain();
@@ -501,7 +502,33 @@ namespace hanatoka::airstrike
 		}
 		Layer2D layer;
 		if (mIntro.frame(float(std::min(context.mSeconds, 0.1)), layer))
-			mSound.playMusic(Intro::STORY_MUSIC);
+		{
+			if (mIntro.page() == Intro::Page::Hanatoka && nullptr != mSplash && nullptr != mSplash->jingle())
+				mJingle = mSound.mixer().play(mSplash->jingle(), 1.0f, false);
+			else if (mIntro.page() == Intro::Page::Story1)
+				mSound.playMusic(Intro::STORY_MUSIC);
+		}
+		const bool inSplash = mIntro.isRunning() && mIntro.page() == Intro::Page::Hanatoka;
+		if (!inSplash && 0 != mJingle)
+		{
+			mSound.mixer().stop(mJingle);
+			mJingle = 0;
+		}
+		if ((!mIntro.isRunning() || mIntro.page() > Intro::Page::Hanatoka) && nullptr != mSplash && nullptr != context.mRenderer)
+		{
+			mSplash->release(*context.mRenderer);
+			mSplash.reset();
+		}
+		if (inSplash && nullptr != mSplash && nullptr != context.mRenderer)
+		{
+			// Hanatoka's splash, its whole frame; the jingle fading out with the picture
+			mSound.mixer().setGain(mJingle, splash::Splash::fadeOut(mIntro.clock(), mIntro.splashEnd()));
+			const auto drawStart = std::chrono::steady_clock::now();
+			mSplash->draw(*context.mRenderer, context.mImage->getWidth(), context.mImage->getHeight(), mIntro.clock(), mIntro.splashEnd());
+			context.mRenderMs = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - drawStart).count();
+			runSound(context);
+			return true;
+		}
 		if (!mIntro.isRunning())
 		{
 			// 0x410850's end: the music stopped, the brightness back, the menus with the background level's music

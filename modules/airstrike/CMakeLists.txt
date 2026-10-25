@@ -86,4 +86,4 @@ add_library(hanatoka_airstrike_game STATIC
 	game/LevelRenderer.h)
 add_library(hanatoka::airstrike_game ALIAS hanatoka_airstrike_game)
 hanatoka_target_options(hanatoka_airstrike_game)
-target_link_libraries(hanatoka_airstrike_game PUBLIC hanatoka::airstrike hanatoka::app)
+target_link_libraries(hanatoka_airstrike_game PUBLIC hanatoka::airstrike hanatoka::app hanatoka::splash)

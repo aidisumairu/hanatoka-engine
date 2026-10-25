@@ -3,6 +3,8 @@
 #		[OUTPUT_NAME <name>]           executable name (default: <target>)
 #		[DATA <dir>]                   game data folder, copied next to the executable as data/ after each build
 #		[INCLUDE_DIRS <dirs...>]       private include folders of the game module
+#		[ICON <file.ico>]              the executable's icon (Windows); default: the game repo's assets/icon.ico if
+#		                               it has one, else Hanatoka's (assets/hanatoka.ico)
 #		[WIN32])                       GUI executable on Windows (no console window); default: console
 #
 #	On Android the game is a shared library named "main" (libmain.so), which SDL's Java activity loads
@@ -14,7 +16,7 @@
 #		hanatoka_add_game(airstrike3d-ii SOURCES source/Main.cpp ... WIN32)
 
 function(hanatoka_add_game target)
-	cmake_parse_arguments(PARSE_ARGV 1 ARG "WIN32" "OUTPUT_NAME;DATA" "SOURCES;INCLUDE_DIRS")
+	cmake_parse_arguments(PARSE_ARGV 1 ARG "WIN32" "OUTPUT_NAME;DATA;ICON" "SOURCES;INCLUDE_DIRS")
 	if (NOT ARG_SOURCES)
 		message(FATAL_ERROR "hanatoka_add_game(${target}): SOURCES is required")
 	endif()
@@ -29,6 +31,10 @@ function(hanatoka_add_game target)
 	endif()
 	hanatoka_target_options(${target})
 	target_link_libraries(${target} PRIVATE hanatoka::app)
+	if (NOT ARG_ICON AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/assets/icon.ico")
+		set(ARG_ICON "${CMAKE_CURRENT_SOURCE_DIR}/assets/icon.ico")
+	endif()
+	hanatoka_add_icon(${target} ${ARG_ICON})
 	hanahanu_use_agility(${target})		# (Windows: the DirectX 12 Agility SDK's exports and runtime)
 	if (ARG_INCLUDE_DIRS)
 		target_include_directories(${target} PRIVATE ${ARG_INCLUDE_DIRS})
@@ -48,4 +54,25 @@ function(hanatoka_add_game target)
 			COMMAND ${CMAKE_COMMAND} -E copy_directory_if_different "${dataDir}" "$<TARGET_FILE_DIR:${target}>/data"
 			COMMENT "Copying ${target} data")
 	endif()
+endfunction()
+
+#	hanatoka_add_icon(<target> [<file.ico>])
+#
+#	Windows: the executable's icon (a generated resource script; Explorer, and SDL takes the window's from it); default
+#	Hanatoka's (assets/hanatoka.ico). Elsewhere nothing: the window's icon is set by hanatoka::app.
+
+set(HANATOKA_ICON "${CMAKE_CURRENT_LIST_DIR}/../assets/hanatoka.ico" CACHE INTERNAL "Hanatoka's icon")
+
+function(hanatoka_add_icon target)
+	if (NOT WIN32)
+		return()
+	endif()
+	set(icon "${HANATOKA_ICON}")
+	if (ARGC GREATER 1)
+		set(icon "${ARGV1}")
+	endif()
+	cmake_path(ABSOLUTE_PATH icon BASE_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}" NORMALIZE)
+	set(rc "${CMAKE_CURRENT_BINARY_DIR}/${target}_icon.rc")
+	file(CONFIGURE OUTPUT "${rc}" CONTENT "1 ICON \"${icon}\"\n")
+	target_sources(${target} PRIVATE "${rc}")
 endfunction()

@@ -60,6 +60,7 @@ namespace hanatoka::airstrike
 		uint32 playAt(int sample, const void* entity, bool loop);
 
 		void stop(uint32 voice);							// BASS_ChannelStop
+		audio::Mixer& mixer()								{ return mMixer; }	// Hanatoka's own sounds (the splash's jingle)
 
 		// 0x4224f0: each clamped to 1, × 100 truncated (BASS's global volumes, linear curves); the music's × 50 with Sound3D
 		void setVolumes(float sfx, float music);
