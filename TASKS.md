@@ -150,8 +150,9 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
       build refused: its text addresses aren't read yet)
 
 ## H6 — Enhancements (each an option, off by default)
-- [ ] Widescreen without a stretched UI (the 3D view widens; HUD, menus and full-screen images keep their
-      proportions), the display's resolution, higher frame rates, gamepads and rebinding
+- [x] Widescreen without a stretched UI: General's Aspect Ratio (4:3 default, 16:9, Auto), the 3D view widens, the 2D
+      layer kept 4:3 in the middle (2026-10-26; the HUD's anchoring to the edges not built)
+- [ ] The display's resolution, higher frame rates, gamepads and rebinding
 
 ## H7 — Platforms and releases
 - [ ] Windows package (with the Direct3D 11 / 12, OpenGL and Vulkan backends), then Linux and Android (each game repo

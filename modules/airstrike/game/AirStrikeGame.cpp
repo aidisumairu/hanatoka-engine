@@ -285,15 +285,18 @@ namespace hanatoka::airstrike
 		}
 		// The image at the window's resolution (user, 2026-10-26: the 3D drawn at the chosen Resolution, as the originals
 		// drew at their video mode; fullscreen the display's): the largest 4:3 in the window's pixels (the originals' and
-		// the 2D layer's shape: a wider window pillarboxed, the Widescreen enhancement apart), the renderer's target and
-		// depth remade at its next beginFrame (the same states: nothing compiled); the shadow map and water keep theirs.
-		// Render Scale (Hanatoka's, 50 … 100 %) shrinks it, the presentation scaling it up to the same 4:3 area
+		// the 2D layer's shape: a wider window pillarboxed), the renderer's target and depth remade at its next beginFrame
+		// (the same states: nothing compiled); the shadow map and water keep theirs. Aspect Ratio (Hanatoka's Widescreen,
+		// user 2026-10-26) widens it to 16:9 or the window's (Auto), the 2D layer staying 4:3 in its middle (layer2DRect).
+		// Render Scale (Hanatoka's, 50 … 100 %) shrinks it, the presentation scaling it up to the same area
 		int pixelsWide = 0, pixelsHigh = 0;
 		if (nullptr != mWindow && SDL_GetWindowSizeInPixels(mWindow, &pixelsWide, &pixelsHigh) && pixelsWide > 0 && pixelsHigh > 0)
 		{
-			const int fullWidth = std::min(pixelsWide, pixelsHigh * 4 / 3);
+			const int64 across = (mOptions.mAspectRatio == 2) ? pixelsWide : (mOptions.mAspectRatio == 1) ? 16 : 4;
+			const int64 down = (mOptions.mAspectRatio == 2) ? pixelsHigh : (mOptions.mAspectRatio == 1) ? 9 : 3;
+			const int fullWidth = int(std::min<int64>(pixelsWide, pixelsHigh * across / down));
 			const int imageWidth = std::max(fullWidth * mOptions.mRenderScale / 100, 4);
-			const int imageHeight = std::max(std::min(pixelsHigh, fullWidth * 3 / 4) * mOptions.mRenderScale / 100, 3);
+			const int imageHeight = std::max(int(std::min<int64>(pixelsHigh, fullWidth * down / across)) * mOptions.mRenderScale / 100, 3);
 			if (imageWidth != context.mImage->getWidth() || imageHeight != context.mImage->getHeight())
 				context.mImage->resize(imageWidth, imageHeight);
 		}
@@ -548,9 +551,14 @@ namespace hanatoka::airstrike
 
 	void AirStrikeGame::runMenus(const platform::Input& input, int imageWidth, int imageHeight)
 	{
-		// The mouse over the window into the 2D layer's 800 × 600 (the original: × 800 / the display's width, both axes)
+		// The mouse over the window into the 2D layer's 800 × 600 (the original: × 800 / the display's width, both axes;
+		// here over the layer's 4:3 in the image)
 		if (float x = 0.0f, y = 0.0f; mouseInImage(input, imageWidth, imageHeight, x, y))
-			menuAction(mMenus.mouseMoved(int(x * SCREEN_2D_WIDTH / float(imageWidth)), int(y * SCREEN_2D_HEIGHT / float(imageHeight))));
+		{
+			const Rect2D area = layer2DRect(imageWidth, imageHeight);
+			menuAction(mMenus.mouseMoved(int((x - float(area.mX)) * SCREEN_2D_WIDTH / float(area.mWidth)),
+				int((y - float(area.mY)) * SCREEN_2D_HEIGHT / float(area.mHeight))));
+		}
 		// The wheel (Hanatoka's: SDL's wheel events, whole notches; a precise wheel's parts carried over)
 		mWheelRest += input.getWheel();
 		if (const int notches = int(mWheelRest); notches != 0)

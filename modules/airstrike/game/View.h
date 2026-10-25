@@ -16,6 +16,7 @@
 #include "airstrike/Vector.h"
 #include "hanatoka/Hanahanu.h"
 
+#include <algorithm>
 #include <array>
 
 
@@ -68,6 +69,18 @@ namespace hanatoka::airstrike
 
 	bool pointOnScreen(const View& view, const Vector3& point);					// 0 ≤ x < width, 0 ≤ y < height
 	bool rectOnScreen(const View& view, const Vector3& min, const Vector3& max);	// overlaps the window
+
+	// Hanatoka's Aspect Ratio (the Widescreen enhancement): the 2D layer's 800 × 600 kept 4:3, centred in a wider (or
+	// taller) image while the 3D view fills it; its rectangle in the image's pixels (the whole of a 4:3 image)
+	struct Rect2D
+	{
+		int32 mX = 0, mY = 0, mWidth = 0, mHeight = 0;
+	};
+	inline Rect2D layer2DRect(int32 width, int32 height)
+	{
+		const int32 w = std::min(width, int32(int64(height) * 4 / 3)), h = std::min(height, int32(int64(w) * 3 / 4));
+		return { (width - w) / 2, (height - h) / 2, w, h };
+	}
 
 	bool sphereInFrustum(const View& view, const Vector3& center, float radius);	// 0x41d310: inside every plane by more than -radius
 	bool boxInFrustum(const View& view, const Vector3& min, const Vector3& max);	// 0x41d360: some corner inside every plane

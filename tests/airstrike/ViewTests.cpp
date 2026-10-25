@@ -74,3 +74,16 @@ HANATOKA_TEST(view_projects_a_box_and_tests_segments)
 	HANATOKA_CHECK(segmentInRect({ 150.0f, 150.0f, 0.0f }, { 150.2f, 150.2f, 0.0f }, rectMin, rectMax));	// short: its midpoint
 	HANATOKA_CHECK(!segmentInRect({ 99.0f, 99.0f, 0.0f }, { 99.2f, 99.2f, 0.0f }, rectMin, rectMax));
 }
+
+HANATOKA_TEST(view_layer_2d_stays_4_3_in_the_middle)
+{
+	// Aspect Ratio: a 4:3 image is the layer's whole; 16:9 and wider pillarbox it, a taller one letterboxes it
+	const Rect2D full = layer2DRect(1024, 768);
+	HANATOKA_CHECK(full.mX == 0 && full.mY == 0 && full.mWidth == 1024 && full.mHeight == 768);
+	const Rect2D wide = layer2DRect(1920, 1080);
+	HANATOKA_CHECK(wide.mX == 240 && wide.mY == 0 && wide.mWidth == 1440 && wide.mHeight == 1080);
+	const Rect2D ultra = layer2DRect(3441, 1440);
+	HANATOKA_CHECK(ultra.mX == 760 && ultra.mWidth == 1920 && ultra.mHeight == 1440);
+	const Rect2D tall = layer2DRect(800, 900);
+	HANATOKA_CHECK(tall.mX == 0 && tall.mY == 150 && tall.mWidth == 800 && tall.mHeight == 600);
+}

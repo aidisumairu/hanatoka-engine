@@ -100,9 +100,10 @@ namespace hanatoka::airstrike
 		constexpr const char* SCREEN_FILTERS[] = { "Pixel Art", "Nearest", "Linear" };
 		constexpr const char* SCREEN_SHADERS[] = { "None", "Scanlines", "CRT", "Scale2x" };
 		constexpr const char* RENDER_SCALES[] = { "50%", "60%", "70%", "80%", "90%", "100%" };	// (index × 10 + 50)
+		constexpr const char* ASPECT_RATIOS[] = { "4:3", "16:9", "Auto" };
 		constexpr int VSYNC_ID = 14, TEXTURE_FILTER_ID = 15, SCREEN_FILTER_ID = 16, SCREEN_SHADER_ID = 17, SYSTEM_CURSOR_ID = 18,
 			SHOW_FPS_ID = 19, RENDER_SCALE_ID = 21, RENDERER_ID = 40, RESOLUTION_ID = 41, FRAME_RATE_ID = 42, FULLSCREEN_ID = 43, SOUND3D_ID = 44,
-			SCROLLER_ID = 45, MOUSE_MOVEMENT_ID = 22, WEAPON_SWITCH_ID = 23;
+			SCROLLER_ID = 45, MOUSE_MOVEMENT_ID = 22, WEAPON_SWITCH_ID = 23, ASPECT_RATIO_ID = 24;
 		constexpr int ROW_HEIGHT = 20, GENERAL_ROWS_SHOWN = 12;	// (General's rows from y 200: to 420 shown, in the panel)
 
 		constexpr int DEVICE_ROW = 20;			// Configure Controls' Device (an id past the rows' table: Backspace there does nothing)
@@ -356,6 +357,7 @@ namespace hanatoka::airstrike
 		options.mCamera = int(std::clamp<int64>(game.getInt("Camera", 1), 0, 3));
 		options.mTextureFilter = int(std::clamp<int64>(game.getInt("TextureFilter", 0), 0, 2));
 		options.mRenderScale = int(std::clamp<int64>(game.getInt("RenderScale", 100), 50, 100)) / 10 * 10;
+		options.mAspectRatio = int(std::clamp<int64>(game.getInt("AspectRatio", 0), 0, 2));
 		options.mSystemCursor = game.getBool("SystemCursor", false);
 		options.mShowFps = game.getBool("ShowFPS", false);
 		options.mBindings = DEFAULT_BINDINGS;
@@ -417,6 +419,7 @@ namespace hanatoka::airstrike
 		game["Camera"] = int64(options.mCamera);
 		game["TextureFilter"] = int64(options.mTextureFilter);
 		game["RenderScale"] = int64(options.mRenderScale);
+		game["AspectRatio"] = int64(options.mAspectRatio);
 		game["SystemCursor"] = options.mSystemCursor;
 		game["ShowFPS"] = options.mShowFps;
 		game["ButtonLabels"] = int64(options.mPadLabels);
@@ -2115,6 +2118,7 @@ namespace hanatoka::airstrike
 			case MOUSE_MOVEMENT_ID:	mOptions.mMouseMovement = item.mValue;		return Action::OptionsChanged;
 			case WEAPON_SWITCH_ID:	mOptions.mWeaponSwitchPress = item.mValue != 0;	return Action::OptionsChanged;
 			case RENDER_SCALE_ID:	mOptions.mRenderScale = item.mValue * 10 + 50;	return Action::OptionsChanged;
+			case ASPECT_RATIO_ID:	mOptions.mAspectRatio = item.mValue;		return Action::OptionsChanged;
 			case 9:
 				// Apply: the display rows kept (the original then restarts its video: here the game applies them)
 				mOptions.mRenderer = rowValue(menu, RENDERER_ID);
@@ -2856,6 +2860,7 @@ namespace hanatoka::airstrike
 		const std::vector<std::string> offOn = names(OFF_ON);
 		cycler(RENDERER_ID, "Renderer:", mOptions.mRenderers, mOptions.mRenderer);
 		cycler(RESOLUTION_ID, "Resolution:", mOptions.mResolutions, mOptions.mResolution);
+		cycler(ASPECT_RATIO_ID, "Aspect Ratio:", names(ASPECT_RATIOS), mOptions.mAspectRatio);
 		cycler(RENDER_SCALE_ID, "Render Scale:", names(RENDER_SCALES), std::clamp((mOptions.mRenderScale - 50) / 10, 0, 5));
 		cycler(FRAME_RATE_ID, "FPS Limit:", mOptions.mFrameRates, mOptions.mFrameRate);
 		cycler(FULLSCREEN_ID, "Fullscreen:", offOn, mOptions.mFullscreen ? 1 : 0);

@@ -308,7 +308,8 @@ size), the tabs' names on the panel's title tab (the shown one orange, the other
 mouse clicks them; Left / Right from the keyboard unless the focused row is a cycler or slider, LB / RB from the pad,
 Page Up / Down too), no "Options" title (user decision, 2026-10-24: cleaner); Back at (50, 520) leaves from any tab. **General**
 (user decision 2026-10-26: the launcher's Video Setup rows in it): Renderer, Resolution (greyed while the Fullscreen
-row is On: the display's size then), Render Scale (Hanatoka's, user 2026-10-26: 50 … 100 % in tens, 100 by default,
+row is On: the display's size then), Aspect Ratio (Hanatoka's Widescreen, user 2026-10-26: 4:3 by default, 16:9,
+Auto the window's shape; at once; id 24, settings.json Game.AspectRatio), Render Scale (Hanatoka's, user 2026-10-26: 50 … 100 % in tens, 100 by default,
 at once: the image that share of the window's 4:3, scaled up; id 21, settings.json Game.RenderScale), "FPS Limit:" ("60 fps" …
 "Unlocked"), Fullscreen, VSync, Brightness, Texture Filter (Bilinear / Trilinear / Anisotropic), Screen Filter (Pixel Art /
 Nearest / Linear), Screen Shader (None / Scanlines / CRT / Scale2x), Sound / Music Volume, 3D Sound, Camera, System

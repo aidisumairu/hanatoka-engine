@@ -322,12 +322,12 @@ HANATOKA_TEST(menus_options_slider_and_apply)
 {
 	Fixture f;
 	openOptions(f);
-	// Sound Volume (the eleventh row, y 400; its box from 400 − 140): Right a step up (0.5 → 0.6), at once
-	f.mMenus.mouseMoved(300, 405);
+	// Sound Volume (the twelfth row, y 420; its box from 400 − 140): Right a step up (0.5 → 0.6), at once
+	f.mMenus.mouseMoved(300, 425);
 	HANATOKA_CHECK(f.mMenus.keyDown(Menus::KEY_RIGHT) == Menus::Action::OptionsChanged);
 	HANATOKA_CHECK(std::abs(f.mMenus.options().mSfxVolume - 0.6f) < 1e-5f);
 	// A click on the track's middle (x 400 + 8 + 64): half
-	f.mMenus.mouseMoved(472, 405);
+	f.mMenus.mouseMoved(472, 425);
 	HANATOKA_CHECK(f.mMenus.leftClick() == Menus::Action::OptionsChanged);
 	HANATOKA_CHECK(std::abs(f.mMenus.options().mSfxVolume - 0.5f) < 1e-5f);
 	// Apply (620, 520) hidden and disabled until a display row changes (a click there goes to the focused slider, as the
@@ -344,9 +344,9 @@ HANATOKA_TEST(menus_options_slider_and_apply)
 
 HANATOKA_TEST(menus_options_general_scrolls)
 {
-	// General's 16 rows (user decisions 2026-10-26), 12 shown from y 200: Up from the first row focuses the last, Show FPS,
-	// and scrolls it in (y 420), its value at once; two notches scroll back to the top (Render Scale, the third row, under
-	// the mouse at y 240: 100 % round to 50 %) and on to the end (3, then 4 clamped); the scroller's up arrow (590, 205)
+	// General's 17 rows (user decisions 2026-10-26), 12 shown from y 200: Up from the first row focuses the last, Show FPS,
+	// and scrolls it in (y 420), its value at once; two notches scroll back to the top (Render Scale, the fourth row, under
+	// the mouse at y 260: 100 % round to 50 %) and on to the end (3, then 5 clamped); the scroller's up arrow (590, 205)
 	// a row back: System Cursor at y 420. Fullscreen On greys Resolution (y 220: no longer under the mouse)
 	Fixture f;
 	openOptions(f);
@@ -355,7 +355,7 @@ HANATOKA_TEST(menus_options_general_scrolls)
 	HANATOKA_CHECK(f.mMenus.keyDown(Menus::KEY_RIGHT) == Menus::Action::OptionsChanged && f.mMenus.options().mShowFps);
 	f.mMenus.mouseMoved(390, 425);
 	HANATOKA_CHECK(f.mMenus.leftClick() == Menus::Action::OptionsChanged && !f.mMenus.options().mShowFps);
-	f.mMenus.mouseMoved(390, 245);
+	f.mMenus.mouseMoved(390, 265);
 	f.mMenus.wheel(2);
 	HANATOKA_CHECK(f.mMenus.keyDown(Menus::KEY_RIGHT) == Menus::Action::OptionsChanged && f.mMenus.options().mRenderScale == 50);
 	f.mMenus.mouseMoved(390, 425);
@@ -366,12 +366,14 @@ HANATOKA_TEST(menus_options_general_scrolls)
 	f.mMenus.mouseMoved(390, 425);
 	HANATOKA_CHECK(f.mMenus.keyDown(Menus::KEY_RIGHT) == Menus::Action::OptionsChanged && f.mMenus.options().mSystemCursor);
 	f.mMenus.wheel(10);
-	f.mMenus.mouseMoved(390, 285);							// Fullscreen (y 280): On
+	f.mMenus.mouseMoved(390, 305);							// Fullscreen (y 300): On
 	f.mMenus.keyDown(Menus::KEY_RIGHT);
 	f.mMenus.frame(0.1f, f.mLayer);
 	f.mMenus.keyDown(Menus::KEY_UP);						// past FPS Limit and the greyed Resolution? FPS Limit first
-	f.mMenus.keyDown(Menus::KEY_UP);						// then Render Scale, not Resolution
+	f.mMenus.keyDown(Menus::KEY_UP);						// then Render Scale
 	HANATOKA_CHECK(f.mMenus.keyDown(Menus::KEY_RIGHT) == Menus::Action::OptionsChanged && f.mMenus.options().mRenderScale == 60);
+	f.mMenus.keyDown(Menus::KEY_UP);						// then Aspect Ratio (4:3 by default) to 16:9
+	HANATOKA_CHECK(f.mMenus.keyDown(Menus::KEY_RIGHT) == Menus::Action::OptionsChanged && f.mMenus.options().mAspectRatio == 1);
 }
 
 HANATOKA_TEST(menus_configure_controls)
@@ -885,10 +887,10 @@ HANATOKA_TEST(menus_airstrike3d_more_menus)
 	menus.leftClick();									// Options
 	layer.clear();
 	menus.frame(0.1f, layer);
-	// (Brightness 0.6, its row the seventh (y 320 − 25): the knob at x + int(6 × 12.8))
-	HANATOKA_CHECK(find(HudTexture::SlideButton1, 476.0f, 285.0f) != quads.end() && find(HudTexture::Slider, 408.0f, 293.0f) != quads.end());
+	// (Brightness 0.6, its row the eighth (y 340 − 25): the knob at x + int(6 × 12.8))
+	HANATOKA_CHECK(find(HudTexture::SlideButton1, 476.0f, 305.0f) != quads.end() && find(HudTexture::Slider, 408.0f, 313.0f) != quads.end());
 	HANATOKA_CHECK(find(HudTexture::ApplyOk1, 600.0f, 450.0f) == quads.end());
-	for (int i = 0; i < 4; ++i)
+	for (int i = 0; i < 5; ++i)
 		menus.keyDown(Menus::KEY_DOWN);					// Fullscreen focused, Right: On, Apply shown
 	menus.keyDown(Menus::KEY_RIGHT);
 	layer.clear();
@@ -1103,6 +1105,7 @@ HANATOKA_TEST(menus_options_survive_settings_round_trip)
 	HANATOKA_CHECK_EQUAL(defaults.mPadBindings[1][0][0], Menus::PAD_RT);
 	HANATOKA_CHECK_EQUAL(defaults.mDevices[0], std::string(Menus::DEVICE_MOUSE));
 	HANATOKA_CHECK(defaults.mMirroredPanels);
+	HANATOKA_CHECK_EQUAL(defaults.mAspectRatio, 0);
 
 	// Every value off its default, written, through settings.json's text, and read back
 	Menus::Options options = defaults;
@@ -1113,6 +1116,7 @@ HANATOKA_TEST(menus_options_survive_settings_round_trip)
 	options.mCamera = 3;
 	options.mTextureFilter = 2;
 	options.mRenderScale = 70;
+	options.mAspectRatio = 2;
 	options.mSystemCursor = true;
 	options.mShowFps = true;
 	options.mBindings[0][3] = { 65, -1 };
@@ -1139,6 +1143,7 @@ HANATOKA_TEST(menus_options_survive_settings_round_trip)
 	HANATOKA_CHECK_EQUAL(back.mCamera, 3);
 	HANATOKA_CHECK_EQUAL(back.mTextureFilter, 2);
 	HANATOKA_CHECK_EQUAL(back.mRenderScale, 70);
+	HANATOKA_CHECK_EQUAL(back.mAspectRatio, 2);
 	HANATOKA_CHECK(back.mBindings == options.mBindings);
 	HANATOKA_CHECK(back.mPadBindings == options.mPadBindings);
 	HANATOKA_CHECK(back.mPadLabels == Menus::PadStyle::Nintendo);
@@ -1152,6 +1157,7 @@ HANATOKA_TEST(menus_options_survive_settings_round_trip)
 	odd["Brightness"] = 4.0;
 	odd["Camera"] = int64(9);
 	odd["RenderScale"] = int64(77);
+	odd["AspectRatio"] = int64(-3);
 	JsonValue devices = JsonValue::makeArray();
 	devices.push(std::string("Mouse"));
 	devices.push(std::string("Mouse"));
@@ -1160,5 +1166,6 @@ HANATOKA_TEST(menus_options_survive_settings_round_trip)
 	HANATOKA_CHECK_EQUAL(back.mBrightness, 1.0f);
 	HANATOKA_CHECK_EQUAL(back.mCamera, 3);
 	HANATOKA_CHECK_EQUAL(back.mRenderScale, 70);
+	HANATOKA_CHECK_EQUAL(back.mAspectRatio, 0);
 	HANATOKA_CHECK_EQUAL(back.mDevices[1], std::string(Menus::DEVICE_KEYBOARD));
 }

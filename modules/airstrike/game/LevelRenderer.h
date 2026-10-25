@@ -118,7 +118,7 @@ namespace hanatoka::airstrike
 		void draw2D(gpu::Renderer& renderer, std::span<const Quad2D> quads, int width, int height);
 		void drawPreview(gpu::Renderer& renderer, World& world, const Entity& e, int width, int height,
 			const std::array<int, 4>& viewport);
-		void drawBrightness(gpu::Renderer& renderer);
+		void drawBrightness(gpu::Renderer& renderer, int width, int height);
 		const TileSheet& hudTexture(gpu::Renderer& renderer, HudTexture texture);
 		void setBlend(gpu::Renderer& renderer, gpu::DrawState& state, BlendMode blend);
 		const std::vector<gpu::Vertex>& modelVertices(const Model& model);

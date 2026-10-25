@@ -138,6 +138,8 @@ Start here each session. Then [docs/design.md](docs/design.md), [TASKS.md](TASKS
 - **Render Scale in Options' General** (user, 2026-10-26): 50, 60, 70, 80, 90, 100 %, 100 by default; **Resolution
   greyed while Fullscreen is on**. **The menus' mouse over the 4:3 picture** in a wider (pillarboxed) window (user, the
   same day: it followed the whole ultrawide width).
+- **Widescreen: General's Aspect Ratio, under Resolution** (user, 2026-10-26): 4:3 (default), 16:9, Auto (the window's
+  whole width); built: the 3D view widens, the HUD, menus and pictures stay 4:3 in the middle.
 - **Hanatoka's splash: nanosvg** (user, 2026-10-26) for its layers, rasterised at run time (not pre-rendered PNGs).
 - **Game repos use hanatoka-engine as a git submodule**; **dev mode in every build, off by default**; **all the
   proposed third-party libraries allowed** (SDL3, Dear ImGui, Vulkan SDK, libopenmpt, stb_image or libjpeg / libpng,
@@ -980,7 +982,14 @@ a 3440 × 1440 window, pillarboxed). **Not checked by me**: Options, the wheel a
 **The user's own** (user, 2026-10-26): checking against the original (TASKS H4) and H5's play-through of every level
 and boss are done by the user and their friends as testers; their reports come back as next steps.
 
-Done since: **the user tested 2026-10-26's report and the branding, all pass** (the sharper 2D layer, the mouse with
+Done since: **Widescreen built** (2026-10-26, the user to test): General's Aspect Ratio (4:3 / 16:9 / Auto, id 24,
+settings.json Game.AspectRatio) under Resolution; the image that shape (AirStrikeGame::runFrame), the 3D view's viewport
+the whole image (the same vertical field of view: more to the sides, the helicopter kept in the wider view), the 2D
+layer's 800 × 600 at 4:3 in its middle (`layer2DRect`, View.h: draw2D's projection reaches past its sides, so mc_cur.tga
+and fills past them still draw; the brightness quad over the whole image; the previews, the menus' mouse and the
+cursor steering through it). Checked: Debug build clean, the tests pass (a layer rectangle test, the General rows'
+tests moved a row, the settings round trip), the three games built Debug; not seen in the game yet.
+**The user tested 2026-10-26's report and the branding, all pass** (the sharper 2D layer, the mouse with
 Integer scaling, Mouse Movement and Weapon Switching, the splash and the icon). libhanahanu's table **closed** (user, 2026-10-26): HDR not built (old games, SDR images), the dev mode's
 GPU memory line on d3d12 and vulkan tested good. The user tested 2026-10-26's work, **all pass** (the "?" help items in all three, AirStrike 3D's water, its
 particle colours, every backend). The saves: **no import of a player's game.bin** (user, 2026-10-25); progress.json

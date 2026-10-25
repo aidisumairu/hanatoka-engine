@@ -245,8 +245,9 @@ namespace hanatoka::airstrike
 		// cursor not steering or before its first input
 		bool cursor2D(float& x, float& y) const
 		{
-			x = mCursor[0] * 800.0f / float(mScreenWidth);
-			y = mCursor[1] * 600.0f / float(mScreenHeight);
+			const Rect2D area = layer2DRect(mScreenWidth, mScreenHeight);
+			x = (mCursor[0] - float(area.mX)) * 800.0f / float(area.mWidth);
+			y = (mCursor[1] - float(area.mY)) * 600.0f / float(area.mHeight);
 			return mCursorSteering && mMousePlayer >= 0 && mCursor[0] >= 0.0f;
 		}
 		bool gameOver() const								{ return mGameOver; }

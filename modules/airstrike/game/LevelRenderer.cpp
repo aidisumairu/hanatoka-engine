@@ -303,7 +303,7 @@ namespace hanatoka::airstrike
 		renderer.clear(true, 0xff000000u, true);
 		renderer.setFog(Fog::None, 0xff000000u, 0.0f, 1.0f);
 		draw2D(renderer, quads, width, height);
-		drawBrightness(renderer);
+		drawBrightness(renderer, width, height);
 		renderer.endFrame();
 	}
 
@@ -535,12 +535,12 @@ namespace hanatoka::airstrike
 			drawPreview(renderer, world, *preview, width, height, previewViewport);
 			draw2D(renderer, std::span<const Quad2D>(quads).subspan(split), width, height);
 		}
-		drawBrightness(renderer);
+		drawBrightness(renderer, width, height);
 		renderer.endMarker();
 		renderer.endFrame();
 	}
 
-	void LevelRenderer::drawBrightness(Renderer& renderer)
+	void LevelRenderer::drawBrightness(Renderer& renderer, int width, int height)
 	{
 		// 0x430eb0 at the frame's end (0x431110, before EndScene), over the 2D layer's transforms: a quad over the screen in
 		// grey c = (int)(the brightness × 255), no texture, blended DESTCOLOR / SRCCOLOR: every pixel × 2c / 255 (0.5
@@ -562,9 +562,11 @@ namespace hanatoka::airstrike
 			out.mColor = color;
 			return out;
 		};
-		// Without the original's Direct3D 9 half-pixel shift (as draw2D)
-		const std::array<Vertex, 4> vertices = { corner(0.0f, 0.0f), corner(0.0f, SCREEN_2D_HEIGHT),
-			corner(SCREEN_2D_WIDTH, 0.0f), corner(SCREEN_2D_WIDTH, SCREEN_2D_HEIGHT) };
+		// Without the original's Direct3D 9 half-pixel shift (as draw2D); over the whole image, past the 4:3 layer's sides
+		const Rect2D area = layer2DRect(width, height);
+		const float x0 = -float(area.mX) * SCREEN_2D_WIDTH / float(area.mWidth), x1 = float(width - area.mX) * SCREEN_2D_WIDTH / float(area.mWidth);
+		const float y0 = -float(area.mY) * SCREEN_2D_HEIGHT / float(area.mHeight), y1 = float(height - area.mY) * SCREEN_2D_HEIGHT / float(area.mHeight);
+		const std::array<Vertex, 4> vertices = { corner(x0, y0), corner(x0, y1), corner(x1, y0), corner(x1, y1) };
 		renderer.draw(state, Primitive::TriangleStrip, vertices.data(), uint32(vertices.size()));
 	}
 
@@ -579,9 +581,10 @@ namespace hanatoka::airstrike
 		// sprite pass (0x42fe80), so the helicopter's attached light sprites (its red nose and tail glows) show.
 		// (AirStrike 3D's banner, 0x401b30: the same with its own viewport, through 0x40e0d0, its sprites too)
 		ViewSettings settings = world.view().mSettings;
-		const float sx = float(width) / SCREEN_2D_WIDTH, sy = float(height) / SCREEN_2D_HEIGHT;
-		settings.mViewport = { int32(float(viewport[0]) * sx), int32(float(viewport[1]) * sy), int32(float(viewport[2]) * sx),
-			int32(float(viewport[3]) * sy) };
+		const Rect2D area = layer2DRect(width, height);
+		const float sx = float(area.mWidth) / SCREEN_2D_WIDTH, sy = float(area.mHeight) / SCREEN_2D_HEIGHT;
+		settings.mViewport = { area.mX + int32(float(viewport[0]) * sx), area.mY + int32(float(viewport[1]) * sy),
+			int32(float(viewport[2]) * sx), int32(float(viewport[3]) * sy) };
 		settings.mWindowWidth = width;
 		settings.mWindowHeight = height;
 		settings.mFieldOfView = 60.0f;
@@ -671,11 +674,16 @@ namespace hanatoka::airstrike
 	{
 		// R_Setup2D (0x430880): the viewport the whole screen, an orthographic projection of 800 × 600 with y down
 		// (D3DXMatrixOrthoOffCenterLH, z ±99,999), view and world identity, no depth; fog off. The culling stays the
-		// device's (clockwise faces): a quad of negative width is mirrored to clockwise and culled, as the original's
+		// device's (clockwise faces): a quad of negative width is mirrored to clockwise and culled, as the original's.
+		// (Hanatoka's Aspect Ratio: the 800 × 600 at 4:3 in the image's middle, the projection reaching past its sides)
 		renderer.setViewport(0, 0, width, height);
 		constexpr float Z_RANGE = 99999.0f;
-		renderer.setTransform(Transform::Projection, { 2.0f / SCREEN_2D_WIDTH, 0, 0, 0, 0, -2.0f / SCREEN_2D_HEIGHT, 0, 0,
-			0, 0, 1.0f / (2.0f * Z_RANGE), 0, -1.0f, 1.0f, 0.5f, 1 });
+		const Rect2D area = layer2DRect(width, height);
+		const float layerWidth = SCREEN_2D_WIDTH * float(width) / float(area.mWidth);
+		const float layerHeight = SCREEN_2D_HEIGHT * float(height) / float(area.mHeight);
+		const float left = float(area.mX) * SCREEN_2D_WIDTH / float(area.mWidth), top = float(area.mY) * SCREEN_2D_HEIGHT / float(area.mHeight);
+		renderer.setTransform(Transform::Projection, { 2.0f / layerWidth, 0, 0, 0, 0, -2.0f / layerHeight, 0, 0,
+			0, 0, 1.0f / (2.0f * Z_RANGE), 0, 2.0f * left / layerWidth - 1.0f, 1.0f - 2.0f * top / layerHeight, 0.5f, 1 });
 		renderer.setTransform(Transform::View, IDENTITY_MATRIX);
 		renderer.setTransform(Transform::World, IDENTITY_MATRIX);
 
@@ -739,7 +747,7 @@ namespace hanatoka::airstrike
 			// edges fall between pixels at other sizes: half-covered pixels, softer edges)
 			if (quad.mAngle == 0.0f)
 			{
-				const float sx = float(width) / SCREEN_2D_WIDTH, sy = float(height) / SCREEN_2D_HEIGHT;
+				const float sx = float(area.mWidth) / SCREEN_2D_WIDTH, sy = float(area.mHeight) / SCREEN_2D_HEIGHT;
 				const float x1 = std::round((x + w) * sx) / sx, y1 = std::round((y + h) * sy) / sy;
 				x = std::round(x * sx) / sx;
 				y = std::round(y * sy) / sy;
