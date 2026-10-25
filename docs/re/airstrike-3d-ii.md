@@ -212,7 +212,9 @@ functions (0x41f290 … 0x421ba0), not named one by one here.
 | 0x435ad0 | `R_StageTexture` | Stage 0 texture × diffuse for colour and alpha, coordinates set 0; stage 1 off |
 | 0x435a30 | `R_StageColor` | Stage 0 the diffuse colour alone (SELECTARG2), alpha off |
 | 0x437f80 | `R_DrawTerrain` | Fog colour, blending off, Gouraud, the terrain tree (0x437c60), flat again |
-| 0x437c60 | `R_DrawTerrainNode` | The terrain tree: leaves in the frustum (0x41d360) widen the visible box (0x2113794 …); per leaf its chunk's textures (0x41a7d0), stages (0x4362a0), strips streamed as 32-byte vertices; then the leaf's tiles (0x4377d0) |
+| 0x437c60 | `R_DrawTerrainNode` | The terrain tree: leaves in the frustum (0x41d360) widen the visible box (0x2113794 …); per leaf the water's waves (0x41d8d0), its colours lit (0x41a7d0), stages (0x4362a0), strips streamed as 32-byte vertices; then the leaf's tiles (0x4377d0) |
+| 0x41a7d0 | `R_LightTerrainLeaf` | Per visible leaf each frame before its draw (was read as its textures): the 9 vertex rows' colours (0x2102e60) = the sunlight (0x2102dd0) + each dynamic light within its radius facing the normal (0x2102dcc): (r − d) / r × (0.7 n · t̂ + 0.3) × a spot's cone, × colour × 255, at most 255, truncated ([../game/rendering.md](../game/rendering.md), Terrain) |
+| 0x41d8d0 | `R_WaterWaves` | With water (0x2103ca4), per visible leaf before its draw: the water vertices' z (0x2102e6c) = the water height 0x2103cb0 + (sin(0.75 row + time) + sin(column + time)) × 0x2103cb4 × the vertex's alpha × 0.5 (alpha < 0.0001, the first or last row: the terrain's z, normal up); normals (0x2102e70) from the neighbours; the colour (0x2102e74) the sun on them + ambient |
 | 0x4377d0 | `R_DrawTerrainTiles` | A terrain block's tiles (+0x14 count, +0x18 records of 0x34 bytes): blend mode 1, depth writes off, z-bias 1; per run of one texture `R_StageTexture` and a triangle list, (i2, i3, i0), (i0, i1, i2) per tile with the terrain's positions (0x2102e5c) and colours (0x2102e60, alpha 255), v flipped; depth writes on, z-bias 0 after |
 | 0x430280 | `R_DrawSkidMarks` | Blend mode 1, depth writes off, z-bias 3, Gouraud; 0x4300e0 per listed record (0x21a7bc8, count 0x2113074) |
 | 0x4300e0 | `R_DrawSkidMark` | A skid mark record (EDI; [../game/entities.md](../game/entities.md), Skid marks): its texture (+0x1c), a strip (kind 4) of each point's edges (+0x14, +0x28), white with alpha 1 − (age − 5) / 5 clamped (0 past 10), u 0 / 1, v the point's length (+0x04) / the width (+0x28) |
@@ -228,7 +230,7 @@ functions (0x41f290 … 0x421ba0), not named one by one here.
 | 0x417330 | `R_InitSineTable` | 450 floats of sin(i°) at 0x20e1d70 (cos at 0x20e1ed8) |
 | 0x40b940 / 0x40b990 | (see `G_Activate`) | Also restart / stop the entity's emitter |
 | 0x438860 | `R_DrawWater` | The phase += dt π / 10; blend 1, 0x436440's stages, Gouraud, 0x438650 per visible leaf |
-| 0x438650 | `R_DrawWaterLeaf` | A block's water strips (+0x0c count, +0x10 records: count, indices): positions 0x2102e6c, alpha 0x2102e74 × the water value 0x2103cb8, detail coordinates 0x2102e68 |
+| 0x438650 | `R_DrawWaterLeaf` | A block's water strips (+0x0c count, +0x10 records: count, indices): positions 0x2102e6c, alpha 0x2102e74 × the water value 0x2103cb8 (its colour the waves' lighting, unused by the stages), detail coordinates 0x2102e68 |
 | 0x436440 | `R_WaterStages` | Shine (0x2103cac) stage 0 × 2 drifting, water (0x2103ca8) stage 1 BLENDTEXTUREALPHA × 1.5 drifting; one stage without 0x2219147 (two texture stages, from the caps' MaxSimultaneousTextures) |
 | 0x433e60 | `R_EnvMapCoords` | Per (absolute) normal its direction through world × view, × 0.5 + 0.5, into 0x21c6f38 |
 | 0x435e70 | `R_EnvMapStages` | By the env mode (stack): GLITTER skin + map, CHROME map with the skin blended over, QUAD the map turned by the clock 0x49f924 × 30°; skin (ESI), map (EDI) |
@@ -238,7 +240,7 @@ functions (0x41f290 … 0x421ba0), not named one by one here.
 | 0x430880 | `R_Setup2D` | Viewport 0, 0, 0x49f878 × 0x49f87c, depth 0 … 1; projection orthographic off-centre 0 … 800 × 600 … 0, z ±99,999; view and world identity; depth test off |
 | 0x42e1c0 | `R_Draw2DQuad` | A 2D record: x, y (−0.5 each: pixel centres), w, h, two texture rectangles (+0x10, +0x20; v up), +0x30 the texture handle (−1 a line from x, y to w, h; −2 a rectangle outline; 0 a filled quad), +0x34 a second texture (both stages, 0x435bf0), +0x38 … +0x44 colour (r, g, b, a), +0x48 angle (degrees, about the centre through the world matrix), +0x4c blend mode; a 4-vertex strip ([../game/hud.md](../game/hud.md)) |
 | 0x4362a0 | `R_TerrainStages` | Stage 0 texture × diffuse; stage 1 detail with ADDSIGNED / MODULATE2X / MODULATE by the caps' TextureOpCaps (0x219d340), coordinates set 1 |
-| 0x433f40 | `R_DrawModel` | A model record ([../game/rendering.md](../game/rendering.md), Models); 0x1000 → 0x433260, 0x4000 → 0x4336f0 |
+| 0x433f40 | `R_DrawModel` | A model record ([../game/rendering.md](../game/rendering.md), Models); 0x1000 → 0x433260, 0x4000 → 0x4336f0; a flat model (+0xa0 clear) is its skin alone, the environment map only for a smooth one (Gouraud) |
 | 0x433260 | `R_DrawLightning` | A beam from the record's +0x18 to +0x24: two crossed quads 16 wide, `gfx\lightning2.tga` (0x4c2038) scrolled by `time`, additive, no depth test |
 | 0x4336f0 | `R_DrawLine` | A white line from +0x18 to +0x24, depth test off (render flag 0x4000: set by nothing) |
 | 0x433800 | `R_LightModel` | The ambient cube (six colours from the ambient 0x2103c98, the sun's colour 0x2103c8c × its direction 0x2103c80 in the model's axes, the dynamic lights) and each normal's colour into 0x21cef34 |

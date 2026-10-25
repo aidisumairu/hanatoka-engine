@@ -78,12 +78,30 @@ below the water (the strip then spans the flat stretch: the same surface).
 Hanatoka: the chunks drawn whole (a chunk in the frustum), every cell split on the same diagonal (the flat stretches'
 pairs kept: the same surface, more triangles), each chunk's tiles after it (`LevelRenderer::makeTiles`, per sheet).
 
+**The dynamic lights on the terrain** (`R_LightTerrainLeaf` 0x41a7d0, read 2026-10-25): before each visible leaf is
+drawn, every frame, its vertices' colours are rebuilt: the baked sunlight plus, per light of this frame (the
+[Dynamic lights](#models) list the models use), with t̂ the unit direction from the vertex to the light and d the distance:
+a spot outside cos(m / 2) adds nothing, inside cos(0.4 m) its cone is 1, between it fades in (as the models'); nothing
+past the radius or unless n · t̂ > 0 (n the vertex's normal); else (r − d) / r × (0.7 n · t̂ + 0.3) × the cone × the
+light's colour. Each channel: the sunlight + that sum × 255, at most 255, truncated. The tiles read the same colours. This
+is what lights the ground in pools around the player's lights, the fires and the enemies' lamps. Hanatoka:
+`LevelRenderer::lightTerrainChunk`, per visible chunk and its tiles (AirStrike 3D's OpenGL terrain not read: its terrain
+keeps the sunlight, shortcut).
+
+**The water's waves** (`R_WaterWaves` 0x41d8d0, the sequels with water, per visible leaf before its draw): each water
+vertex with alpha ≥ 0.0001, not on the map's first or last row, z = the water height + (sin(0.75 row + `time`) +
+sin(column + `time`)) × the level's wave amount (0x2103cb4) × its alpha × 0.5 (the others the terrain's z, normal up);
+its normal from the neighbours' heights, normalised; its colour the sun on that normal + the ambient. The draw's stages
+take the shine and water textures' colour alone, so the colour shows nothing; the waves move the surface (and what floats,
+0x41d530). Hanatoka: not built (flat water; `ON_WATER` objects at the level's height, shortcut).
+
 ## Water (0x438860, the sequels)
 
 The phase (0x2219360) goes up by the frame time × π × 0.1 at each draw. Blend mode 1, Gouraud, depth writes on; per
 visible leaf its block's water strips (0x438650; built by 0x41bb60, [../formats/terrain.md](../formats/terrain.md),
 Water): the water grid's vertices (x, y of the terrain's, z the water height), the colour's alpha = the vertex's alpha
-× the level's water value × 255 rounded (its red, green and blue are never set), the **detail** coordinates (set 1).
+× the level's water value × 255 rounded (its red, green and blue the waves' lighting, below, which the stages don't
+use), the **detail** coordinates (set 1).
 The stages (0x436440), with two texture stages (every card; else the shine texture × the colour alone): stage 0 the
 level's **shine** texture, its colour as it is and its alpha × the vertex's, the coordinates × 2 and moved by
 (0.4 sin(φ / 2) + 0.2, −0.2 sin(φ / 4) − 0.3); stage 1 the **water** texture blended over it by its own alpha
@@ -103,7 +121,10 @@ The entity's draw record is part of the entity (+0x11c, 0xa8 bytes: script field
 flags, +0x08 sort, +0x0c world position, +0x18 axes, +0x3c scale, +0x40 model, +0x44 skin, +0x48 blend, +0x4c
 environment map, +0x50 env mode, +0x54 … +0x60 colour (R, G, B, A: the entity's colour, clamped). `G_RunEntity`
 submits it after the think unless FL_NODRAW (`R_AddEntity` 0x430740: models by sort into three lists of 512 / 128 /
-256: sort 2, sort 3, the rest; sprites and marks into their own), so **a parent is submitted before its attachments**.
+256: sort 2, sort 3, the rest; sprites and marks into their own), so **a parent is submitted before its attachments**,
+`AttachEntity` ones too (`G_RunEntities` thinks an entity's parent first): the player's invincibility shield
+(`player1_shield` …: smooth, additive, depth writes on, `envmode 3` with `gfx\effects\moln.tga`, its colour fading in
+and out over its 20 seconds) is drawn over the helicopter, never before it (it would hide it through the depth test).
 
 The model draw (0x433f40): render flag 0x1000 draws **a lightning beam** instead (0x433260, below) and 0x4000 a white
 line between the same two points (0x4336f0, depth test off; nothing sets that flag in either sequel's code or scripts);
@@ -113,7 +134,8 @@ depth writes, then the blend mode, 0x80 no texture (the colour alone, 0x435a30),
 model's own) × the colour, alpha too (0x435ad0); Gouraud for a model with smooth normals, else flat. The vertices are
 built on the CPU each draw (position, colour, the model's coordinates, a second set for the environment map).
 
-**Environment map** (render flag 0x20, set by `envmap`): per normal (absolute: `R_ModelNormalAxes` changed them in place
+**Environment map** (render flag 0x20, set by `envmap`; **only for a model with smooth normals**: a flat one is drawn
+with its skin × the colour whatever its flags): per normal (absolute: `R_ModelNormalAxes` changed them in place
 at load) its direction through world × view, (x, y) × 0.5 + 0.5, as each corner's second coordinate set (0x433e60);
 then, unless 0x80, by the record's env mode (0x435e70; the record's +0x4c map, the skin): **ENV_GLITTER** (1) stage 0
 the skin × colour, stage 1 the map **added** (coordinates set 1), alpha passed on; **ENV_CHROME** (2) stage 0 the map

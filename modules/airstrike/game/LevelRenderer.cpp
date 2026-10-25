@@ -14,6 +14,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <unordered_set>
 
 
 namespace hanatoka::airstrike
@@ -174,7 +175,8 @@ namespace hanatoka::airstrike
 				}
 			}
 			// The water's strips of the chunk's 8-row blocks (0x438650): positions at the water height, the detail
-			// coordinates, alpha (the vertex's) × the level's water value, rounded; the colour itself never set (0)
+			// coordinates, alpha (the vertex's) × the level's water value, rounded; the colour (the waves' lighting, 0x41d8d0)
+			// unused by the stages: left 0
 			std::vector<std::vector<Vertex>> water;
 			for (uint32 block = firstRow / 8; block < (firstRow + TERRAIN_TEXTURE_ROWS) / 8 && block < terrain.mWaterStrips.size(); ++block)
 			{
@@ -415,7 +417,7 @@ namespace hanatoka::airstrike
 			std::vector<TileBatch>& batches = mChunkTiles[chunk];
 			auto batch = std::find_if(batches.begin(), batches.end(), [&](const TileBatch& b) { return b.mTexture == sheet.mTexture; });
 			if (batch == batches.end())
-				batch = batches.insert(batches.end(), TileBatch { sheet.mTexture, {} });
+				batch = batches.insert(batches.end(), TileBatch { sheet.mTexture, {}, {} });
 			const size_t v = size_t(y) * mTerrain->mColumns + x;
 			const std::array<size_t, 4> corners = { v, v + 1, v + mTerrain->mColumns + 1, v + mTerrain->mColumns };
 			for (int corner : { 2, 3, 0, 0, 1, 2 })
@@ -427,6 +429,7 @@ namespace hanatoka::airstrike
 				out.mColor = 0xff000000u | (uint32(c[0]) << 16) | (uint32(c[1]) << 8) | c[2];
 				out.mTexCoords0 = { (*coords)[size_t(corner)][0], 1.0f - (*coords)[size_t(corner)][1] };
 				batch->mVertices.push_back(out);
+				batch->mTerrainVertices.push_back(uint32(i));
 			}
 		}
 	}
@@ -456,10 +459,17 @@ namespace hanatoka::airstrike
 		// The fog (0x42f620): linear per pixel from the level's near to its far distance
 		renderer.setFog(fog ? Fog::Table : Fog::None, fogColor, fog ? mLevel->mFogNear : 0.0f, fog ? mLevel->mFogFar : 1.0f);
 
-		// The records as G_RunEntity submits them this frame: each entity before its attachments
+		// The records as G_RunEntity submits them this frame: each entity before its attachments, and (G_RunEntities,
+		// 0x40cdc0) an entity not yet thought has its parent thought first, so an `AttachEntity` one (the player's shield,
+		// newer on the list) comes after its parent's tree
 		std::array<std::vector<const Entity*>, LIST_COUNT> lists;
+		std::unordered_set<const Entity*> submitted;
 		const auto submit = [&](const auto& self, const Entity& e) -> void
 		{
+			if (!submitted.insert(&e).second)
+				return;
+			if (nullptr != e.mParent)
+				self(self, *e.mParent);
 			if (const int list = recordList(world, e); list >= 0)
 				lists[size_t(list)].push_back(&e);
 			for (const std::unique_ptr<Entity>& child : e.mChildren)
@@ -779,12 +789,67 @@ namespace hanatoka::airstrike
 			const Vector3 max = { float(mTerrain->mColumns - 1) * TERRAIN_CELL_SIZE, c.mMaxY, mLevel->mHeightMax };
 			if (!boxInFrustum(view, min, max))
 				continue;
+			if (mVersion != EngineVersion::AirStrike3D)
+				lightTerrainChunk(world, chunk);
 			base.mTexture = (chunk < mChunkTextures.size()) ? mChunkTextures[chunk] : NO_TEXTURE;
 			renderer.draw(state, Primitive::TriangleList, c.mVertices.data(), uint32(c.mVertices.size()), c.mIndices.data(),
 				uint32(c.mIndices.size()));
 			if (chunk < mChunkTiles.size() && !mChunkTiles[chunk].empty())
 				drawTiles(mChunkTiles[chunk]);
 		}
+	}
+
+	void LevelRenderer::lightTerrainChunk(World& world, size_t chunk)
+	{
+		// The sequels' 0x41a7d0, per visible leaf each frame before its draw: every vertex's colour the sunlight plus each
+		// of this frame's dynamic lights within its radius whose direction t̂ faces the vertex's normal (n · t̂ > 0):
+		// (radius − distance) / radius × (0.7 n · t̂ + 0.3) × a spot's cone (as the models'), × the light's colour × 255;
+		// each channel at most 255, truncated. The leaf's tiles take the same colours. Shortcut: AirStrike 3D's (OpenGL)
+		// terrain draw isn't read, so it keeps the sunlight
+		TerrainChunk& c = mChunks[chunk];
+		const size_t first = size_t(chunk) * TERRAIN_TEXTURE_ROWS * mTerrain->mColumns;
+		const std::vector<DynamicLight>& lights = world.lights();
+		for (size_t v = 0; v < c.mVertices.size() && first + v < mTerrain->mColors.size(); ++v)
+		{
+			const size_t i = first + v;
+			const Vector3& p = mTerrain->mPositions[i];
+			const Vector3& n = mTerrain->mNormals[i];
+			std::array<float, 3> sum = {};
+			for (const DynamicLight& light : lights)
+			{
+				Vector3 to = { light.mPosition[0] - p[0], light.mPosition[1] - p[1], light.mPosition[2] - p[2] };
+				const float distance = float(std::sqrt(double(to[0] * to[0] + to[1] * to[1] + to[2] * to[2])));
+				if (distance != 0.0f)
+				{
+					const float inverse = 1.0f / distance;
+					for (float& component : to)
+						component = component * inverse;
+				}
+				float cone = 1.0f;
+				if (light.mSpot)
+				{
+					const float s = (-to[0] * light.mDirection[0] - light.mDirection[1] * to[1]) - light.mDirection[2] * to[2];
+					if (s < light.mCosOuter)
+						continue;
+					if (s < light.mCosInner)
+						cone = (s - light.mCosOuter) / (light.mCosInner - light.mCosOuter);
+				}
+				const float facing = n[2] * to[2] + n[0] * to[0] + n[1] * to[1];
+				if (distance > light.mRadius || !(0.0f < facing))
+					continue;
+				const float amount = (light.mRadius - distance) / light.mRadius * (facing * 0.7f + 0.3f) * cone;
+				for (uint32 k = 0; k < 3; ++k)
+					sum[k] = sum[k] + amount * light.mColor[k];
+			}
+			uint32 color = 0xff000000u;
+			for (uint32 k = 0; k < 3; ++k)
+				color |= (uint32(int32(std::min(float(mTerrain->mColors[i][k]) + sum[k] * 255.0f, 255.0f))) & 0xffu) << (16 - 8 * k);
+			c.mVertices[v].mColor = color;
+		}
+		if (chunk < mChunkTiles.size())
+			for (TileBatch& batch : mChunkTiles[chunk])
+				for (size_t v = 0; v < batch.mVertices.size(); ++v)
+					batch.mVertices[v].mColor = c.mVertices[batch.mTerrainVertices[v] - first].mColor;
 	}
 
 	void LevelRenderer::drawWater(Renderer& renderer, World& world)
@@ -1118,8 +1183,10 @@ namespace hanatoka::airstrike
 		// The environment map (render flag 0x20): per normal (made absolute at load, R_ModelNormalAxes) its direction
 		// through world × view, x and y × 0.5 + 0.5, as the second coordinate set (0x433e60); unless 0x80, the stages
 		// by `envmode` (0x435e70): GLITTER the skin × colour plus the map; CHROME the map × colour (alpha the colour's)
-		// with the skin over it by its alpha; QUAD the map × colour alone, turned 30° a second of `time`; else the skin
-		if (flags & RenderFlags::ENVIRONMENT_MAP)
+		// with the skin over it by its alpha; QUAD the map × colour alone, turned 30° a second of `time`; else the skin.
+		// Only for a model with smooth normals: a flat one is drawn with its skin whatever its flags (so the player's
+		// invincibility map never shows on a flat helicopter)
+		if ((flags & RenderFlags::ENVIRONMENT_MAP) && e.mModel->mSmoothNormals)
 		{
 			const Matrix m = multiply(matrix, mCurrentView);
 			std::vector<std::array<float, 2>> coords(e.mModel->mNormals.size());

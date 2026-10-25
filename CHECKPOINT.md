@@ -897,6 +897,19 @@ the three games Debug and Release, Hanuka with its 6 tests), 145 tests pass; win
 mission 1 on every backend (rendering.md: vulkan modern = floor = validation, sync validation silent; d3d11 identical, d3d12
 6 pixels; OpenGL's paths identical, 0.14 / 255 from vulkan; WARP 0.2 / 255).
 
+**2026-10-25 (after the 26th's block), the sequels' draw traced against the user's mission 2 shots** (user: the tests
+all pass; Ghidra first, then the draw fixes; Sequel Effects dropped; game.bin never imported). **The terrain's dynamic
+lights** (`R_LightTerrainLeaf` 0x41a7d0, which the list had as the leaf's textures): each visible leaf's vertex colours
+rebuilt every frame from the sunlight + the frame's dynamic lights (rendering.md, Terrain): the light pools around the
+player, fires and lamps. Built: `LevelRenderer::lightTerrainChunk` (chunks and their tiles; the sequels only, AirStrike
+3D's terrain draw unread). **The invincible helicopter**: the shield (`player1_shield`, smooth, additive, depth writes,
+envmode 3 `moln.tga`) was submitted before its helicopter (newer on the list, `AttachEntity`) and hid it by depth; the
+original thinks a parent first (`G_RunEntities`), so the submission now walks an entity's parent first. Also read:
+`R_DrawModel` applies the environment map only to smooth models (built: flat ones keep their skin). **The water's
+waves** (`R_WaterWaves` 0x41d8d0): heights, normals and a colour the stages don't use; read, not built (flat water, as
+before). Checked: Debug build clean, tests pass; AirStrike 3D II mission 2 window shots (`-framestep`): the pools show,
+the helicopter's texture under the shield.
+
 - Inventory pages: [docs/games/airstrike-3d.md](docs/games/airstrike-3d.md),
   [docs/games/airstrike-3d-ii.md](docs/games/airstrike-3d-ii.md),
   [docs/games/airstrike-3d-ii-gulf-thunder.md](docs/games/airstrike-3d-ii-gulf-thunder.md); side by side and the
@@ -931,19 +944,18 @@ mission 1 on every backend (rendering.md: vulkan modern = floor = validation, sy
 
 ## Next steps
 
-0. **Ghidra first: trace how the sequels draw** (user, 2026-10-25), then fix our draw code from it. The user's
-   AirStrike 3D II mission 2 shots (the sandbox against Hanatoka, same spot) show: **the invincible helicopter** drawn
-   by us as its glow only (orange, no helicopter under it; the original draws the textured helicopter with the glow);
-   **the lighting**: the original's terrain is lit in pools (around the player, the fires, the enemy helicopter's
-   lights) and brighter overall, ours flat and dark; **the bloom / glow** not as the original's; the water brighter
-   and more contrasted in the original. Trace the frame's draw order, the invincibility pass, the dynamic lights
-   (count, range, the D3D8 light / material states), the glow / bloom pass, and the water's states; record the names
-   in docs/re/ and the behaviour in docs/game/rendering.md before coding. Then the older open points: the shadows'
+0. **The user tests** the draw fixes against the sandbox (AirStrike 3D II and Gulf Thunder, e.g. mission 2): the
+   ground lit in pools around the player's lights, fires and lamps; the invincible helicopter textured under its
+   shield's glow. Then say what still differs (the "bloom" and the water's brightness: no separate glow pass found in
+   `R_SetupScene`; if they still differ, a new pair of shots from the same spot, ideally without the briefing).
+1. **Ghidra, the draw, left** (user, 2026-10-25: Ghidra first, then the fixes): the water's waves (0x41d8d0, read, not
+   built; also what floats, 0x41d530); AirStrike 3D's OpenGL terrain and model draws (do they light the terrain, gate
+   the environment map?). Then the older open points: the shadows'
    faintness, the terrain's texture orientation, the 14 32-bit TGAs with 0 alpha bits in AirStrike 3D II (D3DX would
    load them opaque). For that Ghidra work also: a project of the October AirStrike 3D build (`AirStrike3D.exe`) for
    its rows in docs/re/airstrike-3d.md (tools/ghidra/README.md); rerun names.py / HanatokaNames.java after new docs/re
    names (last run 2026-10-25, II and Gulf Thunder; 2026-10-26's names not applied yet).
-1. Left in libhanahanu README's table: d3d12's DRED and GPU-based validation, the backends' own presentation on their
+2. Left in libhanahanu README's table: d3d12's DRED and GPU-based validation, the backends' own presentation on their
    modern paths, `VK_EXT_memory_budget`, OpenGL's DSA and SPIR-V, HDR.
 
 Done since: the user tested 2026-10-26's work, **all pass** (the "?" help items in all three, AirStrike 3D's water, its

@@ -91,6 +91,7 @@ namespace hanatoka::airstrike
 		{
 			gpu::TextureId mTexture = gpu::NO_TEXTURE;
 			std::vector<gpu::Vertex> mVertices;			// two triangles per tile
+			std::vector<uint32> mTerrainVertices;		// per vertex its terrain vertex (the colour's)
 		};
 
 		void useRenderer(gpu::Renderer& renderer);	// another renderer or backend: the textures only forgotten
@@ -100,6 +101,7 @@ namespace hanatoka::airstrike
 		gpu::TextureId loadTexture(gpu::Renderer& renderer, const std::string& name, bool preload = false);
 		void makeTiles(gpu::Renderer& renderer);
 		void drawTerrain(gpu::Renderer& renderer, World& world);
+		void lightTerrainChunk(World& world, size_t chunk);
 		void drawWater(gpu::Renderer& renderer, World& world);
 		void drawWaterAirStrike3D(gpu::Renderer& renderer, World& world);
 		void drawMark(gpu::Renderer& renderer, World& world, const Entity& e);

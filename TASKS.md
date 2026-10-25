@@ -94,7 +94,10 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
       start and after a renderer switch), every object type's and particle system's textures at a level's start; the
       renderer switched live from Options, in a level too; 2026-10-26: AirStrike 3D's water, its particles' colour clamp;
       debug markers per pass; the renderers on the backends' modern paths (vulkan's synchronization2 barriers, OpenGL's
-      persistently mapped ring, immutable textures, sampler objects)
+      persistently mapped ring, immutable textures, sampler objects); 2026-10-25 (from the user's mission 2 shots): the
+      sequels' terrain lit by the dynamic lights each frame (0x41a7d0), an `AttachEntity` entity submitted after its
+      parent (the invincibility shield over the helicopter), the environment map for smooth models only. Left: the
+      water's waves (0x41d8d0, read), AirStrike 3D's OpenGL draw (unread), what the user's next shots show
 - [ ] Direct3D 11 and 12 backends for the Windows build (user, 2026-10-19; 12: 2026-10-23), beside OpenGL and Vulkan,
       following libhanahanu's docs/GRAPHICS_BACKENDS.md and docs/gpu_backend_design.md: presenting the image and the dev
       UI (2026-10-23: done in libhanahanu, `d3d11` / `d3d12`: caps and tiers, floors, offline shaders, debug layers), the
