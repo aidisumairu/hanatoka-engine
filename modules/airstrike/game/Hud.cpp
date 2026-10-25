@@ -238,11 +238,15 @@ namespace hanatoka::airstrike
 		if (nullptr == level || level->mIntermission || world.levelEnded() || world.gameOver())
 			return;
 		addTitle(world);
+		// (Hanatoka's: the panels, every one within a half of the screen, kept to that edge of a wider image; the title and
+		// the cursor with the layer)
+		const size_t panels = mQuads.size();
 		if (world.version() == EngineVersion::AirStrike3D)
 		{
 			// 0x4041b0: the level's name, the panels, then (MouseControl on) mc_cur.tga added at the cursor − (7, 7)
 			for (int player = 0; player < (world.multiplayer() ? 2 : 1); ++player)
 				addAirStrike3DPanels(world, player, world.multiplayer());
+			anchorToSides(panels);
 			addMoveCursor(world);
 			return;
 		}
@@ -266,6 +270,7 @@ namespace hanatoka::airstrike
 				std::swap(quad.mTexRect[0], quad.mTexRect[2]);
 			}
 		}
+		anchorToSides(panels);
 		addMoveCursor(world);
 	}
 
@@ -656,7 +661,14 @@ namespace hanatoka::airstrike
 		quad.mTexture = texture;
 		quad.mColor = mColor;
 		quad.mBlend = blend;
+		quad.mAnchor = mAnchor;
 		return &quad;
+	}
+
+	void Layer2D::anchorToSides(size_t first)
+	{
+		for (size_t i = first; i < mQuads.size(); ++i)
+			mQuads[i].mAnchor = (mQuads[i].mX + mQuads[i].mWidth * 0.5f < SCREEN_2D_WIDTH * 0.5f) ? Anchor::Left : Anchor::Right;
 	}
 
 	void Layer2D::addTexels(HudTexture texture, float x, float y, float width, float height, float u, float v, BlendMode blend)

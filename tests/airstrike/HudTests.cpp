@@ -75,6 +75,9 @@ HANATOKA_TEST(hud_panels_show_the_players_record)
 	const std::vector<Quad2D> lives = quadsOf(hud, HudTexture::Life);
 	HANATOKA_CHECK_EQUAL(lives.size(), size_t(2));
 	HANATOKA_CHECK_EQUAL(lives[1].mX, 47.0f);
+	// (Aspect Ratio's wider image: the lives at its left edge, the score's frame at its right)
+	HANATOKA_CHECK(lives[0].mAnchor == Anchor::Left);
+	HANATOKA_CHECK(nullptr != quadAt(hud, HudTexture::MainBar, 568.0f, 6.0f) && quadAt(hud, HudTexture::MainBar, 568.0f, 6.0f)->mAnchor == Anchor::Right);
 	HANATOKA_CHECK(lives[0].mTextureSize);
 	HANATOKA_CHECK(lives[0].mColor[0] < 0.63f);
 	const std::vector<Quad2D> bar = quadsOf(hud, HudTexture::MainBar);
@@ -188,6 +191,7 @@ HANATOKA_TEST(hud_types_the_levels_name_then_fades_it)
 	HANATOKA_CHECK_EQUAL(text.size(), size_t(3));
 	HANATOKA_CHECK_EQUAL(text[0].mX, float(int(400.0 - textWidth("AB C") * 0.5)));
 	HANATOKA_CHECK_EQUAL(text[0].mY, 500.0f);
+	HANATOKA_CHECK(text[2].mAnchor == Anchor::Centre);		// (with the layer, not its half's edge)
 	HANATOKA_CHECK_EQUAL(quadsOf(hud, HudTexture::FontAlpha)[0].mX, text[0].mX + 2.0f);
 	runTo(3.0f);					// all of it, opaque
 	HANATOKA_CHECK_EQUAL(title().size(), size_t(4));

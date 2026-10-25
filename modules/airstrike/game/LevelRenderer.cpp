@@ -682,6 +682,7 @@ namespace hanatoka::airstrike
 		const float layerWidth = SCREEN_2D_WIDTH * float(width) / float(area.mWidth);
 		const float layerHeight = SCREEN_2D_HEIGHT * float(height) / float(area.mHeight);
 		const float left = float(area.mX) * SCREEN_2D_WIDTH / float(area.mWidth), top = float(area.mY) * SCREEN_2D_HEIGHT / float(area.mHeight);
+		const float right = layerWidth - SCREEN_2D_WIDTH - left;
 		renderer.setTransform(Transform::Projection, { 2.0f / layerWidth, 0, 0, 0, 0, -2.0f / layerHeight, 0, 0,
 			0, 0, 1.0f / (2.0f * Z_RANGE), 0, 2.0f * left / layerWidth - 1.0f, 1.0f - 2.0f * top / layerHeight, 0.5f, 1 });
 		renderer.setTransform(Transform::View, IDENTITY_MATRIX);
@@ -743,6 +744,13 @@ namespace hanatoka::airstrike
 			// The original's −0.5 is Direct3D 9's texel-to-pixel shift; the backends' pixel centres are already at +0.5, so
 			// the quad stays where it is (shifted, every texel straddled two pixels: the text blurred)
 			float x = quad.mX, y = quad.mY;
+			// (Hanatoka's anchors: the 4:3 layer's sides moved out to a wider image's edges)
+			if (quad.mAnchor == Anchor::Left || quad.mAnchor == Anchor::Across)
+				x -= left;
+			if (quad.mAnchor == Anchor::Right)
+				x += right;
+			if (quad.mAnchor == Anchor::Across)
+				w += left + right;
 			// Hanatoka's: an upright quad's edges snapped to whole image pixels at the image's scale (the original's 800 × 600
 			// edges fall between pixels at other sizes: half-covered pixels, softer edges)
 			if (quad.mAngle == 0.0f)

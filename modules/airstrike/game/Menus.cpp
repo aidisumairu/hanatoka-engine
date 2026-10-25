@@ -3652,7 +3652,9 @@ namespace hanatoka::airstrike
 		// 0.5 + 0.5) × 255)
 		const bool fading = mClock < 2.0f;
 		const uint32 shade = fading ? uint32(int(255.0 - double(mClock) * 64.0)) : 0x80u;
+		layer.setAnchor(Anchor::Across);			// (Hanatoka's: the whole of a wider image)
 		layer.addFill(0.0f, 0.0f, 800.0f, 600.0f, (shade << 16) | (shade << 8) | 0xffu, BlendMode::Filter);
+		layer.setAnchor(Anchor::Centre);
 		layer.setColor(fading ? ((uint32(int(double(mClock) * 128.0)) << 24) | 0xffffffu) : 0xffffffu, fading);
 		layer.addQuad(HudTexture::GameOver3, 230.0f, 200.0f, 340.0f, 64.0f, { 0.0f, 0.0f, 1.0f, 1.0f }, BlendMode::Alpha);
 		if (mClock > 2.0f)
@@ -3693,11 +3695,17 @@ namespace hanatoka::airstrike
 			{ HudTexture::GameDone22, 267.0f, 347.0f, 133.0f, BOTTOM }, { HudTexture::GameDone31, 534.0f, 80.0f, 267.0f, TOP },
 			{ HudTexture::GameDone32, 534.0f, 347.0f, 133.0f, BOTTOM } };
 		if (mClock < 2.0f)
+		{
+			layer.setAnchor(Anchor::Across);			// (Hanatoka's: the whole of a wider image)
 			layer.addFill(0.0f, 0.0f, 800.0f, 600.0f, uint32(int(mClock * 0.5f * 255.0f)) << 24, BlendMode::Alpha);
+			layer.setAnchor(Anchor::Centre);
+		}
 		else
 		{
 			const bool fading = mClock < 4.0f;
+			layer.setAnchor(Anchor::Across);			// (Hanatoka's: the whole of a wider image)
 			layer.addFill(0.0f, 0.0f, 800.0f, 600.0f, 0u, BlendMode::None);
+			layer.setAnchor(Anchor::Centre);
 			const uint32 shade = fading ? uint32(int((1.0f - (mClock - 2.0f) * 0.5f) * 255.0f)) : 0u;
 			layer.setColor(fading ? (((255u - shade) << 24) | 0xffffffu) : 0xffffffu, fading);
 			for (const Panel& panel : PANELS)
@@ -3798,15 +3806,21 @@ namespace hanatoka::airstrike
 	void Menus::drawAirStrike3DBars(bool corners, Layer2D& layer) const
 	{
 		// Black, opaque (blend 0); then white, corner.tga blended: the main menu's lines with their 128-pixel corners (the
-		// bottom's at the left, the top's turned round at the right), the other menus' the stretch alone across
+		// bottom's at the left, the top's turned round at the right), the other menus' the stretch alone across. (Hanatoka's:
+		// across a wider image, the corners at its edges)
+		layer.setAnchor(Anchor::Across);
 		layer.addFill(0.0f, 0.0f, 800.0f, 100.0f, 0u, BlendMode::None);
 		layer.addFill(0.0f, 500.0f, 800.0f, 100.0f, 0u, BlendMode::None);
 		layer.setColor(1.0f, 1.0f, 1.0f, 1.0f);
 		if (corners)
 		{
+			layer.setAnchor(Anchor::Left);
 			layer.addQuad(HudTexture::Corner, 0.0f, 487.0f, 128.0f, 16.0f, { 0.0f, 0.0f, 0.99f, 0.97f }, BlendMode::Alpha);
+			layer.setAnchor(Anchor::Across);
 			layer.addQuad(HudTexture::Corner, 128.0f, 487.0f, 672.0f, 16.0f, { 0.97f, 0.0f, 0.99f, 0.97f }, BlendMode::Alpha);
+			layer.setAnchor(Anchor::Right);
 			layer.addQuad(HudTexture::Corner, 672.0f, 97.0f, 128.0f, 16.0f, { 0.99f, 0.97f, 0.0f, 0.0f }, BlendMode::Alpha);
+			layer.setAnchor(Anchor::Across);
 			layer.addQuad(HudTexture::Corner, 0.0f, 97.0f, 672.0f, 16.0f, { 0.99f, 0.97f, 0.97f, 0.0f }, BlendMode::Alpha);
 		}
 		else
@@ -3814,6 +3828,7 @@ namespace hanatoka::airstrike
 			layer.addQuad(HudTexture::Corner, 0.0f, 487.0f, 800.0f, 16.0f, { 0.97f, 0.0f, 0.99f, 0.97f }, BlendMode::Alpha);
 			layer.addQuad(HudTexture::Corner, 0.0f, 97.0f, 800.0f, 16.0f, { 0.99f, 0.97f, 0.97f, 0.0f }, BlendMode::Alpha);
 		}
+		layer.setAnchor(Anchor::Centre);
 	}
 
 	void Menus::drawAirStrike3DHeader(HudTexture first, float x, float width, Layer2D& layer) const
@@ -4070,13 +4085,16 @@ namespace hanatoka::airstrike
 	void Menus::drawGulfBackdrop(float seconds, uint32 color, Layer2D& layer)
 	{
 		// 0x429b00: black bars 97 high across the top and the bottom, a grey line 3 high on each; between them the band
-		// tiled with lines_gulf.tga (200 × 110 repeats), white
+		// tiled with lines_gulf.tga (200 × 110 repeats), white. (Hanatoka's: across a wider image; the band's lines run
+		// across, so its repeats stretched sideways look the same)
+		layer.setAnchor(Anchor::Across);
 		layer.addFill(0.0f, 0.0f, 800.0f, 97.0f, 0u, BlendMode::None);
 		layer.addFill(0.0f, 97.0f, 800.0f, 3.0f, 0x5f5f5fu, BlendMode::None);
 		layer.setColor(1.0f, 1.0f, 1.0f, 1.0f);
 		layer.addQuad(HudTexture::LinesGulf, 0.0f, 100.0f, 800.0f, 440.0f, { 0.0f, 0.0f, 200.0f, 110.0f }, BlendMode::Alpha);
 		layer.addFill(0.0f, 540.0f, 800.0f, 3.0f, 0x5f5f5fu, BlendMode::None);
 		layer.addFill(0.0f, 543.0f, 800.0f, 97.0f, 0u, BlendMode::None);
+		layer.setAnchor(Anchor::Centre);
 
 		// The logo's colour (0x49c4d8, white at the start) steps 3 a second toward the menu's: up when below, then down
 		// when above (so it wavers within a step of it); taken to bytes and back

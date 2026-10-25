@@ -402,6 +402,7 @@ namespace hanatoka::airstrike
 			++mFpsFrames;
 			mFpsClock += float(std::min(context.mSeconds, 0.1));
 			Layer2D stats;
+			stats.setAnchor(Anchor::Left);					// (Hanatoka's: with the HUD, at a wider image's left edge)
 			if (mTitle.mEngine == EngineVersion::AirStrike3D)
 			{
 				stats.addText("FPS:", 20, 200, 0xffffffu);

@@ -65,6 +65,11 @@ namespace hanatoka::airstrike
 	};
 	HudTextureFile hudTextureFile(HudTexture texture);
 
+	// (Hanatoka's, for the Aspect Ratio's wider image) where a record goes when the 4:3 layer is centred in a wider image:
+	// with the layer (Centre), to the image's left or right edge, or Across: its left end to the left edge, its right end
+	// to the right edge
+	enum class Anchor : uint8 { Centre, Left, Right, Across };
+
 	// A 2D record (0x54 bytes). Shortcut: the line and outline kinds (+0x30 = −1, −2) aren't kept: nothing drawn uses them
 	struct Quad2D
 	{
@@ -80,6 +85,7 @@ namespace hanatoka::airstrike
 		float mAngle = 0.0f;							// +0x48: degrees, about the quad's centre
 		BlendMode mBlend = BlendMode::None;				// +0x4c
 		int mStage2 = 0;								// +0x50: the second stage's op (1 blend by its alpha, 2 add, 3 modulate, else select)
+		Anchor mAnchor = Anchor::Centre;				// (Hanatoka's)
 	};
 
 	// The glyphs' advance in pixels (0x49cc50), by character; 0x80 … 0xff for a Cyrillic sheet
@@ -106,6 +112,8 @@ namespace hanatoka::airstrike
 		void addOutline(float x, float y, float width, float height, uint32 color, BlendMode blend);
 		void setColor(uint32 color, bool keepAlpha);	// 0x417970 (0xAABBGGRR)
 		void setColor(float r, float g, float b, float a)	{ mColor = { r, g, b, a }; }
+		void setAnchor(Anchor anchor)					{ mAnchor = anchor; }	// (Hanatoka's) the records added from now
+		void anchorToSides(size_t first);				// (Hanatoka's) the records from `first` on to the edge of their half
 
 		// addText's flags (ECX)
 		static constexpr uint32 TEXT_CENTRED = 0x4000;	// x is the text's centre
@@ -115,6 +123,7 @@ namespace hanatoka::airstrike
 	protected:
 		std::vector<Quad2D> mQuads;
 		std::array<float, 4> mColor = { 1.0f, 1.0f, 1.0f, 1.0f };		// 0x20e4500
+		Anchor mAnchor = Anchor::Centre;
 	};
 
 	class Hud : public Layer2D

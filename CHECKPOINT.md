@@ -139,7 +139,8 @@ Start here each session. Then [docs/design.md](docs/design.md), [TASKS.md](TASKS
   greyed while Fullscreen is on**. **The menus' mouse over the 4:3 picture** in a wider (pillarboxed) window (user, the
   same day: it followed the whole ultrawide width).
 - **Widescreen: General's Aspect Ratio, under Resolution** (user, 2026-10-26): 4:3 (default), 16:9, Auto (the window's
-  whole width); built: the 3D view widens, the HUD, menus and pictures stay 4:3 in the middle.
+  whole width); built: the 3D view widens, the menus and pictures stay 4:3 in the middle; **the HUD (and the FPS
+  counter) anchored to the image's edges, AirStrike 3D's and Gulf Thunder's menu bars across it** (user, the same day).
 - **Hanatoka's splash: nanosvg** (user, 2026-10-26) for its layers, rasterised at run time (not pre-rendered PNGs).
 - **Game repos use hanatoka-engine as a git submodule**; **dev mode in every build, off by default**; **all the
   proposed third-party libraries allowed** (SDL3, Dear ImGui, Vulkan SDK, libopenmpt, stb_image or libjpeg / libpng,
@@ -987,7 +988,11 @@ settings.json Game.AspectRatio) under Resolution; the image that shape (AirStrik
 the whole image (the same vertical field of view: more to the sides, the helicopter kept in the wider view), the 2D
 layer's 800 × 600 at 4:3 in its middle (`layer2DRect`, View.h: draw2D's projection reaches past its sides, so mc_cur.tga
 and fills past them still draw; the brightness quad over the whole image; the previews, the menus' mouse and the
-cursor steering through it). Checked: Debug build clean, the tests pass (a layer rectangle test, the General rows'
+cursor steering through it). **Tested good by the user**; then (user, the same day) **the HUD anchored to the edges**:
+`Quad2D::mAnchor` (Centre / Left / Right / Across, Layer2D::setAnchor; draw2D moves them by the layer's side margins),
+the HUD's panels by `anchorToSides` (each to the edge of the half it's in; the title and mc_cur.tga centred), the FPS
+counter Left, AirStrike 3D's black bars and lines Across (its corners Left / Right), Gulf Thunder's backdrop bars,
+lines and scanline band Across, the game over's and game done's full-screen tints Across. Checked: Debug build clean, the tests pass (a layer rectangle test, the General rows'
 tests moved a row, the settings round trip), the three games built Debug; not seen in the game yet.
 **The user tested 2026-10-26's report and the branding, all pass** (the sharper 2D layer, the mouse with
 Integer scaling, Mouse Movement and Weapon Switching, the splash and the icon). libhanahanu's table **closed** (user, 2026-10-26): HDR not built (old games, SDR images), the dev mode's

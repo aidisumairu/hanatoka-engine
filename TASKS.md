@@ -151,7 +151,8 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
 
 ## H6 — Enhancements (each an option, off by default)
 - [x] Widescreen without a stretched UI: General's Aspect Ratio (4:3 default, 16:9, Auto), the 3D view widens, the 2D
-      layer kept 4:3 in the middle (2026-10-26; the HUD's anchoring to the edges not built)
+      layer kept 4:3 in the middle, the HUD and the FPS counter at the image's edges, AirStrike 3D's and Gulf Thunder's
+      menu bars across it (2026-10-26)
 - [ ] The display's resolution, higher frame rates, gamepads and rebinding
 
 ## H7 — Platforms and releases
