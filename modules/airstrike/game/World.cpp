@@ -1729,15 +1729,15 @@ namespace hanatoka::airstrike
 			if (flags & ObjectFlags::ON_GROUND)
 				set(e, Field::POSITION + 2, terrainHeightAt(get(e, Field::POSITION), get(e, Field::POSITION + 1)));
 			// The sequels: the waves (0x41d530) unless FL_ONWATER_FLAT; the axes on the terrain (FL_ONGROUND_NORMAL) or the
-			// waves (FL_ONWATER_NORMAL), else from the angles. AirStrike 3D's physics is unread: the level's water height,
-			// the angles (shortcut: until its G_EntityPhysics is read)
+			// waves (FL_ONWATER_NORMAL), else from the angles. AirStrike 3D (0x4057c0): the level's water height, the axes
+			// on the terrain (0x4165f0, the sequels' formula), no water normal
 			const bool sequel = mVersion != EngineVersion::AirStrike3D && nullptr != mTerrain;
 			const float x = get(e, Field::POSITION), y = get(e, Field::POSITION + 1), yaw = get(e, Field::ANGLES + 2);
 			const auto water = [this](float wx, float wy) { return waterSurfaceHeight(*mTerrain, wx, wy, clock()); };
 			if (flags & ObjectFlags::ON_WATER)
 				set(e, Field::POSITION + 2, (sequel && !(flags & 0x200)) ? water(x, y) : waterHeight());
 			Axes axes;
-			if (sequel && (flags & 0x2))
+			if (nullptr != mTerrain && (flags & 0x2))
 				axes = surfaceAxes([this](float tx, float ty) { return terrainHeightAt(tx, ty); }, x, y, yaw);
 			else if (sequel && (flags & 0x8))
 				axes = surfaceAxes(water, x, y, yaw);

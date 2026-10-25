@@ -162,7 +162,7 @@ a = −10, b = 10, d = 40, up = ((h1 − h0) d − d (h2 − h0), a (h2 − h0) 
 f = (cos(yaw + 90°), sin(yaw + 90°), 0), forward = f − (f · up) up normalised (row 1); side = forward × up normalised
 (row 0). Flat ground gives `AnglesToAxis` of the yaw alone. Hanatoka (2026-10-26, the sequels): `waterSurfaceHeight`,
 `surfaceAxes` in `World::physics` (the waves computed at the clock where the original reads the grid as the last draw
-of that leaf left it; AirStrike 3D's physics unread: the level's water height and the angles there); for all: colour, scale, frame copied. Unattached
+of that leaf left it; AirStrike 3D's `G_EntityPhysics` 0x4057c0, October build, 2026-10-26: FL_ONWATER always the level's water height (no waves), FL_ONGROUND_NORMAL the same surface axes on the terrain (0x4165f0), no FL_ONWATER_NORMAL branch: the angles); for all: colour, scale, frame copied. Unattached
 ones (and `AttachEntity` ones) are clipped (`G_ClipEntity` 0x40ca00: "in view" flag; side 0 without touch is always
 in view). Emitter holders place their emitter and stop there; others not FL_NODRAW are added to the scene with their
 light; enemies hit less than a second ago with max health > 150 get a health bar (0x40bd70). Then the children
