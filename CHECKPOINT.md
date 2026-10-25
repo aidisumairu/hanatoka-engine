@@ -947,8 +947,8 @@ the helicopter's texture under the shield.
 1. **Ghidra**: rerun names.py / HanatokaNames.java after new docs/re names (tools/ghidra/README.md; last run
    2026-10-26, all four projects); AirStrike 3D's rows: tag a build-specific address `(January)` / `(October)`. Ghidra
    needs ~2 GB free virtual memory (it failed once with a small paging file).
-2. Left in libhanahanu README's table: d3d12's own presentation and ImGui on descriptor tables (bindless is the 3D
-   renderer's), reacting to the memory budget, OpenGL's DSA and SPIR-V, HDR.
+2. libhanahanu's table is done but for HDR, left out by choice (the games' images are SDR; Windows composes an SDR
+   swap chain on an HDR display): **the user to confirm**. To test: the dev mode's GPU memory line on d3d12 and vulkan.
 
 Done since: the user tested 2026-10-26's work, **all pass** (the "?" help items in all three, AirStrike 3D's water, its
 particle colours, every backend). The saves: **no import of a player's game.bin** (user, 2026-10-25); progress.json
@@ -993,3 +993,15 @@ null pass and `format`), ImGui's Vulkan backend with `UseDynamicRendering`; no r
 floor keeps them (`HANAHANU_FORCE_FLOOR=1`). Checked: Debug builds clean (Hanatoka, AirStrike 3D II), the tests pass;
 AirStrike 3D II intro1 with `-dev` on vulkan modern and floor under the Khronos validation layer with sync validation:
 nothing reported, the two window shots identical but for the overlay's timings; the dev UI drawn on both.
+**libhanahanu: the rest of its table** (2026-10-26, next step 2): d3d12's presentation **bindless** where the caps have it
+(`d3d_present.hlsl`'s Shader Model 6.6 variant `BINDLESS`: the image and overlay by heap index in `D3dPresentConstants`'
+former padding, a root signature without a table, `CBV_SRV_UAV_HEAP_DIRECTLY_INDEXED`); ImGui's DX12 backend keeps its
+own table. **The budget**: D3D12MA / VMA refreshed each present (`SetCurrentFrameIndex`, `vmaSetCurrentFrameIndex`: their
+budgets went stale before), `GpuBackend::checkBudget` logs going over and back under, `isOverBudget` for an extension, the
+dev mode's line says "over it". **OpenGL**: DSA (4.5 / `ARB_direct_state_access`) for the backend's textures (immutable
+storage, `writeTexture` / `bindTexture`), SPIR-V (4.6 / `ARB_gl_spirv`: `opengl_quad.vert` / `opengl_present.frag`,
+committed, `hanahanu_add_spirv`'s `OPENGL`; GLSL if the driver refuses), tier Modern with both; Hanatoka's GL renderer
+keeps bind-to-edit. HDR not written (README: by choice). Checked: Debug builds clean (Hanatoka, AirStrike 3D II), the tests
+pass; AirStrike 3D II intro1 with `-dev` on d3d12, opengl, vulkan (each also at the forced floor) and d3d11: right
+pictures, no debug-layer messages. **Not checked**: going over the budget (not forced), d3d12 GPU-based validation on the
+bindless pass.

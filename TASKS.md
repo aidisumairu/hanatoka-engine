@@ -100,15 +100,16 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
       AirStrike 3D's OpenGL draws read (its terrain lit, sphere-mapped environment), the sequels' water waves and what
       floats on them (0x41d8d0, 0x41d530), the terrain's and the waves' axes (FL_ONGROUND_NORMAL, FL_ONWATER_NORMAL).
       Left: what the user's next shots show
-- [ ] Direct3D 11 and 12 backends for the Windows build (user, 2026-10-19; 12: 2026-10-23), beside OpenGL and Vulkan,
+- [x] Direct3D 11 and 12 backends for the Windows build (user, 2026-10-19; 12: 2026-10-23), beside OpenGL and Vulkan,
       following libhanahanu's docs/GRAPHICS_BACKENDS.md and docs/gpu_backend_design.md: presenting the image and the dev
       UI (2026-10-23: done in libhanahanu, `d3d11` / `d3d12`: caps and tiers, floors, offline shaders, debug layers), the
       3D renderer on each (2026-10-23: `D3d11Renderer`, `D3d12Renderer`, pixel-identical to vulkan); chosen with
       `-renderer`; d3d12 the Windows default on the Agility SDK (2026-10-23); 2026-10-26: markers on every backend, WARP
       (`HANAHANU_WARP`), vulkan's timeline semaphore and synchronization2, OpenGL's buffer and texture storage. DRED,
       GPU-based validation (`HANAHANU_D3D12_GBV`), `VK_EXT_memory_budget` and the GPU memory in the dev mode; vulkan's present pass and ImGui on dynamic rendering.
-      Left: the rest of libhanahanu README's table (d3d12's own presentation off descriptor tables, reacting to the budget,
-      OpenGL's DSA and SPIR-V, HDR)
+      The rest of libhanahanu README's table (2026-10-26): d3d12's presentation bindless, the budget refreshed each present
+      and its crossings logged (`isOverBudget`), OpenGL's DSA and SPIR-V (tier Modern). HDR left out by choice (SDR
+      images; to confirm with the user)
 - [ ] Checking against the original (input recordings, state captures)
 
 - [x] The dev mode for monitoring and debugging (user, 2026-10-23): frame times (parts, percentiles, 1% lows, spikes,
