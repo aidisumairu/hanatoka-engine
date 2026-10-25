@@ -292,6 +292,31 @@ HANATOKA_TEST(world_players_input_and_game_over)
 	HANATOKA_CHECK_EQUAL(world.mapPosition(), stopped);
 }
 
+HANATOKA_TEST(world_airstrike3d_mouse_sets_the_direction_bits)
+{
+	// AirStrike 3D's mouse control (0x40b550): the cursor (from the window's centre, moved by the mouse) against the
+	// helicopter's window rectangle's centre (y up from the bottom), 20 past it: right sets RIGHT, left LEFT, above AHEAD;
+	// within: none
+	Level level;
+	World world(level.mFiles, level.mObjects, EngineVersion::AirStrike3D);
+	world.newGame(0, { 1, 0, 0, 0, 0, 0, 0, 0, 0 });
+	world.startLevel(level.mLevel, level.mMap, level.mTerrain, { "heli" });
+	world.setScreenSize(800, 600);
+	Entity& heli = *world.playerEntity(0);
+	const auto frame = [&](float dx, float dy)
+	{
+		heli.mScreenMin = { 380.0f, 180.0f, 0.0f };		// (the centre (400, 200) up: 400 from the top)
+		heli.mScreenMax = { 420.0f, 220.0f, 0.0f };
+		world.setCursorOffset(dx, dy);
+		world.runFrame(1.0f / 60.0f);
+		return uint32(world.machine().memory().getFloat(world.playerRecord(0) + PlayerRecord::ACTION));
+	};
+	HANATOKA_CHECK_EQUAL(frame(30.0f, -100.0f), PlayerAction::RIGHT);				// the cursor (430, 400)
+	HANATOKA_CHECK_EQUAL(frame(-45.0f, 25.0f), PlayerAction::AHEAD);				// (385, 375)
+	HANATOKA_CHECK_EQUAL(frame(-10.0f, -25.0f), PlayerAction::LEFT);				// (375, 400)
+	HANATOKA_CHECK_EQUAL(frame(25.0f, 0.0f), 0u);									// (400, 400): within
+}
+
 HANATOKA_TEST(world_rotate_to_turns_at_the_turn_speed)
 {
 	Level level;

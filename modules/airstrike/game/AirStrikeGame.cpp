@@ -271,6 +271,20 @@ namespace hanatoka::airstrike
 			drawLogo(*context.mImage);
 			return;
 		}
+		// A level asked for: AirStrike 3D's loading picture this frame (0x404230: a black screen, white loading.tga 256
+		// square at (272, 172), the progress line (10, 595) 780 × the progress wide, here 0), the level the next
+		if (mLevelPending && mLoadingShown)
+			loadPendingLevel();
+		else if (mLevelPending)
+		{
+			Layer2D loading;
+			loading.addFill(0.0f, 0.0f, 800.0f, 600.0f, 0xff000000u, BlendMode::None);
+			loading.setColor(1.0f, 1.0f, 1.0f, 1.0f);
+			loading.addQuad(HudTexture::Loading, 272.0f, 172.0f, 256.0f, 256.0f, { 0.0f, 0.0f, 1.0f, 1.0f }, BlendMode::Alpha);
+			mRenderer->draw(*context.mRenderer, *mWorld, loading.quads(), context.mImage->getWidth(), context.mImage->getHeight());
+			mLoadingShown = true;
+			return;
+		}
 		if (nullptr != context.mInput && mMenus.isOpen())
 			runMenus(*context.mInput);
 		else if (nullptr != context.mInput)
@@ -436,9 +450,8 @@ namespace hanatoka::airstrike
 			const Menus::GameChoices& choices = mMenus.choices();
 			mMenus.closeAll();
 			const size_t level = size_t(choices.mLevel);
-			if (!loadLevel((level < mProgress.mLevels.size()) ? mProgress.mLevels[level].mId : std::string(), choices.mDifficulty,
-				chosenHelicopters()))
-				platform::showErrorMessage(mTitle.mInfo.mName, "The level couldn't be started (see log.txt).");
+			requestLevel((level < mProgress.mLevels.size()) ? mProgress.mLevels[level].mId : std::string(), choices.mDifficulty,
+				chosenHelicopters());
 			break;
 		}
 		case Menus::Action::Quit:
@@ -463,8 +476,7 @@ namespace hanatoka::airstrike
 			mPaused = false;
 			mPauseMenu = false;
 			mMenus.closeAll();
-			if (!loadLevel(mLevelId, mDifficulty, mHelicopters, Start::Restart))
-				platform::showErrorMessage(mTitle.mInfo.mName, "The level couldn't be started (see log.txt).");
+			requestLevel(mLevelId, mDifficulty, mHelicopters, Start::Restart);
 			break;
 		case Menus::Action::NextLevel:
 		{
@@ -474,8 +486,7 @@ namespace hanatoka::airstrike
 				[&](const Progress::Entry& e) { return e.mId == mLevelId; });
 			const size_t index = (current != mProgress.mLevels.end()) ? size_t(current - mProgress.mLevels.begin()) : 0;
 			const std::string next = mProgress.mLevels.empty() ? std::string() : mProgress.mLevels[(index + 1) % mProgress.mLevels.size()].mId;
-			if (!loadLevel(next, mDifficulty, chosenHelicopters(), Start::Next))
-				platform::showErrorMessage(mTitle.mInfo.mName, "The level couldn't be started (see log.txt).");
+			requestLevel(next, mDifficulty, chosenHelicopters(), Start::Next);
 			break;
 		}
 		case Menus::Action::GameEnded:
@@ -489,8 +500,7 @@ namespace hanatoka::airstrike
 			mPauseMenu = false;
 			{
 				const bool single = !mWorld->multiplayer();
-				if (!loadLevel(mBackgroundLevel))
-					platform::showErrorMessage(mTitle.mInfo.mName, "The level couldn't be started (see log.txt).");
+				requestLevel(mBackgroundLevel);
 				mMenus.openMain();
 				// (AirStrike 3D's 0x40bde0 the same, its name entry 0x427c00)
 				if (single && mProgress.scorePlace(mEndScore.mScore) < Progress::TOP_SCORES)
@@ -509,8 +519,7 @@ namespace hanatoka::airstrike
 		case Menus::Action::QuitToMenu:
 			mPaused = false;
 			mPauseMenu = false;
-			if (!loadLevel(mBackgroundLevel))
-				platform::showErrorMessage(mTitle.mInfo.mName, "The level couldn't be started (see log.txt).");
+			requestLevel(mBackgroundLevel);
 			mMenus.openMain();
 			break;
 		case Menus::Action::OptionsChanged:
@@ -527,6 +536,24 @@ namespace hanatoka::airstrike
 				mApplication->saveSettings();
 			break;
 		}
+	}
+
+	void AirStrikeGame::requestLevel(const std::string& id, int difficulty, std::vector<std::string> helicopters, Start start)
+	{
+		// AirStrike 3D's G_StartLevel first shows its loading picture (0x404230): the level waits for the frame that draws
+		// it (runFrame). The sequels' loading comics aren't built: at once
+		mPendingLevel = { id, difficulty, std::move(helicopters), start };
+		mLevelPending = true;
+		if (mTitle.mMenuLook != MenuLook::AirStrike3D)
+			loadPendingLevel();
+	}
+
+	void AirStrikeGame::loadPendingLevel()
+	{
+		mLevelPending = false;
+		mLoadingShown = false;
+		if (!loadLevel(mPendingLevel.mId, mPendingLevel.mDifficulty, mPendingLevel.mHelicopters, mPendingLevel.mStart))
+			platform::showErrorMessage(mTitle.mInfo.mName, "The level couldn't be started (see log.txt).");
 	}
 
 	std::vector<std::string> AirStrikeGame::chosenHelicopters() const
@@ -761,6 +788,10 @@ namespace hanatoka::airstrike
 							phase = 0.0f;
 					}
 				}
+				// (AirStrike 3D's scripts move by the direction bits alone: a gamepad's movement rows set them too, the
+				// stick from half its depth, 8 directions)
+				else if (mTitle.mEngine == EngineVersion::AirStrike3D)
+					down = down || depth[row] >= PAD_PRESSED;
 				// Down every frame while held (as Windows' key repeat sends it again), up once
 				bool& was = mKeysHeld[player * Menus::BINDINGS + row];
 				if (down || was)

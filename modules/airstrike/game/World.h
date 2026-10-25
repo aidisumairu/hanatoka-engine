@@ -215,7 +215,8 @@ namespace hanatoka::airstrike
 		int mapStars() const;
 		float rankFactor() const;
 		// The mouse (G_PlayerInput, with MouseControl on): the cursor's offset from the window's centre since the last
-		// frame (x right, y up), player 1's movement when no direction key is held
+		// frame (x right, y up), player 1's movement when no direction key is held. (AirStrike 3D's: the cursor moved by
+		// it, in window pixels, steers instead: playerInput)
 		void setCursorOffset(float x, float y)				{ mCursorOffset = { x, y }; }
 		// A gamepad's movement (Hanatoka's): x right, y ahead, length up to 1 (the stick's depth), a player's movement when
 		// no direction key is held (before the mouse); kept until set again
@@ -225,6 +226,15 @@ namespace hanatoka::airstrike
 		void setCameraMode(int mode)						{ mCameraMode = std::clamp(mode, 0, 3); }
 		int cameraMode() const								{ return mCameraMode; }
 		void setMousePlayer(int player)						{ mMousePlayer = player; }	// (Hanatoka's: −1 none, else whose device it is)
+		EngineVersion version() const						{ return mVersion; }
+		// AirStrike 3D's mouse control's cursor in the 800 × 600 space (x right, y down); false without a mouse player or
+		// before its first input
+		bool cursor2D(float& x, float& y) const
+		{
+			x = mCursor[0] * 800.0f / float(mScreenWidth);
+			y = mCursor[1] * 600.0f / float(mScreenHeight);
+			return mMousePlayer >= 0 && mCursor[0] >= 0.0f;
+		}
 		bool gameOver() const								{ return mGameOver; }
 		void endGame()										{ mGameOver = true; }	// GameOver (0x410e70): the game-over menu
 		// EndLevel (0x40e730): the world stops; the sequels keep each player's lives, score and rating for the next level
@@ -378,6 +388,7 @@ namespace hanatoka::airstrike
 		int32 mScreenWidth = 640;
 		int32 mScreenHeight = 480;
 		std::array<float, 2> mCursorOffset = {};
+		std::array<float, 2> mCursor = {};			// (AirStrike 3D's mouse control: the cursor, window pixels from the top left)
 		std::array<std::array<float, 2>, 2> mPadMove = {};
 		View mView;
 		ViewBounds mViewBounds;

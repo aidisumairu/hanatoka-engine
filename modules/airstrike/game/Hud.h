@@ -41,7 +41,8 @@ namespace hanatoka::airstrike
 		StartHeader0, StartHeader1, StartHeader2, Back1, Back2, Start1, Start2, Scroller1, Scroller2, IconBorder, Icons1,
 		Icons2, Icons3, MissionComplete1, MissionComplete2, Restart1, Restart2, Quit1, Quit2, Continue1, Continue2, GameOver0,
 		GameOver3, TopScores0, TopScores1, TopScores2, OptionsHeader0, OptionsHeader1, OptionsHeader2, ControlsHeader0,
-		ControlsHeader1, ControlsHeader2, ApplyOk1, ApplyOk2, Slider, SlideButton1, SlideButton2 };
+		ControlsHeader1, ControlsHeader2, ApplyOk1, ApplyOk2, Slider, SlideButton1, SlideButton2,
+		MainBarAirStrike3D, MouseCursor, Loading };	// (AirStrike 3D's HUD: mainbar.tga, mc_cur.tga; menu\loading.tga)
 
 	struct HudTextureFile
 	{
@@ -113,7 +114,9 @@ namespace hanatoka::airstrike
 		void addTitle(World& world);					// 0x407ab0
 		void addPanels(World& world);					// 0x407d20
 		void addPlayerPanels(World& world, int player);	// 0x408b00: multiplayer's, player 1 left, player 2 right
-		void addLives(World& world, int player, int x, int step);
+		// AirStrike 3D's (0x401ed0 single player, 0x402a90 co-op: a player's column; its own sheet and places)
+		void addAirStrike3DPanels(World& world, int player, bool coop);
+		void addLives(World& world, int player, int x, int step, int most = 10);
 		void addHealthBar(World& world, int player, float x, float sign);	// sign −1: mirrored from x
 
 	private:

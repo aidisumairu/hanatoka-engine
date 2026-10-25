@@ -730,6 +730,7 @@ namespace hanatoka::airstrike
 			mFree.push_back(it->get());
 		mByBlock.clear();
 		mPlayers.clear();
+		mCursor = { -1.0f, -1.0f };			// (centred at the first input, once the window's size is known)
 		mLevel = &level;
 		mMap = &map;
 		mTerrain = &terrain;
@@ -1070,6 +1071,33 @@ namespace hanatoka::airstrike
 		{
 			mGameOver = true;
 			return;
+		}
+
+		// AirStrike 3D's mouse control (0x40b550, MouseControl on, player 1's actions not disabled; Hanatoka's: the mouse's
+		// player): each direction bit set or cleared by where the cursor is against the helicopter's window rectangle's
+		// centre, 20 past it (in the 800 × 600 space) right, left, up (ahead) or down (back). Its scripts read the bits,
+		// not the movement below. The cursor here moves by the mouse's motion (the window holds the mouse)
+		if (mVersion == EngineVersion::AirStrike3D && mMousePlayer >= 0 && mMousePlayer < players)
+		{
+			if (mCursor[0] < 0.0f)
+				mCursor = { float(mScreenWidth) * 0.5f, float(mScreenHeight) * 0.5f };
+			mCursor[0] = std::clamp(mCursor[0] + mCursorOffset[0], 0.0f, float(mScreenWidth));
+			mCursor[1] = std::clamp(mCursor[1] - mCursorOffset[1], 0.0f, float(mScreenHeight));
+			const uint32 record = playerRecord(mMousePlayer);
+			const Entity* helicopter = mPlayers[size_t(mMousePlayer)];
+			if (nullptr != helicopter && memory.at(record + PlayerRecord::ACTIONS_DISABLED) == 0)
+			{
+				const float zone = 20.0f * float(mScreenHeight) / 600.0f;
+				const float x = (helicopter->mScreenMin[0] + helicopter->mScreenMax[0]) * 0.5f;
+				const float y = float(mScreenHeight) - (helicopter->mScreenMin[1] + helicopter->mScreenMax[1]) * 0.5f;
+				int32 bits = scriptTruncate(memory.getFloat(record + PlayerRecord::ACTION));
+				const auto set = [&bits](uint32 bit, bool on) { bits = on ? (bits | int32(bit)) : (bits & ~int32(bit)); };
+				set(PlayerAction::RIGHT, mCursor[0] > x + zone);
+				set(PlayerAction::LEFT, mCursor[0] < x - zone);
+				set(PlayerAction::AHEAD, mCursor[1] < y - zone);
+				set(PlayerAction::BACK, mCursor[1] > y + zone);
+				memory.setFloat(record + PlayerRecord::ACTION, float(bits));
+			}
 		}
 
 		// The movement input from the direction bits, a diagonal set to length 1

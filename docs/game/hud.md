@@ -2,7 +2,7 @@
 
 What the sequels draw over the level each frame, and how Hanatoka draws it. Evidence: AirStrike 3D II 2.51 (addresses in
 [../re/airstrike-3d-ii.md](../re/airstrike-3d-ii.md), "HUD"; read in the assembly where the decompiler drops the x87 and
-register arguments). Gulf Thunder's and AirStrike 3D's HUD are not compared yet.
+register arguments). AirStrike 3D's HUD is its own (the last section); Gulf Thunder's is not compared yet.
 
 Hanatoka: `modules/airstrike/game/Hud` fills the records after `World::runFrame`; `LevelRenderer::draw2D` draws them at
 the end of the frame.
@@ -74,3 +74,46 @@ kept), while its icons and counts are placed with positive sizes.
 - `HUD_DrawMessage` (0x406f80): a centred message for 3 seconds; only the cheat codes set one.
 - `HUD_DrawFade` (0x40b1c0): a full-screen fade whose value nothing sets (dead in this build).
 - `HUD_DrawStats` (0x40aa40): developer counters.
+
+## AirStrike 3D's HUD (read 2026-10-25)
+
+AirStrike 3D's January build (addresses in [../re/airstrike-3d.md](../re/airstrike-3d.md), "HUD and input"). `HUD_Init`
+(0x401aa0) registers without mipmaps `menu\cursor_1/2`, **`gfx\ui\mainbar.tga`** (not the sequels' `mainbar2.tga`),
+`life`, `weapons`, `missiles`, `items`, **`gfx\mc_cur.tga`** and `sounds\type.wav`. Its frame (0x4041b0), unless the HUD is
+off: the level's name (0x401c60, as the sequels' 0x407ab0), the co-op HUD (0x402a90) or the single player's (0x401ed0), a
+timed message (0x401330, the cheats', not drawn as the sequels'), then with Mouse Control on `mc_cur.tga` added at its own
+size at the cursor − (7, 7).
+
+Its player record differs from the sequels' (0x171 bytes, packed; player 1's at 0x1ebd3a8, the scripts' variables from
+the table at 0x456270: {name, player 1's address, player 2's}): the helicopter +0x00, `p_action` +0x8c, `p_scores`
++0x90 (float), `p_lives` +0x98, `p_speedfactor` +0xac, `p_weapon` +0xb0 (float, 0 … 19), the actions disabled +0xb8 (a
+byte), the 16 power-ups +0xb9 and the current one +0xf9, the 5 missiles +0xfd and the current one +0x111, the saved score
++0x165. Hanatoka's World keeps the sequels' layout for its own: the HUD reads the same values from it.
+
+The single player (0x401ed0), all from `mainbar.tga` added, the frames and panels in grey 128 (`0x80`), the bar white:
+
+| What | Where | Notes |
+|---|---|---|
+| Lives | `life.tga` at its size, x 15 + 32 each, y 555, grey 160, added | at most 5 |
+| Health | frame (10, 10) 180 × 21, UV (0, 0.836) … (0.703, 1); bar (12, 10) 172 × h × 21, UV (0.0078, 0.672) … (174 × h / 256, 0.836) | h = the helicopter's health / 400, not clamped |
+| Weapon | panel (10, 32) 70 × 39, UV (0, 0.375) … (0.273, 0.672); icon (11, 35) 66 × 35 added, white | `p_weapon` truncated; 0x456ae0's 20 UV rows, the last ten empty |
+| Missiles | from y 73, 41 apart, each held: the panel (10, y) (twice for the current one); the icon (11, y + 3) blended, white; the count at 76 − 10.5 × digits, y + 3, scale 0.75 | the count orange (208, 64, 0) for the current, else dark red (128, 8, 0); UVs 0x456c20 |
+| Score | frame (610, 10) mirrored (UV 0.703 → 0); `p_scores` truncated + the saved score at (630, 12), scale 1, (192, 48, 0) | |
+| Power-ups | from y 35, 41 apart, each held: the panel (720, y − 3) mirrored (twice for the current one); the count above 1 at 786 − 10.5 × digits, y; the icon (721, y) | icons for the first four only (the first added, the others blended); an unselected count sets only its green (8), its red stays the last set (the score's 192 or a current count's 208): kept |
+
+Co-op (0x402a90): player 1 down the left, player 2 mirrored down the right. Per player: the lives (player 2's from 753, −32
+each); the health (player 2's frame (610, 10) mirrored, its bar ending at 788, UVs reversed); the score's own frame under
+it (10 / 610, 32), the score at (170 − 14 × digits, 34) / (630, 34); the weapon's panel (10 / 720, 54) (player 1's
+mirrored), its icon (11 / 721, 57); the missiles from y 95 (counts at 76 / 786 − …); the power-ups in a second column from
+y 57: player 1's at x 82 (icons 86, counts 148 − …), player 2's at 648 mirrored (icons 649, counts 714 − …).
+
+**Its input** (0x40b440, each frame before the scripts): the scripts' one-shot requests (0x200, 0x100, 0x400) as the
+sequels'; the game over (player 1's lives below 0, in co-op both: 0x424f50 pushed); then **Mouse Control** (0x1fa8338, as the
+original's option; player 1 with its actions enabled): the cursor (800 × 600, the window's) against the helicopter's
+window rectangle's centre (its entity's +0x1c3 … +0x1d3, × 800 / width; y as 600 − y): RIGHT set past x + 20, else
+cleared; LEFT before x − 20; AHEAD above y − 20; BACK below y + 20. Its player script moves only by `p_action`'s direction
+bits (each held adds 1000 × the frame time to the velocity, which decays by 330 a second, at most 150); there's no
+analog movement (no `GetPlayerAccel`). **Hanatoka's**: the mouse's player (Configure Controls' Device) is Mouse Control's;
+the cursor moves by the mouse's motion (the window holds the mouse), centred at a level's start, drawn as the original's
+`mc_cur.tga`; a gamepad's movement rows set the direction bits (the stick from half its depth: 8 directions, not the
+sequels' 360°).

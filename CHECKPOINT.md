@@ -789,6 +789,21 @@ three) with the credits as the tenth page; the name entry after a game (`AirStri
 loading picture (none of the three games has one yet: one job), AirStrike 3D's player record (with its game). Checked:
 Debug builds clean (the engine; the three game repos Debug and Release), 132 tests (new: menus_airstrike3d_more_menus).
 
+**2026-10-25, AirStrike 3D's input, HUD and loading picture** (the user's playtest: the HUD black, the helicopter not
+moving by the mouse or the gamepad). Found: its player script moves by `p_action`'s direction bits alone (no
+`GetPlayerAccel`), so our gamepad movement (the analog path) and the sequels' mouse (a relative offset) never reached it;
+the HUD was the sequels' on `mainbar2.tga`, which AirStrike 3D hasn't. Read: `G_PlayerInput` (0x40b440: Mouse Control by
+the cursor against the helicopter's screen rectangle), `HUD_Init` (0x401aa0), the HUD's frame (0x4041b0), the single
+player's and co-op panels (0x401ed0, 0x402a90; the layout by the emulator), the scripts' player variables (0x456270), the
+loading picture's callers (G_StartLevel). Built: `World::playerInput`'s AirStrike 3D mouse control (a cursor moved by the
+mouse's motion, centred at a level's start; `cursor2D`), the gamepad's movement rows setting the direction bits for
+AirStrike 3D (8 directions: its script can't take the sequels' 360°), `Hud::addAirStrike3DPanels` and `mc_cur.tga`
+(`HudTexture::MainBarAirStrike3D`, `MouseCursor`, `Loading`), `AirStrikeGame::requestLevel` (the loading picture's frame,
+then the level). The tool's `run` turns the mouse off and reports y and `p_action`. Checked: Debug builds clean (the
+engine; the three game repos Debug and Release), 134 tests (new: world_airstrike3d_mouse_sets_the_direction_bits,
+hud_airstrike3d_has_its_own_panels); our AirStrike 3D started from the menus (a window shot: the HUD drawn; the run tool:
+the keys move the helicopter).
+
 - Inventory pages: [docs/games/airstrike-3d.md](docs/games/airstrike-3d.md),
   [docs/games/airstrike-3d-ii.md](docs/games/airstrike-3d-ii.md),
   [docs/games/airstrike-3d-ii-gulf-thunder.md](docs/games/airstrike-3d-ii-gulf-thunder.md); side by side and the
@@ -889,9 +904,14 @@ Debug builds clean (the engine; the three game repos Debug and Release), 132 tes
    the icons' places and blends, the credits page; Left / Right), the name entry (lose every life with a top-15 score:
    "Please enter your name:", typing, Ok, then Top Scores), Options in II's tabs in this look (the tabs' place on the box,
    the sliders' knobs and their glow, Apply's picture appearing after a display change, the pause menu's Options with the
-   display rows greyed; Controls: the rows, the capture, the Device row). **Next**: the loading pictures (the three games:
-   a frame drawn before the level loads; AirStrike 3D's 0x404230 read); AirStrike 3D's player record (20 weapon slots
-   cleared each level by its `G_NewGame`, the helicopter choice at +0x88) with its game.
+   display rows greyed; Controls: the rows, the capture, the Device row). **AirStrike 3D's input, HUD and loading
+   picture** (built 2026-10-25, docs/game/hud.md "AirStrike 3D's HUD"): **the user tests** in a level: Mouse & Keyboard
+   (the helicopter follows the mc_cur ring, 20 pixels of dead zone; compare the feel with the sandbox's Mouse Control),
+   a gamepad's d-pad and stick (8 directions, the stick from half its depth), the keyboard; the HUD against the sandbox
+   (the health bar and frame, the weapon's panel and icon, the missiles' and power-ups' panels and counts, the score, the
+   lives; co-op's two columns); the loading picture's flash before a level. **Next**: II's and Gulf Thunder's loading
+   comics; AirStrike 3D's player record (20 weapon slots cleared each level by its `G_NewGame`, the helicopter choice at
+   +0x88) with its game.
 3. **The draw code, open points**: whether the shadows are as faint as the original's (a sandbox screenshot), the terrain's texture
    orientation against a screenshot from the sandbox, AirStrike 3D's OpenGL renderer and its water, the `water`
    value, the 14 32-bit TGAs with 0 alpha bits in AirStrike 3D II (D3DX would load them opaque).

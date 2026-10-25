@@ -93,6 +93,10 @@ namespace hanatoka::airstrike
 		case HudTexture::Weapons:	return { "gfx\\ui\\weapons.tga", false };
 		case HudTexture::Missiles:	return { "gfx\\ui\\missiles.tga", false };
 		case HudTexture::Items:		return { "gfx\\ui\\items.tga", false };
+		// (AirStrike 3D's HUD_Init 0x401aa0: R_RegisterTextureNoMip)
+		case HudTexture::MainBarAirStrike3D:	return { "gfx\\ui\\mainbar.tga", false };
+		case HudTexture::MouseCursor:	return { "gfx\\mc_cur.tga", false };
+		case HudTexture::Loading:	return { "menu\\loading.tga", false };
 		case HudTexture::Font:		return { "gfx\\ui\\font.tga", true };
 		case HudTexture::FontAlpha:	return { "gfx\\ui\\font_alpha.tga", true };
 		case HudTexture::Cursor1:	return { "menu\\cursor_1.tga", true };
@@ -196,6 +200,18 @@ namespace hanatoka::airstrike
 		if (nullptr == level || level->mIntermission || world.levelEnded() || world.gameOver())
 			return;
 		addTitle(world);
+		if (world.version() == EngineVersion::AirStrike3D)
+		{
+			// 0x4041b0: the level's name, the panels, then (MouseControl on) mc_cur.tga added at the cursor − (7, 7)
+			for (int player = 0; player < (world.multiplayer() ? 2 : 1); ++player)
+				addAirStrike3DPanels(world, player, world.multiplayer());
+			if (float x = 0.0f, y = 0.0f; world.cursor2D(x, y))
+			{
+				setColor(1.0f, 1.0f, 1.0f, 1.0f);
+				addPicture(HudTexture::MouseCursor, int32(x) - 7, int32(y) - 7, BlendMode::Add);
+			}
+			return;
+		}
 		if (!world.multiplayer())
 			addPanels(world);
 		else
@@ -422,13 +438,130 @@ namespace hanatoka::airstrike
 		}
 	}
 
-	void Hud::addLives(World& world, int player, int x, int step)
+	void Hud::addAirStrike3DPanels(World& world, int player, bool coop)
 	{
-		// At most 10 along the bottom, grey
+		// mainbar.tga (256 × 256): the health frame, the health bar, a panel; all additive, the frames and panels grey.
+		// Single player: the health top left, the weapon under it, the missiles under that (41 apart), the score's frame
+		// top right, the power-ups down the right. Co-op: each player's column, player 2's mirrored on the right: the
+		// health, the score's frame under it, the weapon, the missiles; the power-ups in a column beside them
+		static constexpr Rect FRAME = { 0.0f, 0.8359375f, 0.703125f, 1.0f };
+		static constexpr Rect FRAME_MIRRORED = { 0.703125f, 0.8359375f, 0.0f, 1.0f };
+		static constexpr Rect PANEL_UV = { 0.0f, 0.375f, 0.2734375f, 0.671875f };
+		static constexpr Rect PANEL_MIRRORED = { 0.2734375f, 0.375f, 0.0f, 0.671875f };
+		// The weapons' icons (0x456ae0, by p_weapon; its last ten empty) and the missiles' (0x456c20)
+		static constexpr std::array<Rect, 10> WEAPONS = { { { 0.0f, 0.727f, 0.258f, 1.0f }, { 0.258f, 0.727f, 0.516f, 1.0f },
+			{ 0.516f, 0.727f, 0.774f, 1.0f }, { 0.774f, 0.727f, 0.998f, 1.0f }, { 0.0f, 0.18f, 0.258f, 0.453f },
+			{ 0.516f, 0.453f, 0.774f, 0.727f }, { 0.774f, 0.453f, 0.998f, 0.727f }, { 0.0f, 0.453f, 0.258f, 0.727f },
+			{ 0.258f, 0.453f, 0.516f, 0.727f }, { 0.258f, 0.18f, 0.516f, 0.453f } } };
+		static constexpr std::array<Rect, 5> MISSILES = { { { 0.0f, 0.727f, 0.258f, 1.0f }, { 0.516f, 0.727f, 0.774f, 1.0f },
+			{ 0.258f, 0.727f, 0.516f, 1.0f }, { 0.774f, 0.727f, 0.998f, 1.0f }, { 0.0f, 0.501f, 0.258f, 0.727f } } };
+		// The power-ups' icons: only the first four have one (the first added)
+		static constexpr std::array<Rect, 4> POWER_UPS = { { { 0.0f, 0.453f, 0.258f, 0.727f }, { 0.774f, 0.727f, 0.998f, 1.0f },
+			{ 0.258f, 0.727f, 0.516f, 1.0f }, { 0.516f, 0.727f, 0.774f, 1.0f } } };
+		constexpr float GREY = 128.0f / 255.0f;
+		ScriptMemory& memory = world.machine().memory();
+		const uint32 record = world.playerRecord(player);
+		const auto count = [&](uint32 field, int kind) { return int32(memory.at(record + field + uint32(kind) * 4)); };
+		const bool right = player == 1;
+		const auto grey = [this]() { setColor(GREY, GREY, GREY, 1.0f); };
+		const auto countText = [this](const std::string& text, float edge, int y)
+			{ addDigits(text, int32(edge - double(text.size() * 14) * 0.75), y, 0.75f); };
+
+		addLives(world, player, right ? 753 : 15, right ? -32 : 32, 5);
+		// The health: its frame, then the bar (the health / 400) 172 wide at most from x 12 (player 2's to x 788)
+		grey();
+		addQuad(HudTexture::MainBarAirStrike3D, right ? 610.0f : 10.0f, 10.0f, 180.0f, 21.0f, right ? FRAME_MIRRORED : FRAME, BlendMode::Add);
+		if (const Entity* helicopter = world.playerEntity(player))
+		{
+			const float health = world.get(*helicopter, Field::HEALTH) / 400.0f;
+			const float width = health * 172.0f, u = health * 174.0f * 0.00390625f;
+			setColor(1.0f, 1.0f, 1.0f, 1.0f);
+			addQuad(HudTexture::MainBarAirStrike3D, right ? 788.0f - width : 12.0f, 10.0f, width, 21.0f,
+				right ? Rect{ u, 0.671875f, 0.0078125f, 0.8359375f } : Rect{ 0.0078125f, 0.671875f, u, 0.8359375f }, BlendMode::Add);
+		}
+		// The score (this level's and the saved): single player in the frame top right, co-op in its own under the health
+		const std::string score = std::to_string(int32(memory.getFloat(record + PlayerRecord::SCORES))
+			+ int32(memory.at(record + PlayerRecord::SAVED_SCORE)));
+		grey();
+		if (!coop)
+			addQuad(HudTexture::MainBarAirStrike3D, 610.0f, 10.0f, 180.0f, 21.0f, FRAME_MIRRORED, BlendMode::Add);
+		else
+			addQuad(HudTexture::MainBarAirStrike3D, right ? 610.0f : 10.0f, 32.0f, 180.0f, 21.0f, right ? FRAME_MIRRORED : FRAME, BlendMode::Add);
+		setColor(192.0f / 255.0f, 48.0f / 255.0f, 0.0f, 1.0f);
+		addDigits(score, (!coop || right) ? 630 : 170 - int32(score.size()) * 14, coop ? 34 : 12, 1.0f);
+
+		// The weapon's panel and icon (p_weapon, truncated)
+		const float top = coop ? 54.0f : 32.0f;
+		const float column = right ? 720.0f : 10.0f;
+		const Rect& panel = (coop && !right) ? PANEL_MIRRORED : PANEL_UV;
+		grey();
+		addQuad(HudTexture::MainBarAirStrike3D, column, top, 70.0f, 39.0f, panel, BlendMode::Add);
+		const int32 weapon = int32(memory.getFloat(record + PlayerRecord::WEAPON));
+		setColor(1.0f, 1.0f, 1.0f, 1.0f);
+		if (weapon >= 0 && size_t(weapon) < WEAPONS.size())
+			addQuad(HudTexture::Weapons, column + 1.0f, top + 3.0f, 66.0f, 35.0f, WEAPONS[size_t(weapon)], BlendMode::Add);
+
+		// The missiles held under it, 41 apart: the panel (twice for the current one), the icon, the count orange for the
+		// current one, else dark red
+		const int32 missile = int32(memory.at(record + PlayerRecord::MISSILE));
+		float y = top + 41.0f;
+		for (int kind = 0; kind < PlayerRecord::MISSILE_KINDS; ++kind)
+		{
+			const int32 held = count(PlayerRecord::MISSILES, kind);
+			if (held == 0)
+				continue;
+			grey();
+			for (int i = (missile == kind) ? 0 : 1; i < 2; ++i)
+				addQuad(HudTexture::MainBarAirStrike3D, column, y, 70.0f, 39.0f, panel, BlendMode::Add);
+			setColor(1.0f, 1.0f, 1.0f, 1.0f);
+			addQuad(HudTexture::Missiles, column + 1.0f, y + 3.0f, 66.0f, 35.0f, MISSILES[size_t(kind)], BlendMode::Alpha);
+			if (missile == kind)
+				setColor(208.0f / 255.0f, 64.0f / 255.0f, 0.0f, 1.0f);
+			else
+				setColor(GREY, 8.0f / 255.0f, 0.0f, 1.0f);
+			countText(std::to_string(held), right ? 786.0f : 76.0f, int32(y) + 3);
+			y += 41.0f;
+		}
+
+		// The power-ups held: single player down the right from y 35, co-op beside the column (x 82, player 2's 648); the
+		// count only above 1. (The original sets an unselected count's green alone, its red left as the last set: the
+		// score's or the last selected count's; kept)
+		const int32 powerUp = int32(memory.at(record + PlayerRecord::POWER_UP));
+		const float powerX = !coop ? 720.0f : right ? 648.0f : 82.0f;
+		const float iconX = !coop ? 721.0f : right ? 649.0f : 86.0f;
+		const float countEdge = !coop ? 786.0f : right ? 714.0f : 148.0f;
+		const Rect& powerPanel = (!coop || right) ? PANEL_MIRRORED : PANEL_UV;
+		float red = 192.0f / 255.0f;
+		y = coop ? 57.0f : 35.0f;
+		for (int kind = 0; kind < PlayerRecord::POWER_UP_KINDS; ++kind)
+		{
+			const int32 held = count(PlayerRecord::POWER_UPS, kind);
+			if (held == 0)
+				continue;
+			grey();
+			for (int i = (powerUp == kind) ? 0 : 1; i < 2; ++i)
+				addQuad(HudTexture::MainBarAirStrike3D, powerX, y - 3.0f, 70.0f, 39.0f, powerPanel, BlendMode::Add);
+			if (held > 1)
+			{
+				if (powerUp == kind)
+					red = 208.0f / 255.0f;
+				setColor(red, (powerUp == kind) ? 64.0f / 255.0f : 8.0f / 255.0f, 0.0f, 1.0f);
+				countText(std::to_string(held), countEdge, int32(y));
+			}
+			setColor(1.0f, 1.0f, 1.0f, 1.0f);
+			if (size_t(kind) < POWER_UPS.size())
+				addQuad(HudTexture::Items, iconX, y, 66.0f, 35.0f, POWER_UPS[size_t(kind)], (kind == 0) ? BlendMode::Add : BlendMode::Alpha);
+			y += 41.0f;
+		}
+	}
+
+	void Hud::addLives(World& world, int player, int x, int step, int most)
+	{
+		// At most 10 along the bottom (AirStrike 3D's 5), grey
 		setColor(0.627451f, 0.627451f, 0.627451f, 1.0f);
 		float lives = world.machine().memory().getFloat(world.playerRecord(player) + PlayerRecord::LIVES);
-		if (lives > 10.0f)
-			lives = 10.0f;
+		if (lives > float(most))
+			lives = float(most);
 		for (int i = 0; i < int32(lives); ++i)
 			addPicture(HudTexture::Life, x + i * step, 555, BlendMode::Add);
 	}

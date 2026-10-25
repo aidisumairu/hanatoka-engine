@@ -748,9 +748,10 @@ information pages and the credits (the builders' and frames' AirStrike 3D branch
 slider's, binding rows', text field's and Device's look; `HudTexture::TopScores0` … `SlideButton2`; the pages'
 addresses `PAGE_TEXT_AIRSTRIKE3D`). **Shortcuts**: the next level carries II's upgrades (AirStrike 3D's `G_NewGame`
 clears the 20 weapon slots each level: its player record, with its game); Mission Complete's grid only by the mouse (the
-pad steps past it; the keyboard's Up / Down stop on it, the original's quirk); no loading picture (`menu\loading.tga`,
-0x404230: a black screen, the picture 256 square at (272, 172) unless 0x4d4375, a line 780 × the progress wide at (10,
-595); II's and Gulf Thunder's loading pictures aren't built either: one job for the three, a frame drawn before the
-level loads).
+pad steps past it; the keyboard's Up / Down stop on it, the original's quirk). **The loading picture** (built
+2026-10-25; `menu\loading.tga`, 0x404230, from G_StartLevel: a black screen, the picture 256 square at (272, 172) unless
+0x4d4375, a line 780 × the progress wide at (10, 595)): a level the menus ask for (`AirStrikeGame::requestLevel`) waits
+for one frame drawing the black screen and the picture (no progress line: the load is one step here), then loads.
 
-**Next**: the loading pictures (the three games), the corner texts and extra images (Settings.xml's), the tooltips.
+**Next**: II's and Gulf Thunder's loading comics (per level, `gfx\ui\comix`), the corner texts and extra images
+(Settings.xml's), the tooltips.

@@ -198,3 +198,31 @@ HANATOKA_TEST(hud_types_the_levels_name_then_fades_it)
 	runTo(5.6f);
 	HANATOKA_CHECK(title().empty());
 }
+
+HANATOKA_TEST(hud_airstrike3d_has_its_own_panels)
+{
+	// AirStrike 3D's HUD (0x401ed0): mainbar.tga's health frame at (10, 10) and the bar 172 × health / 400 from 12; the
+	// weapon's panel at (10, 32), its icon at (11, 35); a missile's panel 41 lower, twice when current, its count at
+	// 76 − 10.5; the score's frame top right
+	Level level;
+	World world(level.mFiles, level.mObjects, EngineVersion::AirStrike3D);
+	world.newGame(0, { 1, 0, 0, 0, 0, 0, 0, 0, 0 });
+	world.startLevel(level.mLevel, level.mMap, level.mTerrain, { "heli" });
+	ScriptMemory& memory = world.machine().memory();
+	const uint32 record = world.playerRecord(0);
+	world.set(*world.playerEntity(0), Field::HEALTH, 200.0f);
+	memory.setFloat(record + PlayerRecord::WEAPON, 0.0f);
+	memory.at(record + PlayerRecord::MISSILES + 4) = 3;
+	memory.at(record + PlayerRecord::MISSILE) = 1;
+	Hud hud;
+	hud.update(world);
+	HANATOKA_CHECK(quadsOf(hud, HudTexture::MainBar).empty());
+	const Quad2D* bar = quadAt(hud, HudTexture::MainBarAirStrike3D, 12.0f, 10.0f);
+	HANATOKA_CHECK(nullptr != bar && bar->mWidth == 86.0f && bar->mBlend == BlendMode::Add);
+	HANATOKA_CHECK(nullptr != quadAt(hud, HudTexture::MainBarAirStrike3D, 610.0f, 10.0f));
+	HANATOKA_CHECK(nullptr != quadAt(hud, HudTexture::Weapons, 11.0f, 35.0f));
+	const std::vector<Quad2D> panels = quadsOf(hud, HudTexture::MainBarAirStrike3D);
+	HANATOKA_CHECK_EQUAL(std::count_if(panels.begin(), panels.end(), [](const Quad2D& q) { return q.mY == 73.0f; }), 2);
+	HANATOKA_CHECK(nullptr != quadAt(hud, HudTexture::Missiles, 11.0f, 76.0f));
+	HANATOKA_CHECK(nullptr != quadAt(hud, HudTexture::Font, 65.0f, 76.0f));
+}

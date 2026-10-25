@@ -893,6 +893,7 @@ namespace
 		const Terrain terrain = buildTerrain(map, *level, version);
 		World world(files, objects, version);
 		world.setWeapons(weapons);
+		world.setMousePlayer(-1);			// (the keys given steer; AirStrike 3D's mouse control would override them)
 		int failed = 0;
 		auto report = [&](int frame)
 		{
@@ -910,11 +911,13 @@ namespace
 			ScriptMemory& memory = world.machine().memory();
 			const uint32 record = world.playerRecord(0);
 			printf("frame %5d  map %7.1f  entities %4zu (active %d, waiting %d, leaving %d; shadows %d planar, %d projected; marks %d)"
-				"  player x %g health %g lives %g score %g\n",
+				"  player x %g y %g health %g lives %g score %g action %g%s\n",
 				frame, world.mapPosition(), world.entities().size(), states[0], states[1], states[2], planar, projected, marks,
 				(nullptr != helicopter) ? world.get(*helicopter, Field::POSITION) : 0.0f,
+				(nullptr != helicopter) ? world.get(*helicopter, Field::POSITION + 1) : 0.0f,
 				(nullptr != helicopter) ? world.get(*helicopter, Field::HEALTH) : 0.0f, memory.getFloat(record + PlayerRecord::LIVES),
-				memory.getFloat(record + PlayerRecord::SCORES));
+				memory.getFloat(record + PlayerRecord::SCORES), memory.getFloat(record + PlayerRecord::ACTION),
+				(memory.at(record + PlayerRecord::ACTIONS_DISABLED) != 0) ? " (disabled)" : "");
 		};
 		try
 		{
