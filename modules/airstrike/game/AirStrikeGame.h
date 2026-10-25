@@ -24,6 +24,7 @@
 #include "airstrike/formats/ParticleDefinitions.h"
 #include "airstrike/formats/WeaponDefinitions.h"
 #include "airstrike/game/Hud.h"
+#include "airstrike/game/Intro.h"
 #include "airstrike/game/LevelRenderer.h"
 #include "airstrike/game/Menus.h"
 #include "airstrike/game/Sound.h"
@@ -89,7 +90,7 @@ namespace hanatoka::airstrike
 			Start start = Start::NewGame);
 		void loadPendingLevel();
 		// The loading screen (AirStrike 3D's picture 0x404230, II's comic 0x40adf0, Gulf Thunder's 0x40acb0)
-		void drawLoading(Layer2D& layer);
+		void drawLoading(Layer2D& layer, const std::string& levelId);	// its picture if a game level
 		// The level's end (EndLevel): its radio talk, then (0x427f40) the progress (the next level and the level's
 		// helicopter open, the last game's level) and Mission Complete
 		void levelEnded();
@@ -110,6 +111,8 @@ namespace hanatoka::airstrike
 		// The menus' input (0x415d20's messages: the mouse in the 800 × 600 space, the presses since the last frame) and
 		// what an activated item asks for
 		void runMenus(const platform::Input& input);
+		bool runIntro(app::FrameContext& context);		// false once the intros are over (the frame then the menus')
+		void runSound(app::FrameContext& context);		// the sound's frame and this frame's samples
 		void menuAction(Menus::Action action);
 
 	private:
@@ -168,6 +171,10 @@ namespace hanatoka::airstrike
 		PendingLevel mPendingLevel;					// (requestLevel's, until loaded)
 		bool mLevelPending = false;
 		bool mLoadingShown = false;					// its loading picture drawn: the level loads the next frame
+		bool mPrepareShown = false;					// the loading screen of a renderer not yet prepared drawn: prepared the next frame
+		Intro mIntro;								// before the main menu (Settings.xml's intros, II's comic)
+		std::array<bool, 256> mIntroKeysHeld = {};
+		std::array<bool, Menus::PAD_CODES> mIntroPadsHeld = {};
 	};
 
 }

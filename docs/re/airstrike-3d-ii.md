@@ -340,6 +340,20 @@ functions (0x41f290 … 0x421ba0), not named one by one here.
 | 0x425d50 | `R_DrawText` | Text (EAX, flags ECX: 0x4000 centred, 0x2000 right-aligned, 0x10000 `{` `}` white markup): x, y, colour (alpha 1); 30 × 15 cells of font.tga, additive, the advance from 0x49cc50 |
 | 0x426230 | `R_DrawTextShadow` | The same layout on font_alpha.tga, alpha-blended in the colour's alpha |
 | 0x4263e0 | `R_DrawDigits` | Text (EAX) at x, y, scale: whole 32 × 16 cells × scale of font.tga, additive, 14 × scale apart |
+| 0x42b8c0 | (the main menu's frame, its text) | After 0x422eb0, the backdrop (0x42b610), the items (0x426570 on 0x21128a0), then Settings.xml's version (0x22192a4) at (20, 580) flags 0x1000 and copyright (0x22192c0) at (780, 580) flags 0x2000 (right), both 0x808080, each only when not empty |
+
+### Intros and Settings.xml ([../game/intro.md](../game/intro.md), [../formats/settings-xml.md](../formats/settings-xml.md))
+
+| Address | Our name | What it does |
+|---|---|---|
+| 0x41e130 | `Settings_Parse` | Settings.xml's tree: CheckCD, PostScores, Demo (Purchase, NagScreen), Info (version 0x22192a4, copyright 0x22192c0: std::strings), AtExit, Intros (BuiltIn 0, Image 1 with BackColor, Video 2: records of kind, name, colour into the list 0x22192fc), Logotypes (Image: name, x, y, invertAxisX / Y into 0x2219308) |
+| 0x410530 | `G_StartIntros` | The brightness kept (0x54328c) and 0.5 meanwhile; with intros allowed (0x49f8fc): per Settings intro an `IntroPageDivoGames` (BuiltIn named DivoGames, 0x410b80) or `IntroPageImage` (Image; Video none), then `IntroPageStory1` … `4`, into the page list 0x22191d4; none: the menus at once (0x410cd0) |
+| 0x410850 | `G_IntroFrame` | The page's clock (+0x20) += the speed (0x543290) × the frame time (0x49f920); its done (vtable +8) → the next page, whose init (+4) sets the speed 1 (a failed init skips it); past the last: 0x4104b0, BASS stopped, the brightness back, the menus (0x410cd0); then the page's draw (+0xc) in a 2D frame (0x430e50, 0x4309b0, 0x431110) |
+| 0x4110f0, 0x416041 | (the key and the click in the intros) | With the intros on (0x4c2023): the speed × 4 |
+| 0x40ed10 / 0x40ed40 / 0x40ed60 | `IntroPageDivoGames_Init` / `IntroPageDivoGames_Done` / `IntroPageDivoGames_Draw` | gfx\logo.tga (R_RegisterTexture), the clock from −0.5; done past 8; white, the symbol (u 0.7 … 1) at (400 − 52f, 166) 104f × 268 for f = min(c / 2, 1); from 2 the lettering (322, 180) 164 × 52 (0.01, 0.8 … 0.64, 1) and (318, 232) 164 × 204 (0.01, 0 … 0.64, 0.8), alpha (c − 2) / 2 until 4; past 7 white at alpha c − 7 |
+| 0x40f1e0, 0x40f280 / 0x40f000 / 0x40f020 | `IntroPageStory1_Init`, `IntroPageStory2_Init` / `IntroPageStorySimple_Done` / `IntroPageStorySimple_Draw` | Story1 starts music\track02.mo3 (0x422880, BASS stopped first); eight pieces `Frame#<n>_<row>_<column>` (0x438550) at (256 column, 150 + 256 row) on black, opaque; from 0 to 2 the fade colour (+0x48: Story1 and 2 white) at alpha (2 − c) / 2, from 5 the other (+0x4c: Story1 white, Story2 black) at (c − 5) / 2; done from 7 |
+| 0x40f310 / 0x40f3f0 / 0x40f410 | `IntroPageStory3_Init` / `IntroPageStory3_Done` / `IntroPageStory3_Draw` | Sixteen pieces; the top four (3_1_0_*) at y (1 − c / 2) × 200 to 2 s then 0, black over them at (2 − c) / 2; groups fading in by alpha over a second: at 3 s 3_2_* (0, 162) (256, 162) (0, 418) (256, 418), 5 s 3_3_* (190, 147) (446, 147), 10 s 3_4_* (472, 100) (728, 100) (472, 356) (728, 356), 12 s 3_5_* (264, 384) (520, 384); from 18 black at 1 − (20 − c) / 2; done from 20 |
+| 0x4100b0 / 0x410140 / 0x410160 | `IntroPageStory4_Init` / `IntroPageStory4_Done` / `IntroPageStory4_Draw` | 4_1_* at (256 column, 90 + 256 row), black over them at (2 − c) / 2; from 3 4_2_0_0 (39, 120) and 4_2_0_1 (295, 120) fading in over a second; from 9 black at 1 − (11 − c) / 2; done from 11 |
 
 ### Sound ([../game/sound.md](../game/sound.md))
 

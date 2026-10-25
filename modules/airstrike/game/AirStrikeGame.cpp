@@ -1,6 +1,7 @@
 #include "airstrike/game/AirStrikeGame.h"
 
 #include "airstrike/formats/Executable.h"
+#include "airstrike/formats/GameSettings.h"
 #include "airstrike/formats/TgaImage.h"
 #include "airstrike/game/DevPanels.h"
 #include "hanatoka/app/Application.h"
@@ -233,6 +234,25 @@ namespace hanatoka::airstrike
 		if (mTitle.mMenus)
 		{
 			setMenuContent();
+			// Settings.xml (0x41e130): the main menu's version and copyright, Hanatoka's lines under them (user decision);
+			// its intros before the menus (0x410530; II's comic after them), unless -nointro
+			GameSettings settings;
+			if (const std::optional<std::vector<uint8>> data = mFiles.read("Settings.xml"))
+				settings = parseGameSettings(std::string_view(reinterpret_cast<const char*>(data->data()), data->size()));
+			std::vector<std::string> versionLines = { settings.mVersion, "Hanatoka v" HANATOKA_VERSION_STRING,
+				"Hanatoka " + mTitle.mInfo.mName + " v" + mTitle.mInfo.mVersion };
+			const std::string copyright = (mTitle.mMenuLook == MenuLook::AirStrike3D) ? "Copyright 2003-2007 DivoGames" : settings.mCopyright;
+			std::vector<std::string> copyrightLines = { copyright, "2026 aidisumairu" };
+			for (std::vector<std::string>* lines : { &versionLines, &copyrightLines })
+				std::erase(*lines, std::string());
+			mMenus.setInfoText(std::move(versionLines), std::move(copyrightLines));
+			if (menus && !application.getCommandLine().has("nointro"))
+			{
+				// (the menus' music not yet: 0x410530 runs before it; the background level's music started at the end)
+				mIntro.start(settings.mIntros, mTitle.mMenuLook == MenuLook::AirStrike3DII);
+				if (mIntro.isRunning())
+					mSound.stopMusic();
+			}
 			if (menus)
 				mMenus.openMain();
 		}
@@ -271,17 +291,37 @@ namespace hanatoka::airstrike
 			drawLogo(*context.mImage);
 			return;
 		}
+		// (a renderer switch can make a new SDL window: the relative mode set again on it)
+		if (nullptr != mApplication && mWindow != mApplication->getWindow().getSdlWindow())
+		{
+			mWindow = mApplication->getWindow().getSdlWindow();
+			mCursorCaptured = false;
+		}
 		// A level asked for: its loading screen this frame, the level the next
 		if (mLevelPending && mLoadingShown)
 			loadPendingLevel();
 		else if (mLevelPending)
 		{
 			Layer2D loading;
-			drawLoading(loading);
-			mRenderer->draw(*context.mRenderer, *mWorld, loading.quads(), context.mImage->getWidth(), context.mImage->getHeight());
+			drawLoading(loading, mPendingLevel.mId);
+			mRenderer->drawLoading(*context.mRenderer, loading.quads(), context.mImage->getWidth(), context.mImage->getHeight());
 			mLoadingShown = true;
 			return;
 		}
+		// A renderer not prepared yet (the first frame, a switch): the loading screen (the level's picture in a game, the
+		// menus' without), then the next frame makes every pipeline the menus and levels draw with and this level's
+		// textures before drawing
+		if (!mRenderer->isPrepared(*context.mRenderer) && !mPrepareShown)
+		{
+			Layer2D loading;
+			drawLoading(loading, mLevelId);
+			mRenderer->drawLoading(*context.mRenderer, loading.quads(), context.mImage->getWidth(), context.mImage->getHeight());
+			mPrepareShown = true;
+			return;
+		}
+		mPrepareShown = false;
+		if (mIntro.isRunning() && runIntro(context))
+			return;
 		if (nullptr != context.mInput && mMenus.isOpen())
 			runMenus(*context.mInput);
 		else if (nullptr != context.mInput)
@@ -355,9 +395,13 @@ namespace hanatoka::airstrike
 				{ preview.mAngles[0], preview.mAngles[1], preview.mAngles[2] });
 		mRenderer->draw(*context.mRenderer, *mWorld, mQuads, width, height, mPreview, mHud.quads().size() + preview.mSplit,
 			preview.mViewport);
-		const auto audioStart = std::chrono::steady_clock::now();
-		context.mRenderMs = std::chrono::duration<double, std::milli>(audioStart - drawStart).count();
+		context.mRenderMs = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - drawStart).count();
+		runSound(context);
+	}
 
+	void AirStrikeGame::runSound(app::FrameContext& context)
+	{
+		const auto audioStart = std::chrono::steady_clock::now();
 		// The sound's frame (0x422790, after G_Frame), then this frame's share of samples
 		// 0x422790: the slots at their entities' (x, y) (+0x98, +0x9c), the listener facing the view's second column (x, y)
 		const View& view = mWorld->view();
@@ -374,6 +418,47 @@ namespace hanatoka::airstrike
 			mSound.render(*context.mAudio, frames, context.mAudioSampleRate);
 		}
 		context.mAudioMs = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - audioStart).count();
+	}
+
+	bool AirStrikeGame::runIntro(app::FrameContext& context)
+	{
+		// 0x410850's frame: a key, a click (0x4110f0, 0x416041) or here a gamepad press speeds the page up; the pages on
+		// the 2D layer alone, at the brightness 0.5 (0x410530: the image as it is)
+		if (nullptr != context.mInput)
+		{
+			const std::array<bool, 256> held = heldKeys(*context.mInput);
+			bool pressed = false;
+			for (size_t key = 1; key < held.size(); ++key)
+				pressed = pressed || (held[key] && !mIntroKeysHeld[key]);
+			mIntroKeysHeld = held;
+			for (int code = 0; code < Menus::PAD_CODES; ++code)
+			{
+				bool down = false;
+				for (const platform::GamepadState& pad : context.mInput->getGamepads())
+					down = down || padValue(pad, code) >= PAD_PRESSED;
+				pressed = pressed || (down && !mIntroPadsHeld[size_t(code)]);
+				mIntroPadsHeld[size_t(code)] = down;
+			}
+			if (pressed)
+				mIntro.speedUp();
+		}
+		Layer2D layer;
+		if (mIntro.frame(float(std::min(context.mSeconds, 0.1)), layer))
+			mSound.playMusic(Intro::STORY_MUSIC);
+		if (!mIntro.isRunning())
+		{
+			// 0x410850's end: the music stopped, the brightness back, the menus with the background level's music
+			if (nullptr != mWorld && nullptr != mWorld->level())
+				mSound.playMusic(mWorld->level()->mMusic);
+			mRenderer->setBrightness(mOptions.mBrightness);
+			return false;
+		}
+		mRenderer->setBrightness(0.5f);
+		const auto drawStart = std::chrono::steady_clock::now();
+		mRenderer->drawLoading(*context.mRenderer, layer.quads(), context.mImage->getWidth(), context.mImage->getHeight(), mWorld.get());
+		context.mRenderMs = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - drawStart).count();
+		runSound(context);
+		return true;
 	}
 
 	void AirStrikeGame::runMenus(const platform::Input& input)
@@ -542,11 +627,11 @@ namespace hanatoka::airstrike
 		mLevelPending = true;
 	}
 
-	void AirStrikeGame::drawLoading(Layer2D& layer)
+	void AirStrikeGame::drawLoading(Layer2D& layer, const std::string& levelId)
 	{
 		// The original redraws it as the loading goes on, its bar filling; here the load is one step: drawn once, empty.
 		// A black screen; a game level's picture (not the menus' background level: the flags 0x54329a, 0x4d4375)
-		const int level = progressIndex(mPendingLevel.mId);
+		const int level = progressIndex(levelId);
 		const bool picture = level >= 0;
 		layer.addFill(0.0f, 0.0f, 800.0f, 600.0f, 0xff000000u, BlendMode::None);
 		layer.setColor(1.0f, 1.0f, 1.0f, 1.0f);
@@ -593,7 +678,7 @@ namespace hanatoka::airstrike
 				mMenus.drawLoadingBackdrop(layer);
 			}
 			layer.addOutline(340.0f, 575.0f, 200.0f, 10.0f, 0xffbfbfbfu, BlendMode::None);
-			if (const auto found = std::find_if(mLevels.begin(), mLevels.end(), [&](const LevelDef& l) { return l.mId == mPendingLevel.mId; });
+			if (const auto found = std::find_if(mLevels.begin(), mLevels.end(), [&](const LevelDef& l) { return l.mId == levelId; });
 				picture && found != mLevels.end())
 				layer.addText(found->mName, 400, 550, 0xff00a0ffu, Layer2D::TEXT_CENTRED);
 			layer.addText("Loading", 260, 571, 0xffbfbfbfu);
@@ -1057,7 +1142,7 @@ namespace hanatoka::airstrike
 	void AirStrikeGame::applyDisplay()
 	{
 		// Options' Apply with the user's mapping: borderless fullscreen, the window's size (windowed), the frame-rate cap,
-		// the renderer for the next start (the one running stays)
+		// the renderer switched after this frame (runFrame then prepares the new one behind a loading screen)
 		if (nullptr == mApplication)
 			return;
 		platform::Window& window = mApplication->getWindow();
@@ -1075,7 +1160,7 @@ namespace hanatoka::airstrike
 			mApplication->getSettings().mFrameRate = rate;
 		}
 		if (size_t(mOptions.mRenderer) < std::size(RENDERERS))
-			mApplication->setNextRenderer(RENDERERS[size_t(mOptions.mRenderer)]);
+			mApplication->requestRenderer(RENDERERS[size_t(mOptions.mRenderer)]);
 	}
 
 	void AirStrikeGame::drawLogo(Framebuffer& image)

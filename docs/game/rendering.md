@@ -19,6 +19,17 @@ read yet; the same module draws it for now.
   its logo there).
 - `modules/airstrike/game/LevelRenderer`: the original's pass, on the renderer.
 
+**Nothing compiled in play** (user, 2026-10-25: no stutter at a model's or effect's first appearance). `Renderer::
+prepare(state, primitive)` makes what a draw with those states needs without drawing (d3d12 / vulkan: the pipeline;
+d3d11 / opengl: a draw of one zero-area triangle, so the state objects and the driver's shader variant are built).
+`LevelRenderer::prepareStates` prepares every combination its draw sites can make (topology, depth test / writes, the
+four blends, culling, z-bias 0 … 4: 61 calls, 55 Vulkan pipelines; the same for every level), once per renderer: on its
+first frame after a loading screen. `AirStrikeGame` shows that loading screen whenever the renderer isn't prepared: at
+the start (the menus' initial setup, or during the intros) and after a renderer switch, in a level too (its loading
+picture) or in the menus (without one). A level's start (`makeTextures`, behind its loading picture) also loads every
+object type's skin and environment map and every particle system's textures, not only the map objects'. The new
+pipelines are saved (vulkan: with the driver's cache), so the next start prepares them before its first frame.
+
 ## The frame (`R_SetupScene` 0x430a20)
 
 At the frame's start (0x430e00) the draw lists are emptied and **only the depth is cleared** (the terrain covers

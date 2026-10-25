@@ -173,6 +173,13 @@ namespace hanatoka::airstrike
 		// The start menus' content: the progress (levels and helicopters open, the last game's level), the levels' names
 		// (per progress level, empty for one the level list doesn't have) and the helicopters (per progress helicopter)
 		void setContent(const Progress* progress, std::vector<std::string> levelNames, std::vector<Helicopter> helicopters);
+		// The main menu's grey lines at its bottom corners (Settings.xml's Info: the version left, the copyright right;
+		// Hanatoka's lines under them, the last at y 580 where the original's one line is)
+		void setInfoText(std::vector<std::string> versionLines, std::vector<std::string> copyrightLines)
+		{
+			mVersionLines = std::move(versionLines);
+			mCopyrightLines = std::move(copyrightLines);
+		}
 		// The executable's text: with its pages, the main menu has Information again (Credits and Quit back in their rows)
 		void setExecutableText(ExecutableText text);
 		const GameChoices& choices() const					{ return mChoices; }
@@ -381,6 +388,7 @@ namespace hanatoka::airstrike
 		void drawCycler(Item& item, Layer2D& layer) const;			// 0x425250
 		void drawImage(const Item& item, Layer2D& layer) const;	// UI_DrawMenu's type 2
 		void drawMainBackdrop(float seconds, Layer2D& layer);		// 0x42b610 (Gulf Thunder: none)
+		void drawInfoText(Layer2D& layer);		// the main menu's version and copyright lines (setInfoText)
 		// Gulf Thunder's backdrop (0x429b00): the bars, the band, the logo in a colour easing toward this one
 		void drawGulfBackdrop(float seconds, uint32 color, Layer2D& layer);
 		void drawChooseHelicopter(Menu& menu, float seconds, Layer2D& layer);	// 0x4291f0
@@ -449,6 +457,8 @@ namespace hanatoka::airstrike
 
 		const Progress* mProgress = nullptr;
 		std::vector<std::string> mLevelNames;
+		std::vector<std::string> mVersionLines;		// setInfoText's, top to bottom
+		std::vector<std::string> mCopyrightLines;
 		std::vector<Helicopter> mHelicopters;
 		GameChoices mChoices;
 		int mShownPlayer = 0;						// 0x2110dac: whose helicopter Choose Helicopter shows

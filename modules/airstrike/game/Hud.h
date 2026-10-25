@@ -44,7 +44,14 @@ namespace hanatoka::airstrike
 		ControlsHeader1, ControlsHeader2, ApplyOk1, ApplyOk2, Slider, SlideButton1, SlideButton2,
 		MainBarAirStrike3D, MouseCursor, Loading,	// (AirStrike 3D's HUD: mainbar.tga, mc_cur.tga; menu\loading.tga)
 		// The loading comics' pieces (loadingComic): AirStrike 3D II's 18, Gulf Thunder's 8 after them
-		LoadingComics, LoadingComicsEnd = LoadingComics + 26 };
+		LoadingComics, LoadingComicsEnd = LoadingComics + 26,
+		DivoGamesLogo,								// (the intros' built-in page: gfx\logo.tga)
+		// AirStrike 3D II's intro comic's pieces (introComic), in IntroPageStory1 … 4's order
+		IntroComic, IntroComicEnd = IntroComic + 42 };
+
+	// The intro comic's piece i (0 … 41): gfx\ui\comix\intro\Frame#<name>.tga, Story1's eight (1_<row>_<column>), Story2's
+	// eight, Story3's sixteen, Story4's ten (0x40f1e0, 0x40f280, 0x40f310, 0x4100b0)
+	inline HudTexture introComic(int i)				{ return HudTexture(uint8(HudTexture::IntroComic) + i); }
 
 	// A loading comic's piece: AirStrike 3D II's comic 0 … 2, column 0 … 2, row 0 (the panel) or 1 (the strip under it),
 	// gfx\ui\comix\loading<comic + 1>_<column + 1>_<row + 1> (0x40acc0); Gulf Thunder's (comic −1) row 0 … 1, column

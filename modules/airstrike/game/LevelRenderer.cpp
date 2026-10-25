@@ -2,6 +2,7 @@
 
 #include "airstrike/formats/FileSystem.h"
 #include "airstrike/formats/ModelFile.h"
+#include "airstrike/formats/ParticleDefinitions.h"
 #include "airstrike/formats/Texture.h"
 #include "airstrike/formats/TgaImage.h"
 #include "airstrike/game/View.h"
@@ -11,6 +12,7 @@
 #include "hanahanu/platform/gpu/GpuBackend.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 
 
@@ -100,6 +102,31 @@ namespace hanatoka::airstrike
 			stage.mAlphaOp = TextureOp::Modulate;
 			stage.mAlphaArg1 = TextureArg::Texture;
 			stage.mAlphaArg2 = TextureArg::Diffuse;
+		}
+
+		// R_SetBlendMode's (0x42fb50) states: alpha; additive (one, one); filter, a multiply (destination colour, zero)
+		void setBlendState(DrawState& state, BlendMode blend)
+		{
+			switch (blend)
+			{
+			case BlendMode::Alpha:
+				state.mBlend = true;
+				state.mSrcBlend = Blend::SrcAlpha;
+				state.mDestBlend = Blend::InvSrcAlpha;
+				break;
+			case BlendMode::Add:
+				state.mBlend = true;
+				state.mSrcBlend = Blend::One;
+				state.mDestBlend = Blend::One;
+				break;
+			case BlendMode::Filter:
+				state.mBlend = true;
+				state.mSrcBlend = Blend::DestColor;
+				state.mDestBlend = Blend::Zero;
+				break;
+			default:
+				break;
+			}
 		}
 	}
 
@@ -191,22 +218,93 @@ namespace hanatoka::airstrike
 		return texture;
 	}
 
-	void LevelRenderer::makeTextures(Renderer& renderer, World& world)
+	bool LevelRenderer::isPrepared(const Renderer& renderer) const
+	{
+		return mStatesPrepared && mRenderer == &renderer && mGeneration == platform::gpu::getGeneration();
+	}
+
+	void LevelRenderer::useRenderer(Renderer& renderer)
 	{
 		// The renderer's textures went with an older backend: only forget them
-		if (mRenderer != &renderer || mGeneration != platform::gpu::getGeneration())
+		if (mRenderer == &renderer && mGeneration == platform::gpu::getGeneration())
+			return;
+		mSkins.clear();
+		mHudTextures.clear();
+		mShadowTextures.clear();
+		mChunkTextures.clear();
+		mChunkTiles.clear();
+		mTileSheets.clear();
+		mDetailTexture = NO_TEXTURE;
+		mTexturesMade = false;
+		mStatesPrepared = false;
+		mRenderer = &renderer;
+		mGeneration = platform::gpu::getGeneration();
+	}
+
+	void LevelRenderer::prepareStates(Renderer& renderer)
+	{
+		// Every combination of what a pipeline fixes (topology, depth test / writes, blend, culling, depth bias) that the
+		// draws below make, whatever the level: made once per renderer, so no effect's first appearance stalls a frame
+		const auto started = std::chrono::steady_clock::now();
+		const auto prepare = [&](Primitive primitive, Cull cull, bool depthTest, bool depthWrite, int bias, BlendMode blend)
 		{
-			mSkins.clear();
-			mHudTextures.clear();
-			mShadowTextures.clear();
-			mChunkTextures.clear();
-			mChunkTiles.clear();
-			mTileSheets.clear();
-			mDetailTexture = NO_TEXTURE;
-			mTexturesMade = false;
-			mRenderer = &renderer;
-			mGeneration = platform::gpu::getGeneration();
+			DrawState state = defaultState(false);
+			state.mCull = cull;
+			state.mDepthTest = depthTest;
+			state.mDepthWrite = depthWrite;
+			state.mDepthBias = bias;
+			setBlendState(state, blend);
+			renderer.prepare(state, primitive);
+		};
+		for (BlendMode blend : { BlendMode::None, BlendMode::Alpha, BlendMode::Add, BlendMode::Filter })
+		{
+			for (bool test : { true, false })
+			{
+				for (bool write : { true, false })
+				{
+					prepare(Primitive::TriangleList, Cull::Clockwise, test, write, 0, blend);	// models, particles, the terrain
+					prepare(Primitive::TriangleList, Cull::None, test, write, 0, blend);		// models without culling, beams
+					prepare(Primitive::TriangleStrip, Cull::None, test, write, 0, blend);		// sprites
+				}
+			}
+			prepare(Primitive::TriangleList, Cull::Clockwise, true, false, 2, blend);			// marks
+			prepare(Primitive::TriangleStrip, Cull::Clockwise, false, false, 0, blend);		// the 2D layer
 		}
+		prepare(Primitive::TriangleList, Cull::Clockwise, true, false, 1, BlendMode::Alpha);	// the terrain's tiles
+		prepare(Primitive::TriangleStrip, Cull::Clockwise, true, false, 3, BlendMode::Alpha);	// skid marks
+		prepare(Primitive::TriangleList, Cull::Clockwise, true, false, 4, BlendMode::Filter);	// shadows
+		prepare(Primitive::TriangleStrip, Cull::Clockwise, true, true, 0, BlendMode::Alpha);	// the water
+		DrawState brightness = defaultState(false);											// drawBrightness's
+		brightness.mDepthTest = brightness.mDepthWrite = false;
+		brightness.mBlend = true;
+		brightness.mSrcBlend = Blend::DestColor;
+		brightness.mDestBlend = Blend::SrcColor;
+		renderer.prepare(brightness, Primitive::TriangleStrip);
+		HANAHANU_LOG_INFO("level renderer: the draws' states prepared in {:.1f} ms",
+			std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count());
+	}
+
+	void LevelRenderer::drawLoading(Renderer& renderer, const std::vector<Quad2D>& quads, int width, int height, World* prepare)
+	{
+		useRenderer(renderer);
+		if (nullptr != prepare)
+			makeTextures(renderer, *prepare);
+		renderer.beginFrame(width, height);
+		if (nullptr != prepare && !mStatesPrepared)
+		{
+			prepareStates(renderer);
+			mStatesPrepared = true;
+		}
+		renderer.clear(true, 0xff000000u, true);
+		renderer.setFog(Fog::None, 0xff000000u, 0.0f, 1.0f);
+		draw2D(renderer, quads, width, height);
+		drawBrightness(renderer);
+		renderer.endFrame();
+	}
+
+	void LevelRenderer::makeTextures(Renderer& renderer, World& world)
+	{
+		useRenderer(renderer);
 		if (mTexturesMade || nullptr == mLevel)
 			return;
 		for (TextureId texture : mChunkTextures)
@@ -244,20 +342,33 @@ namespace hanatoka::airstrike
 		makeTiles(renderer);
 
 		// What G_StartLevel (0x40e1e0) registers per map object, made here before the first frame rather than when first
-		// drawn: its type's skin (and environment map) and its shadow, whose map is rasterised on the CPU (4 to 23 ms each
-		// in a Debug build: the hitches as they came into view)
+		// drawn: its shadow, whose map is rasterised on the CPU (4 to 23 ms each in a Debug build: the hitches as they came
+		// into view). And every object type's skin and environment map and every particle system's textures (the original
+		// loads the ones the scripts create at the create: here behind the loading screen too)
 		for (const std::unique_ptr<Shadow>& shadow : world.shadows())
 			shadowTexture(renderer, *shadow);
 		const ObjectTable& objects = world.objects();
-		for (const MapObject& object : mMap->mObjects)
+		for (int type = 1; type <= int(objects.size()); ++type)
 		{
-			if (object.mType == 0 || object.mType > objects.size())
-				continue;
-			const ObjectDef& def = objects.get(object.mType);
+			const ObjectDef& def = objects.get(type);
 			for (const std::string* name : { &def.mSkin, &def.mEnvironmentMap })
 			{
 				if (!name->empty())
 					loadTexture(renderer, *name);
+			}
+		}
+		if (nullptr != world.particles())
+		{
+			for (size_t i = 0; i < world.particles()->size(); ++i)
+			{
+				const ParticleDef& def = world.particles()->get(i);
+				if (!def.mTexture.empty())
+					loadTexture(renderer, def.mTexture);
+				for (const std::string& name : def.mTextureSet)
+				{
+					if (!name.empty())
+						loadTexture(renderer, name);
+				}
 			}
 		}
 		mTexturesMade = true;
@@ -327,6 +438,11 @@ namespace hanatoka::airstrike
 		const uint32 fogColor = fog ? packColor(mLevel->mFogColor[0], mLevel->mFogColor[1], mLevel->mFogColor[2]) : 0xff000000u;
 
 		renderer.beginFrame(width, height);
+		if (!mStatesPrepared)
+		{
+			prepareStates(renderer);
+			mStatesPrepared = true;
+		}
 		// (the original clears only the depth, 0x430e00: the terrain covers the view; the colour here keeps it clean)
 		renderer.clear(true, fogColor, true);
 		const std::array<int32, 4>& viewport = view.mSettings.mViewport;
@@ -870,28 +986,8 @@ namespace hanatoka::airstrike
 
 	void LevelRenderer::setBlend(Renderer& renderer, DrawState& state, BlendMode blend)
 	{
-		// R_SetBlendMode (0x42fb50): alpha; additive (one, one) with the fog black; filter, a multiply (destination colour,
-		// zero), with it white
-		switch (blend)
-		{
-		case BlendMode::Alpha:
-			state.mBlend = true;
-			state.mSrcBlend = Blend::SrcAlpha;
-			state.mDestBlend = Blend::InvSrcAlpha;
-			break;
-		case BlendMode::Add:
-			state.mBlend = true;
-			state.mSrcBlend = Blend::One;
-			state.mDestBlend = Blend::One;
-			break;
-		case BlendMode::Filter:
-			state.mBlend = true;
-			state.mSrcBlend = Blend::DestColor;
-			state.mDestBlend = Blend::Zero;
-			break;
-		default:
-			break;
-		}
+		// R_SetBlendMode (0x42fb50): the blend, the fog black for additive, white for filter
+		setBlendState(state, blend);
 		if (nullptr != mLevel && mLevel->mFog)
 		{
 			const uint32 fogColor = (blend == BlendMode::Add) ? 0xff000000u : (blend == BlendMode::Filter) ? 0xffffffffu

@@ -59,8 +59,9 @@ namespace hanatoka::app
 		void requestQuit()									{ mQuit = true; }
 		void setFrameRate(int rate);			// the cap (0 unlocked); -framestep keeps running flat out
 		int getFrameRate() const							{ return mFrameRate; }
-		// The renderer to start with next time (kept in the settings; the one running stays until then)
-		void setNextRenderer(platform::gpu::BackendType type)	{ mNextRenderer = type; }
+		// Switches the renderer after this frame (kept in the settings); the game sees a renderer of a new generation
+		// (platform::gpu::getGeneration) at the next, and the SDL window may be a new one
+		void requestRenderer(platform::gpu::BackendType type)	{ mRendererRequest = type; }
 
 	private:
 		bool startup();
@@ -92,7 +93,7 @@ namespace hanatoka::app
 		bool mFailed = false;						// exit code 1: -setup or the game's start-up failed
 		int64 mFrameLimit = -1;
 		std::string mWindowShot;						// -windowshot=FILE: the window as PNG after the last of -frames
-		std::optional<platform::gpu::BackendType> mNextRenderer;	// setNextRenderer's; none: the one running
+		std::optional<platform::gpu::BackendType> mRendererRequest;	// requestRenderer's, switched between two passes
 		int mFrameRate = 60;						// the cap in use (Settings::mFrameRate or -framerate); 0: unlocked
 		uint64 mFramePeriodNs = 0;					// its period; 0: unlocked
 		uint64 mNextFrameNs = 0;					// when the next frame may start

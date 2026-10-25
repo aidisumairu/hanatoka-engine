@@ -107,8 +107,25 @@ namespace hanatoka::airstrike
 			}();
 			return { PATHS[size_t(uint8(texture) - uint8(HudTexture::LoadingComics))].c_str(), false };
 		}
+		if (texture >= HudTexture::IntroComic && texture < HudTexture::IntroComicEnd)
+		{
+			static constexpr const char* NAMES[42] = { "1_0_0", "1_0_1", "1_0_2", "1_0_3", "1_1_0", "1_1_1", "1_1_2", "1_1_3",
+				"2_0_0", "2_0_1", "2_0_2", "2_0_3", "2_1_0", "2_1_1", "2_1_2", "2_1_3",
+				"3_1_0_0", "3_1_0_1", "3_1_0_2", "3_1_0_3", "3_2_0_0", "3_2_0_1", "3_2_1_0", "3_2_1_1", "3_3_0_0", "3_3_0_1",
+				"3_4_0_0", "3_4_0_1", "3_4_1_0", "3_4_1_1", "3_5_0_0", "3_5_0_1",
+				"4_1_0_0", "4_1_0_1", "4_1_0_2", "4_1_0_3", "4_1_1_0", "4_1_1_1", "4_1_1_2", "4_1_1_3", "4_2_0_0", "4_2_0_1" };
+			static const std::array<std::string, 42> PATHS = []()
+			{
+				std::array<std::string, 42> paths;
+				for (size_t i = 0; i < paths.size(); ++i)
+					paths[i] = std::string("gfx\\ui\\comix\\intro\\Frame#") + NAMES[i] + ".tga";
+				return paths;
+			}();
+			return { PATHS[size_t(uint8(texture) - uint8(HudTexture::IntroComic))].c_str(), false };		// (0x438550)
+		}
 		switch (texture)
 		{
+		case HudTexture::DivoGamesLogo:	return { "gfx\\logo.tga", true };		// (0x40ed10: R_RegisterTexture)
 		case HudTexture::MainBar:	return { "gfx\\ui\\mainbar2.tga", false };
 		case HudTexture::Life:		return { "gfx\\ui\\life.tga", false };
 		case HudTexture::Weapons:	return { "gfx\\ui\\weapons.tga", false };

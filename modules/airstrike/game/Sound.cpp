@@ -56,6 +56,11 @@ namespace hanatoka::airstrike
 			HANAHANU_LOG_WARNING("music '{}': {}", path, error);
 	}
 
+	void Sound::stopMusic()
+	{
+		mMusic.unload();
+	}
+
 	uint32 Sound::start(int sample, bool loop)
 	{
 		// BASS_SampleGetChannel: a voice while fewer than the sample's maximum play (1 for 2D, 4 otherwise), no override

@@ -187,7 +187,7 @@ namespace hanatoka::app
 			return;
 		mSettings.mFullscreen = mWindow.isFullscreen();
 		mSettings.mVSync = mWindow.getVSync();
-		mSettings.mRenderer = mNextRenderer.value_or(mWindow.getBackendType());
+		mSettings.mRenderer = mRendererRequest.value_or(mWindow.getBackendType());
 		mSettings.mPresentation = mWindow.getPresentation();
 		mSettings.save(mUserDataPath / "settings.json");
 	}
@@ -394,6 +394,13 @@ namespace hanatoka::app
 		const uint64 presentStart = SDL_GetTicksNS();
 		mWindow.present();
 		mParts.mPresentMs = double(SDL_GetTicksNS() - presentStart) / 1e6;
+		if (mRendererRequest)
+		{
+			const platform::gpu::BackendType type = *mRendererRequest;
+			mRendererRequest.reset();
+			if (type != mWindow.getBackendType() && !mWindow.setBackend(type))
+				HANAHANU_LOG_WARNING("The renderer couldn't be switched (see above)");
+		}
 	}
 
 }

@@ -98,6 +98,13 @@ c += dt / 2; `logo.tga` 512 × 128 at (124, 0), blend 1, with `clouds.tga` added
 focus). `UI_Frame`'s drawn cursor (system cursor setting 0x49f904 off): white, `cursor_1` (0x5432b0) blend 1 and
 `cursor_2` (0x5432b4) blend 2 at the mouse − (4, 2). Its fade rises twice a frame unless closing (8 a second: kept).
 
+**The version and copyright** (0x42b8c0 after the items; AirStrike 3D 0x429ec0, Gulf Thunder 0x42a180, the same):
+Settings.xml's `Info` ([../formats/settings-xml.md](../formats/settings-xml.md)), the version at (20, 580), the copyright
+right-aligned at (780, 580), grey 0x808080. Hanatoka's (user decision, 2026-10-25): under the version "Hanatoka v0.1.0"
+(the engine's) and "Hanatoka <the game's name> v<its repo's version>", under the copyright "2026 aidisumairu"
+(AirStrike 3D's copyright "Copyright 2003-2007 DivoGames" instead of its file's GameTonic line, user decision); each
+column 16 apart, its last line at 580 (`Menus::setInfoText`, `drawInfoText`).
+
 ## The dialog panel (0x426ae0)
 
 Arguments x, y, w, h, the fade (stack) and the title (EDI, null for none). The UVs are the texel ÷ 256 (written out
@@ -302,8 +309,8 @@ mouse clicks them; Left / Right from the keyboard unless the focused row is a cy
 Page Up / Down too), no "Options" title (user decision, 2026-10-24: cleaner); Back at (50, 520) leaves from any tab. **General**: Renderer
 (200), Resolution (220), "FPS Limit:" (240: "60 fps" … "Unlocked"), Fullscreen (260), Brightness (280), Sound / Music
 Volume (320, 340), 3D Sound (360), Camera (400); Apply (620, 520). **Enhancements**: Button Labels (200), Trigger Fire
-Rate (220: Off / Primary / Missile / Both), Mirrored Panels (240, the sequels': on by default, user 2026-10-25; the HUD's
-mirrored panels drawn, hud.md) or in AirStrike 3D Analog Movement (240, off by default; hud.md, its input). **Controls**:
+Rate (220: Off / Primary / Missile / Both), "Fix Missing HUD" (240, the sequels': Mirrored Panels, renamed by the user
+2026-10-25; on by default, user 2026-10-25; the HUD's mirrored panels drawn, hud.md) or in AirStrike 3D Analog Movement (240, off by default; hud.md, its input). **Controls**:
 Configure Controls (below), its Device as a button at (400,
 520). Mouse Control is gone: Configure Controls' Mouse & Keyboard device replaces it. Each tab is its own menu (`Kind::
 Options`, `Enhancements`, `Controls`); a tab replaces the stack's top, already faded in.
@@ -345,7 +352,8 @@ the HUD, 0x40ac80, hidden while 0x54329a or 0x54329b), the menu 0x21123a8 built 
 `UI_DrawMenu`, the main backdrop; key handler 0x42a9a0: Escape and the right button clear the pause, then the default
 pops). Items (type 9, centred at x 400, at least 160 wide, handler 0x42a8c0): " Resume " (1, y 250: pops, the pause
 and both players' p_action, +0x8c, cleared), " Options " (2, 295: Options, its display rows disabled as 0x54329a is
-clear), " Restart " (4, 340: the level ended, popped, G_StartingUpgrades 0x4138f0, G_RestartLevel 0x410cd0), " Quit "
+clear; Hanatoka's not: user decision 2026-10-25, the renderer switched there too, re-prepared behind a loading screen,
+rendering.md), " Restart " (4, 340: the level ended, popped, G_StartingUpgrades 0x4138f0, G_RestartLevel 0x410cd0), " Quit "
 (3, 385: the level ended, the menus' background level 0x22191e8 loaded, the main menu rebuilt and opened; no
 confirmation). P and Pause toggle the pause without the menu (0x410cb0). Built (2026-10-24).
 
@@ -713,7 +721,7 @@ the items. Its slider (type 6, 0x420e30 / 0x4210d0): the label at x − 10 orang
 (x + 8, y − 2) in that colour; white, `slidebutt_1.tga` 16 × 32 at (x + 128 × the value's share, y − 10), focused
 `slidebutt_2.tga` added over it in the pulsing grey; the mouse's box as II's.
 **Hanatoka's** (user decision 2026-10-25): **II's three tabs** (General, Enhancements, Controls) in this look: the Options
-header (Configure Controls' on the Controls tab), one black box (210, 140) 380 × 320, the tabs along its top (y 146,
+header on every tab (Configure Controls' unused: user decision 2026-10-25, consistent), one black box (210, 140) 380 × 320, the tabs along its top (y 146,
 from x 238: the shown one orange, the others red, white under the mouse), II's rows 25 higher (from 175), Back and Apply
 its pictures.
 

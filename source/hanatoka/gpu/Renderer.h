@@ -159,6 +159,10 @@ namespace hanatoka::gpu
 		virtual void setFog(Fog mode, uint32 argb, float start, float end) = 0;	// for draws with DrawState::mFog
 		virtual void draw(const DrawState& state, Primitive primitive, const Vertex* vertices, uint32 vertexCount,
 			const uint16* indices = nullptr, uint32 indexCount = 0) = 0;
+		// Makes what a draw with these states needs (its pipeline, state objects, the driver's shader variant) without
+		// drawing anything, so the first real draw doesn't stall: for a loading screen. Within a frame. By default a draw
+		// of one zero-area triangle (OpenGL's driver and Direct3D 11's state objects build theirs at the draw)
+		virtual void prepare(const DrawState& state, Primitive primitive);
 		virtual void endFrame() = 0;
 
 	protected:

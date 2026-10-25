@@ -1993,6 +1993,7 @@ namespace hanatoka::airstrike
 					float(std::sin(double(mClock) * 0.7 + 0.5) * 3.0), 0.0f };
 				mPreview.mViewport = { 0, 0, 800, 200 };
 				drawItems(menu, seconds, layer);
+				drawInfoText(layer);			// (0x429ec0)
 				break;
 			case Kind::QuitConfirm:
 				// The bars and lines, a black box (210, 220) 380 × 160 at alpha 0x50, the question centred at (400, 240) in
@@ -2037,14 +2038,12 @@ namespace hanatoka::airstrike
 			case Kind::Enhancements:
 			case Kind::Controls:
 				// 0x428230 (Options' header) and 0x4208e0 (Configure Controls'): the bars and lines, the header, the black box
-				// at alpha 0x50 (Hanatoka's: one box for the three tabs, the tabs along its top)
+				// at alpha 0x50 (Hanatoka's: one box for the three tabs, the tabs along its top, Options' header on each: user
+				// decision, Configure Controls' own unused)
 				if (menu.mKind == Kind::Options)
 					updateOptions(menu);
 				drawAirStrike3DBars(false, layer);
-				if (menu.mKind == Kind::Controls)
-					drawAirStrike3DHeader(HudTexture::ControlsHeader0, 242.0f, 316.0f, layer);
-				else
-					drawAirStrike3DHeader(HudTexture::OptionsHeader0, 272.0f, 256.0f, layer);
+				drawAirStrike3DHeader(HudTexture::OptionsHeader0, 272.0f, 256.0f, layer);
 				layer.addFill(float(AIRSTRIKE3D_OPTIONS_X), float(AIRSTRIKE3D_OPTIONS_Y), float(AIRSTRIKE3D_OPTIONS_WIDTH),
 					float(AIRSTRIKE3D_OPTIONS_HEIGHT), 0x50000000u, BlendMode::Alpha);
 				drawItems(menu, seconds, layer);
@@ -2075,9 +2074,10 @@ namespace hanatoka::airstrike
 		else switch (menu.mKind)
 		{
 		case Kind::Main:
-			// 0x42b8c0: its backdrop, then the items
+			// 0x42b8c0 (Gulf Thunder's 0x42a180): its backdrop, the items, Settings.xml's version and copyright
 			drawMainBackdrop(seconds, layer);
 			drawItems(menu, seconds, layer);
+			drawInfoText(layer);
 			break;
 		case Kind::QuitConfirm:
 			// 0x428000: white, the question once faded in (green, centred at (400, 250)), the items, the "Confirm Exit"
@@ -2518,14 +2518,28 @@ namespace hanatoka::airstrike
 			apply.mY = 520;
 			setUpButton(apply);
 		}
-		// From a level (0x54329a clear) the display rows can't change: the renderer, Resolution, Refresh rate, Fullscreen
-		// and 3D Sound disabled (flags 0x2102)
-		if (mInLevel)
-		{
-			for (size_t row : { size_t(0), size_t(1), size_t(2), size_t(3), size_t(7) })
-				menu.mItems[row].mFlags |= DISABLED;
-		}
+		// (The original disables the renderer, Resolution, Refresh rate, Fullscreen and 3D Sound from a level, 0x54329a
+		// clear, flags 0x2102; Hanatoka's change them there too: user decision, a backend switch re-prepares behind a
+		// loading screen)
 		addTabs(menu, 0);
+	}
+
+	void Menus::drawInfoText(Layer2D& layer)
+	{
+		// 0x42b8c0's (AirStrike 3D 0x429ec0, Gulf Thunder 0x42a180): the version at (20, 580), the copyright right-aligned
+		// at (780, 580), grey 0x808080; Hanatoka's lines below the original's, the column moved up 16 a line
+		constexpr int LINE = 16;
+		const auto column = [&](const std::vector<std::string>& lines, int x, uint32 flags)
+		{
+			int y = 580 - LINE * (int(lines.size()) - 1);
+			for (const std::string& line : lines)
+			{
+				layer.addText(line, x, y, 0x808080u, flags);
+				y += LINE;
+			}
+		};
+		column(mVersionLines, 20, 0);
+		column(mCopyrightLines, 780, Layer2D::TEXT_RIGHT);
 	}
 
 	void Menus::buildEnhancements()
@@ -2555,7 +2569,7 @@ namespace hanatoka::airstrike
 		if (isAirStrike3D())
 			cycler(13, "Analog Movement:", 240, offOn, mOptions.mAnalogMovement ? 1 : 0);
 		else
-			cycler(12, "Mirrored Panels:", 240, offOn, mOptions.mMirroredPanels ? 1 : 0);
+			cycler(12, "Fix Missing HUD:", 240, offOn, mOptions.mMirroredPanels ? 1 : 0);		// (Mirrored Panels; the name: user decision)
 		addTabs(menu, 1);
 	}
 

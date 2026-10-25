@@ -263,6 +263,7 @@ namespace hanatoka::gpu
 			vk.vkDestroyPipelineCache(device, mPipelineCache, nullptr);
 		mPipelineCache = VK_NULL_HANDLE;
 		mCacheLoaded = false;
+		mPipelinesAdded = false;
 		for (const auto& [key, sampler] : mSamplers)
 			vk.vkDestroySampler(device, sampler, nullptr);
 		mSamplers.clear();
@@ -731,7 +732,7 @@ namespace hanatoka::gpu
 			const uint64 key = std::strtoull(line.c_str(), nullptr, 16);
 			if (key != 0 && !mPipelines.contains(key))
 			{
-				makePipeline(key);
+				makePipeline(key, false);
 				++prepared;
 			}
 		}
@@ -742,7 +743,7 @@ namespace hanatoka::gpu
 	void VulkanRenderer::savePipelines() const
 	{
 		const std::filesystem::path& folder = getRendererCacheFolder();
-		if (folder.empty() || (mCounters.mMidFramePipelines == 0 && mCacheLoaded))
+		if (folder.empty() || (!mPipelinesAdded && mCacheLoaded))
 			return;			// (nothing new since the start)
 		std::vector<uint64> keys;
 		for (const auto& [key, pipeline] : mPipelines)
@@ -792,13 +793,23 @@ namespace hanatoka::gpu
 			return it->second;
 		// Not prepared at the start (a combination no earlier run used): made now and reported
 		const auto started = std::chrono::steady_clock::now();
-		const VkPipeline made = makePipeline(key);
+		const VkPipeline made = makePipeline(key, mInFrame);
+		mPipelinesAdded = true;
 		HANAHANU_LOG_INFO("vulkan renderer: pipeline 0x{:x} not prepared, made {}in {:.3f} ms (prepared from the next start)",
 			key, mInFrame ? "mid-frame " : "", millisecondsSince(started));
 		return made;
 	}
 
-	VkPipeline VulkanRenderer::makePipeline(uint64 key)
+	void VulkanRenderer::prepare(const DrawState& state, Primitive primitive)
+	{
+		const uint64 key = pipelineKey(state, primitive);
+		if (mPipelines.contains(key))
+			return;
+		makePipeline(key, false);
+		mPipelinesAdded = true;
+	}
+
+	VkPipeline VulkanRenderer::makePipeline(uint64 key, bool midFrame)
 	{
 		const auto field = [key](int shift, int bits) { return uint32((key >> shift) & ((uint64(1) << bits) - 1)); };
 		const Primitive primitive = Primitive(field(0, 3));
@@ -874,7 +885,7 @@ namespace hanatoka::gpu
 		VkPipeline pipeline = VK_NULL_HANDLE;
 		if (mBackend.getVk().vkCreateGraphicsPipelines(mBackend.getDevice(), mPipelineCache, 1, &info, nullptr, &pipeline) != VK_SUCCESS)
 			pipeline = VK_NULL_HANDLE;
-		countPipeline(mInFrame);
+		countPipeline(midFrame);
 		mPipelines[key] = pipeline;							// (a failure isn't tried again)
 		return pipeline;
 	}

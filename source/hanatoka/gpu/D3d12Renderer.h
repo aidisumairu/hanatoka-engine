@@ -52,6 +52,7 @@ namespace hanatoka::gpu
 		void setFog(Fog mode, uint32 argb, float start, float end) override;
 		void draw(const DrawState& state, Primitive primitive, const Vertex* vertices, uint32 vertexCount,
 			const uint16* indices, uint32 indexCount) override;
+		void prepare(const DrawState& state, Primitive primitive) override;
 		void endFrame() override;
 
 	private:
@@ -85,6 +86,7 @@ namespace hanatoka::gpu
 		{
 			uint32 mMade = 0;
 			uint32 mPrepared = 0;					// made at the start from the last run's keys
+			uint32 mLoading = 0;					// made by prepare (a loading screen)
 			uint32 mMidFrame = 0;					// made at a draw: not prepared
 			uint64 mLookups = 0;
 			double mMs = 0.0;

@@ -13,6 +13,8 @@ add_library(hanatoka_airstrike STATIC
 	formats/Executable.h
 	formats/FileSystem.cpp
 	formats/FileSystem.h
+	formats/GameSettings.cpp
+	formats/GameSettings.h
 	formats/LevelList.cpp
 	formats/LevelList.h
 	formats/LevelMap.cpp
@@ -34,6 +36,8 @@ add_library(hanatoka_airstrike STATIC
 	game/EntityBuiltins.cpp
 	game/Hud.cpp
 	game/Hud.h
+	game/Intro.cpp
+	game/Intro.h
 	game/Menus.cpp
 	game/Menus.h
 	game/Particles.cpp

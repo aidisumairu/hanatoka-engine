@@ -53,6 +53,7 @@ namespace hanatoka::gpu
 		void setFog(Fog mode, uint32 argb, float start, float end) override;
 		void draw(const DrawState& state, Primitive primitive, const Vertex* vertices, uint32 vertexCount,
 			const uint16* indices, uint32 indexCount) override;
+		void prepare(const DrawState& state, Primitive primitive) override;
 		void endFrame() override;
 
 	private:
@@ -102,7 +103,7 @@ namespace hanatoka::gpu
 		void savePipelines() const;
 		static uint64 pipelineKey(const DrawState& state, Primitive primitive);
 		VkPipeline pipeline(const DrawState& state, Primitive primitive);
-		VkPipeline makePipeline(uint64 key);
+		VkPipeline makePipeline(uint64 key, bool midFrame);
 		VkSampler sampler(const TextureStage& stage, bool mipmaps);
 		VkDescriptorSet textureSet(const DrawState& state);
 
@@ -122,6 +123,7 @@ namespace hanatoka::gpu
 		std::unordered_map<uint64, VkPipeline> mPipelines;
 		VkPipelineCache mPipelineCache = VK_NULL_HANDLE;
 		bool mCacheLoaded = false;							// the saved cache matched this device
+		bool mPipelinesAdded = false;						// made after the start (by prepare or a draw): saved at the end
 		std::unordered_map<uint32, VkSampler> mSamplers;
 
 		platform::gpu::VulkanBackend::Texture mOutput;		// presented

@@ -183,3 +183,5 @@ functions, each pair of the menus checked by its code. "Same code": identical on
 | 0x42f340 | `R_SetupScene` | II 0x430a20; same code |
 | 0x42f720 | `R_BeginFrame` | II 0x430e00; same code |
 | 0x434510 | `R_Set2DTwoStages` | II 0x435bf0; same code |
+| 0x40ece0 / 0x40ed10 / 0x40ed30 | `IntroPageDivoGames_Init` / `IntroPageDivoGames_Done` / `IntroPageDivoGames_Draw` | II 0x40ed10 / 0x40ed40 / 0x40ed60; the same values (no comic pages: the Story classes absent, read 2026-10-25) |
+| 0x42a180 | (the main menu's version and copyright) | II 0x42b8c0's; the same places (20 / 780, 580), flags and grey |

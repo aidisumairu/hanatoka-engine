@@ -23,7 +23,7 @@
 *	                                                              1 holding the p_action bits given, e.g. 0x11 ahead and
 *	                                                              firing): the entities each second, the stubs called
 *	  hanatoka-airstrike pack <game folder> <output.zip>          what the game data setup needs (the data folder, the
-*	                                                              top folder's executables) zipped under one top folder,
+*	                                                              executable it accepts) zipped under one top folder,
 *	                                                              deflated: the setup's test zips
 *
 *	Extracted files and packed zips are the game's data: keep them out of the repo (the ignored `extracted/` and `games/`
@@ -90,12 +90,15 @@ namespace
 		const std::filesystem::path folder = std::filesystem::absolute(gameFolder).lexically_normal();
 		const std::string top = (folder.has_filename() ? folder : folder.parent_path()).filename().string();
 		auto lower = [](std::string text) { std::transform(text.begin(), text.end(), text.begin(), [](char c) { return char(std::tolower(uint8(c))); }); return text; };
+		// Only the executables the setup accepts (the game repos' title.mExecutable): not AirStrike 3D's January build
+		// (AirStrike3D.orig.exe, refused) nor launchers
+		constexpr std::string_view EXECUTABLES[] = { "airstrike3d.exe", "airstrike3d ii.exe", "airstrike3d ii - gulf.exe" };
 		std::vector<std::filesystem::path> files;
 		std::error_code error;
 		for (const std::filesystem::directory_entry& entry : std::filesystem::directory_iterator(folder, error))
 		{
 			const std::string name = lower(entry.path().filename().string());
-			if (entry.is_regular_file() && name.ends_with(".exe"))
+			if (entry.is_regular_file() && std::find(std::begin(EXECUTABLES), std::end(EXECUTABLES), name) != std::end(EXECUTABLES))
 				files.push_back(entry.path());
 			else if (entry.is_directory() && name == "data")
 			{

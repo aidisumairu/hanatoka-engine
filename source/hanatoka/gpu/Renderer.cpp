@@ -15,6 +15,12 @@
 namespace hanatoka::gpu
 {
 
+	void Renderer::prepare(const DrawState& state, Primitive primitive)
+	{
+		const std::array<Vertex, 3> nothing = {};
+		draw(state, primitive, nothing.data(), uint32(nothing.size()));
+	}
+
 	Matrix multiply(const Matrix& a, const Matrix& b)
 	{
 		Matrix result = {};

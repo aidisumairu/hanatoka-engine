@@ -1,4 +1,4 @@
-# Checkpoint — 2026-10-25 (formats, entities, the script interpreter, H2, the world, the level's end, H4: the level drawn, the HUD, D3D12MA, the frame rate cap, the dev mode, the render hitches, Vulkan's pipeline cache, the backends' modern paths, the starting upgrades, the menus, AirStrike 3D's start-game menu, its other menus, the game data setup)
+# Checkpoint — 2026-10-25 (formats, entities, the script interpreter, H2, the world, the level's end, H4: the level drawn, the HUD, D3D12MA, the frame rate cap, the dev mode, the render hitches, Vulkan's pipeline cache, the backends' modern paths, the starting upgrades, the menus, AirStrike 3D's start-game menu, its other menus, the game data setup, the pipelines prepared, the live renderer switch, the intros)
 
 Start here each session. Then [docs/design.md](docs/design.md), [TASKS.md](TASKS.md) and
 [docs/reverse-engineering.md](docs/reverse-engineering.md).
@@ -115,6 +115,21 @@ Start here each session. Then [docs/design.md](docs/design.md), [TASKS.md](TASKS
   Enhancements option, off by default: any angle, the speed by the stick's depth, as the sequels.
 - **AirStrike 3D's Options in II's three tabs** (user, 2026-10-25, over its original one page with Configure Controls as
   a picture button): in its look (its headers, its black box with the tabs along the top, its picture buttons).
+- **No shader or pipeline compiled in play** (user, 2026-10-25: the first-run stutters at a new model or effect): every
+  state the draws can use prepared behind a loading screen, at the start (the menus' setup) and after a renderer switch
+  (in a level: its loading picture; the menus' and the level's states both).
+- **The display settings change in a level too** (user, 2026-10-25, over the original's greyed rows), the renderer
+  switched live (not at the next start), re-prepared behind a loading screen.
+- **AirStrike 3D's Options header on every tab** (user, 2026-10-25: consistency; Configure Controls' header unused).
+- **"Fix Missing HUD"** is the sequels' Mirrored Panels option's label (user, 2026-10-25).
+- **The intros as the originals'** (user, 2026-10-25): Settings.xml's DivoGames page in all three, AirStrike 3D II's
+  intro comic after it (docs/game/intro.md).
+- **The main menu's version and copyright** (user, 2026-10-25): Settings.xml's as the original's; under the version
+  "Hanatoka v<engine>" and "Hanatoka <game name> v<game repo version>", under the copyright "2026 aidisumairu".
+  **AirStrike 3D's copyright is "Copyright 2003-2007 DivoGames"** (user, 2026-10-25: GameTonic only repackaged it).
+- **No menu music during the intros** (user, 2026-10-25, as the originals): the background level's music from their end.
+- **The January AirStrike 3D build stays refused** (user, 2026-10-25: not needed); `pack` takes only the executables the
+  setup accepts.
 - **Game repos use hanatoka-engine as a git submodule**; **dev mode in every build, off by default**; **all the
   proposed third-party libraries allowed** (SDL3, Dear ImGui, Vulkan SDK, libopenmpt, stb_image or libjpeg / libpng,
   zlib) (user, 2026-10-19).
@@ -831,6 +846,30 @@ installs (the January AirStrike 3D refused, as decided) and from a folder, then 
 (the engine, libhanahanu, the three games): the state, the setup, the dependencies' credits and licenses, the games'
 owners.
 
+**2026-10-25, the pipelines prepared, the live renderer switch, the intros, the menu's version lines** (user: the
+hitches are the shader cache's, use the loading screen; display settings in a level, the renderer switch re-preparing
+behind a loading screen; AirStrike 3D's Controls header, "Fix Missing HUD"; the DivoGames intro, II's comic; the
+version and copyright; the orig exe; then the next task). **Pipelines**: `gpu::Renderer::prepare` (d3d12 / vulkan make
+the pipeline, counted "at loading", saved with the keys; opengl / d3d11 a zero-area draw), `LevelRenderer::prepareStates`
+(every state its draws make, 61 calls / 55 Vulkan pipelines, once per renderer), `isPrepared`, `drawLoading` (2D on black;
+with a world, preparing and making the level's textures), `makeTextures` loading every object type's skins and every
+particle system's textures; `AirStrikeGame` shows a loading screen whenever the renderer isn't prepared (the start, a
+switch). **Live switch**: `Application::requestRenderer` (after the pass's present, `Window::setBackend`; replaces
+`setNextRenderer`), the SDL window re-read each frame, Options' display rows enabled in a level. **Intros** (RE in II,
+Gulf Thunder and the October AirStrike 3D build: Settings_Parse 0x41e130, G_StartIntros 0x410530, G_IntroFrame 0x410850,
+the five page classes; docs/game/intro.md): `formats/GameSettings` (Info, Intros), `game/Intro` (the DivoGames page, the
+four comic pages, the speed × 4 by a key, click or pad press; Story1's track02.mo3, the level's music after),
+`HudTexture::DivoGamesLogo` / `IntroComic`, `-nointro`. **Menu text** (0x42b8c0, 0x429ec0, 0x42a180): `Menus::
+setInfoText` / `drawInfoText`. AirStrike 3D's Options header on the Controls tab, "Fix Missing HUD". `pack` only the
+accepted executables (the AirStrike 3D test zip repacked without AirStrike3D.orig.exe, the January build). libhanahanu:
+the submodule already at its pushed d94c3cb. Ghidra names applied again (II 377, Gulf Thunder 67; README: the list
+written without a BOM). Checked: Debug build clean, tests pass (143; new game_settings_reads_info_and_intros_without_comments,
+intro_runs_its_pages_and_speeds_up; menus_airstrike3d_more_menus for the header); the three game repos Debug and Release;
+window shots: II's DivoGames page, Story1, Story2's fade, Story3, Story4, the three main menus with their lines,
+AirStrike 3D's DivoGames page; logs: vulkan 55 pipelines prepared at the start, no pipeline made mid-frame; OpenGL's
+"program 6 recompiled" warning now at 1.2 s, behind the first loading screen (1b). **Not checked by me**: the live
+renderer switch (needs Options' Apply clicked).
+
 - Inventory pages: [docs/games/airstrike-3d.md](docs/games/airstrike-3d.md),
   [docs/games/airstrike-3d-ii.md](docs/games/airstrike-3d-ii.md),
   [docs/games/airstrike-3d-ii-gulf-thunder.md](docs/games/airstrike-3d-ii-gulf-thunder.md); side by side and the
@@ -865,96 +904,28 @@ owners.
 
 ## Next steps
 
-0. **The user checks the hitches are gone** (Release builds; `-dev` shows a hitch line in the log if any). The dev mode
-   is done for now (user: good; H3's format viewers added later); the speed at 60 tested good by the user. If Debug's
-   remaining ones matter: the scripts' CASH object types (what they `create`) could be prepared too (their shadows'
-   angles are only known at the create).
+0. **The user tests** (2026-10-25's work; the three game repos, Debug or Release): **no stutter** at a new model or
+   effect on a first run (delete `vulkan_pipelines.txt` / `vulkan_pipeline_cache.bin` / `d3d12_pipelines.txt` in the
+   user folder to see a first run again; `-dev` logs a hitch line if any); the loading screen at the start; **the
+   renderer switched in Options** from the menus (a plain loading screen, then the menus) and from the pause menu in a
+   level (the level's loading picture, then the game where it was), each backend to each, windowed and fullscreen;
+   Resolution / Fullscreen / FPS Limit in a level; **the intros** against the sandbox (the DivoGames page in all three;
+   II's comic: its timing, fades, the slide of Story3's top row, the music track02, a key / click / pad press speeding a
+   page up ×4; no menu music until the menu shows); the main menu's version and copyright lines (AirStrike 3D's
+   "Copyright 2003-2007 DivoGames"); AirStrike 3D's Options header on the Controls tab; "Fix
+   Missing HUD". The menus as built before: tested good by the user (2026-10-25).
 1. **H4: the user checks the 3D pass and the HUD against the sandbox** (particles, skid marks, water, env maps,
    lights; the HUD's layout and the level name's timing; the lightning gun / lightning bomb's beams and the particles'
-   damage once a level gives them; **the sound effects**: the weapons', explosions', pickups' and the level name's
-   typing, and **the music**: its loudness against the effects, as in the sandbox). The GRAPHICS_BACKENDS.md gaps
-   (done 2026-10-23: Vulkan caps / VMA / dynamic rendering, OpenGL caps / debug output, d3d12 enhanced barriers /
-   bindless; left in libhanahanu README's table: Vulkan's synchronization2 / timeline semaphores, OpenGL's 4.x paths,
-   PIX / RenderDoc markers, WARP runs); **a libhanahanu commit so the submodule can move to it** (the user).
-1b. The OpenGL shader recompile warning (NVIDIA, program 6 at ~3.5 s in mission 1): which state, and whether it hitches.
-2. **The menus** (docs/game/menus.md): AirStrike 3D II's are built (2026-10-24: main, quit confirmation, start game,
-   Choose Helicopter, credits, top scores, Options with Configure Controls, pause, Mission Complete, Game Over;
-   Information left out by the user). **The user tests**: the start flow (mission list, difficulty, game mode,
-   helicopters), Options (each row, the sliders by keys / click / drag, Apply showing only after a display change,
-   Configure Controls' capture with Backspace / Delete, Controls Set: Player 2, co-op with player 2's keys), the pause
-   menu (Escape in Mission 1: Resume, Options with the display rows greyed, Restart, Quit), Mission Complete (the dev
-   mode's World panel "End the level": the numbers appearing, Next to Mission 2 with the score kept, Restart, Choose
-   Helicopter's Accept, Quit), Game Over (lose every life: the comic, Restart, Quit), **Choose Helicopter's 3D preview**
-   (built 2026-10-24: compare it with the sandbox's: the helicopter's angle, size, turning and light), **the radio talk**
-   (built 2026-10-24: mission 1's start and end against the sandbox: the typing speed, the 3 s hold, Return / Space /
-   clicks skipping, the panel's place; Mission Complete after the closing talk; a level without one starting at once)
-   and **Information** (the 8 pages, Page Up / Down and Left / Right, the icons' sheets and blends). **The game's end** (built
-   2026-10-24: finish mission 18, or the dev mode's "End the level" in it: 2 s to black, the comic fading in, the text
-   typed with its sound, Continue after 4 s to the main menu; against the sandbox). **The gamepads** (rebuilt 2026-10-24, user decisions above; docs/game/menus.md
-   "Input"): the user tests a pad in play (RT / LT firing, Trigger Fire Rate on and off, the stick's 360° movement and
-   speed, the d-pad, the switches, Start pausing), in the menus (d-pad / stick, A, B, Start in the pause menu) and in
-   Configure Controls (each player's Device, with "PS4 Controller" and "XInput Guitar #1" connected: which one moves;
-   a gamepad's capture, Button Labels' names); Options' new layout. **Brightness** (built 2026-10-24, the original's
-   end-of-frame quad, docs/game/rendering.md: the default 0.6 is now 1.2 × brighter than before; the slider against the
-   sandbox). **The name entry**
-   (built 2026-10-24: lose every life or finish the game with a score in the top 15: "Enter Your Name", typing,
-   Backspace / Delete / Home / End / Insert, Ok or Return, then Top Scores with it). **Options' tabs, the devices, the
-   keys and pad in the menus** (built 2026-10-24: the tabs by mouse, Left / Right, LB / RB; the Device button; Mouse &
-   Keyboard hiding the movement rows; Back never focused by keys or pad; the start-game menu's Down / Return; Choose
-   Helicopter's Left / Right / Return). **3D Sound** (built 2026-10-24, docs/game/sound.md: General's 3D Sound, Apply,
-   then the effects by distance and side, the music halved). **Gulf Thunder's menus** (built 2026-10-24, docs/game/menus.md
-   "Gulf Thunder's menus"): **the user tests** each menu against the sandbox's Gulf Thunder (the backdrop's bars and
-   band, the logo dimming in the submenus, the buttons, the panels and their title tabs, Options' tabs on Gulf's tab,
-   the sliders, the level list, Choose Helicopter's three helicopters and arrows, the credits, Information's 7 pages,
-   the radio talk in missions 10 and 24, the game's end after mission 24). Left in Gulf: Choose Helicopter's preview
-   numbers, the loading comics. **AirStrike 3D's menus started** (2026-10-25, docs/game/menus.md "AirStrike 3D's
-   menus"; the address list in docs/re/airstrike-3d.md): the framework is II's earlier version (no fade), the buttons are
-   pictures (item type 1). Built: `MenuLook::AirStrike3D` (AirStrike 3D's repo now has `mMenus` on and the progress'
-   defaults: 10 helicopters, mission1 … 20), the main menu (the bars and corner lines, the 3D `banner` on the top 200
-   pixels through the preview pass, the five strips of `mmenu_1/2.tga`), the quit confirmation (YES / NO), the pause
-   menu (Resume Game, Options, Quit Game), the background level (intro1 … intro4, 0x408ce0). **The user tests**
-   (`hanatoka-airstrike3d`, Debug or Release) against the sandbox's AirStrike 3D (the October build): the main menu's
-   look (the banner's place, size and wobble; the lines; the buttons' glow pulsing on hover), Exit's confirmation, Escape
-   in a level (the pause menu, Resume / Quit Game). **AirStrike 3D's start-game menu** (built 2026-10-25, menus.md "The
-   start-game menu" under AirStrike 3D's): **the user tests** against the sandbox: the header, "Choose mission:", the list
-   (its scroller's arrows glowing under the mouse, clicks on the arrows, the track and the rows, the locked missions
-   grey), Difficulty and Game mode (the dark red fill when focused), the helicopter grid (the outlines, the icons' places
-   with the 21-pixel shifts, the borders, the hover's pulse, locked icons dark and not clickable; in 2 Players "P1" /
-   "P2" and the clicks alternating), Back, Start (the level, difficulty and helicopters used in the game); **the keys'
-   and pad's sections** (built 2026-10-25, the user decision above: Tab / LB / RB, the marks' glow and P1 / P2, the grid
-   by the arrows, player 2's keyboard bindings or its own gamepad in 2 Players). **AirStrike 3D's Mission Complete,
-   game's end and Game Over** (built 2026-10-25; the dev mode's World panel "End the level", losing every life): the
-   title's glow, the numbers' box and timing, the grid there (another helicopter for the next level), Restart / Quit /
-   Continue; after mission20 the typed text and Continue; Game Over's red tint and its title fading in over 2 s, the
-   buttons appearing at 2 s. **AirStrike 3D's other menus** (built 2026-10-25, menus.md): **the user tests** against the
-   sandbox: Top Scores (the header, the box, the table's colours and places), Information (the ten pages: titles, lines,
-   the icons' places and blends, the credits page; Left / Right), the name entry (lose every life with a top-15 score:
-   "Please enter your name:", typing, Ok, then Top Scores), Options in II's tabs in this look (the tabs' place on the box,
-   the sliders' knobs and their glow, Apply's picture appearing after a display change, the pause menu's Options with the
-   display rows greyed; Controls: the rows, the capture, the Device row). **AirStrike 3D's input, HUD and loading
-   picture** (built 2026-10-25, docs/game/hud.md "AirStrike 3D's HUD"): **the user tests** in a level: Mouse & Keyboard
-   (the helicopter follows the mc_cur ring, 20 pixels of dead zone; compare the feel with the sandbox's Mouse Control),
-   a gamepad's d-pad and stick (8 directions, the stick from half its depth), the keyboard; the HUD against the sandbox
-   (the health bar and frame, the weapon's panel and icon, the missiles' and power-ups' panels and counts, the score, the
-   lives; co-op's two columns); the loading picture's flash before a level. **Then built (2026-10-25)**: II's and Gulf
-   Thunder's loading comics (0x40acc0 / 0x40adf0, Gulf's 0x40ac20 / 0x40acb0: `AirStrikeGame::drawLoading` for the three
-   looks), Options' Enhancements Mirrored Panels (on) and AirStrike 3D's Analog Movement (off), AirStrike 3D's 20 weapon
-   slots (`PlayerRecord::UPGRADES` moved to the record's end, 20 slots; `World::upgradeKinds`; reset at each level as its
-   G_NewGame). **The user tests**: co-op in II / Gulf Thunder (player 2's health bar and panels on the right, and with
-   Mirrored Panels off as the original), the single player's power-up panels; AirStrike 3D with a gamepad and Analog
-   Movement on (any angle, the speed by the stick's depth; off: 8 directions); the loading comics (II: missions 1 … 7,
-   8 … 13, 14 on each their own; Gulf: the comic with the level's name; none when quitting to the menus); AirStrike 3D's
-   next level starting with the first weapon only, and its tenth weapon kept within a level. **The game data setup**
-   (built 2026-10-25, [docs/data-setup.md](docs/data-setup.md)): **the user tests** a first start with an empty user
-   folder (the user's own: `%APPDATA%\Hanatoka\<game>`, or `-portable`'s): the message box (Game folder... / Zip
-   file... / Quit), each dialog, a folder or zip dropped on the window, the title's progress, then the game from the
-   copy; a wrong folder, a zip of something else, a copy without its executable (each refused with its message); the
-   next start playing straight away; `-setup=<folder or zip>` again. The test zips are in `games/` (`*.zip`,
-   `Other-*.zip`). **Open**: the January AirStrike 3D build is refused (its text's addresses: the page table and a
-   title naming both executables, if the user wants it accepted).
-3. **The draw code, open points**: whether the shadows are as faint as the original's (a sandbox screenshot), the terrain's texture
-   orientation against a screenshot from the sandbox, AirStrike 3D's OpenGL renderer and its water, the `water`
-   value, the 14 32-bit TGAs with 0 alpha bits in AirStrike 3D II (D3DX would load them opaque).
-4. Check AirStrike 3D's object, weapon and particle parsers against the sequels' (its level list, models, textures
-   and terrain are compared); `G_Teardown`'s "and more".
-5. Rerun tools/ghidra (names.py, HanatokaNames.java) after new docs/re names (last run 2026-10-23).
+   damage once a level gives them; **the sound effects** and **the music**'s loudness, as in the sandbox). Left in
+   libhanahanu README's table: Vulkan's synchronization2 / timeline semaphores, OpenGL's 4.x paths, PIX / RenderDoc
+   markers, WARP runs.
+2. **Open in the menus**: Gulf Thunder's Choose Helicopter preview numbers; Settings.xml's `Logotypes` (AirStrike 3D's
+   `logo2s.tga` at (10, 20) from the right and bottom over its menus: not built, docs/formats/settings-xml.md).
+3. **Next task: check AirStrike 3D's object, weapon and particle parsers against the sequels'** (its level list,
+   models, textures and terrain are compared); `G_Teardown`'s "and more".
+4. **The draw code, open points**: whether the shadows are as faint as the original's (a sandbox screenshot), the
+   terrain's texture orientation against a screenshot from the sandbox, AirStrike 3D's OpenGL renderer and its water,
+   the `water` value, the 14 32-bit TGAs with 0 alpha bits in AirStrike 3D II (D3DX would load them opaque).
+5. Ghidra: a project of the October AirStrike 3D build (`AirStrike3D.exe`) for its rows in docs/re/airstrike-3d.md
+   (tools/ghidra/README.md); rerun names.py / HanatokaNames.java after new docs/re names (last run 2026-10-25, II and
+   Gulf Thunder).

@@ -50,6 +50,7 @@ namespace hanatoka::airstrike
 		// G_StartLevel's music (0x40e1e0): the module read from the archives first, looped, from its start; nothing when it
 		// can't be read
 		void playMusic(std::string_view path);
+		void stopMusic();									// BASS_Stop's share for the music (the intros)
 
 		// S_StartSound (0x422a50): the sample at once; 0 when its voices are all playing (or no sample)
 		uint32 play(int sample);

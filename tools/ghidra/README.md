@@ -11,12 +11,14 @@ so a name found there is written into the docs first, then applied here.
 
 Projects (2026-10-19): `airstrike-3d-ii` (`AirStrike3D II.exe` 2.51), `airstrike-3d-ii-gulf-thunder`
 (`AirStrike3D II - Gulf.exe` 2.71: the built-ins only so far), `airstrike-3d` (`AirStrike3D.orig.exe`, the January 2007
-build).
+build). Last applied 2026-10-25 (II, Gulf Thunder); `airstrike-3d` not since `docs/re/airstrike-3d.md` gained rows read
+in the October build (`AirStrike3D.exe`), whose addresses differ: a project of that build is needed first.
 
 Create a project (PowerShell; Ghidra 12.1, JDK 21):
 
     $env:JAVA_HOME = 'C:\Program Files\Eclipse Adoptium\jdk-21.0.12.101-hotspot'
-    python tools/ghidra/names.py docs/re/airstrike-3d-ii.md > E:\RE\hanatoka\airstrike-3d-ii.names
+    # (without a BOM: Windows PowerShell's > and Set-Content -Encoding utf8 add one, and the first address won't parse)
+    [IO.File]::WriteAllLines('E:\RE\hanatoka\airstrike-3d-ii.names', [string[]](python tools/ghidra/names.py docs/re/airstrike-3d-ii.md), (New-Object Text.UTF8Encoding($false)))
     E:\Software\ghidra_12.1.4_PUBLIC\support\analyzeHeadless.bat E:\RE\hanatoka airstrike-3d-ii `
         -import "games\AirStrike3DII\AirStrike3D II.exe" `
         -scriptPath tools\ghidra -postScript HanatokaNames.java E:\RE\hanatoka\airstrike-3d-ii.names

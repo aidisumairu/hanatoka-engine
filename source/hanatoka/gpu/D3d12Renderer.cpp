@@ -165,8 +165,8 @@ namespace hanatoka::gpu
 	{
 		if (nullptr == mDevice)
 			return;
-		HANAHANU_LOG_INFO("d3d12 renderer: {} pipelines ({} prepared at the start, {} mid-frame) made in {:.2f} ms in all (at most {:.3f}), {} lookups",
-			mStats.mMade, mStats.mPrepared, mStats.mMidFrame, mStats.mMs, mStats.mMaxMs, mStats.mLookups);
+		HANAHANU_LOG_INFO("d3d12 renderer: {} pipelines ({} prepared at the start, {} at loading, {} mid-frame) made in {:.2f} ms in all (at most {:.3f}), {} lookups",
+			mStats.mMade, mStats.mPrepared, mStats.mLoading, mStats.mMidFrame, mStats.mMs, mStats.mMaxMs, mStats.mLookups);
 		savePipelineKeys();
 		mBackend.setGameTexture(nullptr, 0, 0);
 		mBackend.waitForGpu();		// (nothing of ours is read any more)
@@ -471,7 +471,7 @@ namespace hanatoka::gpu
 	void D3d12Renderer::savePipelineKeys() const
 	{
 		const std::filesystem::path& folder = getRendererCacheFolder();
-		if (folder.empty() || mStats.mMidFrame == 0)
+		if (folder.empty() || (mStats.mMidFrame == 0 && mStats.mLoading == 0))
 			return;			// (nothing new since the start)
 		std::vector<uint64> keys;
 		for (const auto& [key, pipeline] : mPipelines)
@@ -512,6 +512,16 @@ namespace hanatoka::gpu
 		HANAHANU_LOG_INFO("d3d12 renderer: pipeline 0x{:x} not prepared, made mid-frame in {:.3f} ms (prepared from the next start)",
 			key, millisecondsSince(started));
 		return made;
+	}
+
+	void D3d12Renderer::prepare(const DrawState& state, Primitive primitive)
+	{
+		const uint64 key = pipelineKey(state, primitive);
+		if (mPipelines.contains(key))
+			return;
+		makePipeline(key);
+		++mStats.mLoading;
+		countPipeline(false);
 	}
 
 	ID3D12PipelineState* D3d12Renderer::makePipeline(uint64 key)

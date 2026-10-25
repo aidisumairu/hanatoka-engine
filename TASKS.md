@@ -88,7 +88,10 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
       environment maps, dynamic lights (the 3D pass complete); 2026-10-23: the HUD (`game/Hud`, the 2D layer;
       multiplayer's panels too), the particles' damage, `Lightning`'s beams, the sound effects and the music (`hanatoka::audio`, `game/Sound`, libopenmpt).
       2026-10-23: the renderer on vulkan (`VulkanRenderer`), on d3d11 and d3d12 (`D3d11Renderer`, `D3d12Renderer`);
-      VulkanRenderer's pipelines prepared at the start with a persisted `VkPipelineCache` (2026-10-23)
+      VulkanRenderer's pipelines prepared at the start with a persisted `VkPipelineCache` (2026-10-23); 2026-10-25:
+      every draw state prepared behind a loading screen (`Renderer::prepare`, `LevelRenderer::prepareStates`: at the
+      start and after a renderer switch), every object type's and particle system's textures at a level's start; the
+      renderer switched live from Options, in a level too
 - [ ] Direct3D 11 and 12 backends for the Windows build (user, 2026-10-19; 12: 2026-10-23), beside OpenGL and Vulkan,
       following libhanahanu's docs/GRAPHICS_BACKENDS.md and docs/gpu_backend_design.md: presenting the image and the dev
       UI (2026-10-23: done in libhanahanu, `d3d11` / `d3d12`: caps and tiers, floors, offline shaders, debug layers), the
@@ -111,8 +114,10 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
       sections, Mission Complete, the game's end, Game Over; its Top Scores, the name entry, Options with Configure
       Controls (II's tabs in its look, user decision), the information pages from the player's executable and the
       credits; its input (Mouse Control by the cursor, the pad by the direction bits), its own HUD and its loading
-      picture; II's and Gulf Thunder's loading comics; AirStrike 3D's 20 weapon slots; Options' Mirrored Panels and
-      Analog Movement)
+      picture; II's and Gulf Thunder's loading comics; AirStrike 3D's 20 weapon slots; Options' Mirrored Panels ("Fix
+      Missing HUD") and Analog Movement; the menus tested good by the user; the intros (Settings.xml's DivoGames page,
+      II's comic, docs/game/intro.md) and the main menu's version and copyright lines. Left: Settings.xml's Logotypes,
+      Gulf Thunder's Choose Helicopter preview numbers; the saves' `game.bin`)
 - [x] The game data setup (docs/data-setup.md, 2026-10-25): the game folder or a zip of it, copied into the user folder
       as `data/` with `dataexe.bin` and `manifest.json` (always copied; the setup refuses without the known executable);
       `hanatoka::zip` on zlib; `hanatoka-airstrike pack`; set up from zips of all six copies (the January AirStrike 3D

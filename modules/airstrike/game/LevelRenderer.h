@@ -52,6 +52,12 @@ namespace hanatoka::airstrike
 		// to `previewSplit`, the entity in its own view (the viewport in the 800 × 600 space), then the rest
 		void draw(gpu::Renderer& renderer, World& world, const std::vector<Quad2D>& quads, int width, int height,
 			const Entity* preview = nullptr, size_t previewSplit = 0, const std::array<int, 4>& previewViewport = { 170, 160, 460, 270 });
+		// The 2D records alone on black: a loading screen (nothing prepared: the next draw does that) or, with a world, the
+		// intros' pages (the renderer prepared and the world's level textures made first, if they aren't)
+		void drawLoading(gpu::Renderer& renderer, const std::vector<Quad2D>& quads, int width, int height, World* prepare = nullptr);
+		// Whether draw has prepared this renderer (every pipeline state the draws use: Renderer::prepare); its first draw
+		// does, after a loading screen
+		bool isPrepared(const gpu::Renderer& renderer) const;
 		// Options' Brightness (the gamma 0x49f898 / 0x49cb98, 0 … 1; 0.5 leaves the image as it is)
 		void setBrightness(float brightness)			{ mBrightness = brightness; }
 
@@ -87,6 +93,8 @@ namespace hanatoka::airstrike
 			std::vector<gpu::Vertex> mVertices;			// two triangles per tile
 		};
 
+		void useRenderer(gpu::Renderer& renderer);	// another renderer or backend: the textures only forgotten
+		void prepareStates(gpu::Renderer& renderer);
 		void makeTextures(gpu::Renderer& renderer, World& world);
 		gpu::TextureId loadTexture(gpu::Renderer& renderer, const std::string& name);
 		void makeTiles(gpu::Renderer& renderer);
@@ -124,6 +132,7 @@ namespace hanatoka::airstrike
 		gpu::Renderer* mRenderer = nullptr;	// the textures' renderer and generation
 		uint32 mGeneration = 0;
 		bool mTexturesMade = false;
+		bool mStatesPrepared = false;				// on mRenderer
 		std::vector<gpu::TextureId> mChunkTextures;
 		gpu::TextureId mDetailTexture = gpu::NO_TEXTURE;
 		std::map<uint8, TileSheet> mTileSheets;		// by set, kept like the skins

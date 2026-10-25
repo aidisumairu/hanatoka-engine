@@ -15,6 +15,7 @@ add_executable(hanatoka_tests
 	airstrike/ExecutableTests.cpp
 	airstrike/FileSystemTests.cpp
 	airstrike/HudTests.cpp
+	airstrike/IntroTests.cpp
 	airstrike/MenusTests.cpp
 	airstrike/LevelMapTests.cpp
 	airstrike/MarksTests.cpp

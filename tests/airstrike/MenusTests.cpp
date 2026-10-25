@@ -834,10 +834,11 @@ HANATOKA_TEST(menus_airstrike3d_more_menus)
 	layer.clear();
 	menus.frame(0.1f, layer);
 	HANATOKA_CHECK(find(HudTexture::ApplyOk1, 600.0f, 450.0f) != quads.end());
-	menus.keyDown(Menus::KEY_PAGE_UP);					// the Controls tab
+	menus.keyDown(Menus::KEY_PAGE_UP);					// the Controls tab: still the Options header (user decision)
 	layer.clear();
 	menus.frame(0.1f, layer);
-	HANATOKA_CHECK(find(HudTexture::ControlsHeader0, 242.0f, 63.0f) != quads.end() && hasText(layer, 170.0f));
+	HANATOKA_CHECK(find(HudTexture::OptionsHeader0, 272.0f, 63.0f) != quads.end() && hasText(layer, 170.0f));
+	HANATOKA_CHECK(find(HudTexture::ControlsHeader0, 242.0f, 63.0f) == quads.end());
 }
 
 HANATOKA_TEST(menus_airstrike3d_start_game)
