@@ -298,6 +298,18 @@ namespace hanatoka::airstrike
 			mWindow = mApplication->getWindow().getSdlWindow();
 			mCursorCaptured = false;
 		}
+		// The image at the window's resolution (user, 2026-10-26: the 3D drawn at the chosen Resolution, as the originals
+		// drew at their video mode; fullscreen the display's): the largest 4:3 in the window's pixels (the originals' and
+		// the 2D layer's shape: a wider window pillarboxed, the Widescreen enhancement apart), the renderer's target and
+		// depth remade at its next beginFrame (the same states: nothing compiled); the shadow map and water keep theirs
+		int pixelsWide = 0, pixelsHigh = 0;
+		if (nullptr != mWindow && SDL_GetWindowSizeInPixels(mWindow, &pixelsWide, &pixelsHigh) && pixelsWide > 0 && pixelsHigh > 0)
+		{
+			const int imageWidth = std::min(pixelsWide, pixelsHigh * 4 / 3);
+			const int imageHeight = std::min(pixelsHigh, imageWidth * 3 / 4);
+			if (imageWidth != context.mImage->getWidth() || imageHeight != context.mImage->getHeight())
+				context.mImage->resize(imageWidth, imageHeight);
+		}
 		// A level asked for: its loading screen this frame, the level the next
 		if (mLevelPending && mLoadingShown)
 			loadPendingLevel();
@@ -341,7 +353,7 @@ namespace hanatoka::airstrike
 			mCursorCaptured = captured;
 		}
 		// The menus draw their own cursor (the system cursor setting off): the system's hidden over the window meanwhile
-		if (mMenus.isOpen() && nullptr != context.mInput)
+		if (mMenus.isOpen() && nullptr != context.mInput && !mOptions.mSystemCursor)
 			SDL_HideCursor();
 		else if (!captured)
 			SDL_ShowCursor();
@@ -380,6 +392,34 @@ namespace hanatoka::airstrike
 		mMenuLayer.clear();
 		menuAction(mMenus.frame(float(std::min(context.mSeconds, 0.1)), mMenuLayer));
 		mQuads = mHud.quads();
+		// Show FPS (config.ini's [Debug] ShowFPS), white at (20, 200): II's HUD_DrawStats (0x40aa40, in G_Frame after the
+		// HUD and the fade) "FPS: %3i"; AirStrike 3D's (0x40e0d0, the scene's, not a preview's) "FPS:" and the count at
+		// (150, 200). Counted only while shown: per frame, the rate set every half second of frame time to twice the frames
+		if (mOptions.mShowFps)
+		{
+			if (mFpsClock >= 0.5f)
+			{
+				mFpsClock -= 0.5f;
+				mFps = mFpsFrames * 2;
+				mFpsFrames = 0;
+			}
+			++mFpsFrames;
+			mFpsClock += float(std::min(context.mSeconds, 0.1));
+			Layer2D stats;
+			if (mTitle.mEngine == EngineVersion::AirStrike3D)
+			{
+				stats.addText("FPS:", 20, 200, 0xffffffu);
+				stats.addText(std::to_string(mFps), 150, 200, 0xffffffu);
+			}
+			else
+			{
+				char text[32];
+				std::snprintf(text, sizeof(text), "FPS: %3i", mFps);
+				stats.addText(text, 20, 200, 0xffffffu);
+			}
+			mQuads.insert(mQuads.end(), stats.quads().begin(), stats.quads().end());
+		}
+		const size_t layersBeforeMenus = mQuads.size();
 		mQuads.insert(mQuads.end(), mMenuLayer.quads().begin(), mMenuLayer.quads().end());
 		const auto drawStart = std::chrono::steady_clock::now();
 		// Choose Helicopter's preview: its entity made for the helicopter shown (again when it changes, 0x428f10), placed
@@ -400,7 +440,8 @@ namespace hanatoka::airstrike
 		if (nullptr != mPreview)
 			mWorld->placePreview(*mPreview, { preview.mPosition[0], preview.mPosition[1], preview.mPosition[2] },
 				{ preview.mAngles[0], preview.mAngles[1], preview.mAngles[2] });
-		mRenderer->draw(*context.mRenderer, *mWorld, mQuads, width, height, mPreview, mHud.quads().size() + preview.mSplit,
+		context.mRenderer->setTextureFilter(gpu::TextureFilter(mOptions.mTextureFilter));
+		mRenderer->draw(*context.mRenderer, *mWorld, mQuads, width, height, mPreview, layersBeforeMenus + preview.mSplit,
 			preview.mViewport);
 		context.mRenderMs = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - drawStart).count();
 		runSound(context);
@@ -478,6 +519,13 @@ namespace hanatoka::airstrike
 		if (windowWidth > 0 && windowHeight > 0)
 			menuAction(mMenus.mouseMoved(int(input.getMouseX() * SCREEN_2D_WIDTH / float(windowWidth)),
 				int(input.getMouseY() * SCREEN_2D_HEIGHT / float(windowHeight))));
+		// The wheel (Hanatoka's: SDL's wheel events, whole notches; a precise wheel's parts carried over)
+		mWheelRest += input.getWheel();
+		if (const int notches = int(mWheelRest); notches != 0)
+		{
+			mWheelRest -= float(notches);
+			mMenus.wheel(notches);
+		}
 		// Presses as the window's key-down messages, every key as its virtual key and the buttons as 200 … (shortcut: no
 		// key repeat); the left button's release ends a slider's drag
 		const std::array<bool, 256> held = heldKeys(input);
@@ -1043,6 +1091,12 @@ namespace hanatoka::airstrike
 				mOptions.mRenderer = int(i);
 		}
 		mOptions.mFullscreen = window.isFullscreen();
+		// The Video Setup dialog's rows: VSync and the screen filter and shader as the window has them (settings.json's
+		// Window.VSync / Filter / Shader), the game's own TextureFilter (0 Bilinear, the originals' default), SystemCursor
+		// and ShowFPS (both off, as config.ini's UseSystemMouse and ShowFPS)
+		mOptions.mVSync = window.getVSync();
+		mOptions.mScreenFilter = int(window.getPresentation().mFilter);
+		mOptions.mScreenShader = int(window.getPresentation().mShader);
 		// The game's own: config.ini's names and defaults (Brightness 0.6, the volumes 0.5, Sound3D off, Camera 1,
 		// MouseControl on), the bindings as Controls and Controls2
 		const JsonValue& game = settings.mGame;
@@ -1051,6 +1105,9 @@ namespace hanatoka::airstrike
 		mOptions.mMusicVolume = float(std::clamp(game.getNumber("MusicVolume", 0.5), 0.0, 1.0));
 		mOptions.mSound3D = game.getBool("Sound3D", false);
 		mOptions.mCamera = int(std::clamp<int64>(game.getInt("Camera", 1), 0, 3));
+		mOptions.mTextureFilter = int(std::clamp<int64>(game.getInt("TextureFilter", 0), 0, 2));
+		mOptions.mSystemCursor = game.getBool("SystemCursor", false);
+		mOptions.mShowFps = game.getBool("ShowFPS", false);
 		mOptions.mBindings = DEFAULT_BINDINGS;
 		static constexpr const char* SECTIONS[] = { "Controls", "Controls2" };
 		for (size_t player = 0; player < 2; ++player)
@@ -1109,6 +1166,18 @@ namespace hanatoka::airstrike
 		if (mRenderer)
 			mRenderer->setBrightness(mOptions.mBrightness);
 		mHud.setMirroredPanels(mOptions.mMirroredPanels);
+		// VSync (the backend's swap interval or present mode), the presentation's filter and shader (the texture filter:
+		// the renderer's each frame)
+		if (nullptr != mApplication)
+		{
+			platform::Window& window = mApplication->getWindow();
+			if (window.getVSync() != mOptions.mVSync)
+				window.setVSync(mOptions.mVSync);
+			platform::Presentation presentation = window.getPresentation();
+			presentation.mFilter = platform::FilterMode(std::clamp(mOptions.mScreenFilter, 0, 2));
+			presentation.mShader = platform::ScreenShader(std::clamp(mOptions.mScreenShader, 0, 3));
+			window.setPresentation(presentation);
+		}
 		if (mWorld)
 		{
 			mWorld->setCameraMode(mOptions.mCamera);
@@ -1127,6 +1196,9 @@ namespace hanatoka::airstrike
 		game["MusicVolume"] = double(mOptions.mMusicVolume);
 		game["Sound3D"] = mOptions.mSound3D;
 		game["Camera"] = int64(mOptions.mCamera);
+		game["TextureFilter"] = int64(mOptions.mTextureFilter);
+		game["SystemCursor"] = mOptions.mSystemCursor;
+		game["ShowFPS"] = mOptions.mShowFps;
 		game["ButtonLabels"] = int64(mOptions.mPadLabels);
 		JsonValue devices = JsonValue::makeArray();
 		for (const std::string& device : mOptions.mDevices)

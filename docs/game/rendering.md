@@ -41,6 +41,16 @@ d3d11 identical to vulkan, d3d12 by 6 pixels; OpenGL's ring and floor identical,
 
 ## The frame (`R_SetupScene` 0x430a20)
 
+**Its size** (Hanatoka's, user 2026-10-26): the originals drew at their video mode; Hanatoka draws at the window's
+pixels, the largest 4:3 in them (a wider window pillarboxed: the 2D layer's and the originals' shape; the Widescreen
+enhancement apart), so the presentation's scaling is 1:1. `AirStrikeGame::runFrame` resizes the frame's image when the
+window's size changes; the renderers remake their target and depth at the next `beginFrame` (the same pipelines and
+states: nothing compiled). The world's screen size (the touch tests) follows, as the originals' followed the mode. The
+shadow map and the water keep their own sizes. **The texture filter** (Options' Texture Filter, `Renderer::
+setTextureFilter`): a linear stage with mipmaps samples the nearest level (Bilinear, the originals' default), between
+levels (Trilinear) or trilinear at the backend's highest anisotropy, 16 at most (Anisotropic; Vulkan's
+samplerAnisotropy and OpenGL's anisotropic extension enabled where present); a sampler per combination in all four.
+
 At the frame's start (0x430e00) the draw lists are emptied and **only the depth is cleared** (the terrain covers
 the view). Then, with the view record: the viewport, the projection (FovRH) and the view (see
 [entities.md](entities.md), "The view"); the view matrix's rows are kept for the sprites' axes. Unless the level is an

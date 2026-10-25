@@ -66,8 +66,12 @@ namespace hanatoka::gpu
 		Matrix mTransform = IDENTITY_MATRIX;
 		Address mAddressU = Address::Wrap;
 		Address mAddressV = Address::Wrap;
-		bool mLinear = true;						// min / mag filter (mipmaps linear when the texture has them)
+		bool mLinear = true;						// min / mag filter (mipmaps by the renderer's TextureFilter)
 	};
+	// How a linear stage samples a texture with mipmaps (the originals' TextureFilter: 0 Bilinear, the nearest level, as
+	// their default; 1 Trilinear, between levels), Anisotropic Hanatoka's: trilinear at the backend's highest anisotropy
+	// (16 at most)
+	enum class TextureFilter : uint8 { Bilinear, Trilinear, Anisotropic };
 	inline constexpr int TEXTURE_STAGES = 2;
 
 	// The render states a draw uses
@@ -144,6 +148,8 @@ namespace hanatoka::gpu
 	{
 	public:
 		const RendererStats& getStats() const		{ return mCounters; }
+		// For the draws from now on (a sampler per filter, made when first used: no pipeline changes)
+		void setTextureFilter(TextureFilter filter)	{ mTextureFilter = filter; }
 
 		// RGBA texels 0xAARRGGBB, row 0 the image's top; mipmaps made from it when asked. NO_TEXTURE if it can't
 		virtual TextureId createTexture(int width, int height, const uint32* pixels, bool mipmaps) = 0;
@@ -193,6 +199,8 @@ namespace hanatoka::gpu
 		}
 
 		RendererStats mCounters;
+		TextureFilter mTextureFilter = TextureFilter::Bilinear;
+		static constexpr float MAX_ANISOTROPY = 16.0f;
 	};
 
 	// The shaders' per-draw values (vulkan_renderer's std140 block, d3d_renderer.hlsl's cbuffer: the same layout), as

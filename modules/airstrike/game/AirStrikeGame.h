@@ -175,6 +175,12 @@ namespace hanatoka::airstrike
 		Intro mIntro;								// before the main menu (Settings.xml's intros, II's comic)
 		std::array<bool, 256> mIntroKeysHeld = {};
 		std::array<bool, Menus::PAD_CODES> mIntroPadsHeld = {};
+		float mWheelRest = 0.0f;					// the wheel's part of a notch carried over (precise wheels, touchpads)
+		// Show FPS's counter (II's 0x40a9e0, AirStrike 3D's in 0x40e0d0): the frames counted over half a second of frame
+		// time, twice that shown
+		float mFpsClock = 0.0f;
+		int mFpsFrames = 0;
+		int mFps = 0;
 	};
 
 }

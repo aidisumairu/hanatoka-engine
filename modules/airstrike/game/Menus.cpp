@@ -19,7 +19,8 @@ namespace hanatoka::airstrike
 	namespace
 	{
 		constexpr uint32 FOCUSED = 0x1, DISABLED = 0x2, HIDDEN = 0x4, RIGHT = 0x2000, CENTRED = 0x4000, WHITE_LABEL = 0x10000,
-			NO_HOVER_SOUND = 0x20000, NO_KEY_FOCUS = 0x40000000;	// (the last Hanatoka's: the mouse alone focuses it)
+			NO_HOVER_SOUND = 0x20000, NO_KEY_FOCUS = 0x40000000,	// (Hanatoka's: the mouse alone focuses it)
+			SCROLLED_OUT = 0x20000000;							// (Hanatoka's: a scrolled row outside the rows shown)
 		constexpr size_t MENU_STACK = 16;
 
 		// The original's compare (1.0 < f != (f == 1.0)): true once the fade reaches 1
@@ -75,6 +76,16 @@ namespace hanatoka::airstrike
 		constexpr const char* STICK_DIRECTIONS[] = { "Left", "Right", "Up", "Down" };
 		constexpr const char* PAD_STYLES[] = { "Xbox", "PlayStation", "Nintendo" };
 		constexpr const char* TRIGGER_FIRE[] = { "Off", "Primary", "Missile", "Both" };
+
+		// General's rows from the originals' Video Setup dialog and Hanatoka's presentation (their ids 14 … 19); the display
+		// rows Apply keeps (40 … 44), the scroller (45)
+		constexpr const char* TEXTURE_FILTERS[] = { "Bilinear", "Trilinear", "Anisotropic" };
+		constexpr const char* SCREEN_FILTERS[] = { "Pixel Art", "Nearest", "Linear" };
+		constexpr const char* SCREEN_SHADERS[] = { "None", "Scanlines", "CRT", "Scale2x" };
+		constexpr int VSYNC_ID = 14, TEXTURE_FILTER_ID = 15, SCREEN_FILTER_ID = 16, SCREEN_SHADER_ID = 17, SYSTEM_CURSOR_ID = 18,
+			SHOW_FPS_ID = 19, RENDERER_ID = 40, RESOLUTION_ID = 41, FRAME_RATE_ID = 42, FULLSCREEN_ID = 43, SOUND3D_ID = 44,
+			SCROLLER_ID = 45;
+		constexpr int ROW_HEIGHT = 20, GENERAL_ROWS_SHOWN = 12;	// (General's rows from y 200: to 420 shown, in the panel)
 
 		constexpr int DEVICE_ROW = 20;			// Configure Controls' Device (an id past the rows' table: Backspace there does nothing)
 		constexpr const char* TABS[] = { "General", "Enhancements", "Controls" };
@@ -1396,7 +1407,7 @@ namespace hanatoka::airstrike
 		for (size_t i = 0; i < menu.mItems.size(); ++i)
 		{
 			const Item& item = menu.mItems[i];
-			if (!(item.mFlags & DISABLED) && item.mLeft <= mMouseX && mMouseX <= item.mRight && item.mTop <= mMouseY && mMouseY <= item.mBottom)
+			if (!(item.mFlags & (DISABLED | SCROLLED_OUT)) && item.mLeft <= mMouseX && mMouseX <= item.mRight && item.mTop <= mMouseY && mMouseY <= item.mBottom)
 				return int(i);
 		}
 		return -1;
@@ -1548,8 +1559,25 @@ namespace hanatoka::airstrike
 			return Action::None;
 		}
 		Item& focused = menu.mItems[size_t(menu.mFocused)];
+		// (Hanatoka's) the scroller: its arrows a row up / down, its track the rows from the mouse; in the scrolled rows
+		// Tab / Up / Down step the focus off a cycler too (scrolling the next in)
+		if (focused.mType == 10)
+		{
+			if (key == MOUSE_LEFT)
+			{
+				const int part = scrollbarPart(focused);
+				if (part == -1 || part == 1)
+					scrollTo(menu, menu.mScroll + part);
+				else if (const std::optional<int> first = (part == 2) ? trackFirst(focused, menu.mRowCount) : std::nullopt)
+					scrollTo(menu, *first);
+				return Action::None;
+			}
+			return defaultKeyCommon(menu, key);
+		}
+		if (step && focused.mRow >= 0 && menu.mScrollRows > 0 && focused.mType == 6)
+			return defaultKeyCommon(menu, key);
 		// The focused item's own keys, unless disabled: a list's (nothing activates it), a cycler's (every key, then its
-		// handler: a focused cycler keeps Tab / Up / Down, a quirk, kept)
+		// handler: a focused cycler keeps Tab / Up / Down, a quirk, kept outside the scrolled rows)
 		if (!(focused.mFlags & DISABLED))
 		{
 			if (focused.mType == 3)
@@ -1608,6 +1636,7 @@ namespace hanatoka::airstrike
 		menu.mFocused = index;
 		if (index >= 0)
 			menu.mItems[size_t(index)].mFlags |= FOCUSED;
+		scrollIntoView(menu, index);
 	}
 
 	Menus::Action Menus::defaultKeyCommon(Menu& menu, int key)
@@ -1664,17 +1693,14 @@ namespace hanatoka::airstrike
 			break;
 		case MOUSE_LEFT:
 		{
-			// (AirStrike 3D's 0x4213e0: its scroller 22 wide at the right edge, arrows 26 high, the track from 28 (32 for
-			// the mouse) and 68 shorter, the rows to 30 before the right)
-			const bool as3 = isAirStrike3D();
-			const int arrow = as3 ? 26 : 15, arrowEnd = as3 ? 0 : 3, track = as3 ? 28 : 21, trackShort = as3 ? 68 : 48;
-			if (mMouseX < right - (as3 ? 22 : 18) || right - arrowEnd < mMouseX)
+			const int part = scrollbarPart(item);
+			if (part == 0)
 			{
-				// A row: the entry under the mouse, if enabled
+				// A row: the entry under the mouse, if enabled (AirStrike 3D's rows to 30 before the right)
 				for (int row = 0; row < item.mRows; ++row)
 				{
 					const int top = item.mY + 4 + row * 20;
-					if (item.mX + 4 <= mMouseX && mMouseX <= right - (as3 ? 30 : 23) && top <= mMouseY && mMouseY <= top + 18)
+					if (item.mX + 4 <= mMouseX && mMouseX <= right - (isAirStrike3D() ? 30 : 23) && top <= mMouseY && mMouseY <= top + 18)
 					{
 						const int entry = std::min(item.mFirst + row, count - 1);
 						if (item.mEnabled[size_t(entry)])
@@ -1683,26 +1709,21 @@ namespace hanatoka::airstrike
 					}
 				}
 			}
-			else if (item.mTop + arrowEnd <= mMouseY && mMouseY <= item.mTop + arrowEnd + arrow)
+			else if (part == -1)
 			{
 				if (item.mValue != 0)
 					--item.mValue;
 			}
-			else if (item.mBottom - arrowEnd - arrow <= mMouseY && mMouseY <= item.mBottom - arrowEnd)
+			else if (part == 1)
 			{
 				if (item.mValue != count - 1)
 					++item.mValue;
 			}
 			else
 			{
-				// The track (0x424870, 0x4213b0): the first row from the mouse, no further than the last page; the
-				// selection stays
-				const int edge = as3 ? 32 : 21;
-				if (mMouseY < item.mTop + edge || item.mBottom - edge < mMouseY)
-					return;
-				const int last = count - item.mRows;
-				const int first = int(float(mMouseY - item.mY - track) / float(item.mBoxHeight - trackShort) * float(last));
-				item.mFirst = std::min(first, last);
+				// The track: the first row from the mouse; the selection stays
+				if (const std::optional<int> first = trackFirst(item, count))
+					item.mFirst = *first;
 				return;
 			}
 			break;
@@ -1718,6 +1739,95 @@ namespace hanatoka::airstrike
 			item.mFirst = item.mValue;
 		else if (item.mValue >= item.mFirst + item.mRows)
 			item.mFirst = item.mValue - item.mRows + 1;
+	}
+
+	int Menus::scrollbarPart(const Item& item) const
+	{
+		// (AirStrike 3D's 0x4213e0: its scroller 22 wide at the right edge, arrows 26 high; II's 18 wide, 3 from the right,
+		// arrows 15 high, 3 in)
+		const bool as3 = isAirStrike3D();
+		const int arrow = as3 ? 26 : 15, arrowEnd = as3 ? 0 : 3;
+		if (mMouseX < item.mRight - (as3 ? 22 : 18) || item.mRight - arrowEnd < mMouseX)
+			return 0;
+		if (item.mTop + arrowEnd <= mMouseY && mMouseY <= item.mTop + arrowEnd + arrow)
+			return -1;
+		if (item.mBottom - arrowEnd - arrow <= mMouseY && mMouseY <= item.mBottom - arrowEnd)
+			return 1;
+		return 2;
+	}
+
+	std::optional<int> Menus::trackFirst(const Item& item, int count) const
+	{
+		// The track (0x424870, AirStrike 3D's 0x4213b0): from 21 (32) past the top to as far before the bottom, the first
+		// row by the mouse's share of the box's height less 48 (68) from 21 (28) down, no further than the last page
+		const bool as3 = isAirStrike3D();
+		const int edge = as3 ? 32 : 21, track = as3 ? 28 : 21, trackShort = as3 ? 68 : 48;
+		if (mMouseY < item.mTop + edge || item.mBottom - edge < mMouseY)
+			return std::nullopt;
+		const int last = count - item.mRows;
+		const int first = int(float(mMouseY - item.mY - track) / float(item.mBoxHeight - trackShort) * float(last));
+		return std::min(first, last);
+	}
+
+	void Menus::scrollTo(Menu& menu, int first)
+	{
+		// (Hanatoka's) the scrolled rows mRowTop + (row − first) × 20 down, their boxes with them; the ones outside the rows
+		// shown left out (not drawn, not under the mouse, still focused by the keys, which scroll them in)
+		menu.mScroll = std::clamp(first, 0, std::max(menu.mRowCount - menu.mScrollRows, 0));
+		for (Item& item : menu.mItems)
+		{
+			if (item.mType == 10)
+				item.mFirst = menu.mScroll;
+			if (item.mRow < 0)
+				continue;
+			const int delta = menu.mRowTop + (item.mRow - menu.mScroll) * ROW_HEIGHT - item.mY;
+			item.mY += delta;
+			item.mTop += delta;
+			item.mBottom += delta;
+			const bool shown = item.mRow >= menu.mScroll && item.mRow < menu.mScroll + menu.mScrollRows;
+			item.mFlags = shown ? (item.mFlags & ~SCROLLED_OUT) : (item.mFlags | SCROLLED_OUT);
+		}
+	}
+
+	void Menus::scrollIntoView(Menu& menu, int index)
+	{
+		if (menu.mScrollRows <= 0 || index < 0)
+			return;
+		const int row = menu.mItems[size_t(index)].mRow;
+		if (row >= 0 && row < menu.mScroll)
+			scrollTo(menu, row);
+		else if (row >= menu.mScroll + menu.mScrollRows)
+			scrollTo(menu, row - menu.mScrollRows + 1);
+	}
+
+	void Menus::wheel(int notches)
+	{
+		// Over a list (its box: the start-game menus' missions) its first row shown, over the scrolled rows or their
+		// scroller the rows: WHEEL_ROWS a notch, up for a positive count, clamped; the selection stays
+		if (mStack.empty() || notches == 0)
+			return;
+		Menu& menu = *mStack.back();
+		const int step = -notches * WHEEL_ROWS;
+		for (Item& item : menu.mItems)
+		{
+			const bool over = item.mLeft <= mMouseX && mMouseX <= item.mRight && item.mTop <= mMouseY && mMouseY <= item.mBottom;
+			if (item.mType == 5 && over && !(item.mFlags & (HIDDEN | DISABLED)))
+			{
+				item.mFirst = std::clamp(item.mFirst + step, 0, std::max(int(item.mValues.size()) - item.mRows, 0));
+				return;
+			}
+		}
+		if (menu.mScrollRows > 0)
+		{
+			const auto scroller = std::find_if(menu.mItems.begin(), menu.mItems.end(), [](const Item& i) { return i.mType == 10; });
+			const bool overRows = scroller != menu.mItems.end() && mMouseY >= scroller->mTop && mMouseY <= scroller->mBottom
+				&& mMouseX <= scroller->mRight;
+			if (overRows)
+			{
+				scrollTo(menu, menu.mScroll + step);
+				updateFocus();
+			}
+		}
 	}
 
 	void Menus::cyclerKey(Item& item, int key)
@@ -1878,13 +1988,20 @@ namespace hanatoka::airstrike
 			case 13:
 				mOptions.mAnalogMovement = item.mValue != 0;
 				return Action::OptionsChanged;
+			// (the Video Setup dialog's rows and the presentation's: at once, Hanatoka's)
+			case VSYNC_ID:			mOptions.mVSync = item.mValue != 0;			return Action::OptionsChanged;
+			case TEXTURE_FILTER_ID:	mOptions.mTextureFilter = item.mValue;		return Action::OptionsChanged;
+			case SCREEN_FILTER_ID:	mOptions.mScreenFilter = item.mValue;		return Action::OptionsChanged;
+			case SCREEN_SHADER_ID:	mOptions.mScreenShader = item.mValue;		return Action::OptionsChanged;
+			case SYSTEM_CURSOR_ID:	mOptions.mSystemCursor = item.mValue != 0;	return Action::OptionsChanged;
+			case SHOW_FPS_ID:		mOptions.mShowFps = item.mValue != 0;		return Action::OptionsChanged;
 			case 9:
 				// Apply: the display rows kept (the original then restarts its video: here the game applies them)
-				mOptions.mRenderer = menu.mItems[0].mValue;
-				mOptions.mResolution = menu.mItems[1].mValue;
-				mOptions.mFrameRate = menu.mItems[2].mValue;
-				mOptions.mFullscreen = menu.mItems[3].mValue != 0;
-				mOptions.mSound3D = menu.mItems[7].mValue != 0;
+				mOptions.mRenderer = rowValue(menu, RENDERER_ID);
+				mOptions.mResolution = rowValue(menu, RESOLUTION_ID);
+				mOptions.mFrameRate = rowValue(menu, FRAME_RATE_ID);
+				mOptions.mFullscreen = rowValue(menu, FULLSCREEN_ID) != 0;
+				mOptions.mSound3D = rowValue(menu, SOUND3D_ID) != 0;
 				return Action::ApplyDisplay;
 			default:
 				return Action::None;
@@ -2281,7 +2398,10 @@ namespace hanatoka::airstrike
 		}
 		}
 
-		// The drawn cursor (the system cursor setting 0x49f904 off): white, menu\cursor_1 blended then cursor_2 added
+		// The drawn cursor (the system cursor setting 0x49f904 off; on, UI_Frame shows the OS's and draws none): white,
+		// menu\cursor_1 blended then cursor_2 added
+		if (mOptions.mSystemCursor)
+			return action;
 		layer.setColor(0xffffffu, false);
 		layer.addPicture(HudTexture::Cursor1, mMouseX - 4, mMouseY - 2, BlendMode::Alpha);
 		layer.addPicture(HudTexture::Cursor2, mMouseX - 4, mMouseY - 2, BlendMode::Add);
@@ -2294,7 +2414,7 @@ namespace hanatoka::airstrike
 		// and cyclers once the menu has faded in
 		for (Item& item : menu.mItems)
 		{
-			if ((item.mFlags & HIDDEN) && item.mType != 9)
+			if (((item.mFlags & HIDDEN) && item.mType != 9) || (item.mFlags & SCROLLED_OUT))
 				continue;
 			switch (item.mType)
 			{
@@ -2307,6 +2427,7 @@ namespace hanatoka::airstrike
 			case 7:		if (fadedIn(menu.mFade)) drawSlider(item, layer);	break;
 			case 8:		drawGrid(item, layer);			break;
 			case 9:		drawButton(item, seconds, layer);	break;
+			case 10:	if (fadedIn(menu.mFade)) drawScrollbar(item, menu.mRowCount, layer);	break;
 			default:	break;
 			}
 		}
@@ -2384,14 +2505,13 @@ namespace hanatoka::airstrike
 		layer.addTexels(mInterface, right, y - 5.0f, 26.0f, 15.0f, 0.0f, 215.0f, BlendMode::Alpha);
 	}
 
-	void Menus::drawList(const Item& item, Layer2D& layer) const
+	void Menus::drawScrollbar(const Item& item, int count, Layer2D& layer) const
 	{
 		if (isAirStrike3D())
 		{
-			// AirStrike 3D's 0x4216e0: a black box at alpha 0x50; white, scroller_1.tga's arrows (32 × 37 at the top, 32 × 39
-			// at the bottom) and thumb (32 × 24, from 28 down over the box's height less 68) 22 from the right edge; under
-			// the mouse (26 high) an arrow's scroller_2 added in the pulsing grey. The rows: the selected one orange on a
-			// dark red fill, a disabled one 0x808080, the others red
+			// AirStrike 3D's 0x4216e0: white, scroller_1.tga's arrows (32 × 37 at the top, 32 × 39 at the bottom) and thumb
+			// (32 × 24, from 28 down over the box's height less 68) 22 from the right edge; under the mouse (26 high) an
+			// arrow's scroller_2 added in the pulsing grey
 			const float barX = float(item.mRight - 22);
 			const uint32 grey = pulseGrey();
 			const auto arrow = [&](float y, float height, const std::array<float, 4>& uv, int top)
@@ -2404,40 +2524,25 @@ namespace hanatoka::airstrike
 					layer.addQuad(HudTexture::Scroller2, barX, y, 32.0f, height, uv, BlendMode::Add);
 				}
 			};
-			layer.addFill(float(item.mX), float(item.mY), float(item.mBoxWidth), float(item.mBoxHeight), 0x50000000u, BlendMode::Alpha);
 			arrow(float(item.mY), 37.0f, { 0.0f, 0.711f, 1.0f, 1.0f }, item.mTop);
 			// (shortcut: the thumb not drawn when the entries fit, where the original divides by zero)
 			layer.setColor(1.0f, 1.0f, 1.0f, 1.0f);
-			if (const int pages = int(item.mValues.size()) - item.mRows; pages > 0)
+			if (const int pages = count - item.mRows; pages > 0)
 			{
 				const int thumb = int(float(item.mBoxHeight - 68) * float(item.mFirst) / float(pages));
 				layer.addQuad(HudTexture::Scroller1, barX, float(thumb + item.mY + 28), 32.0f, 24.0f, { 0.0f, 0.5234f, 1.0f, 0.711f },
 					BlendMode::Alpha);
 			}
 			arrow(float(item.mBottom - 32), 39.0f, { 0.0f, 0.2187f, 1.0f, 0.5234f }, item.mBottom - 26);
-			const int end = std::min(item.mFirst + item.mRows, int(item.mValues.size()));
-			for (int entry = item.mFirst, row = 0; entry < end; ++entry, ++row)
-			{
-				const int y = item.mY + 4 + row * 20;
-				uint32 color = item.mEnabled[size_t(entry)] ? AIRSTRIKE3D_RED : 0x808080u;
-				if (entry == item.mValue)
-				{
-					layer.setColor(float(96.0 / 255.0), 0.0f, 0.0f, float(128.0 / 255.0));
-					layer.addQuad(HudTexture::None, float(item.mX + 4), float(y), float(item.mBoxWidth - 30), 18.0f, {}, BlendMode::Alpha);
-					color = mHighlightColor;
-				}
-				layer.addText(item.mValues[size_t(entry)], item.mX + 10, y, color);
-			}
 			return;
 		}
-		// 0x424bb0: the outline; the scrollbar (green, a hovered arrow orange) from interface.tga at the box's right.
-		// (Gulf Thunder's 0x423430: its texels 10 right and 35 down on its sheet, the colours its own)
+		// 0x424bb0's scrollbar (green, a hovered arrow orange) from interface.tga at the box's right. (Gulf Thunder's
+		// 0x423430: its texels 10 right and 35 down on its sheet, the colours its own)
 		const float barX = float(item.mRight - 18);
 		const float du = isGulf() ? 10.0f : 0.0f, dv = isGulf() ? 35.0f : 0.0f;
 		const auto green = [this, &layer]() { layer.setColor(mLabelColor, false); };
 		const auto hovered = [this, &item](int top) {
 			return item.mRight - 18 <= mMouseX && mMouseX <= item.mRight - 3 && top <= mMouseY && mMouseY <= top + 15; };
-		layer.addOutline(float(item.mX), float(item.mY), float(item.mBoxWidth), float(item.mBoxHeight), 0x5000ff00u, BlendMode::Alpha);
 		green();
 		if (hovered(item.mTop + 3))
 			layer.setColor(mHighlightColor, false);
@@ -2454,8 +2559,7 @@ namespace hanatoka::airstrike
 		// The thumb at the first row's share of the track (shortcut: not drawn when the entries fit, where the original
 		// divides by zero and draws it off the screen)
 		green();
-		const int pages = int(item.mValues.size()) - item.mRows;
-		if (pages > 0)
+		if (const int pages = count - item.mRows; pages > 0)
 		{
 			const int thumb = int(float(item.mBoxHeight - 48) * float(item.mFirst) / float(pages));
 			layer.addTexels(mInterface, barX, float(thumb + item.mY + 21), 15.0f, 6.0f, 153.0f + du, 130.0f + dv, BlendMode::Alpha);
@@ -2464,6 +2568,34 @@ namespace hanatoka::airstrike
 		if (hovered(item.mBottom - 18))
 			layer.setColor(mHighlightColor, false);
 		layer.addTexels(mInterface, barX, float(item.mBottom - 19), 15.0f, 15.0f, 153.0f + du, 154.0f + dv, BlendMode::Alpha);
+	}
+
+	void Menus::drawList(const Item& item, Layer2D& layer) const
+	{
+		if (isAirStrike3D())
+		{
+			// AirStrike 3D's 0x4216e0: a black box at alpha 0x50, the scrollbar; the rows: the selected one orange on a dark
+			// red fill, a disabled one 0x808080, the others red
+			layer.addFill(float(item.mX), float(item.mY), float(item.mBoxWidth), float(item.mBoxHeight), 0x50000000u, BlendMode::Alpha);
+			drawScrollbar(item, int(item.mValues.size()), layer);
+			const int end = std::min(item.mFirst + item.mRows, int(item.mValues.size()));
+			for (int entry = item.mFirst, row = 0; entry < end; ++entry, ++row)
+			{
+				const int y = item.mY + 4 + row * 20;
+				uint32 color = item.mEnabled[size_t(entry)] ? AIRSTRIKE3D_RED : 0x808080u;
+				if (entry == item.mValue)
+				{
+					layer.setColor(float(96.0 / 255.0), 0.0f, 0.0f, float(128.0 / 255.0));
+					layer.addQuad(HudTexture::None, float(item.mX + 4), float(y), float(item.mBoxWidth - 30), 18.0f, {}, BlendMode::Alpha);
+					color = mHighlightColor;
+				}
+				layer.addText(item.mValues[size_t(entry)], item.mX + 10, y, color);
+			}
+			return;
+		}
+		// 0x424bb0: the outline, the scrollbar at the box's right
+		layer.addOutline(float(item.mX), float(item.mY), float(item.mBoxWidth), float(item.mBoxHeight), 0x5000ff00u, BlendMode::Alpha);
+		drawScrollbar(item, int(item.mValues.size()), layer);
 
 		// The rows shown: the selected one orange on a dark green fill, a disabled one grey, the others green (Gulf
 		// Thunder: red on grey 112 / 255, translucent the same, the disabled 0x404040)
@@ -2565,10 +2697,15 @@ namespace hanatoka::airstrike
 		// Mouse Control is Configure Controls' Device now, Configure Controls a tab; Back and Apply as the original's
 		// (AirStrike 3D's look: the rows 25 higher, in its box under the header, as its own Options 0x428520; Apply its
 		// picture at (600, 450))
+		// (Hanatoka's, user decision 2026-10-26: the Video Setup dialog's rows and the screen filter and shader too, VSync
+		// after Fullscreen, the filters and shader after Brightness, System Cursor and Show FPS last; the rows 20 apart
+		// from y 200 (the original's gaps gone), 12 shown, the rest scrolled in: the scroller at the panel's right, the
+		// wheel, the keys' focus)
 		Menu& menu = mOptionsMenu;
 		menu.mItems.clear();
 		const int dy = isAirStrike3D() ? -25 : 0;
-		const auto cycler = [&menu, dy](int id, const char* label, int y, std::vector<std::string> values, int value)
+		int row = 0;
+		const auto cycler = [&](int id, const char* label, std::vector<std::string> values, int value)
 		{
 			Item& item = menu.mItems.emplace_back();
 			item.mType = 6;
@@ -2576,12 +2713,13 @@ namespace hanatoka::airstrike
 			item.mFlags = 0x2100;
 			item.mLabel = label;
 			item.mX = 400;
-			item.mY = y + dy;
+			item.mY = 200 + dy + row * ROW_HEIGHT;
+			item.mRow = row++;
 			item.mValues = std::move(values);
 			setUpCycler(item);
 			item.mValue = value;
 		};
-		const auto slider = [&menu, dy](int id, const char* label, int y, float value)
+		const auto slider = [&](int id, const char* label, float value)
 		{
 			Item& item = menu.mItems.emplace_back();
 			item.mType = 7;
@@ -2589,20 +2727,44 @@ namespace hanatoka::airstrike
 			item.mFlags = 0x2100;
 			item.mLabel = label;
 			item.mX = 400;
-			item.mY = y + dy;
+			item.mY = 200 + dy + row * ROW_HEIGHT;
+			item.mRow = row++;
 			setUpSlider(item);
 			item.mSlider = value;
 		};
-		const std::vector<std::string> offOn(std::begin(OFF_ON), std::end(OFF_ON));
-		cycler(0, "Renderer:", 200, mOptions.mRenderers, mOptions.mRenderer);
-		cycler(0, "Resolution:", 220, mOptions.mResolutions, mOptions.mResolution);
-		cycler(0, "FPS Limit:", 240, mOptions.mFrameRates, mOptions.mFrameRate);
-		cycler(0, "Fullscreen:", 260, offOn, mOptions.mFullscreen ? 1 : 0);
-		slider(3, "Brightness:", 280, float(double(mOptions.mBrightness) * 10.0));
-		slider(4, "Sound Volume:", 320, mOptions.mSfxVolume * 10.0f);
-		slider(5, "Music Volume:", 340, mOptions.mMusicVolume * 10.0f);
-		cycler(0, "3D Sound:", 360, offOn, mOptions.mSound3D ? 1 : 0);
-		cycler(6, "Camera:", 400, std::vector<std::string>(std::begin(CAMERAS), std::end(CAMERAS)), mOptions.mCamera);
+		const auto names = [](const auto& list) { return std::vector<std::string>(std::begin(list), std::end(list)); };
+		const std::vector<std::string> offOn = names(OFF_ON);
+		cycler(RENDERER_ID, "Renderer:", mOptions.mRenderers, mOptions.mRenderer);
+		cycler(RESOLUTION_ID, "Resolution:", mOptions.mResolutions, mOptions.mResolution);
+		cycler(FRAME_RATE_ID, "FPS Limit:", mOptions.mFrameRates, mOptions.mFrameRate);
+		cycler(FULLSCREEN_ID, "Fullscreen:", offOn, mOptions.mFullscreen ? 1 : 0);
+		cycler(VSYNC_ID, "VSync:", offOn, mOptions.mVSync ? 1 : 0);
+		slider(3, "Brightness:", float(double(mOptions.mBrightness) * 10.0));
+		cycler(TEXTURE_FILTER_ID, "Texture Filter:", names(TEXTURE_FILTERS), mOptions.mTextureFilter);
+		cycler(SCREEN_FILTER_ID, "Screen Filter:", names(SCREEN_FILTERS), mOptions.mScreenFilter);
+		cycler(SCREEN_SHADER_ID, "Screen Shader:", names(SCREEN_SHADERS), mOptions.mScreenShader);
+		slider(4, "Sound Volume:", mOptions.mSfxVolume * 10.0f);
+		slider(5, "Music Volume:", mOptions.mMusicVolume * 10.0f);
+		cycler(SOUND3D_ID, "3D Sound:", offOn, mOptions.mSound3D ? 1 : 0);
+		cycler(6, "Camera:", names(CAMERAS), mOptions.mCamera);
+		cycler(SYSTEM_CURSOR_ID, "System Cursor:", offOn, mOptions.mSystemCursor ? 1 : 0);
+		cycler(SHOW_FPS_ID, "Show FPS:", offOn, mOptions.mShowFps ? 1 : 0);
+		menu.mRowCount = row;
+		menu.mScrollRows = GENERAL_ROWS_SHOWN;
+		menu.mRowTop = 200 + dy;
+		// The scroller: a list's scrollbar alone over the rows shown, at the panel's right (AirStrike 3D's box's)
+		Item& scroller = menu.mItems.emplace_back();
+		scroller.mType = 10;
+		scroller.mId = SCROLLER_ID;
+		scroller.mFlags = NO_KEY_FOCUS | NO_HOVER_SOUND;
+		scroller.mRight = isAirStrike3D() ? AIRSTRIKE3D_OPTIONS_X + AIRSTRIKE3D_OPTIONS_WIDTH - 6 : OPTIONS_X + OPTIONS_WIDTH - 12;
+		scroller.mLeft = scroller.mRight - (isAirStrike3D() ? 22 : 18);
+		scroller.mX = scroller.mLeft;
+		scroller.mY = scroller.mTop = menu.mRowTop - 4;
+		scroller.mBoxHeight = GENERAL_ROWS_SHOWN * ROW_HEIGHT;
+		scroller.mBottom = scroller.mTop + scroller.mBoxHeight;
+		scroller.mRows = GENERAL_ROWS_SHOWN;
+		scrollTo(menu, 0);
 		if (isAirStrike3D())
 			addPicture(menu, 9, 600, 450, 160, 64, HudTexture::ApplyOk1, HudTexture::ApplyOk2, { 0.0f, 0.0f, 0.625f, 1.0f });
 		else
@@ -2751,14 +2913,20 @@ namespace hanatoka::airstrike
 		}
 	}
 
+	int Menus::rowValue(const Menu& menu, int id)
+	{
+		const auto it = std::find_if(menu.mItems.begin(), menu.mItems.end(), [id](const Item& i) { return i.mId == id; });
+		return (it != menu.mItems.end()) ? it->mValue : 0;
+	}
+
 	void Menus::updateOptions(Menu& menu)
 	{
 		// 0x42c560: Apply hidden and disabled (it sinks away) unless a display row differs from what's applied
 		Item& apply = *std::find_if(menu.mItems.begin(), menu.mItems.end(), [](const Item& i) { return i.mId == 9; });
 		apply.mFlags |= HIDDEN | DISABLED;
-		if (menu.mItems[0].mValue != mOptions.mRenderer || menu.mItems[1].mValue != mOptions.mResolution
-			|| menu.mItems[2].mValue != mOptions.mFrameRate || (menu.mItems[3].mValue != 0) != mOptions.mFullscreen
-			|| (menu.mItems[7].mValue != 0) != mOptions.mSound3D)
+		if (rowValue(menu, RENDERER_ID) != mOptions.mRenderer || rowValue(menu, RESOLUTION_ID) != mOptions.mResolution
+			|| rowValue(menu, FRAME_RATE_ID) != mOptions.mFrameRate || (rowValue(menu, FULLSCREEN_ID) != 0) != mOptions.mFullscreen
+			|| (rowValue(menu, SOUND3D_ID) != 0) != mOptions.mSound3D)
 			apply.mFlags &= ~(HIDDEN | DISABLED);
 	}
 

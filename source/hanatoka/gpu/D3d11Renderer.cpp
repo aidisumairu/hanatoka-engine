@@ -405,14 +405,17 @@ namespace hanatoka::gpu
 
 	ID3D11SamplerState* D3d11Renderer::sampler(const TextureStage& stage, bool mipmaps)
 	{
-		// As OpenGlRenderer: linear or nearest, mipmaps (linear between levels) only when linear
+		// As OpenGlRenderer: linear or nearest, mipmaps only when linear (between them by the texture filter)
 		const bool levels = mipmaps && stage.mLinear;
-		const uint64 key = uint64(stage.mLinear) | (uint64(levels) << 1) | (uint64(stage.mAddressU) << 2) | (uint64(stage.mAddressV) << 4);
+		const TextureFilter filter = levels ? mTextureFilter : TextureFilter::Bilinear;
+		const uint64 key = uint64(stage.mLinear) | (uint64(levels) << 1) | (uint64(stage.mAddressU) << 2) | (uint64(stage.mAddressV) << 4)
+			| (uint64(filter) << 6);
 		return cached(mSamplers, key, [&](ComPtr<ID3D11SamplerState>& object)
 			{
 				D3D11_SAMPLER_DESC desc = {};
-				desc.Filter = !stage.mLinear ? D3D11_FILTER_MIN_MAG_MIP_POINT : levels ? D3D11_FILTER_MIN_MAG_MIP_LINEAR
-					: D3D11_FILTER_MIN_MAG_LINEAR_MIP_POINT;
+				desc.Filter = !stage.mLinear ? D3D11_FILTER_MIN_MAG_MIP_POINT : (filter == TextureFilter::Anisotropic) ? D3D11_FILTER_ANISOTROPIC
+					: (filter == TextureFilter::Trilinear) ? D3D11_FILTER_MIN_MAG_MIP_LINEAR : D3D11_FILTER_MIN_MAG_LINEAR_MIP_POINT;
+				desc.MaxAnisotropy = (filter == TextureFilter::Anisotropic) ? UINT(MAX_ANISOTROPY) : 1;
 				desc.AddressU = D3D11_TEXTURE_ADDRESS_MODE(stage.mAddressU);
 				desc.AddressV = D3D11_TEXTURE_ADDRESS_MODE(stage.mAddressV);
 				desc.AddressW = D3D11_TEXTURE_ADDRESS_WRAP;

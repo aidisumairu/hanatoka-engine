@@ -31,6 +31,7 @@
 #include "hanatoka/Hanahanu.h"
 
 #include <array>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -115,6 +116,17 @@ namespace hanatoka::airstrike
 			std::vector<std::string> mRenderers;	// Hanatoka's own row, in Color Depth's place
 			int mRenderer = 0;
 			bool mFullscreen = false;				// borderless
+			// The originals' Video Setup dialog's (config.ini's WaitVSync, TextureFilter, UseSystemMouse, ShowFPS; all off /
+			// 0 by default) and Hanatoka's screen filter and shader (the presentation's), applied at once: VSync on, the
+			// texture filter (0 Bilinear, 1 Trilinear, 2 Anisotropic: Hanatoka's), the screen filter (0 Pixel Art, 1
+			// Nearest, 2 Linear) and shader (0 None, 1 Scanlines, 2 CRT, 3 Scale2x), the OS's cursor over the menus
+			// instead of the drawn one, the original's FPS counter
+			bool mVSync = true;
+			int mTextureFilter = 0;
+			int mScreenFilter = 0;
+			int mScreenShader = 0;
+			bool mSystemCursor = false;
+			bool mShowFps = false;
 			float mBrightness = 0.6f;				// 0 … 1 (Brightness)
 			float mSfxVolume = 0.5f, mMusicVolume = 0.5f;
 			bool mSound3D = false;
@@ -235,6 +247,10 @@ namespace hanatoka::airstrike
 		Action leftClick()									{ return keyDown(MOUSE_LEFT); }
 		Action rightClick()									{ return keyDown(MOUSE_RIGHT); }
 		void leftReleased();								// the left button up (0x415d20): a slider's drag ends
+		// The mouse wheel (Hanatoka's: the originals' window procedure takes none), notches up positive: over a list or
+		// Options' General rows, the first row shown moved by WHEEL_ROWS a notch (clamped; the selection left alone)
+		static constexpr int WHEEL_ROWS = 3;
+		void wheel(int notches);
 		Action keyDown(int key);
 		// A typed character (WM_CHAR, 0x4110a0): to the top menu's focused text field (0x427860)
 		void charTyped(char c);
@@ -261,7 +277,7 @@ namespace hanatoka::airstrike
 
 		struct Item
 		{
-			int mType = 9;							// +0x00: 0 a label, 1 a picture, 2 an image, 3 a text field, 5 a list, 6 a cycler, 7 a slider, 8 AirStrike 3D's helicopters' grid, 9 a text button
+			int mType = 9;							// +0x00: 0 a label, 1 a picture, 2 an image, 3 a text field, 5 a list, 6 a cycler, 7 a slider, 8 AirStrike 3D's helicopters' grid, 9 a text button, 10 Hanatoka's scroller
 			int mId = 0;							// +0x04
 			uint32 mFlags = 0;						// +0x08: 1 focused, 2 disabled, 4 hidden, 0x2000 right, 0x4000 centred, 0x20000 no hover sound
 			std::string mLabel;						// +0x0c
@@ -293,6 +309,7 @@ namespace hanatoka::airstrike
 			int mCursor = 0;
 			bool mOverwrite = false;
 			int mTab = -1;							// Options' tabs (Hanatoka's): 0 General, 1 Enhancements, 2 Controls
+			int mRow = -1;							// a scrolled row's place (Hanatoka's: General's rows), its y from the menu's
 		};
 
 		struct Menu
@@ -305,6 +322,9 @@ namespace hanatoka::airstrike
 			bool mClosing = false;					// +0x118
 			float mFade = 0.0f;						// +0x11c
 			Kind mKind = Kind::Main;
+			// (Hanatoka's) scrolled rows (items with mRow, 20 apart from mRowTop): the first shown, how many are shown (0:
+			// none scroll), how many there are; its scroller an item of type 10 (a list's scrollbar alone, its mFirst)
+			int mScroll = 0, mScrollRows = 0, mRowCount = 0, mRowTop = 0;
 		};
 
 		void setUpButton(Item& item) const;			// 0x423e40 and 0x42ad40
@@ -363,6 +383,7 @@ namespace hanatoka::airstrike
 		static int nextKeyFocus(const Menu& menu, int from, int step);	// the next item keys and the pad may focus, or −1
 		void setFocus(Menu& menu, int index);
 		void updateOptions(Menu& menu);				// 0x42c560: Apply shown only when a display row changed
+		static int rowValue(const Menu& menu, int id);	// the value of the menu's cycler with that id (0: none)
 		void setCapturing(bool capturing);			// 0x423630: the other rows and Back disabled while capturing
 		Action controlsKey(Menu& menu, int key);	// 0x423930
 		Action startKey(Menu& menu, int key);		// (Hanatoka's) the start-game menu's and Choose Helicopter's keys
@@ -383,6 +404,15 @@ namespace hanatoka::airstrike
 		Action defaultKey(Menu& menu, int key);		// 0x42af60
 		Action defaultKeyCommon(Menu& menu, int key);	// 0x42af60 past the focused item's own keys
 		void listKey(Item& item, int key);			// 0x4248a0
+		// A list's scrollbar under the mouse (0x4248a0's, AirStrike 3D's 0x4213e0): 0 not on it, −1 / 1 the up / down
+		// arrow, 2 the track; the track's first row from the mouse (none off its middle)
+		int scrollbarPart(const Item& item) const;
+		std::optional<int> trackFirst(const Item& item, int count) const;
+		void drawScrollbar(const Item& item, int count, Layer2D& layer) const;	// (0x424bb0's, 0x4216e0's: arrows, track, thumb)
+		// (Hanatoka's) the scrolled rows from the first shown (clamped): their y, the ones outside left out, the scroller's
+		// thumb; scrollIntoView for a row the keys focused
+		void scrollTo(Menu& menu, int first);
+		void scrollIntoView(Menu& menu, int index);
 		static void cyclerKey(Item& item, int key);	// 0x425100
 		Action activate(Menu& menu, Item& item);	// the item's handler, event 1
 		void drawItems(Menu& menu, float seconds, Layer2D& layer);	// UI_DrawMenu 0x426570

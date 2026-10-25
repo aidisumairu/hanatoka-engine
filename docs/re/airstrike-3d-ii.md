@@ -207,7 +207,7 @@ functions (0x41f290 … 0x421ba0), not named one by one here.
 
 | Address | Our name | What it does |
 |---|---|---|
-| 0x42f620 | `R_DeviceDefaults` | Lighting off, solid fill, cull clockwise, per stage linear min / mag and point mip filters; with fog (0x211289c): table linear fog, colour 0x22191bc, start 0x2112fdc, end 0x2113494 |
+| 0x42f620 | `R_DeviceDefaults` | Lighting off, solid fill, cull clockwise, per stage linear min / mag and the mip filter by config.ini's TextureFilter (0x49f8c4: 0 point, else linear); with fog (0x211289c): table linear fog, colour 0x22191bc, start 0x2112fdc, end 0x2113494 |
 | 0x430e00 | `R_BeginFrame` | Empties the eight draw lists; clears the depth only |
 | 0x430740 | `R_AddEntity` | A 0xa8-byte record (EAX) into its list by type and sort: models sort 2 → 0x2168420 (128), sort 3 → 0x219d388 (256), else 0x2182820 (512); sprites → 0x216d820 (512); marks → 0x2197ea0 (128) |
 | 0x42fb50 | `R_SetBlendMode` | ESI 0 … 4, cached in 0x49e6fc: none; alpha; one / one (fog black); dest colour / zero, a multiply (fog white); dest colour / src colour (Direct3D's blend 1 is ZERO, 2 ONE) |
@@ -282,7 +282,8 @@ functions (0x41f290 … 0x421ba0), not named one by one here.
 | 0x408b00 | `HUD_DrawPanels2P` | Multiplayer's panels: player 1 (record 0x20c5b64, helicopter 0x20c5ad0) down the left, player 2 (+0x164, helicopter 0x20c5c34) mirrored down the right (negative widths, culled); score digits right-aligned at 200 / from 600; counts right-aligned at 80 / 780 (missiles, double 0x48f360) / 782 (power-ups, 0x48f350) |
 | 0x406f80 | `HUD_DrawMessage` | The message 0x49f9fc for 3 s (timer 0x4c2024), faded in the last; centred at y 555, shadow 557. Set only by the cheat codes (0x407130 …: `invulnerability`, `igonnaliveforever`, `showmetheweapons`, `moremoreweapons`, `glitteringprizes`, …) |
 | 0x40b1c0 | `HUD_DrawFade` | A full-screen quad in 0x4c2030 with alpha 0x4c204c while it is above 0: nothing sets it (dead) |
-| 0x40aa40 | `HUD_DrawStats` | Developer counters (FPS and the draw lists' counts) under the flags 0x49f8d8 … 0x49f8e4 |
+| 0x40aa40 | `HUD_DrawStats` | Developer counters under config.ini's [Debug] flags: ShowFPS (0x49f8d8) "FPS: %3i" at (20, 200) white (the count by 0x40a9e0), then ShowTris (0x49f8dc), ShowTexBinds (0x49f8e0), ShowCounters (0x49f8e4) as label at x 20 and number at x 150, 25 apart |
+| 0x40a9e0 | `HUD_CountFrames` | The FPS count: frames counted (0x4c2054) while 0x4c2050 gathers the frame time (0x49f920); past 0.5 s, 0.5 off and the shown rate 0x4c2058 = twice the count |
 | 0x42b3c0 | `UI_Frame` | With a menu open (0x2111e5c): its fades, the cursor, the menu's draw (+0x120, else 0x426570), then `R_Draw2D` and the lists emptied |
 | 0x4077b0 | `HUD_Init` | Loads `menu\cursor_1.tga` / `cursor_2.tga`, `gfx\ui\mainbar2.tga` (0x4c202c), `life.tga` (0x4c2074), `weapons.tga` (0x4c203c), `missiles.tga` (0x4c2044), `items.tga` (0x4c2028), `gfx\mc_cur.tga` (0x4c2048) with 0x438550; `gfx\lightning2.tga`; `sounds\type.wav` |
 | 0x42b1f0 | `UI_Init` | The cursor scale, the menus' textures (`gfx\ui\font.tga` 0x21115e4, `font_alpha.tga` 0x2111864, the logo set, `interface.tga` 0x2111abc, `snow.tga`) and sounds (menu1 0x2111a24, menu2 0x2111d2c) ([../game/menus.md](../game/menus.md)); the sheet for characters from 0x80 (0x2111c94) is never loaded |

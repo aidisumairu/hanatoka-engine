@@ -565,13 +565,18 @@ void main()
 			return;
 		}
 		gl.BindTexture(GL_TEXTURE_2D, it->second.mName);
+		// Mipmaps only when linear: the nearest level (Bilinear, GL_LINEAR_MIPMAP_NEAREST as AirStrike 3D's R_UploadTexture)
+		// or between levels (Trilinear; Anisotropic at the highest anisotropy too)
+		const bool levels = it->second.mMipmaps && textureStage.mLinear;
+		const TextureFilter textureFilter = levels ? mTextureFilter : TextureFilter::Bilinear;
 		const GLenum filter = textureStage.mLinear ? GL_LINEAR : GL_NEAREST;
-		const GLenum minFilter = (it->second.mMipmaps && textureStage.mLinear) ? GL_LINEAR_MIPMAP_LINEAR : filter;
+		const GLenum minFilter = !levels ? filter : (textureFilter == TextureFilter::Bilinear) ? GL_LINEAR_MIPMAP_NEAREST : GL_LINEAR_MIPMAP_LINEAR;
+		const float anisotropy = (textureFilter == TextureFilter::Anisotropic) ? std::min(mBackend.getMaxAnisotropy(), MAX_ANISOTROPY) : 1.0f;
 		if (nullptr != gl.GenSamplers && nullptr != gl.BindSampler && nullptr != gl.SamplerParameteri)
 		{
 			// A sampler object per combination, made once (3.3 / ES 3.0), instead of the texture's parameters per draw
-			const uint32 key = (textureStage.mLinear ? 1u : 0u) | ((minFilter == GL_LINEAR_MIPMAP_LINEAR) ? 2u : 0u)
-				| (uint32(textureStage.mAddressU) << 2) | (uint32(textureStage.mAddressV) << 4);
+			const uint32 key = (textureStage.mLinear ? 1u : 0u) | (levels ? 2u : 0u) | (uint32(textureStage.mAddressU) << 2)
+				| (uint32(textureStage.mAddressV) << 4) | (uint32(textureFilter) << 6);
 			auto [found, added] = mSamplers.try_emplace(key, 0);
 			if (added)
 			{
@@ -580,12 +585,16 @@ void main()
 				gl.SamplerParameteri(found->second, GL_TEXTURE_MIN_FILTER, GLint(minFilter));
 				gl.SamplerParameteri(found->second, GL_TEXTURE_WRAP_S, glAddress(textureStage.mAddressU));
 				gl.SamplerParameteri(found->second, GL_TEXTURE_WRAP_T, glAddress(textureStage.mAddressV));
+				if (anisotropy > 1.0f && nullptr != gl.SamplerParameterf)
+					gl.SamplerParameterf(found->second, GL_TEXTURE_MAX_ANISOTROPY, anisotropy);
 			}
 			gl.BindSampler(GLuint(stage), found->second);
 			return;
 		}
 		gl.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GLint(filter));
 		gl.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GLint(minFilter));
+		if (mBackend.getMaxAnisotropy() > 1.0f && nullptr != gl.TexParameterf)
+			gl.TexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MAX_ANISOTROPY, anisotropy);
 		gl.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, glAddress(textureStage.mAddressU));
 		gl.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, glAddress(textureStage.mAddressV));
 	}

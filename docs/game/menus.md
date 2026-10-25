@@ -306,9 +306,28 @@ Refresh rate the frame-rate cap, Fullscreen borderless), Color Depth goes, Hanat
 **Hanatoka's Options** (user, 2026-10-24): **three tabs** on one panel ((190, 165) 420 × 320, Configure Controls'
 size), the tabs' names on the panel's title tab (the shown one orange, the others green, white under the mouse; the
 mouse clicks them; Left / Right from the keyboard unless the focused row is a cycler or slider, LB / RB from the pad,
-Page Up / Down too), no "Options" title (user decision, 2026-10-24: cleaner); Back at (50, 520) leaves from any tab. **General**: Renderer
-(200), Resolution (220), "FPS Limit:" (240: "60 fps" … "Unlocked"), Fullscreen (260), Brightness (280), Sound / Music
-Volume (320, 340), 3D Sound (360), Camera (400); Apply (620, 520). **Enhancements**: Button Labels (200), Trigger Fire
+Page Up / Down too), no "Options" title (user decision, 2026-10-24: cleaner); Back at (50, 520) leaves from any tab. **General**
+(user decision 2026-10-26: the launcher's Video Setup rows in it): Renderer, Resolution, "FPS Limit:" ("60 fps" …
+"Unlocked"), Fullscreen, VSync, Brightness, Texture Filter (Bilinear / Trilinear / Anisotropic), Screen Filter (Pixel Art /
+Nearest / Linear), Screen Shader (None / Scanlines / CRT / Scale2x), Sound / Music Volume, 3D Sound, Camera, System
+Cursor, Show FPS: 20 apart from y 200 (the original's gaps gone; AirStrike 3D's 25 higher), **12 shown, the rest
+scrolled** (`Menu::mScroll`, items' `mRow`; the rows outside not drawn and not under the mouse): a scroller (Hanatoka's
+item type 10: a list's scrollbar alone, `drawScrollbar` shared with type 5, in each look) at the panel's right (II's and
+Gulf Thunder's x 580 … 598, AirStrike 3D's its box's right less 6), its arrows a row, its track the rows from the
+mouse; the keys' focus scrolls the focused row in (Tab / Up / Down step off a cycler there, unlike the original's
+cyclers elsewhere); the wheel 3 rows a notch. The display rows and 3D Sound wait for Apply (620, 520); VSync, the
+filters, the shader, System Cursor and Show FPS apply at once. Ids: VSync 14, Texture Filter 15, Screen Filter 16,
+Screen Shader 17, System Cursor 18, Show FPS 19, the display rows 40 … 44, the scroller 45. Their meanings (read
+2026-10-26): **Texture Filter** config.ini's `[Graphics] TextureFilter`, 0 by default in all three: II's `R_DeviceDefaults`
+(0x42f620) sets each stage's mip filter point for 0, linear for 1; AirStrike 3D's `R_UploadTexture` (0x418a20)
+GL_LINEAR_MIPMAP_NEAREST for 0, GL_LINEAR_MIPMAP_LINEAR for 1 (0x1fa9254, read at 0x41cef0); Anisotropic is
+Hanatoka's (trilinear at the backend's highest, 16 at most). **System Cursor** `[System] UseSystemMouse` (II 0x49f904,
+AirStrike 3D 0x1fa9294): read only by the window's set-up (0x415a43) and `UI_Frame` (the OS's cursor over the menus,
+the drawn one skipped). **Show FPS** `[Debug] ShowFPS` (II 0x49f8d8, AirStrike 3D 0x1fa9268): II's `HUD_DrawStats`
+(0x40aa40, in G_Frame after the HUD and the fade, so the menus too) counts frames over half a second of frame time
+(0x40a9e0: twice the count) and draws "FPS: %3i" at (20, 200) white; AirStrike 3D's (in `R_RenderView` 0x40e0d0,
+not for a models-only view) the same count, "FPS:" at (20, 200) and the number at (150, 200). **VSync**
+`[Display] WaitVSync` (0 by default; Hanatoka's settings.json `Window.VSync`, on by default). **Enhancements**: Button Labels (200), Trigger Fire
 Rate (220: Off / Primary / Missile / Both), "Fix Missing HUD" (240, the sequels': Mirrored Panels, renamed by the user
 2026-10-25; on by default, user 2026-10-25; the HUD's mirrored panels drawn, hud.md) or in AirStrike 3D Analog Movement (240, off by default; hud.md, its input). **Controls**:
 Configure Controls (below), its Device as a button at (400,
@@ -458,7 +477,19 @@ records before it, the depth cleared, the viewport per axis of the 800 × 600 la
 fov 60, the camera at the origin, the model lists' draw for the entity and its attachments (the environment map by this
 view), then the rest of the records.
 
+**The sprites too** (2026-10-26, the user's shot: the original's helicopter with its red nose and tail glows, ours
+without): `R_SetupScene` with +0x34 skips the terrain, frustum, marks, skid marks, shadows, water and particles, but
+still runs `R_DrawSprites` (0x42fe80) after the model lists, with the sprites' axes from this view (0x20e4510). Built:
+`drawPreview` draws the tree's sprites after its models, `drawSprite` faces the current view (the preview's in its
+pass). The lighting is the level's sun and ambient in both (R_LightModel's globals), and the fog the device's in both:
+left as they are.
+
 ## Input (the window procedure 0x415d20)
+
+**The mouse wheel** (Hanatoka's, user 2026-10-26; the originals take none, not checked in 0x415d20 yet): `Menus::wheel`,
+3 rows a notch (`WHEEL_ROWS`), over a list's box (the sequels' mission list, AirStrike 3D's level list) its first row
+shown, over General's rows its scroll; clamped, the selection left alone. From libhanahanu's `Input::getWheel` (SDL's
+wheel events), whole notches (a precise wheel's parts carried over).
 
 While the game runs (0x2219144): mouse move → 0x411390 (the position × the scale, then `UI_UpdateFocus`: the item
 under the mouse (not disabled, edges inclusive; none: +0x108 = −1, the focus kept) becomes hovered (timer reset) and

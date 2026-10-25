@@ -44,7 +44,7 @@
 | Testing against the originals | **By the user and their friends** (user, 2026-10-26): no recording or capture tooling for it; the levels, bosses and the comparison played by them, their reports become tasks |
 | The launcher's options | **In Hanatoka's Options** (user, 2026-10-26): the originals' Video Setup dialog's Wait for VSYNC, Use System Mouse Cursor, Show FPS and Texture Filter (Bilinear / Trilinear), with Hanatoka's screen filter and screen shader; no launcher dialog. Texture Filter gets **Anisotropic** too; General **scrolls** as the mission selection's list (user, 2026-10-26) |
 | Mouse wheel in lists | **Scrolls them** (user, 2026-10-26): the mission selection in all three games and Options' General |
-| Resolution | **The game drawn at it** (user, 2026-10-26, all three games): the image the Resolution's size, not a fixed 1024 × 768 scaled up |
+| Resolution | **The game drawn at it** (user, 2026-10-26, all three games): the image the Resolution's size, not a fixed 1024 × 768 scaled up (built: the largest 4:3 in the window's pixels, a wider window pillarboxed; a render scale not built, to decide) |
 | Sequel Effects (AirStrike 3D) | **Dropped** (user, 2026-10-25: considering not doing it; the plan stays in docs/game/particles.md): the particle engine is the same; the sequels' effects would come from a set-up sequel's data |
 | Option and header names | AirStrike 3D's Options header on every tab; the sequels' Mirrored Panels labelled **"Fix Missing HUD"** (user, 2026-10-25) |
 | Name | **hanatoka-engine** (user, 2026-10-18) |

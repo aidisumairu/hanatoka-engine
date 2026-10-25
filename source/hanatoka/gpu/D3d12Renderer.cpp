@@ -27,7 +27,7 @@ namespace hanatoka::gpu
 		constexpr DXGI_FORMAT TEXTURE_FORMAT = DXGI_FORMAT_B8G8R8A8_UNORM;	// 0xAARRGGBB on little-endian machines
 		constexpr DXGI_FORMAT DEPTH_FORMAT = DXGI_FORMAT_D32_FLOAT;		// (as VulkanRenderer's first choice)
 		constexpr uint32 TEXTURE_DESCRIPTORS = 16384;
-		constexpr uint32 SAMPLER_DESCRIPTORS = 64;			// (36 combinations at most)
+		constexpr uint32 SAMPLER_DESCRIPTORS = 64;			// (45 combinations at most: 18 without levels, 27 with)
 		constexpr uint32 VIEWS_PER_SLOT = 16384;				// two per pair
 		constexpr uint32 SAMPLERS_PER_SLOT = 1024;			// (a shader-visible sampler heap holds 2,048 at most)
 		constexpr uint64 FIRST_UPLOAD = 8 << 20;
@@ -584,16 +584,19 @@ namespace hanatoka::gpu
 
 	uint32 D3d12Renderer::samplerDescriptor(const TextureStage& stage, bool mipmaps)
 	{
-		// As OpenGlRenderer: linear or nearest, mipmaps (linear between levels) only when linear
+		// As OpenGlRenderer: linear or nearest, mipmaps only when linear (between them by the texture filter)
 		const bool levels = mipmaps && stage.mLinear;
-		const uint64 key = uint64(stage.mLinear) | (uint64(levels) << 1) | (uint64(stage.mAddressU) << 2) | (uint64(stage.mAddressV) << 4);
+		const TextureFilter filter = levels ? mTextureFilter : TextureFilter::Bilinear;
+		const uint64 key = uint64(stage.mLinear) | (uint64(levels) << 1) | (uint64(stage.mAddressU) << 2) | (uint64(stage.mAddressV) << 4)
+			| (uint64(filter) << 6);
 		const auto it = mSamplerDescriptors.find(key);
 		if (it != mSamplerDescriptors.end())
 			return it->second;
-		const uint32 index = uint32(mSamplerDescriptors.size());		// (36 keys at most: the heap holds them)
+		const uint32 index = uint32(mSamplerDescriptors.size());		// (45 keys at most: the heap holds them)
 		D3D12_SAMPLER_DESC desc = {};
-		desc.Filter = !stage.mLinear ? D3D12_FILTER_MIN_MAG_MIP_POINT : levels ? D3D12_FILTER_MIN_MAG_MIP_LINEAR
-			: D3D12_FILTER_MIN_MAG_LINEAR_MIP_POINT;
+		desc.Filter = !stage.mLinear ? D3D12_FILTER_MIN_MAG_MIP_POINT : (filter == TextureFilter::Anisotropic) ? D3D12_FILTER_ANISOTROPIC
+			: (filter == TextureFilter::Trilinear) ? D3D12_FILTER_MIN_MAG_MIP_LINEAR : D3D12_FILTER_MIN_MAG_LINEAR_MIP_POINT;
+		desc.MaxAnisotropy = (filter == TextureFilter::Anisotropic) ? UINT(MAX_ANISOTROPY) : 1;
 		desc.AddressU = D3D12_TEXTURE_ADDRESS_MODE(stage.mAddressU);
 		desc.AddressV = D3D12_TEXTURE_ADDRESS_MODE(stage.mAddressV);
 		desc.AddressW = D3D12_TEXTURE_ADDRESS_MODE_WRAP;

@@ -899,15 +899,19 @@ namespace hanatoka::gpu
 
 	VkSampler VulkanRenderer::sampler(const TextureStage& stage, bool mipmaps)
 	{
-		// As OpenGlRenderer: linear or nearest, mipmaps (linear between levels) only when linear
+		// As OpenGlRenderer: linear or nearest, mipmaps only when linear (between them by the texture filter)
 		const bool levels = mipmaps && stage.mLinear;
-		const uint32 key = uint32(stage.mLinear) | (uint32(levels) << 1) | (uint32(stage.mAddressU) << 2) | (uint32(stage.mAddressV) << 4);
+		const TextureFilter filter = levels ? mTextureFilter : TextureFilter::Bilinear;
+		const uint32 key = uint32(stage.mLinear) | (uint32(levels) << 1) | (uint32(stage.mAddressU) << 2) | (uint32(stage.mAddressV) << 4)
+			| (uint32(filter) << 6);
 		const auto it = mSamplers.find(key);
 		if (it != mSamplers.end())
 			return it->second;
 		VkSamplerCreateInfo info { VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO };
 		info.magFilter = info.minFilter = stage.mLinear ? VK_FILTER_LINEAR : VK_FILTER_NEAREST;
-		info.mipmapMode = levels ? VK_SAMPLER_MIPMAP_MODE_LINEAR : VK_SAMPLER_MIPMAP_MODE_NEAREST;
+		info.mipmapMode = (filter != TextureFilter::Bilinear) ? VK_SAMPLER_MIPMAP_MODE_LINEAR : VK_SAMPLER_MIPMAP_MODE_NEAREST;
+		info.anisotropyEnable = (filter == TextureFilter::Anisotropic && mBackend.getMaxAnisotropy() > 1.0f) ? VK_TRUE : VK_FALSE;
+		info.maxAnisotropy = std::min(mBackend.getMaxAnisotropy(), MAX_ANISOTROPY);
 		info.addressModeU = vkAddress(stage.mAddressU);
 		info.addressModeV = vkAddress(stage.mAddressV);
 		info.addressModeW = VK_SAMPLER_ADDRESS_MODE_REPEAT;

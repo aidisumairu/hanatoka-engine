@@ -573,8 +573,10 @@ namespace hanatoka::airstrike
 		// 0x4079c0: R_SetupScene (0x430a20) again with a view record of its own, models only (+0x34): the depth cleared
 		// (0x430e00), the viewport of the 800 × 600 layer (Choose Helicopter's (170, 160) 460 × 270; the original: × the
 		// display's width / 800, both axes; here per axis, as the 2D layer is stretched), the field of view 60, the camera
-		// at the origin unturned (the far plane as the level's); the entity and its attachments in the main lists' way.
-		// (AirStrike 3D's banner, 0x401b30: the same with its own viewport, through 0x40e0d0)
+		// at the origin unturned (the far plane as the level's); the entity and its attachments in the main lists' way,
+		// then their sprites: R_SetupScene skips the terrain, marks, shadows, water and particles with +0x34, not the
+		// sprite pass (0x42fe80), so the helicopter's attached light sprites (its red nose and tail glows) show.
+		// (AirStrike 3D's banner, 0x401b30: the same with its own viewport, through 0x40e0d0, its sprites too)
 		ViewSettings settings = world.view().mSettings;
 		const float sx = float(width) / SCREEN_2D_WIDTH, sy = float(height) / SCREEN_2D_HEIGHT;
 		settings.mViewport = { int32(float(viewport[0]) * sx), int32(float(viewport[1]) * sy), int32(float(viewport[2]) * sx),
@@ -590,14 +592,19 @@ namespace hanatoka::airstrike
 		renderer.setTransform(Transform::Projection, view.mProjection);
 		renderer.setTransform(Transform::View, view.mView);
 		mCurrentView = view.mView;
+		std::vector<const Entity*> sprites;
 		const auto drawTree = [&](const auto& self, const Entity& entity) -> void
 		{
-			if (recordList(world, entity) >= 0)
+			if (const int list = recordList(world, entity); list == SPRITE_LIST)
+				sprites.push_back(&entity);
+			else if (list >= 0 && list != MARK_LIST)
 				drawModel(renderer, world, entity);
 			for (const std::unique_ptr<Entity>& child : entity.mChildren)
 				self(self, *child);
 		};
 		drawTree(drawTree, e);
+		for (const Entity* sprite : sprites)
+			drawSprite(renderer, world, *sprite);
 	}
 
 	void LevelRenderer::drawBeam(Renderer& renderer, World& world, const Beam& beam)
@@ -1410,7 +1417,7 @@ namespace hanatoka::airstrike
 			const float scale = world.get(e, Field::DEFINITION_SCALE);
 			if (double(scale) > 0.001)
 				matrix = multiply(matrix, { scale, 0, 0, 0, 0, scale, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1 });
-			const Matrix& v = world.view().mView;
+			const Matrix& v = mCurrentView;		// (0x20e4510: this scene's view, the preview's in its pass)
 			matrix = multiply(matrix, { v[0], v[4], v[8], 0, v[1], v[5], v[9], 0, v[2], v[6], v[10], 0,
 				position[0], position[1], position[2], 1 });
 		}

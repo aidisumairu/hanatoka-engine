@@ -111,11 +111,10 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
       and its crossings logged (`isOverBudget`), OpenGL's DSA and SPIR-V (tier Modern). HDR not built (user,
       2026-10-26: old games, SDR images); the dev mode's GPU memory line tested good by the user
 - [ ] Checking against the original: by the user and their friends as testers (user, 2026-10-26); their reports
-      become tasks. First: the launcher's options in Options (VSync, System Cursor, Show FPS, Texture Filter,
-      Hanatoka's screen filter and shader) and Choose Helicopter's preview (too dark, no red glow) in II and Gulf
-      Thunder (CHECKPOINT's plan); General scrolling, Anisotropic too; the mouse wheel scrolling the mission
-      selection in all three games and General; the 3D drawn at the chosen Resolution in all three games (the
-      image is a fixed 1024 × 768 scaled to the window now)
+      become tasks. Built 2026-10-26, to be tested by the user: the launcher's options in Options' General (VSync,
+      Texture Filter with Anisotropic, Screen Filter, Screen Shader, System Cursor, Show FPS; General scrolls), the
+      mouse wheel in lists and General, Choose Helicopter's preview with its sprites (the red glows), the 3D drawn
+      at the window's resolution (its largest 4:3)
 
 - [x] The dev mode for monitoring and debugging (user, 2026-10-23): frame times (parts, percentiles, 1% lows, spikes,
       the cap, CSV, hitch log, overlay; libhanahanu's DevMode), the Renderer, World and Entities panels (`game/DevPanels`)

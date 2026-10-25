@@ -1,4 +1,4 @@
-# Checkpoint — 2026-10-26 (formats, entities, the script interpreter, H2, the world, the level's end, H4: the level drawn, the HUD, D3D12MA, the frame rate cap, the dev mode, the render hitches, Vulkan's pipeline cache, the backends' modern paths, the starting upgrades, the menus, AirStrike 3D's start-game menu, its other menus, the game data setup, the pipelines prepared, the live renderer switch, the intros, the tutorial tip, AirStrike 3D's water, the backends' modern paths)
+# Checkpoint — 2026-10-26 (formats, entities, the script interpreter, H2, the world, the level's end, H4: the level drawn, the HUD, D3D12MA, the frame rate cap, the dev mode, the render hitches, Vulkan's pipeline cache, the backends' modern paths, the starting upgrades, the menus, AirStrike 3D's start-game menu, its other menus, the game data setup, the pipelines prepared, the live renderer switch, the intros, the tutorial tip, AirStrike 3D's water, the backends' modern paths, the launcher's options)
 
 Start here each session. Then [docs/design.md](docs/design.md), [TASKS.md](TASKS.md) and
 [docs/reverse-engineering.md](docs/reverse-engineering.md).
@@ -910,6 +910,22 @@ waves** (`R_WaterWaves` 0x41d8d0): heights, normals and a colour the stages don'
 before). Checked: Debug build clean, tests pass; AirStrike 3D II mission 2 window shots (`-framestep`): the pools show,
 the helicopter's texture under the shield.
 
+**2026-10-26 (later), the launcher's options, the wheel, the preview's sprites, the image at the window's size** (user:
+"continue", the four planned steps in one go). RE (II, the October AirStrike 3D build): config.ini's TextureFilter
+(II 0x49f8c4 in `R_DeviceDefaults`: the mip filter point / linear; AirStrike 3D 0x1fa9254 in `R_UploadTexture`:
+GL_LINEAR_MIPMAP_NEAREST / _LINEAR; 0 = Bilinear the default in all three), UseSystemMouse (window set-up and `UI_Frame`
+only), ShowFPS (II's `HUD_DrawStats` 0x40aa40 / 0x40a9e0, AirStrike 3D's in `R_RenderView`), `R_SetupScene`'s +0x34
+still drawing the sprites (menus.md, rendering.md, docs/re). Built: **Options' General** with VSync, Texture Filter
+(+ Anisotropic), Screen Filter, Screen Shader, System Cursor, Show FPS, 15 rows **scrolled** 12 at a time (`Menu::
+mScroll`, item type 10 the scroller, `drawScrollbar` shared with the lists; the display rows found by id now);
+`Renderer::setTextureFilter` in all four renderers (libhanahanu: Vulkan's samplerAnisotropy enabled, OpenGL's
+anisotropy queried, `GL_LINEAR_MIPMAP_NEAREST`); **`Menus::wheel`** (lists and General, 3 rows a notch); the
+**preview's sprites** (`drawPreview`, `drawSprite` by the current view); **the image at the window's pixels** (its
+largest 4:3, `AirStrikeGame::runFrame`). settings.json's Game: TextureFilter, SystemCursor, ShowFPS (VSync, Filter,
+Shader in Window as before). Checked: Debug builds clean (Hanatoka, the three games), 147 tests pass (new
+menus_options_general_scrolls); AirStrike 3D II 180 frames on d3d12, vulkan and opengl (the main menu at 1920 × 1440 in
+a 3440 × 1440 window, pillarboxed). **Not checked by me**: Options, the wheel and the preview in the game (need input).
+
 - Inventory pages: [docs/games/airstrike-3d.md](docs/games/airstrike-3d.md),
   [docs/games/airstrike-3d-ii.md](docs/games/airstrike-3d-ii.md),
   [docs/games/airstrike-3d-ii-gulf-thunder.md](docs/games/airstrike-3d-ii-gulf-thunder.md); side by side and the
@@ -947,63 +963,22 @@ the helicopter's texture under the shield.
 1. **Ghidra**: rerun names.py / HanatokaNames.java after new docs/re names (tools/ghidra/README.md; last run
    2026-10-26, all four projects); AirStrike 3D's rows: tag a build-specific address `(January)` / `(October)`. Ghidra
    needs ~2 GB free virtual memory (it failed once with a small paging file).
-2. **The launcher's options in Options' General** (user, 2026-10-26; plan, not built). All three originals' first-start
-   "Video Setup" dialog has Wait for VSYNC, Use System Mouse Cursor, Show FPS and Texture Filter (Bilinear /
-   Trilinear); they become General rows, beside Hanatoka's screen filter and screen shader:
-   - **VSync**: `Settings::mVSync` (exists, settings.json `Window.VSync`), now as a row too; applied live (the backend's
-     swap interval / present mode, a swapchain rebuild on vulkan / d3d).
-   - **System Cursor**: config.ini's setting (II 0x49f904, `UI_Frame` 0x42b3c0; AirStrike 3D's `UI_Frame` 0x427080):
-     on, the OS cursor shown over menus and the drawn `cursor_1/2` skipped. Read: where else the flag is used (the HUD's
-     `mc_cur`?).
-   - **Show FPS**: the original's own counter (`[Debug] ShowFPS`, II's `HUD_DrawStats` 0x40aa40, flags 0x49f8d8 …): read
-     where and how it draws, then draw it so; not the dev mode's overlay.
-   - **Texture Filter**: Bilinear (GL_LINEAR_MIPMAP_NEAREST; II's point mip filter, `R_DeviceDefaults` 0x42f620) /
-     Trilinear (GL_LINEAR_MIPMAP_LINEAR, AirStrike 3D's 0x1fa82f4, `R_UploadTexture` 0x418a20); the original's
-     default kept (to read in the dialog's code / config.ini `[Graphics] TextureFilter`). Applied in the three
-     renderers' samplers (all four backends), live; **Anisotropic** as a Hanatoka extra (user, 2026-10-26: yes;
-     trilinear with the backend's max anisotropy, or 2× … 16× as values, to settle when built).
-   - **Screen Filter** (Hanatoka's, `Presentation::mFilter`: Pixel Art / Nearest / Linear) and **Screen Shader**
-     (`Presentation::mShader`: None / Scanlines / CRT / Scale2x; not on software): settings.json `Window.Filter` /
-     `Window.Shader` exist, now rows.
-   - **Layout** (user, 2026-10-26): General **scrolls**, as the mission selection's list does: the rows 20 apart in
-     the panel's box (9 now from y 200 to 400, the panel ends at 485, Apply at 520; 15 rows with the new ones), those
-     past the box hidden, the list's scrollbar (type 5's look: `interface.tga`'s arrows, track and thumb at the box's
-     right; AirStrike 3D's `scroller_1/2` in its look) on the right; the focus moving off the shown rows (Up / Down,
-     Tab, the pad) scrolls them into view; the arrows and the track by the mouse, the wheel (step 4). The new rows'
-     place: after Fullscreen (VSync), after Brightness (Texture Filter, Screen Filter, Screen Shader), at the end
-     (System Cursor, Show FPS). `Menus::buildOptions`, its handler, `Options` / settings.json load and save, the three
-     looks (AirStrike 3D's rows 25 higher).
-   - Docs: menus.md (Hanatoka's Options), design.md's decisions; a settings round-trip test.
-3. **Choose Helicopter's preview too dark, no red glow** (II and Gulf Thunder; user's shot 2026-10-26: the original's
-   helicopter bright, its camo clear, red glowing lights at the nose and tail; ours dark and glowless). Read
-   `R_SetupScene` with +0x34 = 1 and the preview path (0x4079c0 → 0x407850 → 0x430740, 0x430e00 / 0x430a20) for what
-   differs from our `LevelRenderer::draw` preview pass. Likely causes, to check in that order:
-   - **The sprites**: menus.md says models only, but "the model lists, the sprites and the 2D layer as ever": the
-     helicopter's attached light sprites (the red glow) probably are drawn; we draw the model lists only.
-   - **Fog**: the background level's night fog probably on our preview (the dark blue cast); the original's may turn it
-     off or skip it for the preview.
-   - **Lighting**: the light the model gets (the level's sun / ambient, the dynamic lights, or a fixed light for the
-     preview); ours may take the night level's.
-   Then fix in the shared renderers (all three backends' paths), compare against the user's shot. AirStrike 3D's
-   preview (0x407920) checked for the same.
-4. **The mouse wheel scrolls lists** (user, 2026-10-26; plan, not built): the mission selection in all three games
-   (II's and Gulf Thunder's type 5 list, AirStrike 3D's level list with `scroller_1/2`) and Options' General (step 2).
-   The originals take no wheel (their window procedure 0x415d20 to check for WM_MOUSEWHEEL; a Hanatoka extra if
-   absent): over the list's box, a notch moves the first row shown by 3 (or 1; to settle), clamped, the selection
-   left alone (as the scrollbar's arrows). The wheel from libhanahanu's input (SDL's mouse wheel event; check it's
-   passed on) into `Menus`' mouse input. Docs: menus.md (type 5, the level list, Hanatoka's Options).
-5. **The 3D drawn at the chosen resolution** (user, 2026-10-26, all three games; plan, not built): the game's image is
-   always `GameInfo::mImageWidth` × `mImageHeight` (1024 × 768, `Application`'s `mImage.resize`), Resolution changes
-   only the window, and the picture is scaled up to it: the models, terrain and 2D look the same at every
-   resolution. Wanted: the image at the Resolution (the window's size in pixels; fullscreen the display's), so
-   the 3D is drawn at that resolution, as the originals drew at their video mode. To do: `Application` resizes `mImage`
-   with the window (`Game` "it can resize it": from the module or the engine on a resize / Resolution change), the
-   renderers' targets and depth buffers remade at the new size (behind the loading screen, as a renderer switch;
-   "nothing compiled in play" holds: same states, other sizes); the 2D layer stays the 800 × 600 space scaled to the
-   image (the original: × width / 800), the preview's viewport too; the shadow map and the water stay their own
-   sizes. The presentation's scaling then does nothing at 1:1; Screen Filter / Shader still apply. Check the aspect:
-   a widescreen Resolution with the 4:3 2D (pillarboxed or the Widescreen enhancement's). A Hanatoka extra to decide
-   when built: a render scale (e.g. 50 … 200 %).
+2. **The user tests 2026-10-26's (later) build** (all three games, every backend):
+   - **Options' General**: 15 rows, 12 shown, the scroller at the panel's right (its arrows, its track), the wheel over
+     the rows, Up / Down / Tab through every row (the hidden ones scroll in), in all three looks (AirStrike 3D's scroller
+     in its box). VSync on / off at once (tearing, the frame rate unlocked); Texture Filter Bilinear (the new default:
+     the originals') / Trilinear / Anisotropic on the terrain far ahead; Screen Filter and Shader at once; System Cursor
+     (the OS's arrow over the menus, no drawn cursor); Show FPS ("FPS: 60" at the left in II / Gulf Thunder, "FPS:" and
+     the number in AirStrike 3D, in the menus too); all kept after a restart.
+   - **The wheel** over the mission lists (II, Gulf Thunder, AirStrike 3D's level list): 3 rows a notch, the selection
+     kept.
+   - **Choose Helicopter's preview** (II, Gulf Thunder; AirStrike 3D's banner): the red nose and tail glows now (its
+     sprites). If it is still darker than the original, the lighting is next (both read the level's sun; see menus.md).
+   - **The 3D at the window's resolution**: sharper at large windows / fullscreen; a widescreen window pillarboxed;
+     resizing the window and Resolution's Apply without a hitch worth noting.
+3. Open from that work: a render scale (e.g. 50 … 200 %; to decide), the Video Setup's other keys (ShowTris and the
+   counters) left out, the originals' window procedure not checked for WM_MOUSEWHEEL (the wheel is Hanatoka's either way),
+   no settings round-trip test (the options' load and save live in `AirStrikeGame`, outside the unit tests).
 
 **The user's own** (user, 2026-10-26): checking against the original (TASKS H4) and H5's play-through of every level
 and boss are done by the user and their friends as testers; their reports come back as next steps.

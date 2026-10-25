@@ -321,12 +321,12 @@ HANATOKA_TEST(menus_options_slider_and_apply)
 {
 	Fixture f;
 	openOptions(f);
-	// Sound Volume (y 320; its box from 400 − 140): Right a step up (0.5 → 0.6), at once
-	f.mMenus.mouseMoved(300, 325);
+	// Sound Volume (the tenth row, y 380; its box from 400 − 140): Right a step up (0.5 → 0.6), at once
+	f.mMenus.mouseMoved(300, 385);
 	HANATOKA_CHECK(f.mMenus.keyDown(Menus::KEY_RIGHT) == Menus::Action::OptionsChanged);
 	HANATOKA_CHECK(std::abs(f.mMenus.options().mSfxVolume - 0.6f) < 1e-5f);
 	// A click on the track's middle (x 400 + 8 + 64): half
-	f.mMenus.mouseMoved(472, 325);
+	f.mMenus.mouseMoved(472, 385);
 	HANATOKA_CHECK(f.mMenus.leftClick() == Menus::Action::OptionsChanged);
 	HANATOKA_CHECK(std::abs(f.mMenus.options().mSfxVolume - 0.5f) < 1e-5f);
 	// Apply (620, 520) hidden and disabled until a display row changes (a click there goes to the focused slider, as the
@@ -339,6 +339,27 @@ HANATOKA_TEST(menus_options_slider_and_apply)
 	f.mMenus.mouseMoved(640, 530);
 	HANATOKA_CHECK(f.mMenus.leftClick() == Menus::Action::ApplyDisplay);
 	HANATOKA_CHECK(f.mMenus.options().mResolution == 1);
+}
+
+HANATOKA_TEST(menus_options_general_scrolls)
+{
+	// General's 15 rows (user decision 2026-10-26), 12 shown from y 200: Up from the first row focuses the last, Show FPS,
+	// and scrolls it in (y 420), its value at once; the wheel scrolls back (3D Sound under the mouse there, kept for
+	// Apply) and on; the scroller's up arrow (590, 205) a row back: System Cursor at y 420
+	Fixture f;
+	openOptions(f);
+	f.mMenus.mouseMoved(390, 205);
+	f.mMenus.keyDown(Menus::KEY_UP);
+	HANATOKA_CHECK(f.mMenus.keyDown(Menus::KEY_RIGHT) == Menus::Action::OptionsChanged && f.mMenus.options().mShowFps);
+	f.mMenus.mouseMoved(390, 425);
+	HANATOKA_CHECK(f.mMenus.leftClick() == Menus::Action::OptionsChanged && !f.mMenus.options().mShowFps);
+	f.mMenus.wheel(1);
+	HANATOKA_CHECK(f.mMenus.keyDown(Menus::KEY_RIGHT) == Menus::Action::None && !f.mMenus.options().mShowFps);
+	f.mMenus.wheel(-1);
+	f.mMenus.mouseMoved(590, 205);
+	f.mMenus.leftClick();
+	f.mMenus.mouseMoved(390, 425);
+	HANATOKA_CHECK(f.mMenus.keyDown(Menus::KEY_RIGHT) == Menus::Action::OptionsChanged && f.mMenus.options().mSystemCursor);
 }
 
 HANATOKA_TEST(menus_configure_controls)
@@ -400,7 +421,7 @@ HANATOKA_TEST(menus_gamepad)
 	// RB: the next tab, General
 	f.mMenus.padDown(Menus::PAD_RB);
 	f.mMenus.frame(0.5f, f.mLayer);
-	f.mMenus.mouseMoved(300, 325);							// Sound Volume: the d-pad's Right a step up
+	f.mMenus.mouseMoved(300, 385);							// Sound Volume: the d-pad's Right a step up
 	HANATOKA_CHECK(f.mMenus.padDown(Menus::PAD_RIGHT) == Menus::Action::OptionsChanged);
 }
 
@@ -416,11 +437,11 @@ HANATOKA_TEST(menus_options_tabs)
 	HANATOKA_CHECK(f.mMenus.keyDown(Menus::KEY_RIGHT) == Menus::Action::OptionsChanged);
 	HANATOKA_CHECK(f.mMenus.options().mPadLabels == Menus::PadStyle::PlayStation);
 	f.mMenus.padDown(Menus::PAD_LB);
-	f.mMenus.mouseMoved(300, 325);							// General's Sound Volume
+	f.mMenus.mouseMoved(300, 385);							// General's Sound Volume
 	HANATOKA_CHECK(f.mMenus.keyDown(Menus::KEY_RIGHT) == Menus::Action::OptionsChanged);
 	f.mMenus.keyDown(Menus::KEY_ESCAPE);
 	f.mMenus.frame(0.5f, f.mLayer);
-	f.mMenus.mouseMoved(300, 325);
+	f.mMenus.mouseMoved(300, 385);
 	HANATOKA_CHECK(f.mMenus.keyDown(Menus::KEY_RIGHT) != Menus::Action::OptionsChanged);
 }
 
@@ -444,7 +465,7 @@ HANATOKA_TEST(menus_pause)
 	f.mMenus.frame(0.5f, f.mLayer);
 	f.mMenus.mouseMoved(390, 225);
 	HANATOKA_CHECK(f.mMenus.keyDown(Menus::KEY_RETURN) == Menus::Action::None);
-	f.mMenus.mouseMoved(300, 325);
+	f.mMenus.mouseMoved(300, 385);
 	HANATOKA_CHECK(f.mMenus.keyDown(Menus::KEY_RIGHT) == Menus::Action::OptionsChanged);
 	// Back to the pause menu, Quit (y 385) to the main menu
 	f.mMenus.keyDown(Menus::KEY_ESCAPE);
@@ -852,8 +873,8 @@ HANATOKA_TEST(menus_airstrike3d_more_menus)
 	menus.leftClick();									// Options
 	layer.clear();
 	menus.frame(0.1f, layer);
-	// (Brightness 0.6: the knob at x + int(6 × 12.8))
-	HANATOKA_CHECK(find(HudTexture::SlideButton1, 476.0f, 245.0f) != quads.end() && find(HudTexture::Slider, 408.0f, 253.0f) != quads.end());
+	// (Brightness 0.6, its row the sixth (y 300 − 25): the knob at x + int(6 × 12.8))
+	HANATOKA_CHECK(find(HudTexture::SlideButton1, 476.0f, 265.0f) != quads.end() && find(HudTexture::Slider, 408.0f, 273.0f) != quads.end());
 	HANATOKA_CHECK(find(HudTexture::ApplyOk1, 600.0f, 450.0f) == quads.end());
 	for (int i = 0; i < 4; ++i)
 		menus.keyDown(Menus::KEY_DOWN);					// Fullscreen focused, Right: On, Apply shown
