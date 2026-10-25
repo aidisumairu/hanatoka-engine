@@ -9,10 +9,11 @@ so a name found there is written into the docs first, then applied here.
   address; the description as a plate comment) and names the script built-ins `SL_<name>` from the executable's own
   table
 
-Projects (2026-10-19): `airstrike-3d-ii` (`AirStrike3D II.exe` 2.51), `airstrike-3d-ii-gulf-thunder`
-(`AirStrike3D II - Gulf.exe` 2.71: the built-ins only so far), `airstrike-3d` (`AirStrike3D.orig.exe`, the January 2007
-build). Last applied 2026-10-25 (II, Gulf Thunder); `airstrike-3d` not since `docs/re/airstrike-3d.md` gained rows read
-in the October build (`AirStrike3D.exe`), whose addresses differ: a project of that build is needed first.
+Projects: `airstrike-3d-ii` (`AirStrike3D II.exe` 2.51), `airstrike-3d-ii-gulf-thunder` (`AirStrike3D II - Gulf.exe`
+2.71: the built-ins only so far), `airstrike-3d` (`AirStrike3D.orig.exe`, the January 2007 build) and
+`airstrike-3d-october` (`AirStrike3D.exe`, the October build, 2026-10-26). `docs/re/airstrike-3d.md` covers both
+AirStrike 3D builds: the rows tagged with a build hold in that build only, so give names.py the build's name
+(`January` / `October`) for those two projects. Last applied 2026-10-26 (all four).
 
 Create a project (PowerShell; Ghidra 12.1, JDK 21):
 

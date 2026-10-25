@@ -944,12 +944,9 @@ the helicopter's texture under the shield.
 
 ## Next steps
 
-0. **The user tests** AirStrike 3D: things with FL_ONGROUND_NORMAL (if any level has them) tilted with the ground's
-   slope, as in the sequels; its water as before (the level's height, no waves: the original's).
-1. **Ghidra**: a project of the October AirStrike 3D build (`AirStrike3D.exe`) for its rows in
-   docs/re/airstrike-3d.md (tools/ghidra/README.md); rerun names.py / HanatokaNames.java after new docs/re names (last
-   run 2026-10-25, II and Gulf Thunder; 2026-10-26's names not applied yet). Ghidra needs ~2 GB free virtual memory
-   (it failed once with a small paging file).
+1. **Ghidra**: rerun names.py / HanatokaNames.java after new docs/re names (tools/ghidra/README.md; last run
+   2026-10-26, all four projects); AirStrike 3D's rows: tag a build-specific address `(January)` / `(October)`. Ghidra
+   needs ~2 GB free virtual memory (it failed once with a small paging file).
 2. Left in libhanahanu README's table: d3d12's DRED and GPU-based validation, the backends' own presentation on their
    modern paths, `VK_EXT_memory_budget`, OpenGL's DSA and SPIR-V, HDR.
 
@@ -976,3 +973,8 @@ Debug and Release without warnings; not seen in the game yet.
 water all passed): `G_EntityPhysics` 0x4057c0 (October build): FL_ONWATER the level's water height (no waves),
 FL_ONGROUND_NORMAL the sequels' surface axes on the terrain (`G_TerrainAxes` 0x4165f0, the same formula), no water
 normal; built (the terrain axes now for all three, the shortcut gone). Checked: Debug build clean, the tests pass.
+**The October AirStrike 3D build's Ghidra project** (2026-10-26, the user's tests of its physics passed):
+`airstrike-3d-october`. The two builds share their code addresses but for the start-up, the file system, the menus and
+the C runtime (every row's function start compared in both executables); docs/re/airstrike-3d.md now tags the rows
+that hold in one build only (`(January)` / `(October)`), names.py takes the build's name to skip the other's. All four
+projects' names reapplied (October 53, January 74, II 394, Gulf Thunder 67).
