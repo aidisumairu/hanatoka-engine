@@ -27,6 +27,22 @@ namespace
 }
 
 
+HANATOKA_TEST(Objects_AirStrike3D_keys)
+{
+	// ParseObject (AirStrike 3D's January build 0x40a240): no speed, civilian, skid_mark, FL_ONWATER_NORMAL / _FLAT or
+	// TOUCH_CIVILIAN; touch replaces (1, 2, ALL 3)
+	ObjectTable table;
+	table.setVersion(EngineVersion::AirStrike3D);
+	std::vector<std::string> warnings;
+	table.parse("t", "a {\n speed 5\n civilian\n flag FL_ONWATER_FLAT\n touch TOUCH_ENEMIES\n touch TOUCH_PLAYER\n}\n"
+		"b {\n touch TOUCH_ALL\n}\nc {\n touch TOUCH_CIVILIAN\n}\n", warnings);
+	const ObjectDef& a = table.get(1);
+	HANATOKA_CHECK(a.mSpeed == 0.0f && a.mSide != Side::Civilian && a.mFlags == 0 && a.mTouch == TouchFlags::PLAYER);
+	HANATOKA_CHECK_EQUAL(warnings.size(), size_t(3));			// speed, its 5 read as a key, civilian
+	HANATOKA_CHECK_EQUAL(table.get(2).mTouch, uint32(3));
+	HANATOKA_CHECK_EQUAL(table.get(3).mTouch, uint32(0));
+}
+
 HANATOKA_TEST(Objects_Keys)
 {
 	const ObjectTable table = parseText(R"(

@@ -16,6 +16,7 @@
 
 #pragma once
 
+#include "airstrike/EngineVersion.h"
 #include "airstrike/formats/ScriptReader.h"
 
 #include <array>
@@ -182,6 +183,10 @@ namespace hanatoka::airstrike
 		// Throws ScriptException on a syntax error, as the original quits there.
 		void parse(std::string_view fileName, std::string_view text, std::vector<std::string>& warnings);
 		void clear()										{ mObjects.clear(); }
+		// The parser's branch (AirStrike 3D II's by default). AirStrike 3D's (ParseObject 0x40a240 in its January build)
+		// has no speed, civilian, skid_mark, FL_ONWATER_NORMAL / _FLAT or TOUCH_CIVILIAN (unknown keys there), and its
+		// touch replaces: TOUCH_ENEMIES 1, TOUCH_PLAYER 2, TOUCH_ALL 3
+		void setVersion(EngineVersion version)				{ mVersion = version; }
 
 		size_t size() const									{ return mObjects.size(); }
 		const ObjectDef& get(int index) const				{ return mObjects[size_t(index - 1)]; }	// 1 … size()
@@ -194,6 +199,7 @@ namespace hanatoka::airstrike
 
 	private:
 		std::vector<ObjectDef> mObjects;
+		EngineVersion mVersion = EngineVersion::AirStrike3DII;
 	};
 
 	// G_LoadObjects: every file `FileSystem::list("objects", "obj")` returns, in that order (an entry in several archives

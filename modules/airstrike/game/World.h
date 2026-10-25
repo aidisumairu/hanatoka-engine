@@ -41,7 +41,9 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 
@@ -247,6 +249,10 @@ namespace hanatoka::airstrike
 		// EndLevel (0x40e730): the world stops; the sequels keep each player's lives, score and rating for the next level
 		void endLevel();
 		bool levelEnded() const								{ return mLevelEnded; }
+		// ShowTutorialHint (0x4218b0 / 0x42dd20; the "?" pickups' scripts): its text ('^' between lines) for the game's
+		// "Tutorial Tip" dialog, the game paused meanwhile; taken once
+		void showHint(std::string_view text)				{ mHint = text; }
+		std::string takeHint()								{ return std::exchange(mHint, {}); }
 		int nextLevel() const								{ return mNextLevel; }	// after EndLevel the start level + 1, else -1
 		void cameraQuake(float amplitude);					// CameraQuake (0x420e20): a shake for 3 seconds
 		// The window's client area the view projects to (the original's display mode; 4:3 keeps its collisions)
@@ -386,6 +392,7 @@ namespace hanatoka::airstrike
 		float mScoreFactor = 1.0f;						// g_score_factor (0x49dee0)
 		bool mGameOver = false;
 		bool mLevelEnded = false;
+		std::string mHint;
 		int mStartLevel = 0;							// 0x2219140
 		int mNextLevel = -1;							// 0x49ddf4
 		float mQuakeTime = 0.0f;						// CameraQuake: its timer (0x2219148), amplitude, clock (camera + 0x60)

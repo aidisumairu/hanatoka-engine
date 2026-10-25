@@ -58,6 +58,7 @@ namespace hanatoka::airstrike
 
 		ObjectDef& def = mObjects.emplace_back();
 		def.mName = reader.token();
+		const bool airStrike3D = mVersion == EngineVersion::AirStrike3D;		// (setVersion: its keys)
 
 		// A name at the very end of the text makes an object with the defaults
 		if (!reader.next(NEXT_LINE))
@@ -187,7 +188,7 @@ namespace hanatoka::airstrike
 				def.mSide = Side::Player;
 			else if (reader.is("enemy"))
 				def.mSide = Side::Enemy;
-			else if (reader.is("civilian"))
+			else if (reader.is("civilian") && !airStrike3D)
 				def.mSide = Side::Civilian;
 			else if (reader.is("item"))
 				def.mSide = Side::Item;
@@ -195,7 +196,7 @@ namespace hanatoka::airstrike
 				def.mHealth = reader.nextInteger(SAME_LINE);
 			else if (reader.is("damage"))
 				def.mDamage = reader.nextInteger(SAME_LINE);
-			else if (reader.is("speed"))
+			else if (reader.is("speed") && !airStrike3D)
 				def.mSpeed = reader.nextFloat(SAME_LINE);
 			else if (reader.is("score"))
 				def.mScore = reader.nextInteger(SAME_LINE);
@@ -208,9 +209,9 @@ namespace hanatoka::airstrike
 					def.mFlags |= ObjectFlags::ON_GROUND_NORMAL;
 				else if (reader.is("FL_ONWATER"))
 					def.mFlags |= ObjectFlags::ON_WATER;
-				else if (reader.is("FL_ONWATER_NORMAL"))
+				else if (reader.is("FL_ONWATER_NORMAL") && !airStrike3D)
 					def.mFlags |= ObjectFlags::ON_WATER_NORMAL;
-				else if (reader.is("FL_ONWATER_FLAT"))
+				else if (reader.is("FL_ONWATER_FLAT") && !airStrike3D)
 					def.mFlags |= ObjectFlags::ON_WATER_FLAT;
 				else if (reader.is("FL_NODRAW"))
 					def.mFlags |= ObjectFlags::NO_DRAW;
@@ -224,14 +225,27 @@ namespace hanatoka::airstrike
 			else if (reader.is("touch"))
 			{
 				reader.next(SAME_LINE);
-				if (reader.is("TOUCH_ENEMIES"))
-					def.mTouch |= TouchFlags::ENEMIES;
-				if (reader.is("TOUCH_PLAYER"))
-					def.mTouch |= TouchFlags::PLAYER;
-				if (reader.is("TOUCH_CIVILIAN"))
-					def.mTouch |= TouchFlags::CIVILIAN;
-				if (reader.is("TOUCH_ALL"))
-					def.mTouch = TouchFlags::ALL;
+				// (AirStrike 3D's replaces: 1, 2, 3)
+				if (airStrike3D)
+				{
+					if (reader.is("TOUCH_ENEMIES"))
+						def.mTouch = TouchFlags::ENEMIES;
+					else if (reader.is("TOUCH_PLAYER"))
+						def.mTouch = TouchFlags::PLAYER;
+					else if (reader.is("TOUCH_ALL"))
+						def.mTouch = TouchFlags::ENEMIES | TouchFlags::PLAYER;
+				}
+				else
+				{
+					if (reader.is("TOUCH_ENEMIES"))
+						def.mTouch |= TouchFlags::ENEMIES;
+					if (reader.is("TOUCH_PLAYER"))
+						def.mTouch |= TouchFlags::PLAYER;
+					if (reader.is("TOUCH_CIVILIAN"))
+						def.mTouch |= TouchFlags::CIVILIAN;
+					if (reader.is("TOUCH_ALL"))
+						def.mTouch = TouchFlags::ALL;
+				}
 			}
 			else if (reader.is("attach"))
 			{
@@ -260,7 +274,7 @@ namespace hanatoka::airstrike
 					def.mAttachments.push_back(std::move(attachment));
 				}
 			}
-			else if (reader.is("skid_mark"))
+			else if (reader.is("skid_mark") && !airStrike3D)
 			{
 				SkidMarkDef mark;
 				for (float& value : mark.mValues)

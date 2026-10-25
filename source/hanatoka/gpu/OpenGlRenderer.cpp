@@ -3,11 +3,13 @@
 */
 
 #include "hanatoka/gpu/OpenGlRenderer.h"
+#include "hanahanu/core/Log.h"
 
 #include <algorithm>
 #include <bit>
 #include <cmath>
 #include <cstddef>
+#include <cstring>
 #include <vector>
 
 
@@ -343,7 +345,34 @@ void main()
 		gl.VertexAttribPointer(4, 2, GL_FLOAT, GL_FALSE, stride, reinterpret_cast<const void*>(offsetof(Vertex, mTexCoords1)));
 		for (GLuint i = 0; i < 5; ++i)
 			gl.EnableVertexAttribArray(i);
+
+		// The persistent ring (4.4: buffer storage), its own vertex array on it (the vertices at base-vertex offsets, the
+		// indices from the same buffer)
+		if (mBackend.getCaps().mPersistentMapping)
+		{
+			const ptrdiff_t size = ptrdiff_t(RING_PART_BYTES * RING_PARTS);
+			const GLbitfield flags = GL_MAP_WRITE_BIT | GL_MAP_PERSISTENT_BIT | GL_MAP_COHERENT_BIT;
+			gl.GenVertexArrays(1, &mRingArray);
+			gl.GenBuffers(1, &mRingBuffer);
+			gl.BindVertexArray(mRingArray);
+			gl.BindBuffer(GL_ARRAY_BUFFER, mRingBuffer);
+			gl.BufferStorage(GL_ARRAY_BUFFER, size, nullptr, flags);
+			mRingMapped = static_cast<uint8*>(gl.MapBufferRange(GL_ARRAY_BUFFER, 0, size, flags));
+			gl.BindBuffer(GL_ELEMENT_ARRAY_BUFFER, mRingBuffer);
+			gl.VertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, stride, reinterpret_cast<const void*>(offsetof(Vertex, mPosition)));
+			gl.VertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, stride, reinterpret_cast<const void*>(offsetof(Vertex, mNormal)));
+			gl.VertexAttribPointer(2, 4, GL_UNSIGNED_BYTE, GL_TRUE, stride, reinterpret_cast<const void*>(offsetof(Vertex, mColor)));
+			gl.VertexAttribPointer(3, 2, GL_FLOAT, GL_FALSE, stride, reinterpret_cast<const void*>(offsetof(Vertex, mTexCoords0)));
+			gl.VertexAttribPointer(4, 2, GL_FLOAT, GL_FALSE, stride, reinterpret_cast<const void*>(offsetof(Vertex, mTexCoords1)));
+			for (GLuint i = 0; i < 5; ++i)
+				gl.EnableVertexAttribArray(i);
+			if (nullptr == mRingMapped)
+				HANAHANU_LOG_WARNING("opengl renderer: the persistent ring can't be mapped (glBufferData per draw instead)");
+		}
 		gl.BindVertexArray(0);
+		HANAHANU_LOG_INFO("opengl renderer: {}, {}, {}", (nullptr != mRingMapped) ? "a persistently mapped ring" : "buffers per draw",
+			mBackend.hasTextureStorage() ? "immutable textures" : "mutable textures",
+			(nullptr != gl.GenSamplers && nullptr != gl.BindSampler) ? "sampler objects" : "texture parameters");
 		return true;
 	}
 
@@ -367,6 +396,23 @@ void main()
 			gl.DeleteBuffers(1, &mIndexBuffer);
 		if (0 != mVertexArray)
 			gl.DeleteVertexArrays(1, &mVertexArray);
+		for (GLsync& fence : mRingFences)
+		{
+			if (nullptr != fence)
+				gl.DeleteSync(fence);
+			fence = nullptr;
+		}
+		if (0 != mRingBuffer)
+			gl.DeleteBuffers(1, &mRingBuffer);		// (unmapped with it)
+		if (0 != mRingArray)
+			gl.DeleteVertexArrays(1, &mRingArray);
+		mRingBuffer = mRingArray = 0;
+		mRingMapped = nullptr;
+		mRingPart = 0;
+		mRingUsed = 0;
+		for (const auto& [key, sampler] : mSamplers)
+			gl.DeleteSamplers(1, &sampler);
+		mSamplers.clear();
 		if (0 != mProgram)
 			gl.DeleteProgram(mProgram);
 		mBackend.setGameTexture(0, 0, 0);
@@ -391,7 +437,15 @@ void main()
 		gl.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_B, GLint(little ? GL_RED : GL_ALPHA));
 		gl.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_A, GLint(little ? GL_ALPHA : GL_RED));
 		gl.PixelStorei(GL_UNPACK_ALIGNMENT, 4);
-		gl.TexImage2D(GL_TEXTURE_2D, 0, GLint(GL_RGBA8), width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
+		if (mBackend.hasTextureStorage())
+		{
+			// Immutable storage (4.2 / ES 3.0): every level allocated once, the image into level 0
+			const GLsizei levels = mipmaps ? GLsizei(std::bit_width(uint32(std::max(width, height)))) : 1;
+			gl.TexStorage2D(GL_TEXTURE_2D, levels, GL_RGBA8, width, height);
+			gl.TexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
+		}
+		else
+			gl.TexImage2D(GL_TEXTURE_2D, 0, GLint(GL_RGBA8), width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
 		if (mipmaps)
 			gl.GenerateMipmap(GL_TEXTURE_2D);
 		const TextureId id = mNextTexture++;
@@ -417,6 +471,16 @@ void main()
 		beginStatsFrame();
 		mBackend.startTiming();		// the 3D pass counted in the GPU time
 		GlFunctions& gl = *mGl;
+		// The ring's part for this frame: the GPU done with what it held RING_PARTS frames ago
+		if (nullptr != mRingFences[size_t(mRingPart)])
+		{
+			GLsync& fence = mRingFences[size_t(mRingPart)];
+			while (gl.ClientWaitSync(fence, GL_SYNC_FLUSH_COMMANDS_BIT, 1'000'000'000ull) == GL_TIMEOUT_EXPIRED)
+				;
+			gl.DeleteSync(fence);
+			fence = nullptr;
+		}
+		mRingUsed = 0;
 		if (width != mWidth || height != mHeight)
 		{
 			if (0 == mFramebuffer)
@@ -502,10 +566,54 @@ void main()
 		}
 		gl.BindTexture(GL_TEXTURE_2D, it->second.mName);
 		const GLenum filter = textureStage.mLinear ? GL_LINEAR : GL_NEAREST;
+		const GLenum minFilter = (it->second.mMipmaps && textureStage.mLinear) ? GL_LINEAR_MIPMAP_LINEAR : filter;
+		if (nullptr != gl.GenSamplers && nullptr != gl.BindSampler && nullptr != gl.SamplerParameteri)
+		{
+			// A sampler object per combination, made once (3.3 / ES 3.0), instead of the texture's parameters per draw
+			const uint32 key = (textureStage.mLinear ? 1u : 0u) | ((minFilter == GL_LINEAR_MIPMAP_LINEAR) ? 2u : 0u)
+				| (uint32(textureStage.mAddressU) << 2) | (uint32(textureStage.mAddressV) << 4);
+			auto [found, added] = mSamplers.try_emplace(key, 0);
+			if (added)
+			{
+				gl.GenSamplers(1, &found->second);
+				gl.SamplerParameteri(found->second, GL_TEXTURE_MAG_FILTER, GLint(filter));
+				gl.SamplerParameteri(found->second, GL_TEXTURE_MIN_FILTER, GLint(minFilter));
+				gl.SamplerParameteri(found->second, GL_TEXTURE_WRAP_S, glAddress(textureStage.mAddressU));
+				gl.SamplerParameteri(found->second, GL_TEXTURE_WRAP_T, glAddress(textureStage.mAddressV));
+			}
+			gl.BindSampler(GLuint(stage), found->second);
+			return;
+		}
 		gl.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GLint(filter));
-		gl.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GLint((it->second.mMipmaps && textureStage.mLinear) ? GL_LINEAR_MIPMAP_LINEAR : filter));
+		gl.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GLint(minFilter));
 		gl.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, glAddress(textureStage.mAddressU));
 		gl.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, glAddress(textureStage.mAddressV));
+	}
+
+	bool OpenGlRenderer::drawFromRing(Primitive primitive, const Vertex* vertices, uint32 vertexCount, const uint16* indices,
+		uint32 indexCount)
+	{
+		// The vertices at a multiple of their size from the buffer's start (the base vertex), then the indices; both in this
+		// frame's part, else not here
+		GlFunctions& gl = *mGl;
+		const size_t partStart = size_t(mRingPart) * RING_PART_BYTES;
+		const size_t vertexAt = (partStart + mRingUsed + sizeof(Vertex) - 1) / sizeof(Vertex) * sizeof(Vertex);
+		const size_t vertexBytes = size_t(vertexCount) * sizeof(Vertex);
+		const size_t indexAt = (vertexAt + vertexBytes + 3) & ~size_t(3);
+		const size_t indexBytes = (nullptr != indices) ? size_t(indexCount) * sizeof(uint16) : 0;
+		if (indexAt + indexBytes > partStart + RING_PART_BYTES)
+			return false;
+		std::memcpy(mRingMapped + vertexAt, vertices, vertexBytes);
+		if (indexBytes > 0)
+			std::memcpy(mRingMapped + indexAt, indices, indexBytes);
+		mRingUsed = indexAt + indexBytes - partStart;
+		gl.BindVertexArray(mRingArray);
+		const GLint baseVertex = GLint(vertexAt / sizeof(Vertex));
+		if (nullptr != indices)
+			gl.DrawElementsBaseVertex(glPrimitive(primitive), GLsizei(indexCount), GL_UNSIGNED_SHORT, reinterpret_cast<const void*>(indexAt), baseVertex);
+		else
+			gl.DrawArrays(glPrimitive(primitive), baseVertex, GLsizei(vertexCount));
+		return true;
 	}
 
 	void OpenGlRenderer::applyState(const DrawState& state)
@@ -614,9 +722,6 @@ void main()
 		countDraw(vertexCount, (nullptr != indices) ? indexCount : 0);
 		GlFunctions& gl = *mGl;
 		applyState(state);
-		gl.BindVertexArray(mVertexArray);
-		gl.BindBuffer(GL_ARRAY_BUFFER, mVertexBuffer);
-		gl.BufferData(GL_ARRAY_BUFFER, ptrdiff_t(vertexCount * sizeof(Vertex)), vertices, GL_STREAM_DRAW);
 
 		// Flat shading takes a triangle's colour from its first vertex in Direct3D, its last in OpenGL: a list's triangles
 		// are rotated (shortcut: strips and fans keep OpenGL's vertex)
@@ -634,6 +739,12 @@ void main()
 			indexCount = uint32(rotated.size());
 		}
 
+		if (nullptr != mRingMapped && drawFromRing(primitive, vertices, vertexCount, indices, indexCount))
+			return;
+		// The floor: the buffers re-specified per draw
+		gl.BindVertexArray(mVertexArray);
+		gl.BindBuffer(GL_ARRAY_BUFFER, mVertexBuffer);
+		gl.BufferData(GL_ARRAY_BUFFER, ptrdiff_t(vertexCount * sizeof(Vertex)), vertices, GL_STREAM_DRAW);
 		if (nullptr != indices)
 		{
 			gl.BufferData(GL_ELEMENT_ARRAY_BUFFER, ptrdiff_t(indexCount * sizeof(uint16)), indices, GL_STREAM_DRAW);
@@ -649,6 +760,18 @@ void main()
 			return;
 		GlFunctions& gl = *mGl;
 		gl.BindVertexArray(0);
+		// The ring's part fenced (waited for when it comes round), the samplers unbound (the backend's presentation and
+		// ImGui use their textures' parameters)
+		if (nullptr != mRingMapped)
+		{
+			mRingFences[size_t(mRingPart)] = gl.FenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
+			mRingPart = (mRingPart + 1) % RING_PARTS;
+		}
+		if (!mSamplers.empty())
+		{
+			gl.BindSampler(0, 0);
+			gl.BindSampler(1, 0);
+		}
 		gl.DepthMask(GL_TRUE);
 		gl.Disable(GL_DEPTH_TEST);
 		gl.Disable(GL_CULL_FACE);

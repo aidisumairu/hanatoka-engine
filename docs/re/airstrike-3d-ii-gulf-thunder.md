@@ -185,3 +185,5 @@ functions, each pair of the menus checked by its code. "Same code": identical on
 | 0x434510 | `R_Set2DTwoStages` | II 0x435bf0; same code |
 | 0x40ece0 / 0x40ed10 / 0x40ed30 | `IntroPageDivoGames_Init` / `IntroPageDivoGames_Done` / `IntroPageDivoGames_Draw` | II 0x40ed10 / 0x40ed40 / 0x40ed60; the same values (no comic pages: the Story classes absent, read 2026-10-25) |
 | 0x42a180 | (the main menu's version and copyright) | II 0x42b8c0's; the same places (20 / 780, 580), flags and grey |
+| 0x42c470 | (the tutorial tip's frame) | II 0x42db70; the lines in its red (0xff0000ff), the same layout |
+| 0x427820 / 0x407920 | (Choose Helicopter's frame, its 3D preview) | II 0x4291f0 / 0x4079c0: the same numbers (read 2026-10-26); the name, Speed and Armor in its light grey |

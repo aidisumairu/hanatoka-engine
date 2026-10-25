@@ -194,5 +194,9 @@ Each path is then opened with `F_FOpen`, which prefers a loose copy. In practice
   `pak3` and `pak0`; all are parsed (1,734 objects, 863 names twice or more) and the patch archives' definitions win,
   being parsed first.
 
-AirStrike 3D's own executable has not been checked yet; its parser may lack keys the sequels added (`civilian`,
-`TOUCH_CIVILIAN`, `FL_ONWATER_FLAT`, …), although its object files load without unknown keys in this parser.
+**AirStrike 3D's parsers** (its January build, read 2026-10-26; the October build's vocabulary is the same): the
+weapons' are the sequels'; the objects' (`ParseObject` 0x40a240) has **no `speed`, `civilian`, `skid_mark`,
+`FL_ONWATER_NORMAL`, `FL_ONWATER_FLAT` or `TOUCH_CIVILIAN`** (unknown keys and constants there) and its **`touch` sets
+the value** (TOUCH_ENEMIES 1, TOUCH_PLAYER 2, TOUCH_ALL 3) instead of ORing; the particle systems' differ only in
+`damage`'s touch (1 / 2, set; no civilian). Its own data uses none of the missing keys (no warnings with its parser).
+Hanatoka: `ObjectTable::setVersion` / `ParticleTable::setVersion`.

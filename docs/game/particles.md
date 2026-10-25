@@ -2,8 +2,23 @@
 
 How the sequels run and draw the particle systems of `particles\*.ps` ([../formats/text-definitions.md](../formats/text-definitions.md),
 Particle systems). Evidence: AirStrike 3D II 2.51 (addresses in [../re/airstrike-3d-ii.md](../re/airstrike-3d-ii.md),
-"Particle systems"). AirStrike 3D's are not read. Hanatoka: `modules/airstrike/game/Particles` (the instances),
-`World` (holders, the update), `LevelRenderer::drawParticleSystem` (the draw).
+"Particle systems"). Hanatoka: `modules/airstrike/game/Particles` (the instances), `World` (holders, the update),
+`LevelRenderer::drawParticleSystem` (the draw).
+
+**AirStrike 3D's** (its January build: 0x413820 the instance, 0x414600 the update, 0x413a50 the draw; read 2026-10-26)
+are the same code but for three things: a new instance is placed at once (its position and last place, where II waits
+for its holder's first think); the draw is OpenGL's (quads, BLEND_FILTER through `GL_COMBINE` with `GL_ADD`: the same
+sum); and the colour is passed as floats (`glColor4fv`), so OpenGL **clamps** each channel to 0 … 1 where the sequels'
+byte conversion wraps (Hanatoka: per version). The parser differs only in `damage`'s touch (text-definitions.md). So the
+look of AirStrike 3D's effects against the sequels' comes from **the games' data** (their `particles\*.ps` and textures),
+not from the engine.
+
+**Plan, not built: "Sequel Effects"** (an enhancement for AirStrike 3D, off by default, user 2026-10-26 "plan to make
+an enhancement option"). The only way to give AirStrike 3D the sequels' effects is to use the sequels' particle
+definitions and textures, which come from a sequel's copy, not AirStrike 3D's. It would read them from the player's own
+set-up AirStrike 3D II (or Gulf Thunder) data in Hanatoka's user folder when there is one (the option greyed otherwise),
+mapping each AirStrike 3D particle system to the sequel's of the same name. Open for the user: whether drawing one
+game's assets in another is wanted at all (both copies being the player's own), and which sequel's set to prefer.
 
 ## The definition (0x138 bytes at 0x20e55b0, 256 at most)
 

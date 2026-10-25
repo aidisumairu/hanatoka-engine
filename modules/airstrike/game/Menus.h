@@ -56,7 +56,7 @@ namespace hanatoka::airstrike
 		// (NameEntered: the name entry's Ok, enteredName() has it, for 0x4146c0)
 		// (BriefingClosed, DebriefingClosed: a level's radio talk over, at its start or its end; from frame())
 		enum class Action : uint8 { None, StartGame, Quit, OptionsChanged, ApplyDisplay, Resume, Restart, QuitToMenu, NextLevel,
-			BriefingClosed, DebriefingClosed, GameEnded, NameEntered };
+			BriefingClosed, DebriefingClosed, GameEnded, NameEntered, HintClosed };
 
 		// The text AirStrike 3D II keeps only in its executable, read from the player's copy (user decision 2026-10-24):
 		// the levels' radio talk (0x49d530: per level, its start then its end, a list of speaker and text; Snake 0, the
@@ -221,6 +221,9 @@ namespace hanatoka::airstrike
 		// meanwhile; false if it has none (the game goes on: at the end, Mission Complete). Over: frame()'s Briefing- /
 		// DebriefingClosed
 		bool openTalk(int level, bool end);
+		// ShowTutorialHint (0x42dd20, AirStrike 3D 0x42c000): "Tutorial Tip" pushed with the text's lines ('^' between them,
+		// 16 of 63 characters at most), the game paused meanwhile; Ok, Return, Escape or Space close it: HintClosed
+		void openHint(std::string_view text);
 		// The rank's index (0x49cba4: Cheater … Elite) for a rating (0x4145d0)
 		static int rank(float rating);
 		void closeAll();
@@ -254,7 +257,7 @@ namespace hanatoka::airstrike
 		// the quit confirmation (0x2111390), the start-game menu (0x21137a0), Choose Helicopter (0x2111f90), the credits
 		// (0x2110e48), the top scores (0x21141c8), …, the information (0x21121e8), the radio talk (0x21104d0)
 		enum class Kind : uint8 { Main, QuitConfirm, StartGame, ChooseHelicopter, Credits, TopScores, Options, Controls, Pause,
-			MissionComplete, GameOver, GameDone, Information, Talk, NameEntry, Enhancements };
+			MissionComplete, GameOver, GameDone, Information, Talk, NameEntry, Enhancements, Hint };
 
 		struct Item
 		{
@@ -434,6 +437,10 @@ namespace hanatoka::airstrike
 		Menu mEnhancements;
 		Menu mInformation;
 		Menu mTalk;
+		Menu mHint;									// (0x2113bc8; AirStrike 3D 0x1fdaa80)
+		std::vector<std::string> mHintLines;
+		std::array<int, 4> mHintBox = {};			// x, y, width, height (0x2112564, 0x2112694, 0x21125fc, 0x21121e4)
+		float mHintClock = 0.0f;					// (AirStrike 3D's opening, 0x1fd9b54)
 		MissionStats mStats;
 		ExecutableText mText;
 		// The radio talk (0x4234b0): its list (level × 2 + end, 0x2219170), the line (0x21105fc), the characters shown

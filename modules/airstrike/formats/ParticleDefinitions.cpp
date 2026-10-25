@@ -127,11 +127,13 @@ namespace hanatoka::airstrike
 			else if (reader.is("damage"))
 			{
 				reader.next(SAME_LINE);
+				// (AirStrike 3D's, 0x413133 in its January build, replaces and has no TOUCH_CIVILIAN)
+				const bool airStrike3D = mVersion == EngineVersion::AirStrike3D;
 				if (reader.is("TOUCH_ENEMIES"))
-					def.mDamageTouch |= 0x1;
+					def.mDamageTouch = airStrike3D ? 0x1 : def.mDamageTouch | 0x1;
 				else if (reader.is("TOUCH_PLAYER"))
-					def.mDamageTouch |= 0x2;
-				else if (reader.is("TOUCH_CIVILIAN"))
+					def.mDamageTouch = airStrike3D ? 0x2 : def.mDamageTouch | 0x2;
+				else if (reader.is("TOUCH_CIVILIAN") && !airStrike3D)
 					def.mDamageTouch |= 0x4;
 				reader.next(SAME_LINE);
 				def.mDamageAmount = int32(std::trunc(parseDouble(reader.token())));

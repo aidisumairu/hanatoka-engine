@@ -200,7 +200,7 @@ namespace hanatoka::airstrike
 		}
 	}
 
-	TextureId LevelRenderer::loadTexture(Renderer& renderer, const std::string& name)
+	TextureId LevelRenderer::loadTexture(Renderer& renderer, const std::string& name, bool preload)
 	{
 		if (const auto it = mSkins.find(name); it != mSkins.end())
 			return it->second;
@@ -212,6 +212,8 @@ namespace hanatoka::airstrike
 			const std::vector<uint32> texels = texelsOf(image);
 			texture = renderer.createTexture(int(image.mWidth), int(image.mHeight), texels.data(), true);
 		}
+		else if (preload)
+			return NO_TEXTURE;		// (a type that may never appear: quiet, and logged if a draw asks for it)
 		else
 			HANAHANU_LOG_WARNING("texture '{}': {}", name, error);
 		mSkins[name] = texture;
@@ -354,7 +356,7 @@ namespace hanatoka::airstrike
 			for (const std::string* name : { &def.mSkin, &def.mEnvironmentMap })
 			{
 				if (!name->empty())
-					loadTexture(renderer, *name);
+					loadTexture(renderer, *name, true);
 			}
 		}
 		if (nullptr != world.particles())
@@ -363,11 +365,11 @@ namespace hanatoka::airstrike
 			{
 				const ParticleDef& def = world.particles()->get(i);
 				if (!def.mTexture.empty())
-					loadTexture(renderer, def.mTexture);
+					loadTexture(renderer, def.mTexture, true);
 				for (const std::string& name : def.mTextureSet)
 				{
 					if (!name.empty())
-						loadTexture(renderer, name);
+						loadTexture(renderer, name, true);
 				}
 			}
 		}
@@ -467,9 +469,12 @@ namespace hanatoka::airstrike
 			submit(submit, *e);
 
 		// R_SetupScene's order: the terrain, the marks, the skid marks, the shadows; the model lists: the main one, the
-		// water, sort 2, sort 3; the particle systems, the sprites
+		// water, sort 2, sort 3; the particle systems, the sprites (each pass a debug marker: RenderDoc, PIX)
+		renderer.beginMarker("terrain");
 		if (nullptr != mTerrain)
 			drawTerrain(renderer, world);
+		renderer.endMarker();
+		renderer.beginMarker("marks, skid marks, shadows");
 		renderer.setTransform(Transform::World, IDENTITY_MATRIX);
 		for (const Entity* e : lists[MARK_LIST])
 			drawMark(renderer, world, *e);
@@ -484,6 +489,8 @@ namespace hanatoka::airstrike
 			for (const Entity* e : lists[SORT2_LIST])
 				drawShadow(renderer, world, *e);
 		}
+		renderer.endMarker();
+		renderer.beginMarker("models, water");
 		for (int list : { MAIN_LIST, SORT2_LIST, SORT3_LIST })
 		{
 			for (const Entity* e : lists[size_t(list)])
@@ -501,11 +508,15 @@ namespace hanatoka::airstrike
 				drawWater(renderer, world);
 			}
 		}
+		renderer.endMarker();
+		renderer.beginMarker("particles, sprites");
 		renderer.setTransform(Transform::World, IDENTITY_MATRIX);
 		for (const ParticleSystem& system : world.particleSystems())
 			drawParticleSystem(renderer, world, system);
 		for (const Entity* e : lists[SPRITE_LIST])
 			drawSprite(renderer, world, *e);
+		renderer.endMarker();
+		renderer.beginMarker("2D layer");
 		const size_t split = (nullptr != preview) ? std::min(previewSplit, quads.size()) : quads.size();
 		draw2D(renderer, std::span<const Quad2D>(quads).first(split), width, height);
 		if (nullptr != preview)
@@ -514,6 +525,7 @@ namespace hanatoka::airstrike
 			draw2D(renderer, std::span<const Quad2D>(quads).subspan(split), width, height);
 		}
 		drawBrightness(renderer);
+		renderer.endMarker();
 		renderer.endFrame();
 	}
 
@@ -781,7 +793,12 @@ namespace hanatoka::airstrike
 		// (every card: 0x436440) the shine texture, its colour as it is and its alpha × the vertex's, the coordinates × 2
 		// and drifting; over it the water texture blended by its own alpha, × 1.5 and drifting; the alpha the vertex's
 		mWaterPhase = world.machine().frameTime() * 3.1415927f * 0.1f + mWaterPhase;
-		if (mVersion == EngineVersion::AirStrike3D || nullptr == mLevel || !mTerrain->mWater || mChunkWater.empty())
+		if (mVersion == EngineVersion::AirStrike3D)
+		{
+			drawWaterAirStrike3D(renderer, world);
+			return;
+		}
+		if (nullptr == mLevel || !mTerrain->mWater || mChunkWater.empty())
 			return;
 		DrawState state = defaultState(mLevel->mFog);
 		state.mFlatShading = false;
@@ -821,6 +838,58 @@ namespace hanatoka::airstrike
 				continue;
 			for (const std::vector<Vertex>& strip : mChunkWater[chunk])
 				renderer.draw(state, Primitive::TriangleStrip, strip.data(), uint32(strip.size()));
+		}
+	}
+
+	void LevelRenderer::drawWaterAirStrike3D(Renderer& renderer, World& world)
+	{
+		// R_DrawWater (AirStrike 3D's January build 0x4160d0; docs/game/rendering.md): per visible 8-row block a flat quad
+		// 1280 × 320 at the water height + sin φ, the water texture repeated 8 × 2 and drifting by the texture matrix
+		// (0.4 sin φ, 0.4 sin(φ / 2)), alpha-blended in one colour: the sun's × its normalised direction's z + the ambient,
+		// alpha the level's water value. The block list holds every visible block: the terrain hides it where higher.
+		// (OpenGL's t is from the image's bottom: v = −t here, the drift's v negated)
+		if (nullptr == mLevel || !mTerrain->mWater || mChunks.empty())
+			return;
+		DrawState state = defaultState(mLevel->mFog);
+		state.mCull = Cull::None;
+		setBlend(renderer, state, BlendMode::Alpha);
+		const float phase = mWaterPhase;
+		const float wave = float(std::sin(double(phase)));
+		TextureStage& stage = state.mStages[0];
+		setSkinStage(stage, loadTexture(renderer, mLevel->mWaterTexture));
+		stage.mTransformed = true;
+		stage.mTransform = { 1, 0, 0, 0, 0, 1, 0, 0, 0.4f * wave, -0.4f * float(std::sin(double(phase) * 0.5)), 0, 0, 0, 0, 0, 1 };
+		Vector3 sun = { mLevel->mSun[3], mLevel->mSun[4], mLevel->mSun[5] };
+		normalizeVectorSingle(sun);
+		const auto channel = [&](size_t i) { return std::clamp(mLevel->mSun[i] * sun[2] + mLevel->mSun[6 + i], 0.0f, 1.0f); };
+		const uint32 color = (packColor(channel(0), channel(1), channel(2)) & 0xffffffu)
+			| (uint32(std::clamp(mLevel->mWaterValue, 0.0f, 1.0f) * 255.0f) << 24);
+		const float z = mTerrain->mWaterHeight + wave;
+
+		const View& view = world.view();
+		for (const TerrainChunk& c : mChunks)
+		{
+			const Vector3 min = { 0.0f, c.mMinY, mLevel->mHeightMin };
+			const Vector3 max = { float(mTerrain->mColumns - 1) * TERRAIN_CELL_SIZE, c.mMaxY, mLevel->mHeightMax };
+			if (!boxInFrustum(view, min, max))
+				continue;
+			// (the chunk's 8-row blocks, as the original's leaves)
+			for (float y0 = c.mMinY; y0 < c.mMaxY; y0 += 320.0f)
+			{
+				const auto corner = [&](float x, float y, float u, float v)
+				{
+					Vertex out;
+					out.mPosition = { x, y, z };
+					out.mNormal = { 0.0f, 0.0f, 1.0f };
+					out.mColor = color;
+					out.mTexCoords0 = { u, v };
+					return out;
+				};
+				// (GL_QUADS' corners as a strip: a state prepareStates has)
+				const std::array<Vertex, 4> quad = { corner(0.0f, y0, 0.0f, 0.0f), corner(1280.0f, y0, 8.0f, 0.0f),
+					corner(0.0f, y0 + 320.0f, 0.0f, -2.0f), corner(1280.0f, y0 + 320.0f, 8.0f, -2.0f) };
+				renderer.draw(state, Primitive::TriangleStrip, quad.data(), uint32(quad.size()));
+			}
 		}
 	}
 
@@ -1325,7 +1394,12 @@ namespace hanatoka::airstrike
 			const std::array<std::array<float, 2>, 4> corners = { { { -1, -1 }, { 1, -1 }, { 1, 1 }, { -1, 1 } } };
 			const std::array<std::array<float, 2>, 4> uv = { { { u0, (row + 1.0f) * height }, { u0 + width, (row + 1.0f) * height },
 				{ u0 + width, row * height }, { u0, row * height } } };
-			const auto byte = [](float value) { return uint32(uint8(int64(value * 255.0f))); };
+			// (the sequels: × 255, the low byte; AirStrike 3D's glColor4fv, 0x413a50: clamped to 0 … 1)
+			const auto byte = [this](float value)
+			{
+				return (mVersion == EngineVersion::AirStrike3D) ? uint32(std::clamp(value, 0.0f, 1.0f) * 255.0f)
+					: uint32(uint8(int64(value * 255.0f)));
+			};
 			const uint32 color = (byte(p.mColor[3]) << 24) | (byte(p.mColor[0]) << 16) | (byte(p.mColor[1]) << 8) | byte(p.mColor[2]);
 			const uint16 base = uint16(vertices.size());
 			for (size_t k = 0; k < 4; ++k)

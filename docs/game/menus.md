@@ -609,8 +609,21 @@ third weapons page); the game's end 0x4267f0 (II's lines; blank 0x48a018).
 `logo_gulf.tga` and `lines_gulf.tga` (`HudTexture::InterfaceGulf`, `LogoGulf`, `LinesGulf`), the text button, the
 panel, the backdrop, the slider, the list, the arrows, the labels and rows above, the credits, the text tables, the
 title's data. The top scores' header bar (0x80006000) and the Information hints (0x808080) are II's. Not read yet:
-Choose Helicopter's preview numbers (0x427820's diff: the 3D view's place), the loading comics (`loading1_*`, Gulf's
-own), the radio talk's panel (0x421bf0: the title argument on the stack, II's otherwise).
+the radio talk's panel (0x421bf0: the title argument on the stack, II's otherwise). (Choose Helicopter's frame and its 3D
+preview, 0x427820 / 0x407920, read 2026-10-26: II's numbers, the texts in the light grey Hanatoka already draws.)
+
+## The tutorial tip (`ShowTutorialHint`, 0x42dd20)
+
+The "?" help items' scripts (`scripts\items\help\*.scr`: their touch) call `ShowTutorialHint(text)` (0x4218b0, no
+config.ini ShowHints check), all three games: the game paused, the text split at `^` into lines (16 of 63 characters at
+most), a menu pushed. **II and Gulf Thunder** (0x42dc10 / 0x42db70): the "Tutorial Tip" panel max(widest + 40, 360) ×
+max(18 lines + 60, 160) centred on the screen; once faded in, the lines centred at x 400 with the `{` `}` markup, 18
+apart, the block centred in the panel, in the highlight colour (II's orange, Gulf Thunder's red); "  Ok  " centred at
+(400, 520). (0x42dd20 also computes a per-line justification, which the build overwrites: never used.) **AirStrike 3D**
+(the October build's 0x42c000 / 0x42bd40): a black box at alpha 0x50, its height max(18 lines + 80, 160), widening from
+the centre over 0.3 s first (Ok hidden meanwhile); the lines orange from its top + 20; Ok its `apply_ok` picture at
+(350, the bottom − 60). Return, Escape, Space or Ok close it (the pause off, both players' actions cleared). Hanatoka:
+`World::showHint` / `takeHint`, `Menus::openHint` (`Action::HintClosed`), the game pausing while it's open.
 
 ## AirStrike 3D's menus
 

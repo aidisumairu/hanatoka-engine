@@ -30,6 +30,15 @@ picture) or in the menus (without one). A level's start (`makeTextures`, behind 
 object type's skin and environment map and every particle system's textures, not only the map objects'. The new
 pipelines are saved (vulkan: with the driver's cache), so the next start prepares them before its first frame.
 
+**Debug markers** (2026-10-26): `Renderer::beginMarker` / `endMarker` (the backend's, libhanahanu `GpuBackend`) around the
+frame's passes: terrain; marks, skid marks, shadows; models, water; particles, sprites; the 2D layer, for RenderDoc and
+PIX on every backend. **The renderers on the backends' modern paths**: vulkan's barriers in synchronization2's form
+through `VulkanBackend::pipelineBarrier`; OpenGL's vertices and indices in a persistently mapped ring (three frames' parts,
+fenced), immutable textures, sampler objects (the floor: `glBufferData` per draw, `glTexImage2D`). Checked on mission 1
+(`-framestep`): vulkan modern, its floor and under the validation layer (sync validation: nothing reported) identical;
+d3d11 identical to vulkan, d3d12 by 6 pixels; OpenGL's ring and floor identical, 0.14 / 255 from vulkan as before; WARP
+(`HANAHANU_WARP=1`) for d3d11 and d3d12 alike, 0.2 / 255 from the GPU's.
+
 ## The frame (`R_SetupScene` 0x430a20)
 
 At the frame's start (0x430e00) the draw lists are emptied and **only the depth is cleared** (the terrain covers
@@ -79,8 +88,14 @@ The stages (0x436440), with two texture stages (every card; else the shine textu
 level's **shine** texture, its colour as it is and its alpha × the vertex's, the coordinates × 2 and moved by
 (0.4 sin(φ / 2) + 0.2, −0.2 sin(φ / 4) − 0.3); stage 1 the **water** texture blended over it by its own alpha
 (BLENDTEXTUREALPHA), the alpha the vertex's, the coordinates × 1.5 and moved by (0.4 sin φ, 0.4 sin(φ / 2)) (texture
-matrices with two coordinates). Hanatoka: `LevelRenderer::drawWater`, the strips per chunk in the frustum; AirStrike 3D's
-water not read.
+matrices with two coordinates). Hanatoka: `LevelRenderer::drawWater`, the strips per chunk in the frustum.
+
+**AirStrike 3D's** (`R_DrawWater` 0x4160d0 in its January build; read 2026-10-26): one texture, no strips. The same phase;
+per visible 8-row block of the terrain (every one, whatever its heights: the terrain hides the water where it's higher) a
+flat quad from (0, 320 b) to (1280, 320 b + 320) at the water height + sin φ (a slow bob of one unit), the water texture
+repeated 8 × 2 and drifting by the texture matrix (0.4 sin φ, 0.4 sin(φ / 2)), alpha-blended in one colour: the sun's
+colour × its normalised direction's z + the ambient, alpha the level's water value. Hanatoka: `drawWaterAirStrike3D` (the
+chunks' blocks; OpenGL's `t` from the image's bottom, so v = −t and the drift's v negated; culling off).
 
 ## Models
 

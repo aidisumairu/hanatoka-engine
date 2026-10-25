@@ -241,12 +241,15 @@ namespace
 		}
 	}
 
+	EngineVersion guessVersion(const std::filesystem::path& gameFolder);
+
 	int objects(const char* gameFolder, const char* name)
 	{
 		FileSystem files;
 		if (!mountOrReport(files, gameFolder))
 			return 1;
 		ObjectTable table;
+		table.setVersion(guessVersion(gameFolder));
 		ScriptError error;
 		std::vector<std::string> warnings;
 		const bool loaded = loadObjects(files, table, error, &warnings);
@@ -319,12 +322,14 @@ namespace
 				level.mNight ? "  night" : "", level.mIntermission ? "  intermission" : "");
 
 		ObjectTable objects;
+		objects.setVersion(version);
 		if (!loadObjects(files, objects, error, &warnings))
 			return printError(error);
 		WeaponTable weapons;
 		if (!loadWeapons(files, objects, weapons, error, &warnings))
 			return printError(error);
 		ParticleTable particles;
+		particles.setVersion(version);
 		if (!loadParticles(files, particles, error))
 			return printError(error);
 		for (const std::string& warning : warnings)

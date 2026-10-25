@@ -54,6 +54,8 @@ namespace hanatoka::gpu
 		void draw(const DrawState& state, Primitive primitive, const Vertex* vertices, uint32 vertexCount,
 			const uint16* indices, uint32 indexCount) override;
 		void prepare(const DrawState& state, Primitive primitive) override;
+		void beginMarker(const char* name) override	{ mBackend.beginMarker(name); }
+		void endMarker() override					{ mBackend.endMarker(); }
 		void endFrame() override;
 
 	private:

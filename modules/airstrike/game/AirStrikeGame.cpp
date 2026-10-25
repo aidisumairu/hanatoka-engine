@@ -207,7 +207,8 @@ namespace hanatoka::airstrike
 		initOptions(application);
 		const std::string level = application.getCommandLine().getString("level", "");
 		const bool menus = level.empty() && mTitle.mMenus;
-		std::srand(unsigned(SDL_GetTicks() & 0xffff));		// (Sys_Init's srand(timeGetTime() & 0xFFFF))
+		// (Sys_Init's srand(timeGetTime() & 0xFFFF); -framestep's reproducible checks: a fixed seed)
+		std::srand(application.getCommandLine().has("framestep") ? 1u : unsigned(SDL_GetTicks() & 0xffff));
 		if (mTitle.mEngine != EngineVersion::AirStrike3D)
 			mBackgroundLevel = (std::rand() & 1) ? "intro2" : "intro1";
 		else
@@ -349,6 +350,12 @@ namespace hanatoka::airstrike
 			mWorld->runFrame(float(std::min(context.mSeconds, 0.1)));
 		else
 			mWorld->holdFrame();
+		// A script's ShowTutorialHint (0x42dd20): the game paused (0x543298), "Tutorial Tip" pushed
+		if (std::string hint = mWorld->takeHint(); !hint.empty() && mTitle.mMenus)
+		{
+			mPaused = true;
+			mMenus.openHint(hint);
+		}
 		// The level's end and the game over open their menus (the titles with the menus)
 		if (mTitle.mMenus && !mWorld->level()->mIntermission)
 		{
@@ -545,6 +552,8 @@ namespace hanatoka::airstrike
 		case Menus::Action::DebriefingClosed:
 			missionComplete();
 			break;
+		case Menus::Action::HintClosed:
+			// 0x42db54: the pause over, both players' p_action cleared
 		case Menus::Action::BriefingClosed:
 			// 0x423223: the pause over, both players' p_action cleared (as Resume)
 		case Menus::Action::Resume:
@@ -762,6 +771,8 @@ namespace hanatoka::airstrike
 	bool AirStrikeGame::loadLevel(const std::string& id, int difficulty, std::vector<std::string> helicopters, Start start)
 	{
 		ScriptError scriptError;
+		mObjects.setVersion(mTitle.mEngine);
+		mParticles.setVersion(mTitle.mEngine);
 		if (!loadLevelList(mFiles, mTitle.mEngine, mLevels, scriptError) || !loadObjects(mFiles, mObjects, scriptError)
 			|| !loadWeapons(mFiles, mObjects, mWeapons, scriptError) || !loadParticles(mFiles, mParticles, scriptError))
 		{

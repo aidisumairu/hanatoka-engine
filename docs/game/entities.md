@@ -451,7 +451,7 @@ script (through `GetPlayerAccel`, which fills the vector only for a player's hel
 Other player built-ins: `IsMultiplayer`, `IsPlayerInGame(p)` (the record's helicopter is set), `GetMapPosOfs` (the
 camera mode's y offset), `GetPlayersDistance` (multiplayer with both players' lives ≥ 0: the caller's y minus the
 other's, else −1), `FreezeHealth(e, on)` (the entity's invulnerable flag), `SetModel(name)` (the caller's model; the
-radius stays), `ShowTutorialHint(text)` (0x42dd20, the HUD), `TerraMorph` (0x41a670), `CameraQuake(x)` (0x420e20:
+radius stays), `ShowTutorialHint(text)` (0x42dd20: the "Tutorial Tip" dialog, menus.md; built 2026-10-26), `TerraMorph` (0x41a670), `CameraQuake(x)` (0x420e20:
 the amplitude, a 3-second timer, the shake's clock 0; the shake below).
 
 **The level's end.** `EndLevel` (0x40e730): 0x49ddf4 = the start level (0x2219140) + 1; for both player records:

@@ -655,6 +655,33 @@ HANATOKA_TEST(menus_game_done)
 	HANATOKA_CHECK(f.mMenus.leftClick() == Menus::Action::GameEnded);
 }
 
+HANATOKA_TEST(menus_tutorial_hint)
+{
+	// ShowTutorialHint (0x42dd20 / 0x42dc10): three lines at '^', the panel max(w + 40, 360) × max(18 × 3 + 60, 160)
+	// centred (y 220), the lines centred in it from 220 + (160 − 54) / 2 = 273, 18 apart; Return closes it
+	Fixture f;
+	f.mMenus.closeAll();
+	f.mMenus.openHint("Pick up the {?} items^for tips.^Good luck!");
+	f.mMenus.frame(0.5f, f.mLayer);
+	HANATOKA_CHECK(hasText(f.mLayer, 273.0f) && hasText(f.mLayer, 291.0f) && hasText(f.mLayer, 309.0f));
+	HANATOKA_CHECK(f.mMenus.keyDown(Menus::KEY_RETURN) == Menus::Action::HintClosed);
+	HANATOKA_CHECK(!f.mMenus.isOpen());
+	// AirStrike 3D's (0x42c000 / 0x42bd40): the box at 0x50 widening for 0.3 s, Ok hidden meanwhile; its Ok a picture
+	FileSystem files;
+	Sound sound{ files };
+	Menus menus{ sound, MenuLook::AirStrike3D };
+	Layer2D layer;
+	menus.openHint("One line");
+	menus.frame(0.15f, layer);
+	const auto picture = [&]() { return std::any_of(layer.quads().begin(), layer.quads().end(),
+		[](const Quad2D& q) { return q.mTexture == HudTexture::ApplyOk1; }); };
+	HANATOKA_CHECK(!picture());
+	layer.clear();
+	menus.frame(0.2f, layer);
+	HANATOKA_CHECK(picture() && hasText(layer, 240.0f));			// the box 160 high at y 220, the line 20 below
+	HANATOKA_CHECK(menus.keyDown(' ') == Menus::Action::HintClosed);
+}
+
 HANATOKA_TEST(menus_name_entry)
 {
 	Fixture f;

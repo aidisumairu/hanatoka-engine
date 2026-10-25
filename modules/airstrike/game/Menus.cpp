@@ -234,6 +234,7 @@ namespace hanatoka::airstrike
 		mEnhancements.mKind = Kind::Enhancements;
 		mInformation.mKind = Kind::Information;
 		mTalk.mKind = Kind::Talk;
+		mHint.mKind = Kind::Hint;
 	}
 
 	void Menus::buildConfirmLabels()
@@ -1198,6 +1199,46 @@ namespace hanatoka::airstrike
 		push(menu);
 	}
 
+	void Menus::openHint(std::string_view text)
+	{
+		// 0x42dd20: the lines split at '^' (16 of 64 bytes; the justification it measures is overwritten by the menu's
+		// build, so the lines are drawn centred), the widest's width w; 0x42dc10: the panel max(w + 40, 360) wide,
+		// max(18 lines + 60, 160) high (AirStrike 3D's box + 80), centred on the screen; Ok (id 1) centred at (400, 520)
+		// (AirStrike 3D 0x42beb0: apply_ok's Ok part, as the name entry's, at (350, the box's bottom − 60), 100 × 64)
+		mHintLines.clear();
+		int widest = 0;
+		size_t at = 0;
+		while (at < text.size() && mHintLines.size() < 16)
+		{
+			const size_t end = std::min(text.find('^', at), text.size());
+			std::string line(text.substr(at, std::min<size_t>(end - at, 63)));
+			widest = std::max(widest, textWidth(line));
+			mHintLines.push_back(std::move(line));
+			at = end + 1;
+		}
+		const int width = std::max(widest + 40, 360);
+		const int height = std::max(int(mHintLines.size()) * 18 + (isAirStrike3D() ? 80 : 60), 160);
+		mHintBox = { int(float(800 - width) * 0.5f), int(float(600 - height) * 0.5f), width, height };
+		Menu& menu = mHint;
+		menu.mItems.clear();
+		if (isAirStrike3D())
+			addPicture(menu, 1, 350, mHintBox[1] + height - 60, 100, 64, HudTexture::ApplyOk1, HudTexture::ApplyOk2, { 0.6094f, 0.0f, 1.0f, 1.0f });
+		else
+		{
+			Item& ok = menu.mItems.emplace_back();
+			ok.mId = 1;
+			ok.mFlags = CENTRED;
+			ok.mLabel = label("  Ok  ", "   Ok   ");
+			ok.mX = 400;
+			ok.mY = 520;
+			setUpButton(ok);
+		}
+		menu.mFocused = -1;
+		menu.mHovered = -1;
+		mHintClock = 0.0f;
+		push(menu);
+	}
+
 	void Menus::openNameEntry()
 	{
 		// 0x42bcd0: the menu 0x2112cf0 (frame 0x42bc70, keys 0x42bc40, both items' handler 0x42bc10): a text field (type 3,
@@ -1450,6 +1491,13 @@ namespace hanatoka::airstrike
 			return controlsKey(menu, key);
 		if (menu.mKind == Kind::Talk)
 			return talkKey(menu, key);
+		// The tutorial tip's keys (0x42db30, AirStrike 3D 0x42bd00): Return, Escape and Space close it (the pause and both
+		// players' p_action cleared, by the game), the rest to the default
+		if (menu.mKind == Kind::Hint && (key == KEY_RETURN || key == KEY_ESCAPE || key == ' '))
+		{
+			pop();
+			return Action::HintClosed;
+		}
 		// The information's key handler (0x429820): Page Up and Left a page back, Page Down and Right a page on (round:
 		// the cycler's value), the rest to the default. (Hanatoka's: Left / Right only, the pad's d-pad and stick as
 		// those; user decision 2026-10-24)
@@ -1785,6 +1833,12 @@ namespace hanatoka::airstrike
 			return Action::None;
 		case Kind::Talk:
 			return Action::None;
+		case Kind::Hint:
+			// 0x42daf0 (AirStrike 3D 0x42bcc0): Ok (1) as the keys
+			if (item.mId != 1)
+				return Action::None;
+			pop();
+			return Action::HintClosed;
 		case Kind::Options:
 		case Kind::Enhancements:
 		{
@@ -2066,6 +2120,29 @@ namespace hanatoka::airstrike
 				layer.addText("Please enter your name:", 400, 240, mHighlightColor, Layer2D::TEXT_CENTRED);
 				drawItems(menu, seconds, layer);
 				break;
+			case Kind::Hint:
+			{
+				// 0x42bd40: the menu's clock; for 0.3 s the box widening from the centre, its alpha rising to 0x50, Ok
+				// hidden; then the box at 0x50, the lines centred at x 400 from 20 below its top, 18 apart, orange with
+				// the markup, the items. (No bars: the level shows round it)
+				mHintClock += seconds;
+				const auto [x, y, width, height] = mHintBox;
+				Item& ok = menu.mItems[0];
+				if (mHintClock < 0.3f)
+				{
+					const float f = mHintClock / 0.3f;
+					ok.mFlags |= HIDDEN;
+					layer.addFill(400.0f - float(400 - x) * f, float(y), float(width) * f, float(height),
+						uint32(int(f * 80.0f) & 0xff) << 24, BlendMode::Alpha);
+					break;
+				}
+				ok.mFlags &= ~(HIDDEN | DISABLED);
+				layer.addFill(float(x), float(y), float(width), float(height), 0x50000000u, BlendMode::Alpha);
+				for (size_t i = 0; i < mHintLines.size(); ++i)
+					layer.addText(mHintLines[i], 400, y + 20 + int(i) * 18, 0xff00a0ffu, Layer2D::TEXT_CENTRED | Layer2D::TEXT_MARKUP);
+				drawItems(menu, seconds, layer);
+				break;
+			}
 			default:
 				drawItems(menu, seconds, layer);
 				break;
@@ -2183,6 +2260,25 @@ namespace hanatoka::airstrike
 			drawPanel(210, 220, 380, 160, menu.mFade, "Enter Your Name", layer);
 			drawItems(menu, seconds, layer);
 			break;
+		case Kind::Hint:
+		{
+			// 0x42db70 (Gulf Thunder 0x42c470): once faded in, the lines centred at x 400 with the markup, 18 apart, the
+			// block centred in the panel, in the highlight colour (II's orange, Gulf Thunder's red); the "Tutorial Tip"
+			// panel; the items
+			const auto [x, y, width, height] = mHintBox;
+			if (fadedIn(menu.mFade))
+			{
+				int lineY = y + (height - int(mHintLines.size()) * 18) / 2;
+				for (const std::string& line : mHintLines)
+				{
+					layer.addText(line, 400, lineY, mHighlightColor, Layer2D::TEXT_CENTRED | Layer2D::TEXT_MARKUP);
+					lineY += 18;
+				}
+			}
+			drawPanel(x, y, width, height, menu.mFade, "Tutorial Tip", layer);
+			drawItems(menu, seconds, layer);
+			break;
+		}
 		}
 
 		// The drawn cursor (the system cursor setting 0x49f904 off): white, menu\cursor_1 blended then cursor_2 added

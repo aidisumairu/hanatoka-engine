@@ -91,12 +91,17 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
       VulkanRenderer's pipelines prepared at the start with a persisted `VkPipelineCache` (2026-10-23); 2026-10-25:
       every draw state prepared behind a loading screen (`Renderer::prepare`, `LevelRenderer::prepareStates`: at the
       start and after a renderer switch), every object type's and particle system's textures at a level's start; the
-      renderer switched live from Options, in a level too
+      renderer switched live from Options, in a level too; 2026-10-26: AirStrike 3D's water, its particles' colour clamp;
+      debug markers per pass; the renderers on the backends' modern paths (vulkan's synchronization2 barriers, OpenGL's
+      persistently mapped ring, immutable textures, sampler objects)
 - [ ] Direct3D 11 and 12 backends for the Windows build (user, 2026-10-19; 12: 2026-10-23), beside OpenGL and Vulkan,
       following libhanahanu's docs/GRAPHICS_BACKENDS.md and docs/gpu_backend_design.md: presenting the image and the dev
       UI (2026-10-23: done in libhanahanu, `d3d11` / `d3d12`: caps and tiers, floors, offline shaders, debug layers), the
       3D renderer on each (2026-10-23: `D3d11Renderer`, `D3d12Renderer`, pixel-identical to vulkan); chosen with
-      `-renderer`; d3d12 the Windows default on the Agility SDK (2026-10-23). Left: the gaps in libhanahanu README's table (d3d12's modern paths; VMA, volk in use; D3D12MA in use since 2026-10-23)
+      `-renderer`; d3d12 the Windows default on the Agility SDK (2026-10-23); 2026-10-26: markers on every backend, WARP
+      (`HANAHANU_WARP`), vulkan's timeline semaphore and synchronization2, OpenGL's buffer and texture storage. Left: the
+      rest of libhanahanu README's table (DRED, GPU-based validation, the backends' own presentation on their modern paths,
+      `VK_EXT_memory_budget`, OpenGL's DSA and SPIR-V, HDR)
 - [ ] Checking against the original (input recordings, state captures)
 
 - [x] The dev mode for monitoring and debugging (user, 2026-10-23): frame times (parts, percentiles, 1% lows, spikes,
@@ -116,8 +121,10 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
       credits; its input (Mouse Control by the cursor, the pad by the direction bits), its own HUD and its loading
       picture; II's and Gulf Thunder's loading comics; AirStrike 3D's 20 weapon slots; Options' Mirrored Panels ("Fix
       Missing HUD") and Analog Movement; the menus tested good by the user; the intros (Settings.xml's DivoGames page,
-      II's comic, docs/game/intro.md) and the main menu's version and copyright lines. Left: Settings.xml's Logotypes,
-      Gulf Thunder's Choose Helicopter preview numbers; the saves' `game.bin`)
+      II's comic, docs/game/intro.md) and the main menu's version and copyright lines; 2026-10-26: the "?" items'
+      tutorial tip in all three; AirStrike 3D's parsers to its own keys; Gulf Thunder's Choose Helicopter checked (II's
+      numbers); Settings.xml's Logotypes skipped (user: GameTonic's). Left: the saves' `game.bin`; the "Sequel Effects"
+      enhancement, planned (docs/game/particles.md), for the user's decision)
 - [x] The game data setup (docs/data-setup.md, 2026-10-25): the game folder or a zip of it, copied into the user folder
       as `data/` with `dataexe.bin` and `manifest.json` (always copied; the setup refuses without the known executable);
       `hanatoka::zip` on zlib; `hanatoka-airstrike pack`; set up from zips of all six copies (the January AirStrike 3D

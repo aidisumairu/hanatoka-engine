@@ -110,6 +110,7 @@ namespace hanatoka::airstrike
 				}
 			});
 		vm.defineFunction("IsMultiplayer", [w](ScriptMachine& m) { m.setReturn(w->multiplayer() ? 1.0f : 0.0f); });
+		vm.defineFunction("ShowTutorialHint", [w](ScriptMachine& m) { w->showHint(m.string(m.argument(0))); });	// (0x4218b0)
 		vm.defineFunction("IsPlayerInGame", [w](ScriptMachine& m)
 			{ m.setReturn((nullptr != w->playerEntity(scriptTruncate(m.argumentFloat(0)))) ? 1.0f : 0.0f); });
 		vm.defineFunction("GetMapPosOfs", [w](ScriptMachine& m) { m.setReturn(w->cameraOffset()); });

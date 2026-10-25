@@ -43,6 +43,8 @@ namespace hanatoka::gpu
 		void setFog(Fog mode, uint32 argb, float start, float end) override;
 		void draw(const DrawState& state, Primitive primitive, const Vertex* vertices, uint32 vertexCount,
 			const uint16* indices, uint32 indexCount) override;
+		void beginMarker(const char* name) override	{ mBackend.beginMarker(name); }
+		void endMarker() override					{ mBackend.endMarker(); }
 		void endFrame() override;
 
 	private:
@@ -54,6 +56,8 @@ namespace hanatoka::gpu
 
 		void applyState(const DrawState& state);
 		void applyStage(int stage, const TextureStage& textureStage);
+		// The persistent ring's draw (false: it doesn't fit this frame's part, the floor's buffers draw it)
+		bool drawFromRing(Primitive primitive, const Vertex* vertices, uint32 vertexCount, const uint16* indices, uint32 indexCount);
 
 	private:
 		platform::gpu::OpenGlBackend& mBackend;
@@ -72,6 +76,20 @@ namespace hanatoka::gpu
 
 		std::unordered_map<TextureId, TextureInfo> mTextures;
 		TextureId mNextTexture = 1;
+
+		// The 4.x paths (docs/GRAPHICS_BACKENDS.md 3.3): with persistent mapping, the draws' vertices and indices written
+		// into a persistently mapped, coherent ring of RING_PARTS frames' parts, each part fenced at its frame's end and
+		// waited for before it's written again (the floor: glBufferData per draw); sampler objects per filter and address
+		// (the floor too, where loaded: 3.3 / ES 3.0)
+		static constexpr size_t RING_PART_BYTES = size_t(4) << 20;
+		static constexpr int RING_PARTS = 3;
+		platform::gpu::GLuint mRingBuffer = 0;
+		platform::gpu::GLuint mRingArray = 0;
+		uint8* mRingMapped = nullptr;
+		std::array<platform::gpu::GLsync, RING_PARTS> mRingFences = {};
+		int mRingPart = 0;
+		size_t mRingUsed = 0;					// in the current part
+		std::unordered_map<uint32, platform::gpu::GLuint> mSamplers;	// by filter, mipmaps, address u and v
 
 		Matrix mWorld = IDENTITY_MATRIX;
 		Matrix mView = IDENTITY_MATRIX;

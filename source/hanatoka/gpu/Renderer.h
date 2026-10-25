@@ -163,6 +163,9 @@ namespace hanatoka::gpu
 		// drawing anything, so the first real draw doesn't stall: for a loading screen. Within a frame. By default a draw
 		// of one zero-area triangle (OpenGL's driver and Direct3D 11's state objects build theirs at the draw)
 		virtual void prepare(const DrawState& state, Primitive primitive);
+		// A debug marker around the draws until endMarker (RenderDoc, PIX: the backend's beginMarker), within a frame
+		virtual void beginMarker(const char* name) = 0;
+		virtual void endMarker() = 0;
 		virtual void endFrame() = 0;
 
 	protected:

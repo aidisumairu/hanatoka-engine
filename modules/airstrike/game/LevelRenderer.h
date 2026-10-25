@@ -96,10 +96,12 @@ namespace hanatoka::airstrike
 		void useRenderer(gpu::Renderer& renderer);	// another renderer or backend: the textures only forgotten
 		void prepareStates(gpu::Renderer& renderer);
 		void makeTextures(gpu::Renderer& renderer, World& world);
-		gpu::TextureId loadTexture(gpu::Renderer& renderer, const std::string& name);
+		// A skin by name, made once (NO_TEXTURE, logged, if it can't load; with `preload` quiet and not kept)
+		gpu::TextureId loadTexture(gpu::Renderer& renderer, const std::string& name, bool preload = false);
 		void makeTiles(gpu::Renderer& renderer);
 		void drawTerrain(gpu::Renderer& renderer, World& world);
 		void drawWater(gpu::Renderer& renderer, World& world);
+		void drawWaterAirStrike3D(gpu::Renderer& renderer, World& world);
 		void drawMark(gpu::Renderer& renderer, World& world, const Entity& e);
 		void drawSkidMarks(gpu::Renderer& renderer, World& world);
 		void drawShadow(gpu::Renderer& renderer, World& world, const Entity& e);

@@ -1,4 +1,4 @@
-# Checkpoint — 2026-10-25 (formats, entities, the script interpreter, H2, the world, the level's end, H4: the level drawn, the HUD, D3D12MA, the frame rate cap, the dev mode, the render hitches, Vulkan's pipeline cache, the backends' modern paths, the starting upgrades, the menus, AirStrike 3D's start-game menu, its other menus, the game data setup, the pipelines prepared, the live renderer switch, the intros)
+# Checkpoint — 2026-10-26 (formats, entities, the script interpreter, H2, the world, the level's end, H4: the level drawn, the HUD, D3D12MA, the frame rate cap, the dev mode, the render hitches, Vulkan's pipeline cache, the backends' modern paths, the starting upgrades, the menus, AirStrike 3D's start-game menu, its other menus, the game data setup, the pipelines prepared, the live renderer switch, the intros, the tutorial tip, AirStrike 3D's water, the backends' modern paths)
 
 Start here each session. Then [docs/design.md](docs/design.md), [TASKS.md](TASKS.md) and
 [docs/reverse-engineering.md](docs/reverse-engineering.md).
@@ -130,6 +130,11 @@ Start here each session. Then [docs/design.md](docs/design.md), [TASKS.md](TASKS
 - **No menu music during the intros** (user, 2026-10-25, as the originals): the background level's music from their end.
 - **The January AirStrike 3D build stays refused** (user, 2026-10-25: not needed); `pack` takes only the executables the
   setup accepts.
+- **Settings.xml's Logotypes not built** (user, 2026-10-26: AirStrike 3D's is GameTonic's logo).
+- **libhanahanu's open graphics items done now** (user, 2026-10-26: markers, WARP, Vulkan's synchronization2 and timeline
+  semaphores, OpenGL's 4.x paths).
+- **The sequels' particle effects as an AirStrike 3D enhancement: planned, the user decides** (user, 2026-10-26: "if the
+  later game effects is considered an enhancement, plan to make an enhancement option"; docs/game/particles.md).
 - **Game repos use hanatoka-engine as a git submodule**; **dev mode in every build, off by default**; **all the
   proposed third-party libraries allowed** (SDL3, Dear ImGui, Vulkan SDK, libopenmpt, stb_image or libjpeg / libpng,
   zlib) (user, 2026-10-19).
@@ -870,6 +875,28 @@ AirStrike 3D's DivoGames page; logs: vulkan 55 pipelines prepared at the start, 
 "program 6 recompiled" warning now at 1.2 s, behind the first loading screen (1b). **Not checked by me**: the live
 renderer switch (needs Options' Apply clicked).
 
+**2026-10-26, the tutorial tip, AirStrike 3D's water, its parsers and particles, the backends' modern paths** (user: the
+2026-10-25 tests all pass, the sandbox checks good; Gulf Thunder's preview numbers; the Logotypes skipped; the "?" item's
+tutorial dialog in all three; AirStrike 3D's water; the next task; libhanahanu's open items now; the particles compared,
+an enhancement planned if the sequels' are better). **The tutorial tip** (II 0x42dd20 / 0x42dc10 / 0x42db70, Gulf
+Thunder's frame 0x42c470, AirStrike 3D's October 0x42c000 …; menus.md): `World::showHint` / `takeHint` from the
+`ShowTutorialHint` built-in, `Menus::openHint` (both looks), `Action::HintClosed`; test menus_tutorial_hint. **AirStrike
+3D's water** (January 0x4160d0; rendering.md): `drawWaterAirStrike3D`. **Its parsers** (0x40a240, 0x40c780, 0x412e00;
+text-definitions.md): `ObjectTable` / `ParticleTable::setVersion` (no speed, civilian, skid_mark, FL_ONWATER_NORMAL /
+_FLAT, TOUCH_CIVILIAN; touch set 1 / 2 / 3); test Objects_AirStrike3D_keys; its data loads without warnings. **Its
+particles** (0x413820, 0x414600, 0x413a50; particles.md): the sequels' code; its colour clamped (drawn so); the effects'
+difference is the data: "Sequel Effects" planned, not built (the user decides). **G_Teardown** read (0x40e660 and
+0x417e90; G_RegisterObjectType 0x411c10). Gulf Thunder's Choose Helicopter: II's numbers (closed). **libhanahanu**:
+markers on every backend (`GpuBackend::beginMarker` / `endMarker`, `ScopedMarker`: GL debug groups, D3D11 annotations,
+D3D12 events, Vulkan debug-utils labels; `Renderer::beginMarker` and LevelRenderer's passes), WARP (`HANAHANU_WARP`),
+vulkan's timeline semaphore and synchronization2 (`pipelineBarrier`, vkQueueSubmit2; the fences and legacy calls at the
+floor; tier Modern), OpenGL's buffer storage and texture storage queried (tier Mid) with Hanatoka's persistently mapped
+ring, immutable textures and sampler objects; README's table. Also: `-framestep` runs seed rand() with 1 (the clock's
+seed made checks differ), the level-start preload quiet for skins that never load. Checked: Debug builds clean (Hanatoka,
+the three games Debug and Release, Hanuka with its 6 tests), 145 tests pass; window shots: AirStrike 3D's mission 16 water;
+mission 1 on every backend (rendering.md: vulkan modern = floor = validation, sync validation silent; d3d11 identical, d3d12
+6 pixels; OpenGL's paths identical, 0.14 / 255 from vulkan; WARP 0.2 / 255).
+
 - Inventory pages: [docs/games/airstrike-3d.md](docs/games/airstrike-3d.md),
   [docs/games/airstrike-3d-ii.md](docs/games/airstrike-3d-ii.md),
   [docs/games/airstrike-3d-ii-gulf-thunder.md](docs/games/airstrike-3d-ii-gulf-thunder.md); side by side and the
@@ -904,28 +931,22 @@ renderer switch (needs Options' Apply clicked).
 
 ## Next steps
 
-0. **The user tests** (2026-10-25's work; the three game repos, Debug or Release): **no stutter** at a new model or
-   effect on a first run (delete `vulkan_pipelines.txt` / `vulkan_pipeline_cache.bin` / `d3d12_pipelines.txt` in the
-   user folder to see a first run again; `-dev` logs a hitch line if any); the loading screen at the start; **the
-   renderer switched in Options** from the menus (a plain loading screen, then the menus) and from the pause menu in a
-   level (the level's loading picture, then the game where it was), each backend to each, windowed and fullscreen;
-   Resolution / Fullscreen / FPS Limit in a level; **the intros** against the sandbox (the DivoGames page in all three;
-   II's comic: its timing, fades, the slide of Story3's top row, the music track02, a key / click / pad press speeding a
-   page up ×4; no menu music until the menu shows); the main menu's version and copyright lines (AirStrike 3D's
-   "Copyright 2003-2007 DivoGames"); AirStrike 3D's Options header on the Controls tab; "Fix
-   Missing HUD". The menus as built before: tested good by the user (2026-10-25).
-1. **H4: the user checks the 3D pass and the HUD against the sandbox** (particles, skid marks, water, env maps,
-   lights; the HUD's layout and the level name's timing; the lightning gun / lightning bomb's beams and the particles'
-   damage once a level gives them; **the sound effects** and **the music**'s loudness, as in the sandbox). Left in
-   libhanahanu README's table: Vulkan's synchronization2 / timeline semaphores, OpenGL's 4.x paths, PIX / RenderDoc
-   markers, WARP runs.
-2. **Open in the menus**: Gulf Thunder's Choose Helicopter preview numbers; Settings.xml's `Logotypes` (AirStrike 3D's
-   `logo2s.tga` at (10, 20) from the right and bottom over its menus: not built, docs/formats/settings-xml.md).
-3. **Next task: check AirStrike 3D's object, weapon and particle parsers against the sequels'** (its level list,
-   models, textures and terrain are compared); `G_Teardown`'s "and more".
-4. **The draw code, open points**: whether the shadows are as faint as the original's (a sandbox screenshot), the
-   terrain's texture orientation against a screenshot from the sandbox, AirStrike 3D's OpenGL renderer and its water,
-   the `water` value, the 14 32-bit TGAs with 0 alpha bits in AirStrike 3D II (D3DX would load them opaque).
-5. Ghidra: a project of the October AirStrike 3D build (`AirStrike3D.exe`) for its rows in docs/re/airstrike-3d.md
+0. **The user tests** (2026-10-26's work; the three game repos): **the "?" help items** in mission 1 of each game (the
+   "Tutorial Tip" dialog: the game paused, the text's lines and colours, Ok / Return / Escape / Space closing it, the game
+   going on; AirStrike 3D's black box widening over 0.3 s, its Ok picture) against the sandbox; **AirStrike 3D's water**
+   (every level but 12: the lakes, the swamp of mission 16, the lava of 19 and 20; its drift, the bob, the colour)
+   against the sandbox; AirStrike 3D's particle colours (clamped as its OpenGL's). The libhanahanu paths: nothing to see
+   but the same pictures (each backend; `HANAHANU_WARP=1` for d3d11 / d3d12 on the software rasterizer; RenderDoc or PIX
+   now show the passes' markers).
+1. **The user decides the "Sequel Effects" plan** (docs/game/particles.md: AirStrike 3D's particle engine is the
+   sequels'; its effects differ by its data, so the option would draw a set-up sequel's particle definitions and
+   textures in AirStrike 3D): build it or not, and which sequel's set.
+2. **The draw code, open points**: whether the shadows are as faint as the original's (a sandbox screenshot), the
+   terrain's texture orientation against a screenshot from the sandbox, the 14 32-bit TGAs with 0 alpha bits in AirStrike
+   3D II (D3DX would load them opaque). Left in libhanahanu README's table: d3d12's DRED and GPU-based validation, the
+   backends' own presentation on their modern paths, `VK_EXT_memory_budget`, OpenGL's DSA and SPIR-V, HDR.
+3. **The saves' `game.bin`** (TASKS H5: read and written as the original's, or kept as Hanatoka's progress.json:
+   user decision 2026-10-24 keeps progress.json; open whether to import a player's game.bin once).
+4. Ghidra: a project of the October AirStrike 3D build (`AirStrike3D.exe`) for its rows in docs/re/airstrike-3d.md
    (tools/ghidra/README.md); rerun names.py / HanatokaNames.java after new docs/re names (last run 2026-10-25, II and
-   Gulf Thunder).
+   Gulf Thunder; 2026-10-26's names not applied yet).

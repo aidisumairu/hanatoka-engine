@@ -5,6 +5,7 @@
 
 #pragma once
 
+#include "airstrike/EngineVersion.h"
 #include "airstrike/formats/ScriptReader.h"
 
 #include <array>
@@ -72,6 +73,8 @@ namespace hanatoka::airstrike
 	public:
 		void parse(std::string_view fileName, std::string_view text);
 		void clear()										{ mSystems.clear(); }
+		// The parser's branch (AirStrike 3D II's by default); AirStrike 3D's differs only in damage's touch (ObjectTable's)
+		void setVersion(EngineVersion version)				{ mVersion = version; }
 
 		size_t size() const									{ return mSystems.size(); }
 		const ParticleDef& get(size_t index) const			{ return mSystems[index]; }	// 0 … size() - 1
@@ -82,6 +85,7 @@ namespace hanatoka::airstrike
 
 	private:
 		std::vector<ParticleDef> mSystems;
+		EngineVersion mVersion = EngineVersion::AirStrike3DII;
 	};
 
 	// Every file `FileSystem::list("particles", "ps")` returns; none is not an error
