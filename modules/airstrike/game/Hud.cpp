@@ -138,6 +138,17 @@ namespace hanatoka::airstrike
 		case HudTexture::Icons1:	return { "menu\\icons_1.tga", true };
 		case HudTexture::Icons2:	return { "menu\\icons_2.tga", true };
 		case HudTexture::Icons3:	return { "menu\\icons_3.tga", true };
+		case HudTexture::Restart1:	return { "menu\\restart_1.tga", true };
+		case HudTexture::Restart2:	return { "menu\\restart_2.tga", true };
+		case HudTexture::Quit1:		return { "menu\\quit_1.tga", true };
+		case HudTexture::Quit2:		return { "menu\\quit_2.tga", true };
+		case HudTexture::Continue1:	return { "menu\\continue_1.tga", true };
+		case HudTexture::Continue2:	return { "menu\\continue_2.tga", true };
+		// (Mission Complete's and Game Over's titles: R_RegisterTextureNoMip, 0x423e50, 0x424f50)
+		case HudTexture::MissionComplete1:	return { "menu\\miscompl_1.tga", false };
+		case HudTexture::MissionComplete2:	return { "menu\\miscompl_2.tga", false };
+		case HudTexture::GameOver0:	return { "menu\\gameover_0.tga", false };
+		case HudTexture::GameOver3:	return { "menu\\gameover_3.tga", false };
 		// (the start-game menu's header: R_LoadTGA and R_UploadTexture without mipmaps, 0x428db0)
 		case HudTexture::StartHeader0:	return { "menu\\starth_0.tga", false };
 		case HudTexture::StartHeader1:	return { "menu\\starth_1.tga", false };

@@ -195,7 +195,7 @@ namespace hanatoka::airstrike
 		void openMissionComplete(const MissionStats& stats);
 		void openGameOver();
 		// After the last level (0x427f40 with the level 17): the game's end (0x4289c0) pushed instead of Mission Complete
-		void openGameDone();
+		void openGameDone(const MissionStats& stats = {});	// (the numbers: AirStrike 3D's shows them)
 		// G_StartLevel's end and EndLevel (0x4234b0): the level's radio talk (level: the progress' index), the game paused
 		// meanwhile; false if it has none (the game goes on: at the end, Mission Complete). Over: frame()'s Briefing- /
 		// DebriefingClosed
@@ -222,7 +222,8 @@ namespace hanatoka::airstrike
 		void openTopScores();
 		// A gamepad's press (Hanatoka's): Configure Controls' capture for a gamepad set, else the menus' keys (the d-pad and
 		// the left stick as the arrows, A as Return, B as Escape, Start as Escape in the pause menu)
-		Action padDown(int code);
+		// (pad: its name; AirStrike 3D's start-game menu in co-op: player 2's device moves only player 2's helicopter)
+		Action padDown(int code, const std::string& pad = {});
 
 		// UI_Frame: the clocks, fades and hover timer, the current menu drawn, the cursor; the radio talk's end
 		Action frame(float seconds, Layer2D& layer);
@@ -300,6 +301,13 @@ namespace hanatoka::airstrike
 		void chooseHelicopter(int helicopter);		// a cell chosen: player 1's, in co-op each player's in turn
 		void drawGrid(const Item& grid, Layer2D& layer) const;	// 0x4220a0
 		void drawStartGameAirStrike3D(Layer2D& layer) const;	// 0x428b10 (without UI_DrawMenu)
+		// (Hanatoka's keys and pad there, user decision 2026-10-25: three sections, Tab / LB / RB between them; the grid by
+		// the arrows; player 2's own device in co-op the grid only; the focused sections marked)
+		Action startKeyAirStrike3D(Menu& menu, int key);
+		void setSection(Menu& menu, int section);	// 0 Difficulty / Game mode, 1 the missions, 2 the helicopters
+		void moveHelicopter(int player, int key);	// an arrow in the grid: the next open cell that way
+		bool playerTwoKey(int key);					// co-op, player 2 on the keyboard: its Move bindings in the grid
+		void drawSectionMarks(Layer2D& layer) const;
 		void buildMain(bool information);			// UI_BuildMenus' buttons (without Information: a row up)
 		void buildConfirmLabels();					// the main menu (no Information yet), the quit confirmation (0x428090)
 		// AirStrike 3D's picture buttons (type 1) from one of its menu pictures: id, place, size, the picture's v range
@@ -359,7 +367,10 @@ namespace hanatoka::airstrike
 		// Gulf Thunder's backdrop (0x429b00): the bars, the band, the logo in a colour easing toward this one
 		void drawGulfBackdrop(float seconds, uint32 color, Layer2D& layer);
 		void drawChooseHelicopter(Menu& menu, float seconds, Layer2D& layer);	// 0x4291f0
-		void drawMissionStats(Layer2D& layer) const;	// 0x427b60's numbers
+		void drawMissionStats(Layer2D& layer, int top) const;	// 0x427b60's numbers (rows from top, 30 apart)
+		void drawMissionCompleteAirStrike3D(int top, Layer2D& layer) const;	// AirStrike 3D's 0x423a10 / 0x424750
+		void drawGameOverAirStrike3D(Menu& menu, Layer2D& layer) const;		// AirStrike 3D's 0x424d20
+		void drawDoneText(float start, float seconds, Layer2D& layer);	// 0x4281c0 / AirStrike 3D's 0x424520
 		void drawGameOver(Layer2D& layer) const;		// 0x428b90's comic
 		void drawGameDone(Menu& menu, float seconds, Layer2D& layer);	// 0x428430 and its text, 0x4281c0
 		void drawLabel(const Menu& menu, const Item& item, Layer2D& layer) const;	// 0x423e00
@@ -424,6 +435,7 @@ namespace hanatoka::airstrike
 		int mShownPlayer = 0;						// 0x2110dac: whose helicopter Choose Helicopter shows
 		std::array<bool, 2> mLocked = {};			// 0x49cbe8 / 0x49cbe9
 		bool mGridSecond = false;					// AirStrike 3D's grid's +0x40: the next co-op click chooses player 2's
+		int mSection = 1;							// (Hanatoka's) the start-game menu's section the keys and pad are in
 		Preview mPreview;
 		float mPreviewTurn = 0.0f;					// 0x221917c: the preview's turn, 60 degrees a second
 		Options mOptions;

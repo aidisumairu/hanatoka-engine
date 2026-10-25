@@ -659,22 +659,47 @@ helicopters** (no Choose Helicopter after it). Its frame (0x428b10): the bars an
   level (the list's selection as an index into the levels' table) and co-op, ends the background level, pops every menu
   and starts a new game.
 
-**Hanatoka's keys and pad** there (as II's start menus, user decision 2026-10-24): Return / A Start, Down from the last
-open mission into Difficulty then Game mode, Escape / B Back; **Left / Right the next open helicopter** in the grid (unless
-a cycler is focused), chosen as a click would (in co-op the players in turn): the original has no key for the grid.
+**Hanatoka's keys and pad** there (user decision 2026-10-25; the original has no key for the grid): **three sections**,
+Difficulty / Game mode (Up / Down between the two, Left / Right the value), the missions (the list's keys: Up / Down,
+Page Up / Down, Home / End) and the helicopters (Up / Down / Left / Right: along the row to the nearest open cell that
+way, no wrap; up or down to the other row's open cell nearest the column), switched by **Tab** (on) and **LB / RB** (back /
+on), the missions first; Return / A Start, Escape / B Back. The keys and pads move player 1's helicopter; **in 2 Players
+player 2's device** (Configure Controls' Device) moves only player 2's: on the keyboard its Move Forward / Backward / Left
+/ Right bindings, a gamepad its d-pad and left stick (its other buttons ignored); every other key and pad is player 1's.
+The keys choose directly (the mouse's turns untouched; the mouse as the original). **The marks**: three orange outlines
+fading outwards, pulsing with the menu clock (× 0.5 … 1), added round the focused section, "P1" (red on font_alpha) at
+its bottom left; in co-op the grid's box too with "P2" at its bottom right. Boxes: (18, 176) 264 × 86, (289, 154) 442 ×
+134, (197, 294) 404 × 188.
+
+**Mission Complete** (0x423e50, read 2026-10-25; the address list has the numbers): opened at a level's end (0x424060:
+the level's helicopter 0 … 9 and the next level opened), over the level still shown (no bars): the title from
+`miscompl_1/2.tga` (the glow pulsing every 8 s), in single player a black box (210, 156) 380 × 120 darkening over a second
+with the numbers appearing at 1, 1.4 and 1.8 s (as II's, 44 higher); **the helicopters' grid again**, to change the
+helicopter for the next level; Restart (the level again from a new game), Quit (the main menu, no top scores' check),
+Continue (the scores carried, the next level). Escape does nothing. **After mission20 the game's end** in its place
+(0x424ba0): the same title, the box and numbers 140 lower, the five lines of 0x424520 typed from 1 s as II's game's end
+(read from the player's AirStrike3D.exe: the October 2007 build with the startup fix), Continue (to the main menu, then
+the top scores' check).
+
+**Game Over** (0x424f50): over the level, the screen multiplied by a red deepening for 2 s (green and blue 255 − 64 ×
+clock, then 128), `gameover_3.tga` at (230, 200) fading in with it and `gameover_0.tga` added over it pulsing every 8 s;
+Restart (130, 450) and Quit (542, 450) hidden and disabled until 2 s. Restart: a new game at the same level; Quit: as the
+game's end's Continue.
 
 **Built** (2026-10-25): `MenuLook::AirStrike3D` (AirStrike 3D's repo: `mMenus` on), type 1 (`Menus::addPicture`,
 `drawPicture`), the bars (`drawAirStrike3DBars`), the main menu with the banner (`Menus::Preview`'s object, position and
 viewport; the renderer's preview pass takes the viewport), the quit confirmation, the pause menu, the background level,
 the progress' defaults (the helicopters and levels, game.bin's tables); the start-game menu
 (`buildStartGameAirStrike3D`, `drawStartGameAirStrike3D`, the list's and cycler's AirStrike 3D branches, the grid as our
-item type 8: `drawGrid`, `gridKey`, `chooseHelicopter`; `HudTexture::StartHeader0` … `Icons3`). **Shortcuts**: Top
-Scores, Options and Information (and the pause menu's Options) log that they aren't built (`Action::NotBuilt`); a
-level's end goes straight to the next level (after mission20 the main menu) and the game over to the main menu (Mission
-Complete 0x423e50 and Game Over 0x424f50 not read).
+item type 8: `drawGrid`, `gridKey`, `chooseHelicopter`; `HudTexture::StartHeader0` … `Icons3`), its keys' and pad's
+sections; Mission Complete, the game's end and Game Over (`openMissionComplete` / `openGameDone` / `openGameOver`'s
+AirStrike 3D forms, `drawMissionCompleteAirStrike3D`, `drawGameOverAirStrike3D`, `drawDoneText` shared with II's;
+the game's end's lines from the executable). **Shortcuts**: Top Scores, Options and Information (and the pause menu's
+Options) log that they aren't built (`Action::NotBuilt`); no name entry after a game (0x427c00 not read); the next level
+carries II's upgrades (AirStrike 3D's `G_NewGame` clears the 20 weapon slots each level: its player record, to do);
+Mission Complete's grid only by the mouse (the pad steps past it; the keyboard's Up / Down stop on it, the original's quirk).
 
-**Next**: Mission Complete (0x423e50, `miscompl_*`, `continue_*`, `quit_*`), Game Over (0x424f50,
-`gameover_0 … 3`, `restart_*`), Top Scores (0x429d00; Post Scores left out as II's), Options (0x428520: the rows as
+**Next**: Top Scores (0x429d00; Post Scores left out as II's), Options (0x428520: the rows as
 II's remapped to Hanatoka, `confkeys_*`, `apply_ok_*`; Hanatoka's tabs and enhancements in this look to decide),
 Configure Controls (0x420bd0, `controlsh_*`), Information (0x4263b0, the icons), the credits (0x425f90), the loading
 picture (`menu\loading.tga`, 0x404230), the corner texts and extra images (Settings.xml's), the tooltips.

@@ -138,6 +138,10 @@ namespace hanatoka::airstrike
 		constexpr uint32 GAME_DONE_TEXT_GULF[] = { 0x48ba68, BLANK_GULF, 0x48ba7c, 0x48bab8, 0x48baf4, BLANK_GULF, 0x48bb28,
 			0x48bb6c, 0x48bba8, BLANK_GULF, 0x48bbc0 };
 
+		// AirStrike 3D's game's end (0x424520's lines; the October 2007 build's addresses, AirStrike3D.exe with the startup
+		// fix: the January build's are 0x4486c0, 0x446abc, 0x4486d4, 0x448710, 0x448744)
+		constexpr uint32 GAME_DONE_TEXT_AIRSTRIKE3D[] = { 0x449d6c, 0x447abc, 0x449d80, 0x449dbc, 0x449df0 };
+
 		// The information pages' pictures (0x4179f0, white, 66 × 35 at x 60): the page, the sheet, y, the UVs, the blend
 		struct PageIcon { int mPage; HudTexture mTexture; int mY; std::array<float, 4> mUv; BlendMode mBlend; };
 		constexpr HudTexture W = HudTexture::Weapons, M = HudTexture::Missiles, I = HudTexture::Items;
@@ -275,6 +279,14 @@ namespace hanatoka::airstrike
 
 	Menus::ExecutableText Menus::readExecutableText(const Executable& executable, MenuLook look)
 	{
+		if (look == MenuLook::AirStrike3D)
+		{
+			// (only the game's end so far)
+			ExecutableText text;
+			for (uint32 address : GAME_DONE_TEXT_AIRSTRIKE3D)
+				text.mGameDone.push_back(executable.string(address));
+			return text;
+		}
 		const bool gulf = look == MenuLook::GulfThunder;
 		const uint32 table = gulf ? TALK_TABLE_GULF : TALK_TABLE;
 		const std::span<const PageText> pages = gulf ? std::span<const PageText>(PAGE_TEXT_GULF) : std::span<const PageText>(PAGE_TEXT);
@@ -526,6 +538,7 @@ namespace hanatoka::airstrike
 		addPicture(menu, 2, 605, 450, 150, 64, HudTexture::Start1, HudTexture::Start2, { 0.0f, 0.0f, 1.0f, 1.0f });
 		menu.mFocused = -1;
 		menu.mHovered = -1;
+		mSection = 1;								// (Hanatoka's keys and pad: the missions first)
 	}
 
 	bool Menus::helicopterLocked(int helicopter) const
@@ -940,6 +953,24 @@ namespace hanatoka::airstrike
 		mStats = stats;
 		Menu& menu = mMissionComplete;
 		menu.mItems.clear();
+		if (isAirStrike3D())
+		{
+			// AirStrike 3D's 0x423e50: the helicopters' grid (another helicopter for the next level), Restart (2) at (64,
+			// 470), Quit (1) at (332, 470), Continue (3) at (482, 470), the handler 0x423920
+			Item& grid = menu.mItems.emplace_back();
+			grid.mType = 8;
+			grid.mX = 224;
+			grid.mY = 304;
+			place(grid, 352, 136);
+			addPicture(menu, 2, 64, 470, 210, 64, HudTexture::Restart1, HudTexture::Restart2, { 0.0f, 0.0f, 0.8203125f, 1.0f });
+			addPicture(menu, 1, 332, 470, 128, 64, HudTexture::Quit1, HudTexture::Quit2, { 0.0f, 0.0f, 1.0f, 1.0f });
+			addPicture(menu, 3, 482, 470, 256, 64, HudTexture::Continue1, HudTexture::Continue2, { 0.0f, 0.0f, 1.0f, 1.0f });
+			menu.mFocused = -1;
+			menu.mHovered = -1;
+			mInLevel = true;
+			push(menu);
+			return;
+		}
 		struct Button { int mId; const char* mLabel; const char* mGulfLabel; int mX, mY; };
 		static constexpr Button BUTTONS[] = { { 4, " Choose Helicopter ", "  Choose Helicopter  ", 400, 440 },
 			{ 2, " Restart ", "   Restart   ", 120, 520 }, { 1, "  Quit  ", "   Quit   ", 400, 520 },
@@ -965,6 +996,20 @@ namespace hanatoka::airstrike
 		// 0x428db0: Restart (1) centred at (550, 520), Quit (2) at (250, 520); the handler 0x428ac0
 		Menu& menu = mGameOver;
 		menu.mItems.clear();
+		if (isAirStrike3D())
+		{
+			// AirStrike 3D's 0x424f50: Restart (1) at (130, 450), Quit (2) at (542, 450), hidden and disabled until the
+			// frame shows them (past 2 s); the handler 0x424c90
+			addPicture(menu, 1, 130, 450, 210, 64, HudTexture::Restart1, HudTexture::Restart2, { 0.0f, 0.0f, 0.8203125f, 1.0f }).mFlags
+				|= DISABLED | HIDDEN;
+			addPicture(menu, 2, 542, 450, 128, 64, HudTexture::Quit1, HudTexture::Quit2, { 0.0f, 0.0f, 1.0f, 1.0f }).mFlags
+				|= DISABLED | HIDDEN;
+			menu.mFocused = -1;
+			menu.mHovered = -1;
+			mInLevel = true;
+			push(menu);
+			return;
+		}
 		struct Button { int mId; const char* mLabel; const char* mGulfLabel; int mX; };
 		static constexpr Button BUTTONS[] = { { 1, " Restart ", "  Restart  ", 550 }, { 2, "  Quit  ", "   Quit   ", 250 } };
 		for (const Button& button : BUTTONS)
@@ -983,12 +1028,23 @@ namespace hanatoka::airstrike
 		push(menu);
 	}
 
-	void Menus::openGameDone()
+	void Menus::openGameDone(const MissionStats& stats)
 	{
 		// 0x4289c0: the comic's six panels (gamedone_*.tga) registered; " Continue " (1) centred at (400, 520); the
-		// handler 0x428140
+		// handler 0x428140. AirStrike 3D's 0x424ba0: Mission Complete's title and numbers with the text typed, Continue
+		// (1) at (272, 470), the handler 0x4244a0
+		mStats = stats;
 		Menu& menu = mGameDone;
 		menu.mItems.clear();
+		if (isAirStrike3D())
+		{
+			addPicture(menu, 1, 272, 470, 256, 64, HudTexture::Continue1, HudTexture::Continue2, { 0.0f, 0.0f, 1.0f, 1.0f });
+			menu.mFocused = -1;
+			menu.mHovered = -1;
+			mInLevel = true;
+			push(menu);
+			return;
+		}
 		Item& item = menu.mItems.emplace_back();
 		item.mId = 1;
 		item.mFlags = CENTRED;
@@ -1236,6 +1292,8 @@ namespace hanatoka::airstrike
 				return Action::None;
 			}
 		}
+		if (isAirStrike3D() && menu.mKind == Kind::StartGame && mChoices.mCoop && key < MOUSE_LEFT && playerTwoKey(key))
+			return Action::None;
 		if (menu.mKind == Kind::StartGame || menu.mKind == Kind::ChooseHelicopter)
 		{
 			if (const Action action = startKey(menu, key); action != Action::None || key != KEY_ESCAPE)
@@ -1805,6 +1863,21 @@ namespace hanatoka::airstrike
 			case Kind::StartGame:
 				drawStartGameAirStrike3D(layer);
 				drawItems(menu, seconds, layer);
+				drawSectionMarks(layer);
+				break;
+			case Kind::MissionComplete:
+				drawMissionCompleteAirStrike3D(176, layer);
+				drawItems(menu, seconds, layer);
+				break;
+			case Kind::GameDone:
+				// 0x424750: the title, the numbers lower, the text typed from 1 s (0x424520), Continue
+				drawMissionCompleteAirStrike3D(316, layer);
+				drawDoneText(1.0f, seconds, layer);
+				drawItems(menu, seconds, layer);
+				break;
+			case Kind::GameOver:
+				drawGameOverAirStrike3D(menu, layer);
+				drawItems(menu, seconds, layer);
 				break;
 			default:
 				drawItems(menu, seconds, layer);
@@ -1864,7 +1937,7 @@ namespace hanatoka::airstrike
 			// panel at (180, 160) 440 × 200; the backdrop
 			layer.setColor(1.0f, 1.0f, 1.0f, 1.0f);
 			if (!mStats.mCoop)
-				drawMissionStats(layer);
+				drawMissionStats(layer, 220);
 			if (mStats.mNewHelicopter)
 				layer.addText("New helicopter is available.", 400, 400, 0xffffffu, Layer2D::TEXT_CENTRED);
 			drawItems(menu, seconds, layer);
@@ -2522,6 +2595,8 @@ namespace hanatoka::airstrike
 		};
 		if (key == MOUSE_LEFT || key == MOUSE_RIGHT || key == KEY_ESCAPE)
 			return (key == KEY_ESCAPE) ? Action::None : defaultKey(menu, key);
+		if (isAirStrike3D())
+			return (key == KEY_RETURN) ? press(2) : startKeyAirStrike3D(menu, key);
 		if (menu.mKind == Kind::ChooseHelicopter)
 		{
 			// Left / Right the helicopter (the arrows), Up / Down the shown player in co-op; nothing is focused
@@ -2545,21 +2620,6 @@ namespace hanatoka::airstrike
 		// The start-game menu: Return Next; Down from the last open mission to Difficulty, then Game mode; Up back
 		if (key == KEY_RETURN)
 			return press(2);
-		// AirStrike 3D's: Left / Right (unless a cycler has them) the next open helicopter in the grid, chosen as a click
-		// would (in co-op the players in turn)
-		if (isAirStrike3D() && (key == KEY_LEFT || key == KEY_RIGHT)
-			&& (menu.mFocused < 0 || menu.mItems[size_t(menu.mFocused)].mType != 6))
-		{
-			int helicopter = mChoices.mHelicopters[(mChoices.mCoop && mGridSecond) ? 1 : 0];
-			for (int i = 0; i < 10; ++i)
-			{
-				helicopter = (helicopter + ((key == KEY_RIGHT) ? 1 : 9)) % 10;
-				if (!helicopterLocked(helicopter))
-					break;
-			}
-			chooseHelicopter(helicopter);
-			return Action::None;
-		}
 		if (key != KEY_UP && key != KEY_DOWN)
 			return defaultKey(menu, key);
 		const int focused = menu.mFocused;
@@ -2583,11 +2643,164 @@ namespace hanatoka::airstrike
 		return Action::None;
 	}
 
-	Menus::Action Menus::padDown(int code)
+	Menus::Action Menus::startKeyAirStrike3D(Menu& menu, int key)
+	{
+		// (Hanatoka's, user decision 2026-10-25) Tab the next section; in Difficulty / Game mode, Up / Down between the two
+		// and Left / Right the value; in the missions the list's keys; in the helicopters the arrows move player 1's
+		if (key == KEY_TAB)
+		{
+			setSection(menu, (mSection + 1) % 3);
+			return Action::None;
+		}
+		const bool arrow = key == KEY_UP || key == KEY_DOWN || key == KEY_LEFT || key == KEY_RIGHT;
+		switch (mSection)
+		{
+		case 0:
+		{
+			const int focused = (menu.mFocused == 2) ? 2 : 1;
+			if (key == KEY_UP || key == KEY_DOWN)
+				setFocus(menu, 3 - focused);
+			else if (key == KEY_LEFT || key == KEY_RIGHT)
+			{
+				setFocus(menu, focused);
+				cyclerKey(menu.mItems[size_t(focused)], key);
+				return activate(menu, menu.mItems[size_t(focused)]);
+			}
+			break;
+		}
+		case 1:
+			if (key == KEY_UP || key == KEY_DOWN || key == KEY_PAGE_UP || key == KEY_PAGE_DOWN || key == KEY_HOME || key == KEY_END)
+			{
+				setFocus(menu, 0);
+				listKey(menu.mItems[0], key);
+			}
+			break;
+		default:
+			if (arrow)
+				moveHelicopter(0, key);
+			break;
+		}
+		return Action::None;
+	}
+
+	void Menus::setSection(Menu& menu, int section)
+	{
+		// The section's item focused (Difficulty for the first; the grid's own focus draws nothing)
+		mSection = section;
+		setFocus(menu, (section == 0) ? 1 : (section == 1) ? 0 : 3);
+	}
+
+	void Menus::moveHelicopter(int player, int key)
+	{
+		// Left / Right along the row to the nearest open cell that way (no wrap); Up / Down to the other row, its open
+		// cell nearest the column. The choice itself is the cursor (the mouse's turns untouched)
+		int& choice = mChoices.mHelicopters[size_t(player)];
+		const int row = choice / 5, column = choice % 5;
+		if (key == KEY_LEFT || key == KEY_RIGHT)
+		{
+			const int step = (key == KEY_RIGHT) ? 1 : -1;
+			for (int c = column + step; c >= 0 && c < 5; c += step)
+			{
+				if (!helicopterLocked(row * 5 + c))
+				{
+					choice = row * 5 + c;
+					return;
+				}
+			}
+			return;
+		}
+		const int other = (key == KEY_DOWN) ? 1 : 0;
+		if (other == row)
+			return;
+		for (int distance = 0; distance < 5; ++distance)
+		{
+			for (const int c : { column - distance, column + distance })
+			{
+				if (c >= 0 && c < 5 && !helicopterLocked(other * 5 + c))
+				{
+					choice = other * 5 + c;
+					return;
+				}
+			}
+		}
+	}
+
+	bool Menus::playerTwoKey(int key)
+	{
+		// Player 2 on the keyboard (Configure Controls' Device): its Move Forward / Backward / Left / Right (rows 6 … 9,
+		// either key) in the grid; its other keys left to the menus
+		if (mOptions.mDevices[1] != DEVICE_KEYBOARD)
+			return false;
+		static constexpr int ARROWS[] = { KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT };
+		for (size_t row = 0; row < 4; ++row)
+		{
+			const std::array<int, 2>& keys = mOptions.mBindings[1][6 + row];
+			if (key >= 0 && (keys[0] == key || keys[1] == key))
+			{
+				moveHelicopter(1, ARROWS[row]);
+				return true;
+			}
+		}
+		return false;
+	}
+
+	void Menus::drawSectionMarks(Layer2D& layer) const
+	{
+		// (Hanatoka's) a rectangle glowing in the orange round the keys' section, three outlines fading outwards, pulsing
+		// with the menu's clock; "P1" in its bottom left; in co-op the grid's too, "P2" in its bottom right
+		struct Box { int mX, mY, mWidth, mHeight; };
+		static constexpr Box BOXES[] = { { 18, 176, 264, 86 }, { 289, 154, 442, 134 }, { 197, 294, 404, 188 } };
+		const float pulse = float(std::sin(double(mClock + mClock) * 3.141592653589793) * 0.25 + 0.75);
+		const auto mark = [&](const Box& box)
+		{
+			static constexpr float SHADES[] = { 1.0f, 0.55f, 0.25f };
+			for (int ring = 0; ring < 3; ++ring)
+			{
+				const uint32 shade = uint32(255.0f * SHADES[ring] * pulse);
+				const uint32 color = 0xff000000u | ((shade * 0xa0u / 0xffu) << 8) | shade;	// the orange 0x00a0ff, scaled
+				layer.addOutline(float(box.mX - ring), float(box.mY - ring), float(box.mWidth + ring * 2),
+					float(box.mHeight + ring * 2), color, BlendMode::Add);
+			}
+		};
+		const Box& own = BOXES[size_t(mSection)];
+		mark(own);
+		if (mChoices.mCoop && mSection != 2)
+			mark(BOXES[2]);
+		layer.addTextShadow("P1", own.mX + 4, own.mY + own.mHeight - 18, 0xff0000ffu);
+		if (mChoices.mCoop)
+		{
+			const Box& grid = BOXES[2];
+			layer.addTextShadow("P2", grid.mX + grid.mWidth - 4 - textWidth("P2"), grid.mY + grid.mHeight - 18, 0xff0000ffu);
+		}
+	}
+
+	Menus::Action Menus::padDown(int code, const std::string& pad)
 	{
 		if (mStack.empty())
 			return Action::None;
 		Menu& menu = *mStack.back();
+		// AirStrike 3D's start-game menu: in co-op player 2's gamepad moves only player 2's helicopter (the d-pad and the
+		// left stick); LB / RB step the sections
+		if (isAirStrike3D() && menu.mKind == Kind::StartGame)
+		{
+			if (mChoices.mCoop && !pad.empty() && pad == mOptions.mDevices[1])
+			{
+				switch (code)
+				{
+				case PAD_UP:	case PAD_LEFT_STICK + 2:	moveHelicopter(1, KEY_UP);		break;
+				case PAD_DOWN:	case PAD_LEFT_STICK + 3:	moveHelicopter(1, KEY_DOWN);	break;
+				case PAD_LEFT:	case PAD_LEFT_STICK:		moveHelicopter(1, KEY_LEFT);	break;
+				case PAD_RIGHT:	case PAD_LEFT_STICK + 1:	moveHelicopter(1, KEY_RIGHT);	break;
+				default:	break;
+				}
+				return Action::None;
+			}
+			if (code == PAD_LB || code == PAD_RB)
+			{
+				setSection(menu, (mSection + ((code == PAD_RB) ? 1 : 2)) % 3);
+				return Action::None;
+			}
+		}
 		if (menu.mKind == Kind::Controls && mCapturing)
 			return showingPad() ? bindFocused(menu, code) : Action::None;
 		int key = 0;
@@ -2611,7 +2824,8 @@ namespace hanatoka::airstrike
 		// (A focused cycler or text field keeps Up / Down, the original's quirk: a gamepad steps past it, else it couldn't
 		// leave it)
 		if ((key == KEY_UP || key == KEY_DOWN) && menu.mFocused >= 0 && menu.mKind != Kind::StartGame
-			&& menu.mKind != Kind::ChooseHelicopter && (menu.mItems[size_t(menu.mFocused)].mType == 6 || menu.mItems[size_t(menu.mFocused)].mType == 3))
+			&& menu.mKind != Kind::ChooseHelicopter && (menu.mItems[size_t(menu.mFocused)].mType == 6 || menu.mItems[size_t(menu.mFocused)].mType == 3
+			|| menu.mItems[size_t(menu.mFocused)].mType == 8))
 			return defaultKeyCommon(menu, key);
 		return (key != 0) ? keyDown(key) : Action::None;
 	}
@@ -2735,27 +2949,68 @@ namespace hanatoka::airstrike
 			layer.addText("=", item.mX - 5, item.mY, color, 0x1100);
 	}
 
-	void Menus::drawMissionStats(Layer2D& layer) const
+	void Menus::drawMissionStats(Layer2D& layer, int top) const
 	{
 		// 0x427b60 by the menu's clock: from 1 s "Enemies destroyed:" (240, 220) and the kills' share in % right-aligned
 		// at 560 (none without enemies); past 1.4 s "Stars collected:" (240, 250) and n/total; past 1.8 s "Your current
-		// rank:" (240, 280) and the rank's name; all orange
-		if (mClock >= 1.0f)
+		// rank:" (240, 280) and the rank's name; all orange. (AirStrike 3D's 0x423a10 / 0x424750: the rows from 176 or
+		// 316, the first past 1 s)
+		if (isAirStrike3D() ? mClock > 1.0f : mClock >= 1.0f)
 		{
-			layer.addText("Enemies destroyed:", 240, 220, mHighlightColor);
+			layer.addText("Enemies destroyed:", 240, top, mHighlightColor);
 			if (mStats.mEnemies != 0)
-				layer.addText(std::to_string(mStats.mKills * 100 / mStats.mEnemies) + "%", 560, 220, mHighlightColor, Layer2D::TEXT_RIGHT);
+				layer.addText(std::to_string(mStats.mKills * 100 / mStats.mEnemies) + "%", 560, top, mHighlightColor, Layer2D::TEXT_RIGHT);
 		}
 		if (double(mClock) > 1.4)
 		{
-			layer.addText("Stars collected:", 240, 250, mHighlightColor);
-			layer.addText(std::to_string(mStats.mStars) + "/" + std::to_string(mStats.mStarsTotal), 560, 250, mHighlightColor, Layer2D::TEXT_RIGHT);
+			layer.addText("Stars collected:", 240, top + 30, mHighlightColor);
+			layer.addText(std::to_string(mStats.mStars) + "/" + std::to_string(mStats.mStarsTotal), 560, top + 30, mHighlightColor,
+				Layer2D::TEXT_RIGHT);
 		}
 		if (double(mClock) > 1.8)
 		{
-			layer.addText("Your current rank:", 240, 280, mHighlightColor);
-			layer.addText(RANKS[size_t(rank(mStats.mRating))], 560, 280, mHighlightColor, Layer2D::TEXT_RIGHT);
+			layer.addText("Your current rank:", 240, top + 60, mHighlightColor);
+			layer.addText(RANKS[size_t(rank(mStats.mRating))], 560, top + 60, mHighlightColor, Layer2D::TEXT_RIGHT);
 		}
+	}
+
+	void Menus::drawMissionCompleteAirStrike3D(int top, Layer2D& layer) const
+	{
+		// AirStrike 3D's 0x423a10 / 0x424750: white, miscompl_1.tga's halves at (124, 64) 245 × 64 and (369, 64) 320 ×
+		// 64, then miscompl_2.tga's added in a grey pulsing every 8 s ((sin(π clock / 4) × 0.5 + 0.5) × 255);
+		// single player: a black box (210, top − 20) 380 × 120 darkening to alpha 80 over a second (both truncated), the numbers in it
+		static constexpr std::array<float, 4> LEFT_HALF = { 0.0f, 0.5f, 0.765625f, 1.0f }, RIGHT_HALF = { 0.0f, 0.0f, 1.0f, 0.5f };
+		layer.setColor(1.0f, 1.0f, 1.0f, 1.0f);
+		layer.addQuad(HudTexture::MissionComplete1, 124.0f, 64.0f, 245.0f, 64.0f, LEFT_HALF, BlendMode::Alpha);
+		layer.addQuad(HudTexture::MissionComplete1, 369.0f, 64.0f, 320.0f, 64.0f, RIGHT_HALF, BlendMode::Alpha);
+		const float grey = float(int((std::sin(double(mClock) * 0.25 * 3.141592653589793) * 0.5 + 0.5) * 255.0) & 0xff) / 255.0f;
+		layer.setColor(grey, grey, grey, 1.0f);
+		layer.addQuad(HudTexture::MissionComplete2, 124.0f, 64.0f, 245.0f, 64.0f, LEFT_HALF, BlendMode::Add);
+		layer.addQuad(HudTexture::MissionComplete2, 369.0f, 64.0f, 320.0f, 64.0f, RIGHT_HALF, BlendMode::Add);
+		if (mStats.mCoop)
+			return;
+		const uint32 alpha = uint32(int(std::min(double(mClock) * 80.0, 80.0)));
+		layer.addFill(210.0f, float(top - 20), 380.0f, 120.0f, alpha << 24, BlendMode::Alpha);
+		drawMissionStats(layer, top);
+	}
+
+	void Menus::drawGameOverAirStrike3D(Menu& menu, Layer2D& layer) const
+	{
+		// AirStrike 3D's 0x424d20: the scene multiplied by a red turning deeper for 2 s (green and blue 255 − 64 × clock,
+		// then 0x80); gameover_3.tga at (230, 200) 340 × 64 blended, fading in with it (alpha 128 × clock); past 2 s the
+		// buttons shown and enabled; gameover_0.tga over it added in a grey pulsing every 8 s ((sin(π clock / 4 − π / 2) ×
+		// 0.5 + 0.5) × 255)
+		const bool fading = mClock < 2.0f;
+		const uint32 shade = fading ? uint32(int(255.0 - double(mClock) * 64.0)) : 0x80u;
+		layer.addFill(0.0f, 0.0f, 800.0f, 600.0f, (shade << 16) | (shade << 8) | 0xffu, BlendMode::Filter);
+		layer.setColor(fading ? ((uint32(int(double(mClock) * 128.0)) << 24) | 0xffffffu) : 0xffffffu, fading);
+		layer.addQuad(HudTexture::GameOver3, 230.0f, 200.0f, 340.0f, 64.0f, { 0.0f, 0.0f, 1.0f, 1.0f }, BlendMode::Alpha);
+		if (mClock > 2.0f)
+			for (Item& item : menu.mItems)
+				item.mFlags &= ~(DISABLED | HIDDEN);
+		const uint32 grey = uint32(int((std::sin(double(mClock) * 0.25 * 3.141592653589793 - 1.5707963267948966) * 0.5 + 0.5) * 255.0));
+		layer.setColor(grey * 0x10101u, false);
+		layer.addQuad(HudTexture::GameOver0, 230.0f, 200.0f, 340.0f, 64.0f, { 0.0f, 0.0f, 1.0f, 1.0f }, BlendMode::Add);
 	}
 
 	void Menus::drawGameOver(Layer2D& layer) const
@@ -2801,10 +3056,15 @@ namespace hanatoka::airstrike
 				drawItems(menu, seconds, layer);
 		}
 
-		// 0x4281c0: from 4 s the lines typed in turn, 8 characters a second (type.wav for each but a space), white with a
-		// shadow 2 pixels down and right, centred at x 400 from y 160, 18 apart; the line being typed starts where the
-		// whole line would, centred
-		if (mClock < 4.0f)
+		drawDoneText(4.0f, seconds, layer);
+	}
+
+	void Menus::drawDoneText(float start, float seconds, Layer2D& layer)
+	{
+		// 0x4281c0 (AirStrike 3D's 0x424520 the same from 1 s): from 4 s the lines typed in turn, 8 characters a second
+		// (type.wav for each but a space), white with a shadow 2 pixels down and right, centred at x 400 from y 160, 18
+		// apart; the line being typed starts where the whole line would, centred
+		if (mClock < start)
 		{
 			mDoneLine = 0;
 			mDoneTimer = 0.0f;

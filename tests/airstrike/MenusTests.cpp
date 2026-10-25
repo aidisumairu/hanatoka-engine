@@ -828,3 +828,115 @@ HANATOKA_TEST(menus_airstrike3d_start_game)
 	HANATOKA_CHECK(menus.leftClick() == Menus::Action::StartGame);
 	HANATOKA_CHECK(menus.choices().mLevel == 1 && menus.choices().mDifficulty == 2 && menus.choices().mCoop);
 }
+
+HANATOKA_TEST(menus_airstrike3d_end_menus)
+{
+	// AirStrike 3D's Mission Complete (0x423e50 / 0x423a10): the title, the numbers' box darkening and the first row past
+	// 1 s, Continue the next level; Game Over (0x424f50 / 0x424d20): the red multiplied over the scene, the buttons
+	// hidden until 2 s, then Restart; the game's end (0x424ba0 / 0x424750): the numbers lower, the text typed, Continue
+	FileSystem files;
+	Sound sound{ files };
+	Menus menus{ sound, MenuLook::AirStrike3D };
+	Menus::ExecutableText text;
+	text.mGameDone = { "Congratulations!", " " };
+	menus.setExecutableText(text);
+	Layer2D layer;
+	const std::vector<Quad2D>& quads = layer.quads();
+	const auto find = [&quads](HudTexture texture, float x, float y) {
+		return std::find_if(quads.begin(), quads.end(), [&](const Quad2D& q) { return q.mTexture == texture && q.mX == x && q.mY == y; });
+	};
+	Menus::MissionStats stats;
+	stats.mKills = 30;
+	stats.mEnemies = 40;
+	stats.mStars = 7;
+	stats.mStarsTotal = 10;
+	menus.openMissionComplete(stats);
+	menus.frame(1.5f, layer);
+	HANATOKA_CHECK(find(HudTexture::MissionComplete1, 124.0f, 64.0f) != quads.end() && find(HudTexture::MissionComplete2, 369.0f, 64.0f) != quads.end());
+	const auto box = find(HudTexture::None, 210.0f, 156.0f);
+	HANATOKA_CHECK(box != quads.end() && box->mWidth == 380.0f && std::abs(box->mColor[3] - 80.0f / 255.0f) < 0.001f);
+	HANATOKA_CHECK(hasText(layer, 176.0f) && hasText(layer, 206.0f) && !hasText(layer, 236.0f));
+	HANATOKA_CHECK(find(HudTexture::IconBorder, 220.0f, 300.0f) != quads.end());
+	menus.mouseMoved(600, 500);
+	HANATOKA_CHECK(menus.leftClick() == Menus::Action::NextLevel);
+
+	menus.openGameOver();
+	layer.clear();
+	menus.frame(0.5f, layer);
+	HANATOKA_CHECK(!quads.empty() && quads[0].mBlend == BlendMode::Filter && std::abs(quads[0].mColor[1] - 223.0f / 255.0f) < 0.001f);
+	HANATOKA_CHECK(find(HudTexture::GameOver3, 230.0f, 200.0f) != quads.end() && find(HudTexture::Restart1, 130.0f, 450.0f) == quads.end());
+	menus.mouseMoved(200, 480);
+	HANATOKA_CHECK(menus.leftClick() == Menus::Action::None);
+	layer.clear();
+	menus.frame(2.0f, layer);
+	HANATOKA_CHECK(find(HudTexture::Restart1, 130.0f, 450.0f) != quads.end());
+	menus.mouseMoved(201, 480);
+	HANATOKA_CHECK(menus.leftClick() == Menus::Action::Restart);
+
+	menus.openGameDone(stats);
+	layer.clear();
+	menus.frame(1.0f, layer);
+	menus.frame(0.3f, layer);
+	HANATOKA_CHECK(find(HudTexture::None, 210.0f, 296.0f) != quads.end() && hasText(layer, 160.0f) && hasText(layer, 316.0f));
+	menus.mouseMoved(400, 500);
+	HANATOKA_CHECK(menus.leftClick() == Menus::Action::GameEnded);
+}
+
+HANATOKA_TEST(menus_airstrike3d_start_keys)
+{
+	// (Hanatoka's, user decision 2026-10-25) the start-game menu's sections by Tab / LB / RB: the missions first (Down the
+	// next open one), the helicopters (the arrows, locked cells skipped), Difficulty / Game mode (Down Game mode, Right
+	// 2 Players); in co-op player 2's keyboard bindings and player 2's gamepad move only player 2's helicopter; the
+	// marks' "P1" / "P2"; Return starts
+	FileSystem files;
+	Sound sound{ files };
+	Menus menus{ sound, MenuLook::AirStrike3D };
+	Progress progress;
+	for (int level = 1; level <= 20; ++level)
+		progress.mLevels.push_back({ "mission" + std::to_string(level), level <= 2 });
+	for (int helicopter = 0; helicopter < 10; ++helicopter)
+		progress.mHelicopters.push_back({ "p_" + std::to_string(helicopter), helicopter < 2 || helicopter == 6 });
+	std::vector<std::string> names(20, "Mission");
+	menus.setContent(&progress, names, {});
+	Menus::Options options;
+	options.mDevices = { "Mouse", "Keyboard" };
+	options.mBindings[1][9] = { 'H', -1 };					// player 2's Move Right
+	menus.setOptions(options);
+	menus.openMain();
+	menus.mouseMoved(400, 260);
+	menus.leftClick();
+	menus.mouseMoved(0, 0);
+
+	menus.keyDown(Menus::KEY_DOWN);							// the missions: Mission 2
+	menus.keyDown(Menus::KEY_TAB);							// the helicopters
+	menus.keyDown(Menus::KEY_RIGHT);
+	HANATOKA_CHECK(menus.choices().mHelicopters[0] == 1);
+	menus.keyDown(Menus::KEY_RIGHT);						// 2 … 4 locked: stays
+	HANATOKA_CHECK(menus.choices().mHelicopters[0] == 1);
+	menus.keyDown(Menus::KEY_DOWN);							// the open one nearest below: 6
+	HANATOKA_CHECK(menus.choices().mHelicopters[0] == 6);
+	menus.keyDown(Menus::KEY_UP);
+	HANATOKA_CHECK(menus.choices().mHelicopters[0] == 1);
+	menus.keyDown(Menus::KEY_TAB);							// Difficulty / Game mode
+	menus.keyDown(Menus::KEY_DOWN);
+	menus.keyDown(Menus::KEY_RIGHT);
+	HANATOKA_CHECK(menus.choices().mCoop);
+
+	menus.keyDown('H');										// player 2's keyboard
+	HANATOKA_CHECK(menus.choices().mHelicopters[1] == 1 && menus.choices().mHelicopters[0] == 1);
+	options.mDevices = { "Mouse", "Pad X" };
+	menus.setOptions(options);
+	menus.padDown(Menus::PAD_LEFT, "Pad X");				// player 2's gamepad
+	HANATOKA_CHECK(menus.choices().mHelicopters[1] == 0 && menus.choices().mHelicopters[0] == 1);
+	menus.padDown(Menus::PAD_RB, "Pad Y");					// another pad: player 1's, to the missions
+	Layer2D layer;
+	menus.frame(0.25f, layer);
+	const auto has = [&layer](float x, float y) {
+		return std::any_of(layer.quads().begin(), layer.quads().end(), [&](const Quad2D& q) {
+			return q.mTexture == HudTexture::FontAlpha && q.mX == x && q.mY == y; });
+	};
+	HANATOKA_CHECK(has(293.0f, 270.0f));					// P1 in the missions' box
+	HANATOKA_CHECK(has(float(197 + 404 - 4 - textWidth("P2")), 464.0f));	// P2 in the helicopters'
+	HANATOKA_CHECK(menus.keyDown(Menus::KEY_RETURN) == Menus::Action::StartGame);
+	HANATOKA_CHECK(menus.choices().mLevel == 1 && menus.choices().mCoop);
+}

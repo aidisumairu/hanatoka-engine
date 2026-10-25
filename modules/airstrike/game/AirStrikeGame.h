@@ -130,6 +130,7 @@ namespace hanatoka::airstrike
 		std::array<bool, 256> mGameKeysHeld = {};	// the same for the game's own keys (F5 … F9)
 		std::array<bool, 2 * Menus::BINDINGS> mKeysHeld = {};	// per player and binding (the ten actions of the settings)
 		std::array<bool, Menus::PAD_CODES> mPadsHeld = {};	// per gamepad code, held last frame on any gamepad
+		std::vector<std::array<bool, Menus::PAD_CODES>> mMenuPadsHeld;	// the same per gamepad, for the menus
 		std::array<float, 4> mTriggerPhase = {};
 		std::vector<std::string> mPadNames;			// the gamepads connected, as the menus have them
 		Progress::Score mEndScore;					// the ended game's player 1 score and rank, for the name entry		// per player, Primary and Missile Attack: Trigger Fire Rate's pulse

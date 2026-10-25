@@ -308,14 +308,7 @@ namespace hanatoka::airstrike
 				// 0x410e70: the game paused, the game-over comic (shortcut: the sounds aren't stopped first, 0x422880)
 				mGameOverSeen = true;
 				mPaused = true;
-				if (mTitle.mMenuLook == MenuLook::AirStrike3D)
-				{
-					// Shortcut: AirStrike 3D's Game Over (0x424f50) isn't read yet: straight back to the main menu
-					HANAHANU_LOG_INFO("Menus: AirStrike 3D's Game Over isn't built yet");
-					menuAction(Menus::Action::QuitToMenu);
-				}
-				else
-					mMenus.openGameOver();
+				mMenus.openGameOver();			// (AirStrike 3D's 0x40b440: 0x424f50)
 			}
 		}
 		const int width = context.mImage->getWidth();
@@ -411,15 +404,22 @@ namespace hanatoka::airstrike
 			mPadNames = padNames;
 			mMenus.setPadNames(std::move(padNames));
 		}
+		// (each pad's presses on their own, with its name: AirStrike 3D's start menu tells player 2's pad apart)
+		const std::vector<platform::GamepadState>& pads = input.getGamepads();
+		mMenuPadsHeld.resize(pads.size());
 		for (int code = 0; code < Menus::PAD_CODES; ++code)
 		{
 			bool down = false;
-			for (const platform::GamepadState& pad : input.getGamepads())
-				down = down || padValue(pad, code) >= PAD_PRESSED;
-			const bool pressed = down && !mPadsHeld[size_t(code)];
+			for (size_t i = 0; i < pads.size(); ++i)
+			{
+				const bool padHeld = padValue(pads[i], code) >= PAD_PRESSED;
+				const bool pressed = padHeld && !mMenuPadsHeld[i][size_t(code)];
+				mMenuPadsHeld[i][size_t(code)] = padHeld;
+				down = down || padHeld;
+				if (pressed && mMenus.isOpen())
+					menuAction(mMenus.padDown(code, pads[i].mName));
+			}
 			mPadsHeld[size_t(code)] = down;
-			if (pressed && mMenus.isOpen())
-				menuAction(mMenus.padDown(code));
 		}
 	}
 
@@ -492,7 +492,9 @@ namespace hanatoka::airstrike
 				if (!loadLevel(mBackgroundLevel))
 					platform::showErrorMessage(mTitle.mInfo.mName, "The level couldn't be started (see log.txt).");
 				mMenus.openMain();
-				if (single && mProgress.scorePlace(mEndScore.mScore) < Progress::TOP_SCORES)
+				// (shortcut: AirStrike 3D's name entry, 0x427c00 from 0x40bde0, isn't built: no entry)
+				if (single && mProgress.scorePlace(mEndScore.mScore) < Progress::TOP_SCORES
+					&& mTitle.mMenuLook != MenuLook::AirStrike3D)
 					mMenus.openNameEntry();
 			}
 			break;
@@ -558,8 +560,9 @@ namespace hanatoka::airstrike
 		// 0x427f40: the level's helicopter (enable_helic 0 … 5) and the next of the progress' levels (round) open; the
 		// last game's level (0x49ddf4, the world's next) kept; the game paused (0x543298); after the last level (17) the
 		// game's end (0x4289c0), else Mission Complete with player 1's numbers. The progress is written now too (the
-		// original at quitting only)
+		// original at quitting only). AirStrike 3D's 0x424060: enable_helic 0 … 9, after mission20 (19) its game's end
 		mPaused = true;
+		const bool as3 = mTitle.mMenuLook == MenuLook::AirStrike3D;
 		const LevelDef& level = *mWorld->level();
 		const auto current = std::find_if(mProgress.mLevels.begin(), mProgress.mLevels.end(),
 			[&](const Progress::Entry& e) { return e.mId == level.mId; });
@@ -567,29 +570,15 @@ namespace hanatoka::airstrike
 		if (current != mProgress.mLevels.end())
 		{
 			const size_t index = size_t(current - mProgress.mLevels.begin());
-			gameDone = index == 17;
+			gameDone = index == (as3 ? 19 : 17);		// (AirStrike 3D's 0x424060: mission20)
 			mProgress.mLevels[(index + 1) % mProgress.mLevels.size()].mOpen = true;
 			mProgress.mLastLevel = int32(index + 1);
 		}
-		const bool newHelicopter = level.mEnableHelic >= 0 && level.mEnableHelic < 6;
+		const bool newHelicopter = level.mEnableHelic >= 0 && level.mEnableHelic < (as3 ? 10 : 6);
 		if (newHelicopter && size_t(level.mEnableHelic) < mProgress.mHelicopters.size())
 			mProgress.mHelicopters[size_t(level.mEnableHelic)].mOpen = true;
 		if (!mProgressPath.empty())
 			mProgress.save(mProgressPath);
-		if (mTitle.mMenuLook == MenuLook::AirStrike3D)
-		{
-			// Shortcut: AirStrike 3D's Mission Complete (0x423e50) and its game's end aren't read yet: the next level at
-			// once, after its last (mission20) the main menu
-			HANAHANU_LOG_INFO("Menus: AirStrike 3D's Mission Complete isn't built yet");
-			menuAction((current != mProgress.mLevels.end() && current + 1 == mProgress.mLevels.end())
-				? Menus::Action::QuitToMenu : Menus::Action::NextLevel);
-			return;
-		}
-		if (gameDone)
-		{
-			mMenus.openGameDone();
-			return;
-		}
 		// 0x427b60's numbers: the kills of the level's enemies, the stars of the map's, the rating (half the score's
 		// share plus the saved rating plus the stars' share, × the difficulty's rank factor)
 		Menus::MissionStats stats;
@@ -602,7 +591,11 @@ namespace hanatoka::airstrike
 			+ mWorld->playerFloat(0, PlayerRecord::SAVED_RATING) + mWorld->playerFloat(0, PlayerRecord::STARS) / float(stats.mStarsTotal))
 			* mWorld->rankFactor();
 		stats.mNewHelicopter = newHelicopter;
-		mMenus.openMissionComplete(stats);
+		// (AirStrike 3D's game's end, 0x424ba0, shows the numbers too)
+		if (gameDone)
+			mMenus.openGameDone(stats);
+		else
+			mMenus.openMissionComplete(stats);
 	}
 
 	bool AirStrikeGame::loadLevel(const std::string& id, int difficulty, std::vector<std::string> helicopters, Start start)
