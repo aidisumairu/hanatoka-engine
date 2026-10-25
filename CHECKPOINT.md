@@ -947,8 +947,8 @@ the helicopter's texture under the shield.
 1. **Ghidra**: rerun names.py / HanatokaNames.java after new docs/re names (tools/ghidra/README.md; last run
    2026-10-26, all four projects); AirStrike 3D's rows: tag a build-specific address `(January)` / `(October)`. Ghidra
    needs ~2 GB free virtual memory (it failed once with a small paging file).
-2. Left in libhanahanu README's table: the backends' own presentation on their modern paths, reacting to the memory
-   budget, OpenGL's DSA and SPIR-V, HDR.
+2. Left in libhanahanu README's table: d3d12's own presentation and ImGui on descriptor tables (bindless is the 3D
+   renderer's), reacting to the memory budget, OpenGL's DSA and SPIR-V, HDR.
 
 Done since: the user tested 2026-10-26's work, **all pass** (the "?" help items in all three, AirStrike 3D's water, its
 particle colours, every backend). The saves: **no import of a player's game.bin** (user, 2026-10-25); progress.json
@@ -986,3 +986,10 @@ mode's Performance window. Checked: Debug builds clean (Hanatoka, AirStrike 3D I
 frames on vulkan (budget yes) and on d3d12 with GPU-based validation (no messages); a forced `RemoveDevice` (a temporary
 hook, removed) logs the loss once without a crash (no breadcrumbs then: no list was unfinished). **Not checked by me**: the
 dev mode's GPU memory line (to test: `-dev`, Performance window, on d3d12 and vulkan).
+**libhanahanu: vulkan's present pass on dynamic rendering** (2026-10-26, next step 2): where the device has dynamic
+rendering (`BackendCaps::mDynamicRendering`) the present pass is `vkCmdBeginRendering` on the swapchain image with its
+own barriers (`presentBarrier`, `endPresentPass`), the present pipeline made for its format (`createQuadPipeline`'s
+null pass and `format`), ImGui's Vulkan backend with `UseDynamicRendering`; no render pass or framebuffers then; the
+floor keeps them (`HANAHANU_FORCE_FLOOR=1`). Checked: Debug builds clean (Hanatoka, AirStrike 3D II), the tests pass;
+AirStrike 3D II intro1 with `-dev` on vulkan modern and floor under the Khronos validation layer with sync validation:
+nothing reported, the two window shots identical but for the overlay's timings; the dev UI drawn on both.
