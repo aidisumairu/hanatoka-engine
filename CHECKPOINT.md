@@ -944,11 +944,14 @@ the helicopter's texture under the shield.
 
 ## Next steps
 
+0. **The user tests** AirStrike 3D against the original: the ground lit in pools around the player's lights, fires and
+   lamps (as the sequels now); the environment-mapped smooth models (the invincibility shield, chrome / glitter skins)
+   with OpenGL's sphere mapping (if the map's reflection looks upside down, v = 1 − t is the suspect).
 1. **Ghidra, the draw, left** (user, 2026-10-25: Ghidra first, then the fixes): the water's waves (0x41d8d0, read, not
-   built; also what floats, 0x41d530); AirStrike 3D's OpenGL terrain and model draws (do they light the terrain, gate
-   the environment map?). For that Ghidra work also: a project of the October AirStrike 3D build (`AirStrike3D.exe`)
-   for its rows in docs/re/airstrike-3d.md (tools/ghidra/README.md); rerun names.py / HanatokaNames.java after new
-   docs/re names (last run 2026-10-25, II and Gulf Thunder; 2026-10-26's names not applied yet).
+   built; also what floats, 0x41d530). For that Ghidra work also: a project of the October AirStrike 3D build
+   (`AirStrike3D.exe`) for its rows in docs/re/airstrike-3d.md (tools/ghidra/README.md); rerun names.py /
+   HanatokaNames.java after new docs/re names (last run 2026-10-25, II and Gulf Thunder; 2026-10-26's names not applied
+   yet).
 2. Left in libhanahanu README's table: d3d12's DRED and GPU-based validation, the backends' own presentation on their
    modern paths, `VK_EXT_memory_budget`, OpenGL's DSA and SPIR-V, HDR.
 
@@ -959,3 +962,8 @@ invincibility shield): **all pass** (2026-10-26). **The older open points closed
 differing): the shadows' faintness is the original's (the ground × 0.6 at darkest, rendering.md); the terrain's texture
 orientation is as read (terrain.md); the 14 32-bit TGAs with 0 alpha bits are II's intro comic pieces with real
 cut-out masks over black, drawn with their alpha (Story3 overlaps pieces, which only works with it; tga.md).
+**AirStrike 3D's OpenGL draws read** (2026-10-26, the October build): `R_RenderView` 0x40e0d0, `R_DrawTerrain` /
+`R_DrawTerrainNode` 0x416020 / 0x415730 (the dynamic lights on the terrain per vertex, as the sequels':
+`lightTerrainChunk` now in all three, the shortcut gone), `R_DrawModel` 0x410ac0 and `R_SetEnvMode` 0x4127e0 (the
+environment map gated on smooth models as the sequels', the same three modes; its coordinates GL_SPHERE_MAP, now
+computed per vertex for AirStrike 3D). Checked: Debug build clean, the tests pass; not seen in the game yet.

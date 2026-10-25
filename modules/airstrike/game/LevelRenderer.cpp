@@ -789,8 +789,7 @@ namespace hanatoka::airstrike
 			const Vector3 max = { float(mTerrain->mColumns - 1) * TERRAIN_CELL_SIZE, c.mMaxY, mLevel->mHeightMax };
 			if (!boxInFrustum(view, min, max))
 				continue;
-			if (mVersion != EngineVersion::AirStrike3D)
-				lightTerrainChunk(world, chunk);
+			lightTerrainChunk(world, chunk);
 			base.mTexture = (chunk < mChunkTextures.size()) ? mChunkTextures[chunk] : NO_TEXTURE;
 			renderer.draw(state, Primitive::TriangleList, c.mVertices.data(), uint32(c.mVertices.size()), c.mIndices.data(),
 				uint32(c.mIndices.size()));
@@ -804,8 +803,8 @@ namespace hanatoka::airstrike
 		// The sequels' 0x41a7d0, per visible leaf each frame before its draw: every vertex's colour the sunlight plus each
 		// of this frame's dynamic lights within its radius whose direction t̂ faces the vertex's normal (n · t̂ > 0):
 		// (radius − distance) / radius × (0.7 n · t̂ + 0.3) × a spot's cone (as the models'), × the light's colour × 255;
-		// each channel at most 255, truncated. The leaf's tiles take the same colours. Shortcut: AirStrike 3D's (OpenGL)
-		// terrain draw isn't read, so it keeps the sunlight
+		// each channel at most 255, truncated. The leaf's tiles take the same colours. AirStrike 3D's leaf draw (0x415730)
+		// does the same inline
 		TerrainChunk& c = mChunks[chunk];
 		const size_t first = size_t(chunk) * TERRAIN_TEXTURE_ROWS * mTerrain->mColumns;
 		const std::vector<DynamicLight>& lights = world.lights();
@@ -1185,22 +1184,49 @@ namespace hanatoka::airstrike
 		// by `envmode` (0x435e70): GLITTER the skin × colour plus the map; CHROME the map × colour (alpha the colour's)
 		// with the skin over it by its alpha; QUAD the map × colour alone, turned 30° a second of `time`; else the skin.
 		// Only for a model with smooth normals: a flat one is drawn with its skin whatever its flags (so the player's
-		// invincibility map never shows on a flat helicopter)
+		// invincibility map never shows on a flat helicopter). AirStrike 3D (0x410ac0, 0x4127e0: the same gate and modes)
+		// has OpenGL make the coordinates (GL_SPHERE_MAP): per vertex the view ray reflected about the eye-space normal
 		if ((flags & RenderFlags::ENVIRONMENT_MAP) && e.mModel->mSmoothNormals)
 		{
 			const Matrix m = multiply(matrix, mCurrentView);
-			std::vector<std::array<float, 2>> coords(e.mModel->mNormals.size());
-			for (size_t n = 0; n < coords.size(); ++n)
+			if (mVersion == EngineVersion::AirStrike3D)
 			{
-				const ModelVector& normal = e.mModel->mNormals[n];
-				const float x = std::fabs(normal[0]), y = std::fabs(normal[1]), z = std::fabs(normal[2]);
-				coords[n] = { (z * m[8] + y * m[4] + x * m[0]) * 0.5f + 0.5f, (z * m[9] + y * m[5] + x * m[1]) * 0.5f + 0.5f };
+				for (size_t v = 0; v < vertices.size(); ++v)
+				{
+					const uint32 n = cache.mNormalIndices[v];
+					if (n >= e.mModel->mNormals.size())
+						continue;
+					const ModelVector& normal = e.mModel->mNormals[n];
+					const float x = std::fabs(normal[0]), y = std::fabs(normal[1]), z = std::fabs(normal[2]);
+					// shortcut: the eye-space normal normalised (OpenGL only rescales with GL_NORMALIZE), the same for unscaled models
+					Vector3 ne = { z * m[8] + y * m[4] + x * m[0], z * m[9] + y * m[5] + x * m[1], z * m[10] + y * m[6] + x * m[2] };
+					normalizeVectorSingle(ne);
+					const auto& p = vertices[v].mPosition;
+					Vector3 u = { p[2] * m[8] + p[1] * m[4] + p[0] * m[0] + m[12], p[2] * m[9] + p[1] * m[5] + p[0] * m[1] + m[13],
+						p[2] * m[10] + p[1] * m[6] + p[0] * m[2] + m[14] };
+					normalizeVectorSingle(u);
+					const float d = 2.0f * (ne[0] * u[0] + ne[1] * u[1] + ne[2] * u[2]);
+					const Vector3 r = { u[0] - ne[0] * d, u[1] - ne[1] * d, u[2] - ne[2] * d };
+					const float sphere = 2.0f * float(std::sqrt(double(r[0] * r[0] + r[1] * r[1] + (r[2] + 1.0f) * (r[2] + 1.0f))));
+					if (sphere != 0.0f)
+						vertices[v].mTexCoords1 = { r[0] / sphere + 0.5f, 1.0f - (r[1] / sphere + 0.5f) };	// OpenGL's t from the bottom
+				}
 			}
-			for (size_t v = 0; v < vertices.size(); ++v)
+			else
 			{
-				const uint32 n = cache.mNormalIndices[v];
-				if (n < coords.size())
-					vertices[v].mTexCoords1 = coords[n];
+				std::vector<std::array<float, 2>> coords(e.mModel->mNormals.size());
+				for (size_t n = 0; n < coords.size(); ++n)
+				{
+					const ModelVector& normal = e.mModel->mNormals[n];
+					const float x = std::fabs(normal[0]), y = std::fabs(normal[1]), z = std::fabs(normal[2]);
+					coords[n] = { (z * m[8] + y * m[4] + x * m[0]) * 0.5f + 0.5f, (z * m[9] + y * m[5] + x * m[1]) * 0.5f + 0.5f };
+				}
+				for (size_t v = 0; v < vertices.size(); ++v)
+				{
+					const uint32 n = cache.mNormalIndices[v];
+					if (n < coords.size())
+						vertices[v].mTexCoords1 = coords[n];
+				}
 			}
 			if (!(flags & 0x80))
 			{

@@ -85,8 +85,10 @@ a spot outside cos(m / 2) adds nothing, inside cos(0.4 m) its cone is 1, between
 past the radius or unless n · t̂ > 0 (n the vertex's normal); else (r − d) / r × (0.7 n · t̂ + 0.3) × the cone × the
 light's colour. Each channel: the sunlight + that sum × 255, at most 255, truncated. The tiles read the same colours. This
 is what lights the ground in pools around the player's lights, the fires and the enemies' lamps. Hanatoka:
-`LevelRenderer::lightTerrainChunk`, per visible chunk and its tiles (AirStrike 3D's OpenGL terrain not read: its terrain
-keeps the sunlight, shortcut).
+`LevelRenderer::lightTerrainChunk`, per visible chunk and its tiles, in all three games: **AirStrike 3D's leaf draw**
+(0x415730, read 2026-10-26) does the same inline before each leaf's strips (its lights at 0x1f286a8, 0x34 bytes each, the
+count 0x1efe6a4; the baked colours 0x1f5a2dc into 0x1f5a36c, truncated: the FPU set to chop), and its tiles
+(`glColor3ubv`, polygon offset −1, depth writes off, alpha blend) read the lit colours.
 
 **The water's waves** (`R_WaterWaves` 0x41d8d0, the sequels with water, per visible leaf before its draw): each water
 vertex with alpha ≥ 0.0001, not on the map's first or last row, z = the water height + (sin(0.75 row + `time`) +
@@ -142,6 +144,15 @@ the skin × colour, stage 1 the map **added** (coordinates set 1), alpha passed 
 (set 1) × colour with the colour's alpha, stage 1 the skin (set 0) blended over it by its alpha, alpha × the skin's;
 **ENV_QUAD** (3) the map (set 1) × colour alone, its coordinates turned about (0, 0) by `time` × 30°; any other mode
 keeps the skin. (Without a second texture stage: the skin alone.)
+
+**AirStrike 3D's** (0x410ac0, 0x4127e0; read 2026-10-26): the same gate (the model's smooth byte +0xa0: a flat model
+gets one colour per face and never the map) and the same three modes as OpenGL texture environments (1: stage 1
+GL_COMBINE add; 2: stage 1 GL_INTERPOLATE of the skin and the map by the skin's alpha; 3: the texture matrix turned by
+`time` × 30° about z), but the map's coordinates are **GL_SPHERE_MAP**: per vertex u the eye-space direction to it, n̂
+the eye-space normal (absolute: `R_ModelNormalAxes` 0x411520), r = u − 2 n̂ (n̂ · u), m = 2 √(rx² + ry² + (rz + 1)²),
+(s, t) = (rx / m + ½, ry / m + ½). No multitexture: no map. Hanatoka: that per vertex on the CPU, v = 1 − t (OpenGL's t
+from the image's bottom, as the water's); the eye normal normalised (OpenGL rescales only with GL_NORMALIZE: the same for
+unscaled models, shortcut).
 
 **Lightning beams** (0x433260, the records `Lightning` adds, [entities.md](entities.md)): depth test off, culling off,
 additive, `gfx\lightning2.tga` × white. With d the direction from the start A to the end B (normalised, `VectorNormalize`
