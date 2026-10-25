@@ -1,4 +1,4 @@
-# Checkpoint — 2026-10-25 (formats, entities, the script interpreter, H2, the world, the level's end, H4: the level drawn, the HUD, D3D12MA, the frame rate cap, the dev mode, the render hitches, Vulkan's pipeline cache, the backends' modern paths, the starting upgrades, the menus, AirStrike 3D's start-game menu)
+# Checkpoint — 2026-10-25 (formats, entities, the script interpreter, H2, the world, the level's end, H4: the level drawn, the HUD, D3D12MA, the frame rate cap, the dev mode, the render hitches, Vulkan's pipeline cache, the backends' modern paths, the starting upgrades, the menus, AirStrike 3D's start-game menu, its other menus)
 
 Start here each session. Then [docs/design.md](docs/design.md), [TASKS.md](TASKS.md) and
 [docs/reverse-engineering.md](docs/reverse-engineering.md).
@@ -102,6 +102,8 @@ Start here each session. Then [docs/design.md](docs/design.md), [TASKS.md](TASKS
   Up / Down / Left / Right (locked ones skipped); Start on A / Return; in 2 Players player 2's device as set in
   Configure Controls moves only player 2's helicopter; the mouse as the original; the focused section marked by a
   glowing rectangle with "P1" at its bottom left, always shown.
+- **AirStrike 3D's Options in II's three tabs** (user, 2026-10-25, over its original one page with Configure Controls as
+  a picture button): in its look (its headers, its black box with the tabs along the top, its picture buttons).
 - **Game repos use hanatoka-engine as a git submodule**; **dev mode in every build, off by default**; **all the
   proposed third-party libraries allowed** (SDL3, Dear ImGui, Vulkan SDK, libopenmpt, stb_image or libjpeg / libpng,
   zlib) (user, 2026-10-19).
@@ -772,6 +774,21 @@ progress' defaults corrected** (the executable's tables open p_comanche and miss
 already written keeps its own). Checked: Debug builds clean (the engine, AirStrike 3D's repo), 131 tests (new:
 menus_airstrike3d_end_menus), the game started with its executable read (no warning).
 
+**2026-10-25, AirStrike 3D's other menus** (user: "continue for all of this"; rea reconnected mid-session: Ghidra
+through rea, the handlers Ghidra has no functions for by capstone, the draws by the emulator as before): read Top Scores
+(0x429d00 / 0x429870 / 0x429820), the top scores' check and insert (0x40bde0, 0x40be90), the name entry (0x427c00 /
+0x4279e0 / 0x4279b0 / 0x427980), its text field (0x423840), Options (0x428a30, 0x428520 / 0x428230 / 0x4280e0, 0x427f60),
+the slider (0x420e30 / 0x4210d0), Configure Controls (0x420bd0 / 0x4208e0 / 0x4207a0, its rows 0x4205c0), Information
+(0x4263b0 / 0x426060 / 0x4250e0, its ten pages; the text mapped to the October build, one line reworded there), the
+credits (0x425f90), the loading picture (0x404230). **User decision**: AirStrike 3D's Options in II's three tabs (not its
+original one page with the Configure Controls picture). Built: the main menu's Top Scores, Options and Information and the
+pause menu's Options (`Action::NotBuilt` gone), each in AirStrike 3D's look (`drawAirStrike3DHeader`, the box, the
+picture buttons; the slider, binding rows, text field and Device row's look; `HudTexture::TopScores0` … `SlideButton2`);
+the information pages from the player's executable (`PAGE_TEXT_AIRSTRIKE3D`, `readExecutableText` one function for the
+three) with the credits as the tenth page; the name entry after a game (`AirStrikeGame`'s exclusion gone). Left: the
+loading picture (none of the three games has one yet: one job), AirStrike 3D's player record (with its game). Checked:
+Debug builds clean (the engine; the three game repos Debug and Release), 132 tests (new: menus_airstrike3d_more_menus).
+
 - Inventory pages: [docs/games/airstrike-3d.md](docs/games/airstrike-3d.md),
   [docs/games/airstrike-3d-ii.md](docs/games/airstrike-3d-ii.md),
   [docs/games/airstrike-3d-ii-gulf-thunder.md](docs/games/airstrike-3d-ii-gulf-thunder.md); side by side and the
@@ -867,11 +884,14 @@ menus_airstrike3d_end_menus), the game started with its executable read (no warn
    game's end and Game Over** (built 2026-10-25; the dev mode's World panel "End the level", losing every life): the
    title's glow, the numbers' box and timing, the grid there (another helicopter for the next level), Restart / Quit /
    Continue; after mission20 the typed text and Continue; Game Over's red tint and its title fading in over 2 s, the
-   buttons appearing at 2 s. **Shortcuts meanwhile**: Top Scores, Options, Information and the pause menu's Options log
-   "not built"; no name entry after a game. **Next**: AirStrike 3D's Top Scores (0x429d00), Options (0x428a30 /
-   0x428520), Configure Controls (0x420bd0), Information (0x4263b0), the credits (0x425f90), the name entry (0x427c00),
-   the loading picture (0x404230) (the list in menus.md); AirStrike 3D's player record (20 weapon slots cleared each
-   level by its `G_NewGame`, the helicopter choice at +0x88) with its game.
+   buttons appearing at 2 s. **AirStrike 3D's other menus** (built 2026-10-25, menus.md): **the user tests** against the
+   sandbox: Top Scores (the header, the box, the table's colours and places), Information (the ten pages: titles, lines,
+   the icons' places and blends, the credits page; Left / Right), the name entry (lose every life with a top-15 score:
+   "Please enter your name:", typing, Ok, then Top Scores), Options in II's tabs in this look (the tabs' place on the box,
+   the sliders' knobs and their glow, Apply's picture appearing after a display change, the pause menu's Options with the
+   display rows greyed; Controls: the rows, the capture, the Device row). **Next**: the loading pictures (the three games:
+   a frame drawn before the level loads; AirStrike 3D's 0x404230 read); AirStrike 3D's player record (20 weapon slots
+   cleared each level by its `G_NewGame`, the helicopter choice at +0x88) with its game.
 3. **The draw code, open points**: whether the shadows are as faint as the original's (a sandbox screenshot), the terrain's texture
    orientation against a screenshot from the sandbox, AirStrike 3D's OpenGL renderer and its water, the `water`
    value, the 14 32-bit TGAs with 0 alpha bits in AirStrike 3D II (D3DX would load them opaque).

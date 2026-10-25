@@ -38,6 +38,7 @@ namespace hanatoka::airstrike
 		constexpr const char* GAME_MODES_AIRSTRIKE3D[] = { "1 Player", "2 Players" };
 		constexpr bool GRID_SHIFTED[] = { true, true, true, false, false, true, false, true, true, false };
 		constexpr uint32 AIRSTRIKE3D_RED = 0xff0030c0u;		// AirStrike 3D's labels (its lists' and cyclers')
+		constexpr uint32 AIRSTRIKE3D_FILL = 0x80000060u;	// its focused rows' fill, dark red (II's dark green 0x80006000)
 
 		// Options' values (0x49e6a8, 0x49e6b4)
 		constexpr const char* OFF_ON[] = { "Off", "On" };
@@ -76,6 +77,10 @@ namespace hanatoka::airstrike
 		constexpr const char* TABS[] = { "General", "Enhancements", "Controls" };
 		constexpr int TAB_ID = 30;				// the tabs' items: 30 … 32
 		constexpr int OPTIONS_X = 190, OPTIONS_Y = 165, OPTIONS_WIDTH = 420, OPTIONS_HEIGHT = 320;	// the tabs' panel
+		// AirStrike 3D's: its Options' box (0x428230: (210, 140) 380 × 290) made 30 taller for Configure Controls' rows
+		// under the tabs
+		constexpr int AIRSTRIKE3D_OPTIONS_X = 210, AIRSTRIKE3D_OPTIONS_Y = 140, AIRSTRIKE3D_OPTIONS_WIDTH = 380,
+			AIRSTRIKE3D_OPTIONS_HEIGHT = 320;
 		std::string deviceLabel(const std::string& device)	{ return (device == "Mouse") ? "Mouse & Keyboard" : device; }
 
 		// The top scores' ranks by the level reached (0x49cba4)
@@ -141,6 +146,29 @@ namespace hanatoka::airstrike
 		// AirStrike 3D's game's end (0x424520's lines; the October 2007 build's addresses, AirStrike3D.exe with the startup
 		// fix: the January build's are 0x4486c0, 0x446abc, 0x4486d4, 0x448710, 0x448744)
 		constexpr uint32 GAME_DONE_TEXT_AIRSTRIKE3D[] = { 0x449d6c, 0x447abc, 0x449d80, 0x449dbc, 0x449df0 };
+		// Its information pages (0x426060's nine, the October build's addresses as above; 0x447abc the blank lines). The
+		// October build reworded one line of the overview (0x44a518: "in the Game" for "in the Air Strike 3D")
+		constexpr uint32 BLANK_AIRSTRIKE3D = 0x447abc;
+		constexpr PageText PAGE_TEXT_AIRSTRIKE3D[] = {
+			{ 0x44a1f8, { 0x449ea4, 0x449ed8, 0x449f20, 0x449f68, 0x449fb4, BLANK_AIRSTRIKE3D, 0x449fd0, 0x44a01c, BLANK_AIRSTRIKE3D,
+				0x44a048, 0x44a090, 0x44a0d8, 0x44a120, 0x44a170, 0x44a1bc } },
+			{ 0x44a430, { 0x44a210, 0x44a258, 0x44a2a0, 0x44a2e8, 0x44a330, 0x44a370, 0x44a3b8, 0x44a400, BLANK_AIRSTRIKE3D,
+				0x44a410 } },
+			{ 0x44a688, { 0x44a448, 0x44a488, 0x44a4c8, 0x44a508, BLANK_AIRSTRIKE3D, 0x44a518, 0x44a558, BLANK_AIRSTRIKE3D,
+				0x44a5a0, 0x44a5e8, 0x44a630, 0x44a674 } },
+			{ 0x44a850, { 0x44a694, 0x44a6a4, 0x44a6e0, BLANK_AIRSTRIKE3D, 0x44a71c, 0x44a72c, 0x44a768, BLANK_AIRSTRIKE3D,
+				0x44a77c, 0x44a78c, 0x44a7c8, BLANK_AIRSTRIKE3D, 0x44a7fc, 0x44a808, 0x44a840, BLANK_AIRSTRIKE3D } },
+			{ 0x44aa94, { 0x44a870, 0x44a884, 0x44a8c0, BLANK_AIRSTRIKE3D, 0x44a904, 0x44a914, BLANK_AIRSTRIKE3D, 0x44a954,
+				0x44a95c, 0x44a99c, 0x44a9d8, 0x44aa18, BLANK_AIRSTRIKE3D, 0x44aa30, 0x44aa3c, 0x44aa7c } },
+			{ 0x44ab3c, { 0x44aab4, 0x44aac4, 0x44ab00, BLANK_AIRSTRIKE3D, 0x44ab18, 0x44ab28 } },
+			{ 0x44ad90, { 0x44ab5c, 0x44ab70, 0x44abac, BLANK_AIRSTRIKE3D, 0x44abec, 0x44abfc, BLANK_AIRSTRIKE3D, 0x44ac34,
+				0x44ac54, 0x44ac90, 0x44accc, BLANK_AIRSTRIKE3D, 0x44acd4, 0x44acf0, 0x44ad2c, 0x44ad64 } },
+			{ 0x44ae28, { 0x44ada8, 0x44adbc, 0x44adf4 } },
+			{ 0x44aff0, { 0x44ae40, 0x44ae50, 0x44ae8c, BLANK_AIRSTRIKE3D, 0x44aecc, 0x44aedc, BLANK_AIRSTRIKE3D, 0x44af04,
+				0x44af14, BLANK_AIRSTRIKE3D, 0x44af50, 0x44af64, 0x44afa0, 0x44afd8 } } };
+		// Its credits, the information's last page (0x425f90; two blank lines first, under "CREDITS")
+		constexpr const char* CREDITS_AIRSTRIKE3D[] = { " ", " ", "PROGRAMMING", "Anton Petrov", " ", "ART & LEVEL DESIGN",
+			"Dmitry Zakharov", " ", "SOUND EFFECTS", "Konstantin Elgazin", " ", "MUSIC", "Alexander Matchugovsky" };
 
 		// The information pages' pictures (0x4179f0, white, 66 × 35 at x 60): the page, the sheet, y, the UVs, the blend
 		struct PageIcon { int mPage; HudTexture mTexture; int mY; std::array<float, 4> mUv; BlendMode mBlend; };
@@ -158,6 +186,18 @@ namespace hanatoka::airstrike
 			{ 6, I, 194, { 0.258f, 0.453f, 0.516f, 0.727f }, ALPHA }, { 6, I, 256, { 0.774f, 0.727f, 0.998f, 1.0f }, ALPHA },
 			{ 6, I, 310, { 0.258f, 0.727f, 0.516f, 1.0f }, ALPHA }, { 6, I, 378, { 0.0f, 0.453f, 0.258f, 0.727f }, ADD },
 			{ 7, I, 194, { 0.516f, 0.453f, 0.774f, 0.727f }, ALPHA }, { 7, I, 256, { 0.774f, 0.453f, 0.998f, 0.727f }, ALPHA } };
+		// AirStrike 3D's (0x426060's pages)
+		constexpr PageIcon PAGE_ICONS_AIRSTRIKE3D[] = {
+			{ 3, W, 154, { 0.0f, 0.727f, 0.258f, 1.0f }, ADD }, { 3, W, 226, { 0.258f, 0.727f, 0.516f, 1.0f }, ADD },
+			{ 3, W, 298, { 0.516f, 0.727f, 0.774f, 1.0f }, ADD }, { 3, W, 370, { 0.774f, 0.727f, 0.998f, 1.0f }, ADD },
+			{ 4, W, 154, { 0.516f, 0.453f, 0.774f, 0.727f }, ADD }, { 4, W, 220, { 0.774f, 0.453f, 0.998f, 0.727f }, ADD },
+			{ 4, W, 298, { 0.0f, 0.18f, 0.258f, 0.453f }, ADD }, { 4, W, 380, { 0.258f, 0.453f, 0.516f, 0.727f }, ADD },
+			{ 5, W, 154, { 0.0f, 0.453f, 0.258f, 0.727f }, ADD }, { 5, W, 220, { 0.258f, 0.18f, 0.516f, 0.453f }, ADD },
+			{ 6, M, 154, { 0.0f, 0.727f, 0.258f, 1.0f }, ALPHA }, { 6, M, 220, { 0.516f, 0.727f, 0.774f, 1.0f }, ALPHA },
+			{ 6, M, 288, { 0.258f, 0.727f, 0.516f, 1.0f }, ALPHA }, { 6, M, 378, { 0.774f, 0.727f, 0.998f, 1.0f }, ALPHA },
+			{ 7, M, 154, { 0.0f, 0.501f, 0.258f, 0.727f }, ALPHA },
+			{ 8, I, 154, { 0.516f, 0.727f, 0.774f, 1.0f }, ALPHA }, { 8, I, 216, { 0.774f, 0.727f, 0.998f, 1.0f }, ALPHA },
+			{ 8, I, 270, { 0.258f, 0.727f, 0.516f, 1.0f }, ALPHA }, { 8, I, 348, { 0.0f, 0.453f, 0.258f, 0.727f }, ADD } };
 	}
 
 	Menus::Menus(Sound& sound, MenuLook look) : mSound(sound), mLook(look)
@@ -168,6 +208,8 @@ namespace hanatoka::airstrike
 			mLabelColor = GULF_GREY;
 			mInterface = HudTexture::InterfaceGulf;
 		}
+		if (isAirStrike3D())
+			mLabelColor = AIRSTRIKE3D_RED;
 		mMain.mKind = Kind::Main;
 		mQuitConfirm.mKind = Kind::QuitConfirm;
 		if (isAirStrike3D())
@@ -279,21 +321,15 @@ namespace hanatoka::airstrike
 
 	Menus::ExecutableText Menus::readExecutableText(const Executable& executable, MenuLook look)
 	{
-		if (look == MenuLook::AirStrike3D)
-		{
-			// (only the game's end so far)
-			ExecutableText text;
-			for (uint32 address : GAME_DONE_TEXT_AIRSTRIKE3D)
-				text.mGameDone.push_back(executable.string(address));
-			return text;
-		}
-		const bool gulf = look == MenuLook::GulfThunder;
+		// (AirStrike 3D has no radio talk)
+		const bool gulf = look == MenuLook::GulfThunder, as3 = look == MenuLook::AirStrike3D;
 		const uint32 table = gulf ? TALK_TABLE_GULF : TALK_TABLE;
-		const std::span<const PageText> pages = gulf ? std::span<const PageText>(PAGE_TEXT_GULF) : std::span<const PageText>(PAGE_TEXT);
-		const std::span<const uint32> gameDone = gulf ? std::span<const uint32>(GAME_DONE_TEXT_GULF)
-			: std::span<const uint32>(GAME_DONE_TEXT);
+		const std::span<const PageText> pages = as3 ? std::span<const PageText>(PAGE_TEXT_AIRSTRIKE3D)
+			: gulf ? std::span<const PageText>(PAGE_TEXT_GULF) : std::span<const PageText>(PAGE_TEXT);
+		const std::span<const uint32> gameDone = as3 ? std::span<const uint32>(GAME_DONE_TEXT_AIRSTRIKE3D)
+			: gulf ? std::span<const uint32>(GAME_DONE_TEXT_GULF) : std::span<const uint32>(GAME_DONE_TEXT);
 		ExecutableText text;
-		for (size_t i = 0; i < (gulf ? TALK_LISTS_GULF : TALK_LISTS); ++i)
+		for (size_t i = 0; i < (as3 ? 0 : gulf ? TALK_LISTS_GULF : TALK_LISTS); ++i)
 		{
 			std::vector<ExecutableText::Line>& lines = text.mTalk.emplace_back();
 			for (uint32 entry = executable.word(table + uint32(i) * 4).value_or(0); entry != 0; entry += 8)
@@ -336,6 +372,12 @@ namespace hanatoka::airstrike
 		item.mFlags |= NO_HOVER_SOUND;
 		item.mWidth = float(label);
 		item.mSlide = 0.0f;
+		if (isAirStrike3D())
+		{
+			// (Hanatoka's: AirStrike 3D has no text buttons; Configure Controls' Device is a row of text, 16 high)
+			place(item, label, 16);
+			return;
+		}
 		if (isGulf())
 		{
 			// Gulf Thunder's 0x4228a0: the box the label's width (or the minimum, else the label's width kept as it), 37
@@ -589,7 +631,7 @@ namespace hanatoka::airstrike
 		// AirStrike 3D's 0x4220a0: per cell (5 × 2, 72 apart) a dark red outline 64 square (opaque); white, the chosen
 		// one's icon_border_2 added round it 72 square (player 2's too in co-op, unless the same); under the mouse, an open
 		// one's added in the pulsing grey ((sin(2πc) × 0.5 + 0.5) × 255, as the picture buttons')
-		const int pulse = int((std::sin(double(mClock + mClock) * 3.141592653589793) * 0.5 + 0.5) * 255.0);
+		const int pulse = int(pulseGrey());
 		const int first = mChoices.mHelicopters[0], second = mChoices.mHelicopters[1];
 		const auto cell = [&grid](int i) { return std::array<int, 2>{ grid.mX + (i % 5) * 72, grid.mY + (i / 5) * 72 }; };
 		for (int i = 0; i < 10; ++i)
@@ -728,6 +770,8 @@ namespace hanatoka::airstrike
 	{
 		// 0x42a7b0: "Page:" (a cycler, flags 0x2100, at (400, 520): "1 of 8" … "8 of 8"), "  Back  " (id 1) at (50, 520).
 		// (0x42a880 then registers weapons.tga, missiles.tga, items.tga: the HUD's sheets)
+		// AirStrike 3D's 0x4263b0: "Page:" at (400, 440), "1 of 10" …: its nine pages and the credits; Back (1) a picture at
+		// (50, 450)
 		Menu& menu = mInformation;
 		menu.mItems.clear();
 		Item& page = menu.mItems.emplace_back();
@@ -735,10 +779,18 @@ namespace hanatoka::airstrike
 		page.mFlags = 0x2100;
 		page.mLabel = "Page:";
 		page.mX = 400;
-		page.mY = 520;
-		for (size_t i = 0; i < mText.mPages.size(); ++i)
-			page.mValues.push_back(std::to_string(i + 1) + " of " + std::to_string(mText.mPages.size()));
+		page.mY = isAirStrike3D() ? 440 : 520;
+		const size_t pages = mText.mPages.size() + (isAirStrike3D() ? 1 : 0);
+		for (size_t i = 0; i < pages; ++i)
+			page.mValues.push_back(std::to_string(i + 1) + " of " + std::to_string(pages));
 		setUpCycler(page);
+		if (isAirStrike3D())
+		{
+			addPicture(menu, 1, 50, 450, 128, 64, HudTexture::Back1, HudTexture::Back2, { 0.0f, 0.0f, 1.0f, 1.0f }).mFlags |= NO_KEY_FOCUS;
+			menu.mFocused = -1;
+			menu.mHovered = -1;
+			return;
+		}
 		Item& back = menu.mItems.emplace_back();
 		back.mId = 1;
 		back.mFlags |= NO_KEY_FOCUS;			// (Hanatoka's: Escape for the keys and the pad)
@@ -754,16 +806,29 @@ namespace hanatoka::airstrike
 	{
 		// The page's title white at (60, 120); its lines orange from y 184, 18 apart (the overview's at x 60, the others'
 		// at 140 with the markup); its pictures, white
+		// (AirStrike 3D's 0x426060: the title at (60, 80), the lines from 144, the story's and overview's three pages at x 60;
+		// after its nine pages the credits, 0x425f90: "CREDITS" white centred at (400, 144), the lines orange centred from
+		// 144)
+		const bool as3 = isAirStrike3D();
+		if (as3 && size_t(page) == mText.mPages.size())
+		{
+			layer.addText("CREDITS", 400, 144, 0xffffffu, Layer2D::TEXT_CENTRED);
+			for (size_t i = 0; i < std::size(CREDITS_AIRSTRIKE3D); ++i)
+				layer.addText(CREDITS_AIRSTRIKE3D[i], 400, 144 + int(i) * 18, mHighlightColor, Layer2D::TEXT_CENTRED);
+			return;
+		}
 		if (page < 0 || size_t(page) >= mText.mPages.size())
 			return;
 		const ExecutableText::Page& text = mText.mPages[size_t(page)];
-		layer.addText(text.mTitle, 60, 120, 0xffffffu);
+		layer.addText(text.mTitle, 60, as3 ? 80 : 120, 0xffffffu);
+		const bool plain = page < (as3 ? 3 : 1);
 		for (size_t i = 0; i < text.mLines.size(); ++i)
-			layer.addText(text.mLines[i], (page == 0) ? 60 : 140, 184 + int(i) * 18, mHighlightColor, (page == 0) ? 0 : Layer2D::TEXT_MARKUP);
+			layer.addText(text.mLines[i], plain ? 60 : 140, (as3 ? 144 : 184) + int(i) * 18, mHighlightColor,
+				plain ? 0 : Layer2D::TEXT_MARKUP);
 		// (Gulf Thunder's pages: II's pictures without II's third weapons page, 0x427ed0 … 0x428a20)
 		const int iconPage = (isGulf() && page >= 3) ? page + 1 : page;
 		layer.setColor(1.0f, 1.0f, 1.0f, 1.0f);
-		for (const PageIcon& icon : PAGE_ICONS)
+		for (const PageIcon& icon : as3 ? std::span<const PageIcon>(PAGE_ICONS_AIRSTRIKE3D) : std::span<const PageIcon>(PAGE_ICONS))
 		{
 			if (icon.mPage == iconPage)
 				layer.addQuad(icon.mTexture, 60.0f, float(icon.mY), 66.0f, 35.0f, icon.mUv, icon.mBlend);
@@ -876,15 +941,21 @@ namespace hanatoka::airstrike
 	{
 		// 0x42e0d0: " Back " at (30, 520). (" Post Scores " (id 2, centred at (400, 520), sent to DivoGames' server by
 		// 0x414080) is added only with the online flag 0x2219248, which nothing sets: left out)
+		// AirStrike 3D's 0x429d00: Back (1) a picture at (50, 450) (Post Scores the same way left out)
 		Menu& menu = mTopScores;
 		menu.mItems.clear();
-		Item& back = menu.mItems.emplace_back();
-		back.mId = 1;
-		back.mFlags |= NO_KEY_FOCUS;			// (Hanatoka's: Escape for the keys and the pad)
-		back.mLabel = label(" Back ", "   Back   ");
-		back.mX = 30;
-		back.mY = 520;
-		setUpButton(back);
+		if (isAirStrike3D())
+			addPicture(menu, 1, 50, 450, 128, 64, HudTexture::Back1, HudTexture::Back2, { 0.0f, 0.0f, 1.0f, 1.0f }).mFlags |= NO_KEY_FOCUS;
+		else
+		{
+			Item& back = menu.mItems.emplace_back();
+			back.mId = 1;
+			back.mFlags |= NO_KEY_FOCUS;			// (Hanatoka's: Escape for the keys and the pad)
+			back.mLabel = label(" Back ", "   Back   ");
+			back.mX = 30;
+			back.mY = 520;
+			setUpButton(back);
+		}
 		menu.mFocused = -1;
 		menu.mHovered = -1;
 	}
@@ -1075,13 +1146,19 @@ namespace hanatoka::airstrike
 		field.mTop = field.mY;
 		field.mRight = field.mX + field.mBoxWidth;
 		field.mBottom = field.mY + 16;
-		Item& ok = menu.mItems.emplace_back();
-		ok.mId = 1;
-		ok.mFlags = CENTRED;
-		ok.mLabel = label("  Ok  ", "   Ok   ");
-		ok.mX = 400;
-		ok.mY = 520;
-		setUpButton(ok);
+		// (AirStrike 3D's 0x427c00: the same field (its type 2), Ok a picture at (350, 320), apply_ok's right part)
+		if (isAirStrike3D())
+			addPicture(menu, 1, 350, 320, 100, 64, HudTexture::ApplyOk1, HudTexture::ApplyOk2, { 0.6094f, 0.0f, 1.0f, 1.0f });
+		else
+		{
+			Item& ok = menu.mItems.emplace_back();
+			ok.mId = 1;
+			ok.mFlags = CENTRED;
+			ok.mLabel = label("  Ok  ", "   Ok   ");
+			ok.mX = 400;
+			ok.mY = 520;
+			setUpButton(ok);
+		}
 		menu.mFocused = -1;
 		menu.mHovered = -1;
 		push(menu);
@@ -1142,9 +1219,10 @@ namespace hanatoka::airstrike
 	void Menus::drawTextField(const Item& item, Layer2D& layer) const
 	{
 		// 0x427940: a dark green fill (left − 2, top, width + 4, height), the text white at (x, y); focused and not disabled,
-		// every other quarter second the cursor, "_" in the digits, after the text before it
+		// every other quarter second the cursor, "_" in the digits, after the text before it. (AirStrike 3D's 0x423840: the
+		// fill dark red)
 		layer.addFill(float(item.mLeft - 2), float(item.mTop), float(item.mRight - item.mLeft + 4), float(item.mBottom - item.mTop),
-			0x80006000u, BlendMode::Alpha);
+			isAirStrike3D() ? AIRSTRIKE3D_FILL : 0x80006000u, BlendMode::Alpha);
 		layer.addText(item.mText, item.mX, item.mY, 0xffffffu);
 		if ((item.mFlags & FOCUSED) && (int64(mTimeMs) / 250) % 2 == 1 && !(item.mFlags & DISABLED))
 			layer.addDigits("_", item.mX + textWidth(std::string_view(item.mText).substr(0, size_t(item.mCursor))), item.mY, 1.0f);
@@ -1546,15 +1624,18 @@ namespace hanatoka::airstrike
 		switch (menu.mKind)
 		{
 		case Kind::Main:
-			// AirStrike 3D's 0x4271b0: Start Game (1) the start-game menu (0x428db0), Exit (5) the quit confirmation
-			// (0x424340); Top Scores (2: 0x429d00), Options (3: 0x428a30) and Information (4: 0x4263b0) not built yet
+			// AirStrike 3D's 0x4271b0: Start Game (1) the start-game menu (0x428db0), Top Scores (2: 0x429d00), Options (3:
+			// 0x428a30), Information (4: 0x4263b0), Exit (5) the quit confirmation (0x424340)
 			if (isAirStrike3D())
 			{
 				switch (item.mId)
 				{
 				case 1:		buildStartGameAirStrike3D();	push(mStartGame);	return Action::None;
+				case 2:		buildTopScores();	push(mTopScores);	return Action::None;
+				case 3:		openOptions();	return Action::None;
+				case 4:		buildInformation();	push(mInformation);	return Action::None;
 				case 5:		push(mQuitConfirm);	return Action::None;
-				default:	return Action::NotBuilt;
+				default:	return Action::None;
 				}
 			}
 			// M_MainMenuEvent (0x42b7c0): each opens its menu; the ones not built yet ask the game instead
@@ -1683,18 +1764,8 @@ namespace hanatoka::airstrike
 		case Kind::Pause:
 			// 0x42a8c0: Resume pops (the pause cleared); Options opens Options; Quit ends the level, loads the menus'
 			// background level and opens the main menu; Restart ends the level and starts it again from the starting
-			// upgrades (0x4138f0, 0x410cd0). AirStrike 3D's 0x4263f0: Resume, Options (not built yet), Quit Game (3: the
-			// level ended, the background level, the main menu: 0x4278e0)
-			if (isAirStrike3D())
-			{
-				switch (item.mId)
-				{
-				case 1:		pop();	return Action::Resume;
-				case 2:		return Action::NotBuilt;
-				case 3:		return Action::QuitToMenu;
-				default:	return Action::None;
-				}
-			}
+			// upgrades (0x4138f0, 0x410cd0). AirStrike 3D's 0x4263f0: Resume, Options, Quit Game (3: the level ended, the
+			// background level, the main menu: 0x4278e0); no Restart
 			switch (item.mId)
 			{
 			case 1:		pop();	return Action::Resume;
@@ -1879,6 +1950,48 @@ namespace hanatoka::airstrike
 				drawGameOverAirStrike3D(menu, layer);
 				drawItems(menu, seconds, layer);
 				break;
+			case Kind::TopScores:
+				// 0x429870: the bars and lines, a black box (130, 140) 540 × 298 at alpha 0x50, the header, the table
+				drawAirStrike3DBars(false, layer);
+				layer.addFill(130.0f, 140.0f, 540.0f, 298.0f, 0x50000000u, BlendMode::Alpha);
+				drawAirStrike3DHeader(HudTexture::TopScores0, 225.0f, 350.0f, layer);
+				drawTopScores(menu, layer);
+				drawItems(menu, seconds, layer);
+				break;
+			case Kind::Options:
+			case Kind::Enhancements:
+			case Kind::Controls:
+				// 0x428230 (Options' header) and 0x4208e0 (Configure Controls'): the bars and lines, the header, the black box
+				// at alpha 0x50 (Hanatoka's: one box for the three tabs, the tabs along its top)
+				if (menu.mKind == Kind::Options)
+					updateOptions(menu);
+				drawAirStrike3DBars(false, layer);
+				if (menu.mKind == Kind::Controls)
+					drawAirStrike3DHeader(HudTexture::ControlsHeader0, 242.0f, 316.0f, layer);
+				else
+					drawAirStrike3DHeader(HudTexture::OptionsHeader0, 272.0f, 256.0f, layer);
+				layer.addFill(float(AIRSTRIKE3D_OPTIONS_X), float(AIRSTRIKE3D_OPTIONS_Y), float(AIRSTRIKE3D_OPTIONS_WIDTH),
+					float(AIRSTRIKE3D_OPTIONS_HEIGHT), 0x50000000u, BlendMode::Alpha);
+				drawItems(menu, seconds, layer);
+				drawTabs(menu, layer);
+				break;
+			case Kind::Information:
+				// 0x426060: the bars and lines, the page, the two hints grey at (570, 460) and (570, 480) (Left / Right as
+				// II's, user decision 2026-10-24), the items
+				drawAirStrike3DBars(false, layer);
+				drawInformationPage(menu.mItems[0].mValue, layer);
+				layer.addText("Left - Previous Page", 570, 460, 0x808080u);
+				layer.addText("Right - Next Page", 570, 480, 0x808080u);
+				drawItems(menu, seconds, layer);
+				break;
+			case Kind::NameEntry:
+				// 0x4279e0: the bars and lines, a black box (210, 220) 380 × 160 at alpha 0x50, the question centred at (400,
+				// 240) in orange, the items
+				drawAirStrike3DBars(false, layer);
+				layer.addFill(210.0f, 220.0f, 380.0f, 160.0f, 0x50000000u, BlendMode::Alpha);
+				layer.addText("Please enter your name:", 400, 240, mHighlightColor, Layer2D::TEXT_CENTRED);
+				drawItems(menu, seconds, layer);
+				break;
 			default:
 				drawItems(menu, seconds, layer);
 				break;
@@ -2030,6 +2143,17 @@ namespace hanatoka::airstrike
 
 	void Menus::drawButton(Item& item, float seconds, Layer2D& layer)
 	{
+		// (AirStrike 3D's look: the label as its cyclers draw theirs, no rise)
+		if (isAirStrike3D())
+		{
+			if (item.mFlags & HIDDEN)
+				return;
+			if (item.mFlags & FOCUSED)
+				layer.addFill(float(item.mLeft - 2), float(item.mTop - 1), float(item.mRight - item.mLeft + 4),
+					float(item.mBottom - item.mTop + 2), AIRSTRIKE3D_FILL, BlendMode::Alpha);
+			layer.addText(item.mLabel, item.mLeft, item.mTop, labelColor(item.mFlags));
+			return;
+		}
 		// 0x423f00: rises from the screen's bottom at 4 a second while shown (sinks while hidden)
 		if (!(item.mFlags & HIDDEN))
 		{
@@ -2098,7 +2222,7 @@ namespace hanatoka::airstrike
 			// the mouse (26 high) an arrow's scroller_2 added in the pulsing grey. The rows: the selected one orange on a
 			// dark red fill, a disabled one 0x808080, the others red
 			const float barX = float(item.mRight - 22);
-			const uint32 grey = uint32(int((std::sin(double(mClock + mClock) * 3.141592653589793) * 0.5 + 0.5) * 255.0));
+			const uint32 grey = pulseGrey();
 			const auto arrow = [&](float y, float height, const std::array<float, 4>& uv, int top)
 			{
 				layer.setColor(1.0f, 1.0f, 1.0f, 1.0f);
@@ -2195,19 +2319,20 @@ namespace hanatoka::airstrike
 	{
 		// The header on a dark green bar (130, 180, 540 × 20; 0x80006000), orange: #, Name, Score, Rank at y 182; then the
 		// 15 scores from y 204, 18 apart: the place orange, the name green, the score in digits (0x4263e0), the rank by
-		// the level reached green
-		layer.addFill(130.0f, 180.0f, 540.0f, 20.0f, 0x80006000u, BlendMode::Alpha);
-		layer.addText("#", 138, 182, mHighlightColor);
-		layer.addText("Name", 168, 182, mHighlightColor);
-		layer.addText("Score", 393, 182, mHighlightColor);
-		layer.addText("Rank", 533, 182, mHighlightColor);
+		// the level reached green. (AirStrike 3D's 0x429870: 40 higher, the bar dark red, the names and ranks red)
+		const int top = isAirStrike3D() ? 140 : 180;
+		layer.addFill(130.0f, float(top), 540.0f, 20.0f, isAirStrike3D() ? AIRSTRIKE3D_FILL : 0x80006000u, BlendMode::Alpha);
+		layer.addText("#", 138, top + 2, mHighlightColor);
+		layer.addText("Name", 168, top + 2, mHighlightColor);
+		layer.addText("Score", 393, top + 2, mHighlightColor);
+		layer.addText("Rank", 533, top + 2, mHighlightColor);
 		if (nullptr == mProgress)
 			return;
 		const size_t count = std::min<size_t>(mProgress->mScores.size(), 15);
 		for (size_t i = 0; i < count; ++i)
 		{
 			const Progress::Score& score = mProgress->mScores[i];
-			const int y = 204 + int(i) * 18;
+			const int y = top + 24 + int(i) * 18;
 			layer.addText(std::to_string(i + 1), 138, y, mHighlightColor);
 			layer.addText(score.mName, 168, y, mLabelColor);
 			layer.addDigits(std::to_string(score.mScore), 393, y, 1.0f);
@@ -2267,9 +2392,12 @@ namespace hanatoka::airstrike
 		// 0x42c8d0 with the user's mapping (2026-10-24): Hanatoka's renderer first, Resolution the window size presets,
 		// Refresh rate the frame-rate cap ("FPS Limit"), Color Depth gone, Fullscreen borderless; then the values (0x42c3d0).
 		// Mouse Control is Configure Controls' Device now, Configure Controls a tab; Back and Apply as the original's
+		// (AirStrike 3D's look: the rows 25 higher, in its box under the header, as its own Options 0x428520; Apply its
+		// picture at (600, 450))
 		Menu& menu = mOptionsMenu;
 		menu.mItems.clear();
-		const auto cycler = [&menu](int id, const char* label, int y, std::vector<std::string> values, int value)
+		const int dy = isAirStrike3D() ? -25 : 0;
+		const auto cycler = [&menu, dy](int id, const char* label, int y, std::vector<std::string> values, int value)
 		{
 			Item& item = menu.mItems.emplace_back();
 			item.mType = 6;
@@ -2277,12 +2405,12 @@ namespace hanatoka::airstrike
 			item.mFlags = 0x2100;
 			item.mLabel = label;
 			item.mX = 400;
-			item.mY = y;
+			item.mY = y + dy;
 			item.mValues = std::move(values);
 			setUpCycler(item);
 			item.mValue = value;
 		};
-		const auto slider = [&menu](int id, const char* label, int y, float value)
+		const auto slider = [&menu, dy](int id, const char* label, int y, float value)
 		{
 			Item& item = menu.mItems.emplace_back();
 			item.mType = 7;
@@ -2290,7 +2418,7 @@ namespace hanatoka::airstrike
 			item.mFlags = 0x2100;
 			item.mLabel = label;
 			item.mX = 400;
-			item.mY = y;
+			item.mY = y + dy;
 			setUpSlider(item);
 			item.mSlider = value;
 		};
@@ -2304,12 +2432,17 @@ namespace hanatoka::airstrike
 		slider(5, "Music Volume:", 340, mOptions.mMusicVolume * 10.0f);
 		cycler(0, "3D Sound:", 360, offOn, mOptions.mSound3D ? 1 : 0);
 		cycler(6, "Camera:", 400, std::vector<std::string>(std::begin(CAMERAS), std::end(CAMERAS)), mOptions.mCamera);
-		Item& apply = menu.mItems.emplace_back();
-		apply.mId = 9;
-		apply.mLabel = label(" Apply ", "   Apply   ");
-		apply.mX = 620;
-		apply.mY = 520;
-		setUpButton(apply);
+		if (isAirStrike3D())
+			addPicture(menu, 9, 600, 450, 160, 64, HudTexture::ApplyOk1, HudTexture::ApplyOk2, { 0.0f, 0.0f, 0.625f, 1.0f });
+		else
+		{
+			Item& apply = menu.mItems.emplace_back();
+			apply.mId = 9;
+			apply.mLabel = label(" Apply ", "   Apply   ");
+			apply.mX = 620;
+			apply.mY = 520;
+			setUpButton(apply);
+		}
 		// From a level (0x54329a clear) the display rows can't change: the renderer, Resolution, Refresh rate, Fullscreen
 		// and 3D Sound disabled (flags 0x2102)
 		if (mInLevel)
@@ -2325,7 +2458,8 @@ namespace hanatoka::airstrike
 		// (Hanatoka's) Button Labels, Trigger Fire Rate
 		Menu& menu = mEnhancements;
 		menu.mItems.clear();
-		const auto cycler = [&menu](int id, const char* label, int y, std::vector<std::string> values, int value)
+		const int dy = isAirStrike3D() ? -25 : 0;
+		const auto cycler = [&menu, dy](int id, const char* label, int y, std::vector<std::string> values, int value)
 		{
 			Item& item = menu.mItems.emplace_back();
 			item.mType = 6;
@@ -2333,7 +2467,7 @@ namespace hanatoka::airstrike
 			item.mFlags = 0x2100;
 			item.mLabel = label;
 			item.mX = 400;
-			item.mY = y;
+			item.mY = y + dy;
 			item.mValues = std::move(values);
 			setUpCycler(item);
 			item.mValue = value;
@@ -2349,7 +2483,8 @@ namespace hanatoka::airstrike
 	{
 		// The tabs on the panel's title tab (drawn by drawTabs), the mouse's alone; Back at (50, 520), Escape's for the
 		// keys and the pad. (Gulf Thunder's title over its tab's middles: from x + 62, at top − 45)
-		int x = OPTIONS_X + (isGulf() ? 62 : 28);
+		// (AirStrike 3D's: along its box's top, Back its picture at (50, 450))
+		int x = isAirStrike3D() ? AIRSTRIKE3D_OPTIONS_X + 28 : OPTIONS_X + (isGulf() ? 62 : 28);
 		for (int i = 0; i < int(std::size(TABS)); ++i)
 		{
 			Item& item = menu.mItems.emplace_back();
@@ -2359,20 +2494,25 @@ namespace hanatoka::airstrike
 			item.mFlags = NO_KEY_FOCUS | ((i == tab) ? DISABLED : 0u);
 			item.mLabel = TABS[i];
 			item.mX = x;
-			item.mY = OPTIONS_Y - (isGulf() ? 45 : 35);
+			item.mY = isAirStrike3D() ? AIRSTRIKE3D_OPTIONS_Y + 6 : OPTIONS_Y - (isGulf() ? 45 : 35);
 			item.mLeft = x - 4;
 			item.mRight = x + textWidth(TABS[i]) + 4;
 			item.mTop = item.mY - 4;
 			item.mBottom = item.mY + 18;
 			x += textWidth(TABS[i]) + 24;
 		}
-		Item& back = menu.mItems.emplace_back();
-		back.mId = 1;
-		back.mFlags = NO_KEY_FOCUS;
-		back.mLabel = label("  Back  ", "   Back   ");
-		back.mX = 50;
-		back.mY = 520;
-		setUpButton(back);
+		if (isAirStrike3D())
+			addPicture(menu, 1, 50, 450, 128, 64, HudTexture::Back1, HudTexture::Back2, { 0.0f, 0.0f, 1.0f, 1.0f }).mFlags |= NO_KEY_FOCUS;
+		else
+		{
+			Item& back = menu.mItems.emplace_back();
+			back.mId = 1;
+			back.mFlags = NO_KEY_FOCUS;
+			back.mLabel = label("  Back  ", "   Back   ");
+			back.mX = 50;
+			back.mY = 520;
+			setUpButton(back);
+		}
 		menu.mFocused = -1;
 		menu.mHovered = -1;
 	}
@@ -2447,10 +2587,10 @@ namespace hanatoka::airstrike
 		set.mFlags = 0x2100;
 		set.mLabel = "Controls Set:";
 		set.mX = 400;
-		set.mY = 180;
+		set.mY = isAirStrike3D() ? 170 : 180;		// (AirStrike 3D's look: in its box under the tabs, 10 higher)
 		set.mValues.assign(std::begin(PLAYERS), std::end(PLAYERS));
 		setUpCycler(set);
-		int y = 210;
+		int y = isAirStrike3D() ? 200 : 210;
 		for (size_t i = 0; i < std::size(CONTROL_ROWS); ++i)
 		{
 			if (CONTROL_ROWS[i].mSlot == 0)
@@ -2475,7 +2615,7 @@ namespace hanatoka::airstrike
 		device.mId = DEVICE_ROW;
 		device.mFlags = CENTRED;
 		device.mX = 400;
-		device.mY = 520;
+		device.mY = isAirStrike3D() ? 466 : 520;		// (AirStrike 3D's: under its box)
 		addTabs(menu, 2);
 		updateControlRows();
 	}
@@ -2911,6 +3051,25 @@ namespace hanatoka::airstrike
 		constexpr float TEXEL = 1.0f / 256.0f;
 		const uint32 color = (item.mFlags & FOCUSED) ? mHighlightColor : mLabelColor;
 		layer.addText(item.mLabel, item.mX - 10, item.mY, color, item.mFlags);
+		if (isAirStrike3D())
+		{
+			// AirStrike 3D's 0x4210d0: slider.tga 128 × 16 at (x + 8, y − 2) in the label's colour; the value clamped; white,
+			// slidebutt_1 16 × 32 at (x + 128 × the value's share, y − 10), focused slidebutt_2 added over it in the pulsing
+			// grey
+			layer.setColor(color, false);
+			layer.addQuad(HudTexture::Slider, float(item.mX + 8), float(item.mY - 2), 128.0f, 16.0f, { 0.0f, 0.0f, 1.0f, 1.0f },
+				BlendMode::Alpha);
+			item.mSlider = std::clamp(item.mSlider, float(item.mMinimum), float(item.mMaximum));
+			const float x = float(item.mX + int((item.mSlider - float(item.mMinimum)) * 128.0f / float(item.mMaximum - item.mMinimum)));
+			layer.setColor(0xffffffu, false);
+			layer.addQuad(HudTexture::SlideButton1, x, float(item.mY - 10), 16.0f, 32.0f, { 0.0f, 0.0f, 1.0f, 1.0f }, BlendMode::Alpha);
+			if (item.mFlags & FOCUSED)
+			{
+				layer.setColor(pulseGrey() * 0x10101u, false);
+				layer.addQuad(HudTexture::SlideButton2, x, float(item.mY - 10), 16.0f, 32.0f, { 0.0f, 0.0f, 1.0f, 1.0f }, BlendMode::Add);
+			}
+			return;
+		}
 		// (Gulf Thunder's 0x422e80: the track from (117, 121), the knob from (249, 119))
 		const float tu = isGulf() ? 117.0f : 107.0f, tv = isGulf() ? 121.0f : 156.0f;
 		const float ku = isGulf() ? 249.0f : 239.0f, kv = isGulf() ? 119.0f : 154.0f;
@@ -2933,8 +3092,9 @@ namespace hanatoka::airstrike
 			color = GREY;
 		else if (item.mFlags & FOCUSED)
 		{
+			// (AirStrike 3D's 0x4205c0: dark red, its rows red)
 			layer.addFill(float(item.mLeft - 2), float(item.mTop), float(item.mRight - item.mLeft + 4), float(item.mBottom - item.mTop),
-				0x80006000u, BlendMode::Alpha);
+				isAirStrike3D() ? AIRSTRIKE3D_FILL : 0x80006000u, BlendMode::Alpha);
 			color = mHighlightColor;
 		}
 		const ControlRow& row = CONTROL_ROWS[size_t(item.mId)];
@@ -3108,15 +3268,11 @@ namespace hanatoka::airstrike
 	{
 		// 0x425250: the value clamped; the label before x (its flags: right-aligned), the value after it (flags 0x100)
 		item.mValue = std::clamp(item.mValue, 0, std::max(int(item.mValues.size()) - 1, 0));
-		uint32 color = labelColor(item.mFlags);
-		if (isAirStrike3D())
-		{
-			// AirStrike 3D's 0x421d90: red, 0x404040 disabled; focused, orange on a dark red fill (0x80000060) round its box
-			color = (item.mFlags & DISABLED) ? GREY : (item.mFlags & FOCUSED) ? mHighlightColor : AIRSTRIKE3D_RED;
-			if (item.mFlags & FOCUSED)
-				layer.addFill(float(item.mLeft - 2), float(item.mTop - 1), float(item.mRight - item.mLeft + 4),
-					float(item.mBottom - item.mTop + 2), 0x80000060u, BlendMode::Alpha);
-		}
+		const uint32 color = labelColor(item.mFlags);
+		// AirStrike 3D's 0x421d90: its red, focused orange on a dark red fill (0x80000060) round its box
+		if (isAirStrike3D() && (item.mFlags & FOCUSED))
+			layer.addFill(float(item.mLeft - 2), float(item.mTop - 1), float(item.mRight - item.mLeft + 4),
+				float(item.mBottom - item.mTop + 2), AIRSTRIKE3D_FILL, BlendMode::Alpha);
 		layer.addText(item.mLabel, item.mX - 10, item.mY, color, item.mFlags);
 		if (!item.mValues.empty())
 			layer.addText(item.mValues[size_t(item.mValue)], item.mX + 10, item.mY, color, 0x100);
@@ -3139,10 +3295,14 @@ namespace hanatoka::airstrike
 		layer.addQuad(item.mTexture, x, y, w, h, item.mUv, BlendMode::Alpha);
 		if (item.mFlags & FOCUSED)
 		{
-			const uint32 grey = uint32(int((std::sin(double(mClock + mClock) * 3.141592653589793) * 0.5 + 0.5) * 255.0));
-			layer.setColor(grey * 0x10101u, false);
+			layer.setColor(pulseGrey() * 0x10101u, false);
 			layer.addQuad(item.mTexture2, x, y, w, h, item.mUv, BlendMode::Add);
 		}
+	}
+
+	uint32 Menus::pulseGrey() const
+	{
+		return uint32(int((std::sin(double(mClock + mClock) * 3.141592653589793) * 0.5 + 0.5) * 255.0));
 	}
 
 	void Menus::drawAirStrike3DBars(bool corners, Layer2D& layer) const
@@ -3166,15 +3326,21 @@ namespace hanatoka::airstrike
 		}
 	}
 
+	void Menus::drawAirStrike3DHeader(HudTexture first, float x, float width, Layer2D& layer) const
+	{
+		const HudTexture second = HudTexture(uint8(first) + 1), third = HudTexture(uint8(first) + 2);
+		layer.setColor(1.0f, 1.0f, 1.0f, 1.0f);
+		layer.addQuad(third, x, 63.0f, width, 64.0f, { 0.0f, 0.0f, 1.0f, 1.0f }, BlendMode::Alpha);
+		layer.addQuad(first, x, 63.0f, width, 64.0f, { 0.0f, 0.0f, 1.0f, 1.0f }, BlendMode::Add);
+		layer.addQuad(second, x, 63.0f, width, 64.0f, { 0.0f, 0.0f, 1.0f, 1.0f }, BlendMode::Alpha);
+	}
+
 	void Menus::drawStartGameAirStrike3D(Layer2D& layer) const
 	{
 		// 0x428b10: the bars and lines across (the bottom bar 600 high, off the screen); white, the header 380 × 64 at (210,
 		// 63): starth_2 blended, starth_0 added, starth_1 blended; "Choose mission:" at (300, 140) in orange
 		drawAirStrike3DBars(false, layer);
-		layer.setColor(1.0f, 1.0f, 1.0f, 1.0f);
-		layer.addQuad(HudTexture::StartHeader2, 210.0f, 63.0f, 380.0f, 64.0f, { 0.0f, 0.0f, 1.0f, 1.0f }, BlendMode::Alpha);
-		layer.addQuad(HudTexture::StartHeader0, 210.0f, 63.0f, 380.0f, 64.0f, { 0.0f, 0.0f, 1.0f, 1.0f }, BlendMode::Add);
-		layer.addQuad(HudTexture::StartHeader1, 210.0f, 63.0f, 380.0f, 64.0f, { 0.0f, 0.0f, 1.0f, 1.0f }, BlendMode::Alpha);
+		drawAirStrike3DHeader(HudTexture::StartHeader0, 210.0f, 380.0f, layer);
 		layer.addText("Choose mission:", 300, 140, mHighlightColor);
 	}
 

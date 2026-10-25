@@ -19,7 +19,9 @@
 *	(0x22192b8 / 0x22192d4). Gulf Thunder's look (MenuLook::GulfThunder): its sheet, colours, button, panel, backdrop,
 *	slider, list and labels on the same menus. AirStrike 3D's look (MenuLook::AirStrike3D, its own engine branch: docs/game/
 *	menus.md "AirStrike 3D's menus"): the picture buttons (type 1), the main menu with its bars and the 3D banner, the quit
-*	confirmation, the pause menu and the start-game menu with its helicopters' grid; its other menus not built yet (NotBuilt).
+*	confirmation, the pause menu, the start-game menu with its helicopters' grid, Mission Complete, Game Over, the game's
+*	end, Top Scores, the name entry, Options (II's three tabs in its box: user decision 2026-10-25) and the information
+*	pages with its credits.
 */
 
 #pragma once
@@ -46,16 +48,15 @@ namespace hanatoka::airstrike
 	class Menus
 	{
 	public:
-		// What an activated item asks of the game (the menus not built yet, and the ones that end in the game)
+		// What an activated item asks of the game (the ones that end in the game)
 		// (OptionsChanged: a live option changed, options() has it; ApplyDisplay: Options' Apply, the display rows to apply)
 		// (Resume, Restart, QuitToMenu: the pause menu's)
 		// (NextLevel: Mission Complete's Next)
 		// (GameEnded: Game Over's Quit and the game's end's Continue: QuitToMenu, then the top scores' check, 0x414610)
 		// (NameEntered: the name entry's Ok, enteredName() has it, for 0x4146c0)
 		// (BriefingClosed, DebriefingClosed: a level's radio talk over, at its start or its end; from frame())
-		// (NotBuilt: a menu of AirStrike 3D's look not built yet)
 		enum class Action : uint8 { None, StartGame, Quit, OptionsChanged, ApplyDisplay, Resume, Restart, QuitToMenu, NextLevel,
-			BriefingClosed, DebriefingClosed, GameEnded, NameEntered, NotBuilt };
+			BriefingClosed, DebriefingClosed, GameEnded, NameEntered };
 
 		// The text AirStrike 3D II keeps only in its executable, read from the player's copy (user decision 2026-10-24):
 		// the levels' radio talk (0x49d530: per level, its start then its end, a list of speaker and text; Snake 0, the
@@ -318,6 +319,9 @@ namespace hanatoka::airstrike
 		// AirStrike 3D's frames' bars (0, 0) and (0, 500) 800 × 100 in black, the corner.tga lines at y 487 and 97 (the
 		// main menu's with their corners, 0x4272a0; the others' across, 0x4264a0)
 		void drawAirStrike3DBars(bool corners, Layer2D& layer) const;
+		// Its menus' headers (the start game's 0x428b10, Top Scores', Options', Configure Controls'): white, three pictures
+		// 64 high at (x, 63), their _2 blended, _0 added, _1 blended (first: the _0's; the enum has _1 and _2 after it)
+		void drawAirStrike3DHeader(HudTexture first, float x, float width, Layer2D& layer) const;
 		void buildCredits();						// 0x423d90
 		void buildInformation();					// 0x42a7b0
 		void drawInformationPage(int page, Layer2D& layer) const;	// 0x429890 … 0x42a550
@@ -380,6 +384,8 @@ namespace hanatoka::airstrike
 			bool titleText = true) const;			// (Hanatoka's: false sizes the tab by the title, the caller draws on it)
 		// The labels' colours: grey disabled, the highlight focused, else the label colour
 		uint32 labelColor(uint32 flags) const;
+		// AirStrike 3D's focused pictures' grey, pulsing once a second with the menu's clock c: (sin(2πc) × 0.5 + 0.5) × 255
+		uint32 pulseGrey() const;
 		const char* label(const char* ii, const char* gulf) const	{ return isGulf() ? gulf : ii; }	// a button's, by the look
 		bool isGulf() const							{ return mLook == MenuLook::GulfThunder; }
 		bool isAirStrike3D() const					{ return mLook == MenuLook::AirStrike3D; }

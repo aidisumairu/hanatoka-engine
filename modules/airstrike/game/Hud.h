@@ -40,7 +40,8 @@ namespace hanatoka::airstrike
 		MainMenu1, MainMenu2, Corner, YesNo1, YesNo2,	// (AirStrike 3D's menus')
 		StartHeader0, StartHeader1, StartHeader2, Back1, Back2, Start1, Start2, Scroller1, Scroller2, IconBorder, Icons1,
 		Icons2, Icons3, MissionComplete1, MissionComplete2, Restart1, Restart2, Quit1, Quit2, Continue1, Continue2, GameOver0,
-		GameOver3 };
+		GameOver3, TopScores0, TopScores1, TopScores2, OptionsHeader0, OptionsHeader1, OptionsHeader2, ControlsHeader0,
+		ControlsHeader1, ControlsHeader2, ApplyOk1, ApplyOk2, Slider, SlideButton1, SlideButton2 };
 
 	struct HudTextureFile
 	{

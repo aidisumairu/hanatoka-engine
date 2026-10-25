@@ -761,12 +761,83 @@ HANATOKA_TEST(menus_airstrike3d_look)
 	layer.clear();
 	menus.frame(0.1f, layer);
 	HANATOKA_CHECK(find(HudTexture::MainMenu1, 250.0f) != quads.end());
-	// Options isn't built: the game is told; the pause menu's Quit Game goes back to the main menu
+	// Options (row 318): its General tab under the Options header; the pause menu's Quit Game goes back to the main menu
 	menus.mouseMoved(400, 330);
-	HANATOKA_CHECK(menus.leftClick() == Menus::Action::NotBuilt);
+	HANATOKA_CHECK(menus.leftClick() == Menus::Action::None);
+	layer.clear();
+	menus.frame(0.1f, layer);
+	HANATOKA_CHECK(find(HudTexture::OptionsHeader0, 63.0f) != quads.end());
 	menus.openPause();
 	menus.mouseMoved(400, 350);
 	HANATOKA_CHECK(menus.leftClick() == Menus::Action::QuitToMenu);
+}
+
+HANATOKA_TEST(menus_airstrike3d_more_menus)
+{
+	// AirStrike 3D's Top Scores (0x429d00 / 0x429870: the header, the table 40 higher than II's), the information
+	// (0x4263b0 / 0x426060: the title at y 80, the lines from 144, Right on to the last page, the credits), the name entry
+	// (0x427c00 / 0x4279e0: Ok a picture) and Options (II's tabs in its box: the slider's slidebutt_1, Apply hidden until a
+	// display row changes, Configure Controls under its own header)
+	FileSystem files;
+	Sound sound{ files };
+	Menus menus{ sound, MenuLook::AirStrike3D };
+	Progress progress;
+	progress.mScores = { { "Divo Master", 50000, 6 } };
+	menus.setContent(&progress, {}, {});
+	Menus::ExecutableText text;
+	text.mPages = { { "THE STORY (Page 1 of 2)", { "line" } }, { "PRIMARY WEAPONS", { "{Machine Gun}" } } };
+	menus.setExecutableText(text);
+	Layer2D layer;
+	const std::vector<Quad2D>& quads = layer.quads();
+	const auto find = [&quads](HudTexture texture, float x, float y) {
+		return std::find_if(quads.begin(), quads.end(), [&](const Quad2D& q) { return q.mTexture == texture && q.mX == x && q.mY == y; });
+	};
+	menus.openMain();
+	menus.mouseMoved(400, 290);
+	menus.leftClick();									// Top Scores
+	menus.frame(0.1f, layer);
+	HANATOKA_CHECK(find(HudTexture::TopScores2, 225.0f, 63.0f) != quads.end() && find(HudTexture::Back1, 50.0f, 450.0f) != quads.end());
+	HANATOKA_CHECK(hasText(layer, 142.0f) && hasText(layer, 164.0f) && !hasText(layer, 182.0f));
+	menus.keyDown(Menus::KEY_ESCAPE);
+
+	menus.mouseMoved(400, 360);
+	menus.leftClick();									// Information: two pages and the credits
+	layer.clear();
+	menus.frame(0.1f, layer);
+	HANATOKA_CHECK(hasText(layer, 80.0f) && hasText(layer, 144.0f) && hasText(layer, 440.0f) && hasText(layer, 460.0f));
+	menus.keyDown(Menus::KEY_RIGHT);
+	menus.keyDown(Menus::KEY_RIGHT);
+	layer.clear();
+	menus.frame(0.1f, layer);
+	HANATOKA_CHECK(!hasText(layer, 80.0f) && hasText(layer, 144.0f) && hasText(layer, 180.0f));	// "CREDITS", "PROGRAMMING"
+	menus.keyDown(Menus::KEY_ESCAPE);
+
+	menus.openNameEntry();
+	menus.charTyped('A');
+	layer.clear();
+	menus.frame(0.1f, layer);
+	HANATOKA_CHECK(find(HudTexture::ApplyOk1, 350.0f, 320.0f) != quads.end() && hasText(layer, 240.0f));
+	menus.mouseMoved(400, 350);
+	HANATOKA_CHECK(menus.leftClick() == Menus::Action::NameEntered && menus.enteredName() == "A");
+
+	menus.openMain();
+	menus.mouseMoved(400, 330);
+	menus.leftClick();									// Options
+	layer.clear();
+	menus.frame(0.1f, layer);
+	// (Brightness 0.6: the knob at x + int(6 × 12.8))
+	HANATOKA_CHECK(find(HudTexture::SlideButton1, 476.0f, 245.0f) != quads.end() && find(HudTexture::Slider, 408.0f, 253.0f) != quads.end());
+	HANATOKA_CHECK(find(HudTexture::ApplyOk1, 600.0f, 450.0f) == quads.end());
+	for (int i = 0; i < 4; ++i)
+		menus.keyDown(Menus::KEY_DOWN);					// Fullscreen focused, Right: On, Apply shown
+	menus.keyDown(Menus::KEY_RIGHT);
+	layer.clear();
+	menus.frame(0.1f, layer);
+	HANATOKA_CHECK(find(HudTexture::ApplyOk1, 600.0f, 450.0f) != quads.end());
+	menus.keyDown(Menus::KEY_PAGE_UP);					// the Controls tab
+	layer.clear();
+	menus.frame(0.1f, layer);
+	HANATOKA_CHECK(find(HudTexture::ControlsHeader0, 242.0f, 63.0f) != quads.end() && hasText(layer, 170.0f));
 }
 
 HANATOKA_TEST(menus_airstrike3d_start_game)

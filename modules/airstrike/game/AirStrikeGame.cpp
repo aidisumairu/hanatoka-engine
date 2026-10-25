@@ -492,9 +492,8 @@ namespace hanatoka::airstrike
 				if (!loadLevel(mBackgroundLevel))
 					platform::showErrorMessage(mTitle.mInfo.mName, "The level couldn't be started (see log.txt).");
 				mMenus.openMain();
-				// (shortcut: AirStrike 3D's name entry, 0x427c00 from 0x40bde0, isn't built: no entry)
-				if (single && mProgress.scorePlace(mEndScore.mScore) < Progress::TOP_SCORES
-					&& mTitle.mMenuLook != MenuLook::AirStrike3D)
+				// (AirStrike 3D's 0x40bde0 the same, its name entry 0x427c00)
+				if (single && mProgress.scorePlace(mEndScore.mScore) < Progress::TOP_SCORES)
 					mMenus.openNameEntry();
 			}
 			break;
@@ -526,9 +525,6 @@ namespace hanatoka::airstrike
 			saveOptions();
 			if (nullptr != mApplication)
 				mApplication->saveSettings();
-			break;
-		default:
-			HANAHANU_LOG_INFO("Menus: that menu isn't built yet");
 			break;
 		}
 	}
@@ -673,8 +669,7 @@ namespace hanatoka::airstrike
 
 	void AirStrikeGame::readExecutableText(const std::filesystem::path& gameFolder)
 	{
-		// The text the menus take from the player's executable, if it's the one the addresses are for (none: AirStrike 3D's
-		// menus read none yet)
+		// The text the menus take from the player's executable, if it's the one the addresses are for
 		if (mTitle.mExecutable.mPath.empty())
 			return;
 		const std::filesystem::path path = app::findGameFile(gameFolder, mTitle.mExecutable.mPath);

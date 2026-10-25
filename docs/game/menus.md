@@ -686,6 +686,55 @@ clock, then 128), `gameover_3.tga` at (230, 200) fading in with it and `gameover
 Restart (130, 450) and Quit (542, 450) hidden and disabled until 2 s. Restart: a new game at the same level; Quit: as the
 game's end's Continue.
 
+**Top Scores** (0x429d00, read 2026-10-25; Back (1) at (50, 450); Post Scores (2, `post_1/2`) only with the online
+flag, left out as II's): its frame (0x429870) the bars and lines across, a black box (130, 140) 540 × 298 at alpha 0x50,
+the header 350 × 64 at (225, 63) (`topscores_2` blended, `_0` added, `_1` blended, no mipmaps), II's table 40 higher: the
+bar (130, 140) 540 × 20 dark red (0x80000060), "#", "Name", "Score", "Rank" orange at y 142; the 15 rows from 164, 18 apart:
+the place orange at 138, the name red at 168, the score in the digits at 393, the rank's name (the record's +0x24, the
+same Cheater … Elite) red at 533. The records (0x4563e8, 0x28 bytes: a 32-byte name, the score, the rank) are game.bin's;
+here the progress' scores as II's.
+
+**The name entry** (0x427c00; pushed by 0x40bde0 after Game Over's Quit or the game's end's Continue, single player, a
+top-15 score, its field focused; the same check and insert as II's 0x414610 / 0x4146c0, then Top Scores): the text field
+(its type 2, II's type 3) at (275, 285) 250 wide, Ok (1) a picture at (350, 320) 100 × 64, `apply_ok`'s right part (U
+0.6094 … 1). Frame (0x4279e0): the bars and lines, a black box (210, 220) 380 × 160 at alpha 0x50, "Please enter your
+name:" centred at (400, 240) in orange, the items; the field's fill dark red (0x423840: II's 0x427940 otherwise). Keys
+(0x4279b0): Escape and the right button ignored. Handler (0x427980): Ok or Return pops, then the score inserted.
+
+**Options** (0x428a30: the values 0x427d00, the menu 0x428520; frame 0x428230, handler 0x4280e0, Apply 0x427ec0, Apply's
+state 0x427f60 as II's 0x42c560): one page in its box: Resolution (160), Refresh rate (180), Color Depth (200), Fullscreen
+(220) (flags 0x2102 in a level), Brightness (240), Sound Volume (280), Music Volume (300) sliders, 3D Sound (320), Camera
+(360), Mouse Control (400), all at x 400; Configure Controls a picture (230, 430) 340 × 32 (`confkeys_1/2`); Back (50,
+450); Apply (600, 450) 160 × 64, `apply_ok`'s left part (U 0 … 0.625), hidden and disabled unless a display row changed.
+Frame: the bars and lines, the header 256 × 64 at (272, 63) (`optionsh_*`), a black box (210, 140) 380 × 290 at alpha 0x50,
+the items. Its slider (type 6, 0x420e30 / 0x4210d0): the label at x − 10 orange focused, else red; `slider.tga` 128 × 16 at
+(x + 8, y − 2) in that colour; white, `slidebutt_1.tga` 16 × 32 at (x + 128 × the value's share, y − 10), focused
+`slidebutt_2.tga` added over it in the pulsing grey; the mouse's box as II's.
+**Hanatoka's** (user decision 2026-10-25): **II's three tabs** (General, Enhancements, Controls) in this look: the Options
+header (Configure Controls' on the Controls tab), one black box (210, 140) 380 × 320, the tabs along its top (y 146,
+from x 238: the shown one orange, the others red, white under the mouse), II's rows 25 higher (from 175), Back and Apply
+its pictures.
+
+**Configure Controls** (0x420bd0; frame 0x4208e0, keys 0x420810, handler 0x4207a0; the rows' handler 0x4205a0, their draw
+0x4205c0): "Controls Set:" (2) at (400, 145), the ten rows at (400, 180 … 420) with II's gaps, Back (50, 450). Frame: the
+bars and lines, the header 316 × 64 at (242, 63) (`controlsh_*`), a black box (210, 165) 380 × 280 at alpha 0x50. Its
+rows as II's 0x4236d0 in red, focused orange on the dark red fill. Hanatoka's: the Controls tab, the set at 170 and the
+rows from 200 (10 higher than II's, under the tabs), the Device a row of text centred at (400, 466) drawn as a cycler's
+label (AirStrike 3D has no text buttons).
+
+**Information** (0x4263b0, read 2026-10-25; frame 0x426060, keys 0x4250e0, handler 0x4250c0): "Page:" (a cycler, flags
+0x2100) at (400, 440), "1 of 10" … "10 of 10"; Back (1) at (50, 450). Frame: the bars and lines; the page: its title white
+at (60, 80), its lines orange from y 144, 18 apart (the story's two pages and the overview at x 60, the weapons', missiles'
+and items' six at 140 with the markup), their pictures 66 × 35 at x 60 (white, `weapons.tga`, `missiles.tga`, `items.tga`
+registered by the build; the places and UVs in `PAGE_ICONS_AIRSTRIKE3D`); the tenth page the credits (0x425f90: "CREDITS"
+white centred at (400, 144), then two blank lines, PROGRAMMING Anton Petrov, ART & LEVEL DESIGN Dmitry Zakharov, SOUND
+EFFECTS Konstantin Elgazin, MUSIC Alexander Matchugovsky, orange, centred, 18 apart); "PgUp - Previous Page" and "PgDown -
+Next Page" grey at (570, 460) and (570, 480); the items. Keys: Page Up and Left a page back, Page Down and Right a page on
+(round). The nine pages' text is read from the player's AirStrike3D.exe (the October build, as the game's end's; the
+January build's addresses map one to one, but for one reworded line of the overview: "in the Game" for "in the Air Strike
+3D"). Hanatoka's as II's (user decision 2026-10-24): Left / Right only, the hints "Left - Previous Page" / "Right - Next
+Page"; the credits from our table.
+
 **Built** (2026-10-25): `MenuLook::AirStrike3D` (AirStrike 3D's repo: `mMenus` on), type 1 (`Menus::addPicture`,
 `drawPicture`), the bars (`drawAirStrike3DBars`), the main menu with the banner (`Menus::Preview`'s object, position and
 viewport; the renderer's preview pass takes the viewport), the quit confirmation, the pause menu, the background level,
@@ -694,12 +743,14 @@ the progress' defaults (the helicopters and levels, game.bin's tables); the star
 item type 8: `drawGrid`, `gridKey`, `chooseHelicopter`; `HudTexture::StartHeader0` … `Icons3`), its keys' and pad's
 sections; Mission Complete, the game's end and Game Over (`openMissionComplete` / `openGameDone` / `openGameOver`'s
 AirStrike 3D forms, `drawMissionCompleteAirStrike3D`, `drawGameOverAirStrike3D`, `drawDoneText` shared with II's;
-the game's end's lines from the executable). **Shortcuts**: Top Scores, Options and Information (and the pause menu's
-Options) log that they aren't built (`Action::NotBuilt`); no name entry after a game (0x427c00 not read); the next level
-carries II's upgrades (AirStrike 3D's `G_NewGame` clears the 20 weapon slots each level: its player record, to do);
-Mission Complete's grid only by the mouse (the pad steps past it; the keyboard's Up / Down stop on it, the original's quirk).
+the game's end's lines from the executable); Top Scores, the name entry, Options in II's tabs with Configure Controls, the
+information pages and the credits (the builders' and frames' AirStrike 3D branches, `drawAirStrike3DHeader`, the
+slider's, binding rows', text field's and Device's look; `HudTexture::TopScores0` … `SlideButton2`; the pages'
+addresses `PAGE_TEXT_AIRSTRIKE3D`). **Shortcuts**: the next level carries II's upgrades (AirStrike 3D's `G_NewGame`
+clears the 20 weapon slots each level: its player record, with its game); Mission Complete's grid only by the mouse (the
+pad steps past it; the keyboard's Up / Down stop on it, the original's quirk); no loading picture (`menu\loading.tga`,
+0x404230: a black screen, the picture 256 square at (272, 172) unless 0x4d4375, a line 780 × the progress wide at (10,
+595); II's and Gulf Thunder's loading pictures aren't built either: one job for the three, a frame drawn before the
+level loads).
 
-**Next**: Top Scores (0x429d00; Post Scores left out as II's), Options (0x428520: the rows as
-II's remapped to Hanatoka, `confkeys_*`, `apply_ok_*`; Hanatoka's tabs and enhancements in this look to decide),
-Configure Controls (0x420bd0, `controlsh_*`), Information (0x4263b0, the icons), the credits (0x425f90), the loading
-picture (`menu\loading.tga`, 0x404230), the corner texts and extra images (Settings.xml's), the tooltips.
+**Next**: the loading pictures (the three games), the corner texts and extra images (Settings.xml's), the tooltips.

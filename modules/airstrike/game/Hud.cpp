@@ -144,11 +144,26 @@ namespace hanatoka::airstrike
 		case HudTexture::Quit2:		return { "menu\\quit_2.tga", true };
 		case HudTexture::Continue1:	return { "menu\\continue_1.tga", true };
 		case HudTexture::Continue2:	return { "menu\\continue_2.tga", true };
+		case HudTexture::ApplyOk1:	return { "menu\\apply_ok_1.tga", true };
+		case HudTexture::ApplyOk2:	return { "menu\\apply_ok_2.tga", true };
+		case HudTexture::Slider:	return { "menu\\slider.tga", true };
+		case HudTexture::SlideButton1:	return { "menu\\slidebutt_1.tga", true };
+		case HudTexture::SlideButton2:	return { "menu\\slidebutt_2.tga", true };
 		// (Mission Complete's and Game Over's titles: R_RegisterTextureNoMip, 0x423e50, 0x424f50)
 		case HudTexture::MissionComplete1:	return { "menu\\miscompl_1.tga", false };
 		case HudTexture::MissionComplete2:	return { "menu\\miscompl_2.tga", false };
 		case HudTexture::GameOver0:	return { "menu\\gameover_0.tga", false };
 		case HudTexture::GameOver3:	return { "menu\\gameover_3.tga", false };
+		// (the headers of Top Scores, Options and Configure Controls: 0x429d00, 0x428520, 0x420bd0)
+		case HudTexture::TopScores0:	return { "menu\\topscores_0.tga", false };
+		case HudTexture::TopScores1:	return { "menu\\topscores_1.tga", false };
+		case HudTexture::TopScores2:	return { "menu\\topscores_2.tga", false };
+		case HudTexture::OptionsHeader0:	return { "menu\\optionsh_0.tga", false };
+		case HudTexture::OptionsHeader1:	return { "menu\\optionsh_1.tga", false };
+		case HudTexture::OptionsHeader2:	return { "menu\\optionsh_2.tga", false };
+		case HudTexture::ControlsHeader0:	return { "menu\\controlsh_0.tga", false };
+		case HudTexture::ControlsHeader1:	return { "menu\\controlsh_1.tga", false };
+		case HudTexture::ControlsHeader2:	return { "menu\\controlsh_2.tga", false };
 		// (the start-game menu's header: R_LoadTGA and R_UploadTexture without mipmaps, 0x428db0)
 		case HudTexture::StartHeader0:	return { "menu\\starth_0.tga", false };
 		case HudTexture::StartHeader1:	return { "menu\\starth_1.tga", false };
