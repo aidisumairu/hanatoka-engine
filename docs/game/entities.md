@@ -153,8 +153,16 @@ players, likely), `G_RunEntities`, the skid marks (0x414850, below), the particl
 up by the frame time, and if active, `run` and state ≠ 1, the script's **main** (`SL_RunEntity` event 0). Then (if not
 removed): attached entities take the parent's "in view" flag and their place from the parent's tag (0x40b730);
 `G_EntityPhysics` (0x40c750): unattached ones follow FL_ONGROUND (z = terrain height), FL_ONWATER (z = water: the
-level's height when FL_ONWATER_FLAT, else the waves), axes from the terrain normal (FL_ONGROUND_NORMAL), the water
-normal (FL_ONWATER_NORMAL) or the angles; world and old position; for all: colour, scale, frame copied. Unattached
+level's height when FL_ONWATER_FLAT (bit 0x200), else the waves: `G_WaterHeight` 0x41d530, bilinear on the wave grid as
+`G_TerrainHeight` on the terrain's, the terrain's height without water), axes from the terrain normal (bit 0x2,
+FL_ONGROUND_NORMAL: `G_TerrainAxes` 0x41a360), the water normal (else bit 0x8, FL_ONWATER_NORMAL: `G_WaterAxes`
+0x41d6d0, the same on the waves) or the angles (`AnglesToAxis`); world and old position. **The surface axes** (both,
+the position and the yaw +0xc4): the heights h1 at (x − 10, y + 15), h2 at (x + 10, y + 15), h0 at (x, y − 25); with
+a = −10, b = 10, d = 40, up = ((h1 − h0) d − d (h2 − h0), a (h2 − h0) − b (h1 − h0), b d − a d) normalised (axes row 2);
+f = (cos(yaw + 90°), sin(yaw + 90°), 0), forward = f − (f · up) up normalised (row 1); side = forward × up normalised
+(row 0). Flat ground gives `AnglesToAxis` of the yaw alone. Hanatoka (2026-10-26, the sequels): `waterSurfaceHeight`,
+`surfaceAxes` in `World::physics` (the waves computed at the clock where the original reads the grid as the last draw
+of that leaf left it; AirStrike 3D's physics unread: the level's water height and the angles there); for all: colour, scale, frame copied. Unattached
 ones (and `AttachEntity` ones) are clipped (`G_ClipEntity` 0x40ca00: "in view" flag; side 0 without touch is always
 in view). Emitter holders place their emitter and stop there; others not FL_NODRAW are added to the scene with their
 light; enemies hit less than a second ago with max health > 150 get a health bar (0x40bd70). Then the children

@@ -62,6 +62,37 @@ namespace hanatoka::airstrike
 	// (shortcut: past the last row the original reads beyond its array; this reads 0 there)
 	float terrainHeight(const Terrain& terrain, float x, float y);
 
+	// The sequels' waves (R_WaterWaves 0x41d8d0): a water vertex's z at the clock `time`; with alpha under 0.0001 (above the
+	// water, or a row no block reaches) or on the first or last row, the terrain's z
+	float waveHeight(const Terrain& terrain, size_t vertex, float time);
+
+	// G_WaterHeight (0x41d530): the waves' z at (x, y), bilinear as terrainHeight; without water the terrain's height
+	// (shortcut: the original reads the wave grid as the last draw of that leaf left it; this computes it at `time`)
+	float waterSurfaceHeight(const Terrain& terrain, float x, float y, float time);
+
+	// G_TerrainAxes / G_WaterAxes (0x41a360 / 0x41d6d0): the axes of a thing standing on a surface: up the normal of the
+	// heights at (x − 10, y + 15), (x + 10, y + 15), (x, y − 25); forward the yaw's (degrees, + 90°) along that plane;
+	// the side forward × up; each normalised (the sequels' single precision)
+	template<typename Height>
+	Axes surfaceAxes(const Height& height, float x, float y, float yaw)
+	{
+		const float left = x - 10.0f, right = x + 10.0f, front = y + 15.0f, back = y - 25.0f;
+		const float hBack = height(x, back);
+		const float dLeft = height(left, front) - hBack, dRight = height(right, front) - hBack;
+		const float ax = left - x, bx = right - x, dy = front - back;
+		Vector3 up = { dLeft * dy - dy * dRight, ax * dRight - bx * dLeft, bx * dy - ax * dy };
+		normalizeVectorSingle(up);
+		const double angle = (double(yaw) + 90.0) * 0.017453292519943295;
+		const float c = float(std::cos(angle)), s = float(std::sin(angle));
+		const float along = c * up[0] + s * up[1] + up[2] * 0.0f;
+		Vector3 forward = { c - along * up[0], s - up[1] * along, 0.0f - along * up[2] };
+		normalizeVectorSingle(forward);
+		Vector3 side = { forward[1] * up[2] - forward[2] * up[1], up[0] * forward[2] - forward[0] * up[2],
+			forward[0] * up[1] - up[0] * forward[1] };
+		normalizeVectorSingle(side);
+		return { side[0], side[1], side[2], forward[0], forward[1], forward[2], up[0], up[1], up[2] };
+	}
+
 	// How many generated textures a map has (one per 32 rows)
 	uint32 terrainTextureCount(const LevelMap& map);
 

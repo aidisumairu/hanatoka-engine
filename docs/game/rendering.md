@@ -92,10 +92,12 @@ count 0x1efe6a4; the baked colours 0x1f5a2dc into 0x1f5a36c, truncated: the FPU 
 
 **The water's waves** (`R_WaterWaves` 0x41d8d0, the sequels with water, per visible leaf before its draw): each water
 vertex with alpha ≥ 0.0001, not on the map's first or last row, z = the water height + (sin(0.75 row + `time`) +
-sin(column + `time`)) × the level's wave amount (0x2103cb4) × its alpha × 0.5 (the others the terrain's z, normal up);
-its normal from the neighbours' heights, normalised; its colour the sun on that normal + the ambient. The draw's stages
-take the shine and water textures' colour alone, so the colour shows nothing; the waves move the surface (and what floats,
-0x41d530). Hanatoka: not built (flat water; `ON_WATER` objects at the level's height, shortcut).
+sin(column + `time`)) × 16 (0x2103cb4, the alpha's depth, set at 0x41bea8) × its alpha × 0.5, so at most ±16 units
+where the water is 16 or more deep (the others the terrain's z, normal up; `time` the clock 0x49f924, the row's factor
+6 × 0.125); its normal from the neighbours' heights, normalised; its colour the sun on that normal + the ambient. The
+draw's stages take the shine and water textures' colour alone, so the colour shows nothing; the waves move the surface
+and what floats on it (`G_WaterHeight` 0x41d530, [entities.md](entities.md)). Hanatoka (2026-10-26): `waveHeight`, the
+water strips' z set per visible chunk at each draw (the colour still left out).
 
 ## Water (0x438860, the sequels)
 

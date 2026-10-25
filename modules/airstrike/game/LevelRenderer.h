@@ -129,7 +129,12 @@ namespace hanatoka::airstrike
 		const LevelMap* mMap = nullptr;
 		const Terrain* mTerrain = nullptr;
 		std::vector<TerrainChunk> mChunks;
-		std::vector<std::vector<std::vector<gpu::Vertex>>> mChunkWater;	// per chunk its blocks' water strips
+		struct WaterStrip
+		{
+			std::vector<gpu::Vertex> mVertices;
+			std::vector<uint32> mTerrainVertices;		// per vertex its terrain vertex (the waves' z)
+		};
+		std::vector<std::vector<WaterStrip>> mChunkWater;	// per chunk its blocks' water strips
 		float mBrightness = 0.6f;					// config.ini's default
 		float mWaterPhase = 0.0f;					// 0x2219360: + π / 10 a second
 

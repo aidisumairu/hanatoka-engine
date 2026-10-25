@@ -190,3 +190,31 @@ HANATOKA_TEST(Terrain_Height)
 	HANATOKA_CHECK_EQUAL(terrainHeight(terrain, -1.0f, 10.0f), 0.0f);
 	HANATOKA_CHECK_EQUAL(terrainHeight(terrain, 100.0f, 10.0f), 0.0f);		// past columns × 40
 }
+
+HANATOKA_TEST(Terrain_Waves)
+{
+	// 3 × 3 flat ground at 0, water at 20: alpha 1 everywhere; only the middle row moves
+	Terrain terrain;
+	terrain.mColumns = 3;
+	terrain.mRows = 3;
+	for (uint32 v = 0; v < 9; ++v)
+		terrain.mPositions.push_back({ float(v % 3) * 40.0f, float(v / 3) * 40.0f, 0.0f });
+	terrain.mWater = true;
+	terrain.mWaterHeight = 20.0f;
+	terrain.mWaterAlpha.assign(9, 1.0f);
+	HANATOKA_CHECK_EQUAL(waveHeight(terrain, 1, 0.0f), 0.0f);				// the first row: the terrain's z
+	HANATOKA_CHECK_EQUAL(waveHeight(terrain, 7, 0.0f), 0.0f);				// the last row
+	HANATOKA_CHECK(near(waveHeight(terrain, 3, 0.0f), float(20.0 + std::sin(0.75) * 8.0)));
+	HANATOKA_CHECK(near(waveHeight(terrain, 4, 1.0f), float(20.0 + (std::sin(1.75) + std::sin(2.0)) * 8.0)));
+	terrain.mWaterAlpha[4] = 0.0f;											// above the water
+	HANATOKA_CHECK_EQUAL(waveHeight(terrain, 4, 1.0f), 0.0f);
+	HANATOKA_CHECK(near(waterSurfaceHeight(terrain, 0.0f, 40.0f, 0.0f), waveHeight(terrain, 3, 0.0f)));
+	terrain.mWater = false;
+	HANATOKA_CHECK_EQUAL(waterSurfaceHeight(terrain, 0.0f, 40.0f, 0.0f), 0.0f);
+
+	// Level ground: the angles' axes for yaw 0 (side x, forward y, up z); a slope rising along x tilts up towards −x
+	const Axes flat = surfaceAxes([](float, float) { return 0.0f; }, 100.0f, 100.0f, 0.0f);
+	HANATOKA_CHECK(near(flat[0], 1.0f) && near(flat[4], 1.0f) && near(flat[8], 1.0f));
+	const Axes slope = surfaceAxes([](float x, float) { return x; }, 100.0f, 100.0f, 0.0f);
+	HANATOKA_CHECK(near(slope[6], -std::sqrt(0.5f)) && near(slope[8], std::sqrt(0.5f)) && near(slope[4], 1.0f));
+}

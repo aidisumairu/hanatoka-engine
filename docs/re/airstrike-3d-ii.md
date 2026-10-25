@@ -185,6 +185,9 @@ matters for checking against the original (seed it the same, or record the value
 | 0x417ef0 | `R_ModelTag` | A model tag's origin and axes by name (`origin`: the zero vector 0x221914c, identity); "Tag '%s' not found in model '%s'" |
 | 0x417170 | `MatrixMultiply` | 3 × 3 product (ECX × EAX into EDX) |
 | 0x416eb0 | `AnglesToAxis` | Axes from angles in degrees (EDI angles, ESI axes) |
+| 0x41a360 | `G_TerrainAxes` | (x, y, yaw; axes in EBX): up the normal of the terrain heights at (x ∓ 10, y + 15), (x, y − 25); forward the yaw + 90° along it; side forward × up (docs/game/entities.md, Think) |
+| 0x41d530 | `G_WaterHeight` | Without water (0x2103ca4) `G_TerrainHeight`; else bilinear on the wave grid's z (0x2102e6c), 0 outside the map |
+| 0x41d6d0 | `G_WaterAxes` | As `G_TerrainAxes` on `G_WaterHeight` |
 | 0x41d4b0 | `G_KeepInView` | (ECX position, margin): x clamped between the left (0x21061e8) and right (0x21061d8) frustum planes at its y and z, by the margin |
  The camera (0x20df0a8); viewNear (0x20df0fc) = `g_map_pos` − 64, viewFar (0x20df100) = `g_map_pos` + 1,000 |
 
@@ -214,7 +217,7 @@ functions (0x41f290 … 0x421ba0), not named one by one here.
 | 0x437f80 | `R_DrawTerrain` | Fog colour, blending off, Gouraud, the terrain tree (0x437c60), flat again |
 | 0x437c60 | `R_DrawTerrainNode` | The terrain tree: leaves in the frustum (0x41d360) widen the visible box (0x2113794 …); per leaf the water's waves (0x41d8d0), its colours lit (0x41a7d0), stages (0x4362a0), strips streamed as 32-byte vertices; then the leaf's tiles (0x4377d0) |
 | 0x41a7d0 | `R_LightTerrainLeaf` | Per visible leaf each frame before its draw (was read as its textures): the 9 vertex rows' colours (0x2102e60) = the sunlight (0x2102dd0) + each dynamic light within its radius facing the normal (0x2102dcc): (r − d) / r × (0.7 n · t̂ + 0.3) × a spot's cone, × colour × 255, at most 255, truncated ([../game/rendering.md](../game/rendering.md), Terrain) |
-| 0x41d8d0 | `R_WaterWaves` | With water (0x2103ca4), per visible leaf before its draw: the water vertices' z (0x2102e6c) = the water height 0x2103cb0 + (sin(0.75 row + time) + sin(column + time)) × 0x2103cb4 × the vertex's alpha × 0.5 (alpha < 0.0001, the first or last row: the terrain's z, normal up); normals (0x2102e70) from the neighbours; the colour (0x2102e74) the sun on them + ambient |
+| 0x41d8d0 | `R_WaterWaves` | With water (0x2103ca4), per visible leaf before its draw: the water vertices' z (0x2102e6c) = the water height 0x2103cb0 + (sin(0.75 row + time) + sin(column + time)) × 0x2103cb4 (16, stored at 0x41bea8: also the alpha's depth, 0x41bb60) × the vertex's alpha × 0.5 (the row's factor 6 × 0.125, `time` 0x49f924) (alpha < 0.0001, the first or last row: the terrain's z, normal up); normals (0x2102e70) from the neighbours; the colour (0x2102e74) the sun on them + ambient |
 | 0x4377d0 | `R_DrawTerrainTiles` | A terrain block's tiles (+0x14 count, +0x18 records of 0x34 bytes): blend mode 1, depth writes off, z-bias 1; per run of one texture `R_StageTexture` and a triangle list, (i2, i3, i0), (i0, i1, i2) per tile with the terrain's positions (0x2102e5c) and colours (0x2102e60, alpha 255), v flipped; depth writes on, z-bias 0 after |
 | 0x430280 | `R_DrawSkidMarks` | Blend mode 1, depth writes off, z-bias 3, Gouraud; 0x4300e0 per listed record (0x21a7bc8, count 0x2113074) |
 | 0x4300e0 | `R_DrawSkidMark` | A skid mark record (EDI; [../game/entities.md](../game/entities.md), Skid marks): its texture (+0x1c), a strip (kind 4) of each point's edges (+0x14, +0x28), white with alpha 1 − (age − 5) / 5 clamped (0 past 10), u 0 / 1, v the point's length (+0x04) / the width (+0x28) |

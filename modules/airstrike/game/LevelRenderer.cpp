@@ -177,21 +177,22 @@ namespace hanatoka::airstrike
 			// The water's strips of the chunk's 8-row blocks (0x438650): positions at the water height, the detail
 			// coordinates, alpha (the vertex's) × the level's water value, rounded; the colour (the waves' lighting, 0x41d8d0)
 			// unused by the stages: left 0
-			std::vector<std::vector<Vertex>> water;
+			std::vector<WaterStrip> water;
 			for (uint32 block = firstRow / 8; block < (firstRow + TERRAIN_TEXTURE_ROWS) / 8 && block < terrain.mWaterStrips.size(); ++block)
 			{
 				for (const std::vector<uint32>& indices : terrain.mWaterStrips[block])
 				{
 					if (indices.size() >= 0x1000)
 						continue;
-					std::vector<Vertex>& strip = water.emplace_back();
+					WaterStrip& strip = water.emplace_back();
 					for (uint32 i : indices)
 					{
 						Vertex v;
 						v.mPosition = { terrain.mPositions[i][0], terrain.mPositions[i][1], terrain.mWaterHeight };
 						v.mColor = uint32(uint8(int32(std::nearbyint(terrain.mWaterAlpha[i] * level.mWaterValue * 255.0f)))) << 24;
 						v.mTexCoords1 = terrain.mDetailTexCoords[i];
-						strip.push_back(v);
+						strip.mVertices.push_back(v);
+						strip.mTerrainVertices.push_back(i);
 					}
 				}
 			}
@@ -900,8 +901,13 @@ namespace hanatoka::airstrike
 			const Vector3 max = { float(mTerrain->mColumns - 1) * TERRAIN_CELL_SIZE, c.mMaxY, mLevel->mHeightMax };
 			if (!boxInFrustum(view, min, max))
 				continue;
-			for (const std::vector<Vertex>& strip : mChunkWater[chunk])
-				renderer.draw(state, Primitive::TriangleStrip, strip.data(), uint32(strip.size()));
+			// The waves (R_WaterWaves 0x41d8d0, per visible leaf before its draw) at the clock
+			for (WaterStrip& strip : mChunkWater[chunk])
+			{
+				for (size_t v = 0; v < strip.mVertices.size(); ++v)
+					strip.mVertices[v].mPosition[2] = waveHeight(*mTerrain, strip.mTerrainVertices[v], world.clock());
+				renderer.draw(state, Primitive::TriangleStrip, strip.mVertices.data(), uint32(strip.mVertices.size()));
+			}
 		}
 	}
 

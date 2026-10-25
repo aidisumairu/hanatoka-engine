@@ -401,23 +401,51 @@ namespace hanatoka::airstrike
 		}
 	}
 
+	namespace
+	{
+		// Bilinear on the vertex grid (x first, then y), the vertex's z from `vertexZ`
+		template<typename VertexZ>
+		float gridHeight(const Terrain& terrain, float x, float y, const VertexZ& vertexZ)
+		{
+			if (x < 0.0f || y < 0.0f || float(terrain.mColumns) * TERRAIN_CELL_SIZE < x || float(terrain.mRows) * TERRAIN_CELL_SIZE < y)
+				return 0.0f;
+			const float cellX = x / TERRAIN_CELL_SIZE;
+			const float cellY = y / TERRAIN_CELL_SIZE;
+			const int column = int(std::floor(cellX));
+			const int row = int(std::floor(cellY));
+			auto z = [&](int c, int r)
+			{
+				const size_t index = size_t(r) * terrain.mColumns + size_t(c);
+				return (index < terrain.mPositions.size()) ? vertexZ(index) : 0.0f;
+			};
+			const float fx = cellX - float(column);
+			const float h0 = z(column, row) + (z(column + 1, row) - z(column, row)) * fx;
+			const float h1 = z(column, row + 1) + (z(column + 1, row + 1) - z(column, row + 1)) * fx;
+			return h0 + (h1 - h0) * (cellY - float(row));
+		}
+	}
+
 	float terrainHeight(const Terrain& terrain, float x, float y)
 	{
-		if (x < 0.0f || y < 0.0f || float(terrain.mColumns) * TERRAIN_CELL_SIZE < x || float(terrain.mRows) * TERRAIN_CELL_SIZE < y)
-			return 0.0f;
-		const float cellX = x / TERRAIN_CELL_SIZE;
-		const float cellY = y / TERRAIN_CELL_SIZE;
-		const int column = int(std::floor(cellX));
-		const int row = int(std::floor(cellY));
-		auto z = [&](int c, int r)
-		{
-			const size_t index = size_t(r) * terrain.mColumns + size_t(c);
-			return (index < terrain.mPositions.size()) ? terrain.mPositions[index][2] : 0.0f;
-		};
-		const float fx = cellX - float(column);
-		const float h0 = z(column, row) + (z(column + 1, row) - z(column, row)) * fx;
-		const float h1 = z(column, row + 1) + (z(column + 1, row + 1) - z(column, row + 1)) * fx;
-		return h0 + (h1 - h0) * (cellY - float(row));
+		return gridHeight(terrain, x, y, [&](size_t v) { return terrain.mPositions[v][2]; });
+	}
+
+	float waveHeight(const Terrain& terrain, size_t vertex, float time)
+	{
+		const uint32 row = uint32(vertex / terrain.mColumns), column = uint32(vertex % terrain.mColumns);
+		const float alpha = (vertex < terrain.mWaterAlpha.size()) ? terrain.mWaterAlpha[vertex] : -1.0f;
+		if (alpha < 0.0001f || row < 1 || row + 1 >= terrain.mRows)
+			return terrain.mPositions[vertex][2];
+		// 0x2103cb4: 16, the alpha's depth (0x41bea8)
+		const double waves = std::sin(double(row) * 6.0 * 0.125 + time) + std::sin(double(column) + time);
+		return float(waves * 16.0 * alpha * 0.5 + terrain.mWaterHeight);
+	}
+
+	float waterSurfaceHeight(const Terrain& terrain, float x, float y, float time)
+	{
+		if (!terrain.mWater)
+			return terrainHeight(terrain, x, y);
+		return gridHeight(terrain, x, y, [&](size_t v) { return waveHeight(terrain, v, time); });
 	}
 
 }

@@ -947,12 +947,15 @@ the helicopter's texture under the shield.
 0. **The user tests** AirStrike 3D against the original: the ground lit in pools around the player's lights, fires and
    lamps (as the sequels now); the environment-mapped smooth models (the invincibility shield, chrome / glitter skins)
    with OpenGL's sphere mapping (if the map's reflection looks upside down, v = 1 − t is the suspect).
-1. **Ghidra, the draw, left** (user, 2026-10-25: Ghidra first, then the fixes): the water's waves (0x41d8d0, read, not
-   built; also what floats, 0x41d530). For that Ghidra work also: a project of the October AirStrike 3D build
+1. **The user tests** the sequels' water (a level with water, II or Gulf Thunder): the surface moving in waves (up to
+   ±16 units where it's deep, flat at the shore), boats and other floating things riding them, and things standing
+   on slopes or the waves tilted with them (FL_ONGROUND_NORMAL / FL_ONWATER_NORMAL objects, if any level has them).
+2. **Ghidra, left**: AirStrike 3D's `G_EntityPhysics` (its water and normals, the sequels' code not applied there yet).
+   For the Ghidra work also: a project of the October AirStrike 3D build
    (`AirStrike3D.exe`) for its rows in docs/re/airstrike-3d.md (tools/ghidra/README.md); rerun names.py /
    HanatokaNames.java after new docs/re names (last run 2026-10-25, II and Gulf Thunder; 2026-10-26's names not applied
    yet).
-2. Left in libhanahanu README's table: d3d12's DRED and GPU-based validation, the backends' own presentation on their
+3. Left in libhanahanu README's table: d3d12's DRED and GPU-based validation, the backends' own presentation on their
    modern paths, `VK_EXT_memory_budget`, OpenGL's DSA and SPIR-V, HDR.
 
 Done since: the user tested 2026-10-26's work, **all pass** (the "?" help items in all three, AirStrike 3D's water, its
@@ -967,3 +970,10 @@ cut-out masks over black, drawn with their alpha (Story3 overlaps pieces, which 
 `lightTerrainChunk` now in all three, the shortcut gone), `R_DrawModel` 0x410ac0 and `R_SetEnvMode` 0x4127e0 (the
 environment map gated on smooth models as the sequels', the same three modes; its coordinates GL_SPHERE_MAP, now
 computed per vertex for AirStrike 3D). Checked: Debug build clean, the tests pass; not seen in the game yet.
+**The sequels' water waves and what floats** (2026-10-26): `R_WaterWaves` 0x41d8d0 built (`waveHeight`: the water
+strips' z each draw, ±16 × alpha at most; 0x2103cb4 is the constant 16, the alpha's depth, not a level value);
+`G_WaterHeight` 0x41d530 (FL_ONWATER things ride the waves unless FL_ONWATER_FLAT) and the surface axes `G_TerrainAxes`
+/ `G_WaterAxes` 0x41a360 / 0x41d6d0 (FL_ONGROUND_NORMAL / FL_ONWATER_NORMAL things tilt with the ground or the waves;
+entities.md, Think), the two physics shortcuts gone for the sequels. AirStrike 3D keeps the level's water height and
+the angles (its physics unread). Checked: Debug build clean, the tests pass (a waves / axes test), the three games built
+Debug and Release without warnings; not seen in the game yet.
