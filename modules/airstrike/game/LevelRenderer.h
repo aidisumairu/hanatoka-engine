@@ -60,6 +60,8 @@ namespace hanatoka::airstrike
 		bool isPrepared(const gpu::Renderer& renderer) const;
 		// Options' Brightness (the gamma 0x49f898 / 0x49cb98, 0 … 1; 0.5 leaves the image as it is)
 		void setBrightness(float brightness)			{ mBrightness = brightness; }
+		// The 2D layer's texels sampled nearest (Hanatoka's: Options' Screen Filter Nearest) instead of the original's linear
+		void setNearest2D(bool nearest)					{ mNearest2D = nearest; }
 
 	private:
 		struct NormalAxes
@@ -136,6 +138,7 @@ namespace hanatoka::airstrike
 		};
 		std::vector<std::vector<WaterStrip>> mChunkWater;	// per chunk its blocks' water strips
 		float mBrightness = 0.6f;					// config.ini's default
+		bool mNearest2D = false;
 		float mWaterPhase = 0.0f;					// 0x2219360: + π / 10 a second
 
 		gpu::Renderer* mRenderer = nullptr;	// the textures' renderer and generation

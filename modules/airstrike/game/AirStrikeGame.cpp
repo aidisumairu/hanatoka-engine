@@ -11,6 +11,7 @@
 #include "hanahanu/core/Log.h"
 #include "hanahanu/core/Sha1.h"
 #include "hanahanu/platform/Platform.h"
+#include "hanahanu/platform/gpu/GpuBackend.h"
 
 #include <SDL3/SDL.h>
 
@@ -338,7 +339,7 @@ namespace hanatoka::airstrike
 		if (mIntro.isRunning() && runIntro(context))
 			return;
 		if (nullptr != context.mInput && mMenus.isOpen())
-			runMenus(*context.mInput);
+			runMenus(*context.mInput, context.mImage->getWidth(), context.mImage->getHeight());
 		else if (nullptr != context.mInput)
 		{
 			readKeys(*context.mInput, float(std::min(context.mSeconds, 0.1)));
@@ -511,20 +512,21 @@ namespace hanatoka::airstrike
 		return true;
 	}
 
-	void AirStrikeGame::runMenus(const platform::Input& input)
+	void AirStrikeGame::runMenus(const platform::Input& input, int imageWidth, int imageHeight)
 	{
 		// The mouse over the window into the 2D layer's 800 × 600 (the original: × 800 / the display's width, both axes):
-		// over the image's 4:3 area, centred in the window (a wider window's pillarbox bars outside it, user 2026-10-26)
-		int windowWidth = 0, windowHeight = 0;
-		if (nullptr != mWindow)
-			SDL_GetWindowSize(mWindow, &windowWidth, &windowHeight);
-		if (windowWidth > 0 && windowHeight > 0)
+		// over the rectangle the presentation draws the image in (Fit / Integer / Stretch: a wider window's pillarbox bars
+		// and Integer's borders outside it, user 2026-10-26), in the window's pixels
+		int pixelsWide = 0, pixelsHigh = 0;
+		if (nullptr != mWindow && nullptr != mApplication && imageWidth > 0 && imageHeight > 0
+			&& SDL_GetWindowSizeInPixels(mWindow, &pixelsWide, &pixelsHigh) && pixelsWide > 0 && pixelsHigh > 0)
 		{
-			const float areaWidth = std::min(float(windowWidth), float(windowHeight) * 4.0f / 3.0f);
-			const float areaHeight = std::min(float(windowHeight), areaWidth * 3.0f / 4.0f);
-			const float left = (float(windowWidth) - areaWidth) * 0.5f, top = (float(windowHeight) - areaHeight) * 0.5f;
-			menuAction(mMenus.mouseMoved(int((input.getMouseX() - left) * SCREEN_2D_WIDTH / areaWidth),
-				int((input.getMouseY() - top) * SCREEN_2D_HEIGHT / areaHeight)));
+			const platform::gpu::Rect rect = platform::gpu::computeGameRect(pixelsWide, pixelsHigh, imageWidth, imageHeight,
+				mApplication->getWindow().getPresentation());
+			const float density = std::max(SDL_GetWindowPixelDensity(mWindow), 0.01f);
+			if (rect.mWidth > 0.0f && rect.mHeight > 0.0f)
+				menuAction(mMenus.mouseMoved(int((input.getMouseX() * density - rect.mX) * SCREEN_2D_WIDTH / rect.mWidth),
+					int((input.getMouseY() * density - rect.mY) * SCREEN_2D_HEIGHT / rect.mHeight)));
 		}
 		// The wheel (Hanatoka's: SDL's wheel events, whole notches; a precise wheel's parts carried over)
 		mWheelRest += input.getWheel();
@@ -884,6 +886,7 @@ namespace hanatoka::airstrike
 		mRenderer = std::make_unique<LevelRenderer>(mFiles, mTitle.mEngine);
 		mRenderer->setLevel(*level, mMap, mTerrain);
 		mRenderer->setBrightness(mOptions.mBrightness);
+		mRenderer->setNearest2D(mOptions.mScreenFilter == int(platform::FilterMode::Nearest));
 		HANAHANU_LOG_INFO("Level '{}' ({}) started", level->mId, level->mName);
 		// G_StartLevel's end (0x40e639): the level's radio talk, the game paused meanwhile (not the menus' background)
 		if (mTitle.mMenus && !level->mIntermission && mMenus.openTalk(progressIndex(level->mId), false))
@@ -1172,7 +1175,10 @@ namespace hanatoka::airstrike
 		mSound.set3D(mOptions.mSound3D);
 		mSound.setVolumes(mOptions.mSfxVolume, mOptions.mMusicVolume);
 		if (mRenderer)
+		{
 			mRenderer->setBrightness(mOptions.mBrightness);
+			mRenderer->setNearest2D(mOptions.mScreenFilter == int(platform::FilterMode::Nearest));
+		}
 		mHud.setMirroredPanels(mOptions.mMirroredPanels);
 		// VSync (the backend's swap interval or present mode), the presentation's filter and shader (the texture filter:
 		// the renderer's each frame)

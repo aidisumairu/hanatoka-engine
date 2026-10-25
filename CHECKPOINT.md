@@ -967,34 +967,23 @@ a 3440 × 1440 window, pillarboxed). **Not checked by me**: Options, the wheel a
 1. **Ghidra**: rerun names.py / HanatokaNames.java after new docs/re names (tools/ghidra/README.md; last run
    2026-10-26, all four projects); AirStrike 3D's rows: tag a build-specific address `(January)` / `(October)`. Ghidra
    needs ~2 GB free virtual memory (it failed once with a small paging file).
-2. **Plans from the user's 2026-10-26 report** (the preview, Render Scale, greyed Resolution and the pillarboxed cursor
-   tested: **all pass**; plans only, not built, user: "don't implement any of it now"):
-   - **Built, to test** (user, 2026-10-26: the original's text sharper at 800 × 600 side by side): the 2D quads and the
-     brightness quad no longer moved by −0.5 (Direct3D 9's texel-to-pixel shift; our backends already sample pixel
-     centres at +0.5, so every texel straddled two pixels). Check the menus and HUD at 800 × 600 against the original.
-   - **The text not sharper at a higher resolution** (user): the 2D layer is the 800 × 600 space scaled up, and the
-     font is the game's own `gfx\ui\font.tga` (30 × 15 cells, 0x425d50), so a larger image only magnifies its
-     texels. Options to weigh, the user decides: (a) as is (the original's look at any size); (b) the 2D layer's
-     sampling by the Texture Filter / Screen Filter (nearest for crisp edges, linear as now) and its quads snapped to
-     whole image pixels at the image's own scale (sharper edges, no new detail); (c) the text drawn from a
-     high-resolution font of our own (an MIT or OFL typeface rasterised at the image's scale, matching the original's
-     metrics from 0x49cc50; never the game's files redistributed) as an Enhancements option, "HD Text", off by default.
-     The menu pictures (interface.tga, the buttons) stay the game's textures either way.
-   - **Performance: push the frame rate** (user's shot: about 90 fps unlocked at 1920 × 1440, Debug build, the process
-     at ~7 % CPU and ~5 % GPU: one thread is the limit, not the hardware). Plan: (1) measure the **Release** build first
-     (Debug's unoptimised code, the script VM above all, is many times slower), unlocked, VSync off, with the dev mode's
-     Performance window (update / render / audio / present parts, the GPU time) on a busy level and the menus;
-     (2) then the hotspots found, likely candidates: `LevelRenderer`'s per-frame CPU work (each model's ambient-cube
-     lighting and vertex rebuild per draw, `modelVertices` copies, `lightTerrainChunk` every visible leaf every frame,
-     the particle and sprite quads), per-draw uploads and state changes (batching the 2D layer's quads and the static
-     models' vertices into per-model buffers made once), the script VM's dispatch; the present's wait (the frame
-     latency, a mailbox / immediate present mode when unlocked); (3) keep the game's logic rate as it is (the frame
-     rate decision of 2026-10-23: rates above 60 checked when all the games are done). Record the numbers before and
-     after in docs/game/rendering.md.
-   - **The mouse with Integer scaling** (user: adjust for it too): map the mouse over the presentation's actual
-     rectangle rather than recomputing Fit: libhanahanu's `gpu::computeGameRect` (GpuBackend.h, already public) gives the rectangle the presentation
-     uses (Fit / Integer / Stretch, the aspect mode) from the window's pixels, the image size and `Window::getPresentation`; `AirStrikeGame::runMenus` maps
-     the window position through it into 800 × 600 (window points to pixels by the window's pixel density).
+2. **The user's 2026-10-26 report, built** (to test by the user):
+   - **The 2D layer sharper** (the original's text sharper at 800 × 600 side by side): the 2D quads and the brightness
+     quad no longer moved by −0.5 (Direct3D 9's texel-to-pixel shift; our backends already sample pixel centres at
+     +0.5, so every texel straddled two pixels). User's choice **(b)** for larger sizes (not (c) HD Text): upright 2D
+     quads snapped to whole image pixels at the image's scale, and Screen Filter **Nearest** samples the 2D layer
+     nearest (Pixel Art / Linear: linear as the original). Checked by a window shot at 800 × 600 (crisp). Check the
+     menus and HUD against the original, and at 1920 × 1440 with each Screen Filter.
+   - **The mouse with Integer scaling**: `AirStrikeGame::runMenus` maps the mouse through libhanahanu's
+     `gpu::computeGameRect` (the presentation's rectangle: Fit / Integer / Stretch) in the window's pixels (× the pixel
+     density). Test with Integer scaling and a window that isn't a whole multiple.
+   - **Performance measured, nothing to optimise** (docs/game/rendering.md, Performance): every renderer, windowed and
+     fullscreen, Release and Debug, holds at the 180 Hz display's refresh (≈ 5.5 ms); Release's CPU is 1 … 3 ms a
+     frame, Debug's mission1 ≈ 6 ms. The backends already present without waiting (D3D12 sync 0 + tearing, Vulkan
+     mailbox / immediate, GL swap interval 0), so the cap is the system's: the user to check the NVIDIA Control Panel
+     (Vertical sync, Max Frame Rate, G-SYNC / Low Latency for the game). The user's 90 fps (Debug, 1920 × 1440) wasn't
+     reproduced. Hotspot work (the per-frame model lighting, the 2D quads' batching) only if a later measurement shows
+     the CPU as the limit.
 3. **Hanatoka's branding** (user, 2026-10-26; plan, not built):
    - **The splash, drawn natively** (the engine's, every game): `E:\Code\hanatoka-splash` (the user's Remotion project,
      not a git repo: `src/logo.ts` the logo's layers as SVG paths in one space with pivots, `src/animation.ts` the

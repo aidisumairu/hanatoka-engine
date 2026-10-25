@@ -688,6 +688,7 @@ namespace hanatoka::airstrike
 			state.mDepthWrite = false;
 			setBlend(renderer, state, quad.mBlend);
 			TextureStage& stage = state.mStages[0];
+			stage.mLinear = state.mStages[1].mLinear = !mNearest2D;
 			float w = quad.mWidth, h = quad.mHeight;
 			std::array<float, 4> rect = quad.mTexRect;
 			if (quad.mTexture == HudTexture::None)
@@ -733,7 +734,18 @@ namespace hanatoka::airstrike
 			const uint32 color = (channel(3) << 24) | (channel(0) << 16) | (channel(1) << 8) | channel(2);
 			// The original's −0.5 is Direct3D 9's texel-to-pixel shift; the backends' pixel centres are already at +0.5, so
 			// the quad stays where it is (shifted, every texel straddled two pixels: the text blurred)
-			const float x = quad.mX, y = quad.mY;
+			float x = quad.mX, y = quad.mY;
+			// Hanatoka's: an upright quad's edges snapped to whole image pixels at the image's scale (the original's 800 × 600
+			// edges fall between pixels at other sizes: half-covered pixels, softer edges)
+			if (quad.mAngle == 0.0f)
+			{
+				const float sx = float(width) / SCREEN_2D_WIDTH, sy = float(height) / SCREEN_2D_HEIGHT;
+				const float x1 = std::round((x + w) * sx) / sx, y1 = std::round((y + h) * sy) / sy;
+				x = std::round(x * sx) / sx;
+				y = std::round(y * sy) / sy;
+				w = x1 - x;
+				h = y1 - y;
+			}
 			// An angle turns the quad about its centre (the world matrix Translation(−c) × RotationZ × Translation(c))
 			const float radians = float(double(quad.mAngle) * 3.1415927 / 180.0);
 			const float cosine = std::cos(radians), sine = std::sin(radians);

@@ -211,7 +211,30 @@ a line, −2 an outline. Fog back on with the level's. Hanatoka: `LevelRenderer:
 rectangles, the second texture, the angle; no lines or outlines). The −0.5 is **not** carried over (2026-10-26): it is
 Direct3D 9's texel-to-pixel rule, and the backends' pixel centres are already at +0.5; kept, every texel straddled two
 pixels and the bilinear filter blurred the text and pictures against the original's (the user's side-by-side at
-800 × 600). The same for the brightness quad (0x430eb0).
+800 × 600). The same for the brightness quad (0x430eb0). Hanatoka's too (user's choice (b), 2026-10-26): an upright
+quad's edges snapped to whole image pixels at the image's scale (image size / 800 × 600), and with Options' Screen
+Filter **Nearest** the 2D layer's texels sampled nearest (Pixel Art and Linear: linear, as the original); the text
+stays the 800 × 600 font magnified (no new detail at larger sizes).
+
+## Performance (measured 2026-10-26)
+
+AirStrike 3D II, RTX 4060, a 180 Hz display, VSync off, `-framerate=unlocked`; per frame the difference of two runs
+(`-frames=` 1,000 / 3,000, so start-up and loading cancel out), the process's CPU time over all threads:
+
+| Build, scene | 800 × 600 window | 1920 × 1440 window |
+|---|---|---|
+| Release, menus | 5.59 ms (1.09 ms CPU) | 5.60 ms (1.42 ms CPU) |
+| Release, mission1 | 5.39 ms (2.05 ms CPU) | 5.57 ms (2.84 ms CPU) |
+| Debug, menus | 5.40 ms (2.16 ms CPU) | 5.80 ms (2.12 ms CPU) |
+| Debug, mission1 | 6.00 ms (6.09 ms CPU) | 5.83 ms (6.40 ms CPU) |
+
+Every renderer (d3d12, d3d11, vulkan, opengl), windowed and fullscreen, `-framestep` too: about 5.5 ms, the display's
+refresh (180 Hz). The frame rate is held at the refresh outside the game's work (Release's CPU is 1 … 3 ms a frame,
+room for several hundred fps): the backends' presents already ask for no wait (D3D12 sync interval 0 with tearing,
+Vulkan mailbox / immediate, OpenGL swap interval 0), so the cap is the system's (a driver's forced VSync or frame
+limit, G-SYNC's low-latency cap, the compositor). No hotspot worth optimising was found; nothing changed. Debug's
+mission1 is the heaviest (≈ 6 ms CPU: unoptimised code); the user's 90 fps (Debug, 1920 × 1440) wasn't reproduced
+by these runs.
 
 ## Sprites
 

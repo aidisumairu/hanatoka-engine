@@ -318,7 +318,9 @@ item type 10: a list's scrollbar alone, `drawScrollbar` shared with type 5, in e
 Gulf Thunder's x 580 … 598, AirStrike 3D's its box's right less 6), its arrows a row, its track the rows from the
 mouse; the keys' focus scrolls the focused row in (Tab / Up / Down step off a cycler there, unlike the original's
 cyclers elsewhere); the wheel 3 rows a notch. The display rows and 3D Sound wait for Apply (620, 520); VSync, the
-filters, the shader, System Cursor and Show FPS apply at once. Ids: VSync 14, Texture Filter 15, Screen Filter 16,
+filters, the shader, System Cursor and Show FPS apply at once (Screen Filter Nearest also samples the 2D layer
+nearest: rendering.md, the 2D layer). The mouse is mapped into 800 × 600 over the rectangle the presentation draws
+the image in (`gpu::computeGameRect`: Fit, Integer's borders, Stretch), in the window's pixels. Ids: VSync 14, Texture Filter 15, Screen Filter 16,
 Screen Shader 17, System Cursor 18, Show FPS 19, the display rows 40 … 44, the scroller 45. Their meanings (read
 2026-10-26): **Texture Filter** config.ini's `[Graphics] TextureFilter`, 0 by default in all three: II's `R_DeviceDefaults`
 (0x42f620) sets each stage's mip filter point for 0, linear for 1; AirStrike 3D's `R_UploadTexture` (0x418a20)
