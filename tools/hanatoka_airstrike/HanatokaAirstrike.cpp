@@ -22,8 +22,12 @@
 *	                                                              a level played headless (60 frames per second, player
 *	                                                              1 holding the p_action bits given, e.g. 0x11 ahead and
 *	                                                              firing): the entities each second, the stubs called
+*	  hanatoka-airstrike pack <game folder> <output.zip>          what the game data setup needs (the data folder, the
+*	                                                              top folder's executables) zipped under one top folder,
+*	                                                              deflated: the setup's test zips
 *
-*	Extracted files are the game's data: keep them out of the repo (the ignored `extracted/` folder).
+*	Extracted files and packed zips are the game's data: keep them out of the repo (the ignored `extracted/` and `games/`
+*	folders).
 */
 
 #include "airstrike/formats/FileSystem.h"
@@ -41,10 +45,14 @@
 #include "airstrike/world/Terrain.h"
 #include "hanatoka/audio/Mixer.h"
 #include "hanatoka/audio/ModulePlayer.h"
+#include "hanatoka/zip/Zip.h"
+#include "hanahanu/core/File.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
 #include <format>
 #include <fstream>
 #include <map>
@@ -72,8 +80,62 @@ namespace
 			"hanatoka-airstrike script <game folder> <path>\n"
 			"hanatoka-airstrike scripts <game folder>\n"
 			"hanatoka-airstrike vm <game folder>\n"
-			"hanatoka-airstrike run <game folder> <level id> [frames] [p_action]\n");
+			"hanatoka-airstrike run <game folder> <level id> [frames] [p_action]\n"
+			"hanatoka-airstrike pack <game folder> <output.zip>\n");
 		return 2;
+	}
+
+	int pack(const char* gameFolder, const char* output)
+	{
+		const std::filesystem::path folder = std::filesystem::absolute(gameFolder).lexically_normal();
+		const std::string top = (folder.has_filename() ? folder : folder.parent_path()).filename().string();
+		auto lower = [](std::string text) { std::transform(text.begin(), text.end(), text.begin(), [](char c) { return char(std::tolower(uint8(c))); }); return text; };
+		std::vector<std::filesystem::path> files;
+		std::error_code error;
+		for (const std::filesystem::directory_entry& entry : std::filesystem::directory_iterator(folder, error))
+		{
+			const std::string name = lower(entry.path().filename().string());
+			if (entry.is_regular_file() && name.ends_with(".exe"))
+				files.push_back(entry.path());
+			else if (entry.is_directory() && name == "data")
+			{
+				for (const std::filesystem::directory_entry& data : std::filesystem::recursive_directory_iterator(entry.path()))
+				{
+					if (data.is_regular_file())
+						files.push_back(data.path());
+				}
+			}
+		}
+		if (error || files.empty())
+		{
+			printf("error: nothing to pack in %s\n", gameFolder);
+			return 1;
+		}
+		hanatoka::ZipWriter zip;
+		if (!zip.open(output))
+		{
+			printf("error: %s can't be written\n", output);
+			return 1;
+		}
+		uint64 bytes = 0;
+		for (const std::filesystem::path& file : files)
+		{
+			const std::optional<std::vector<uint8>> data = hanatoka::file::readBinary(file);
+			const std::string name = top + "/" + std::filesystem::relative(file, folder).generic_string();
+			if (!data || !zip.add(name, *data, true))
+			{
+				printf("error: %s couldn't be packed\n", name.c_str());
+				return 1;
+			}
+			bytes += data->size();
+		}
+		if (!zip.close())
+		{
+			printf("error: %s couldn't be finished\n", output);
+			return 1;
+		}
+		printf("%zu files (%llu MB) packed into %s\n", files.size(), (unsigned long long)(bytes >> 20), output);
+		return 0;
 	}
 
 	bool mountOrReport(FileSystem& files, const char* gameFolder)
@@ -988,6 +1050,8 @@ int main(int argc, char* argv[])
 		return vm(argv[2]);
 	if (command == "run" && argc >= 4 && argc <= 6)
 		return run(argv[2], argv[3], (argc >= 5) ? std::atoi(argv[4]) : 600, (argc == 6) ? uint32(std::strtoul(argv[5], nullptr, 0)) : 0);
+	if (command == "pack" && argc == 4)
+		return pack(argv[2], argv[3]);
 	if (command == "terrain" && argc >= 3 && argc <= 5)
 		return terrain(argv[2], (argc >= 4) ? argv[3] : nullptr, (argc == 5) ? argv[4] : nullptr);
 	return usage();

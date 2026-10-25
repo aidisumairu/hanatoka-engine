@@ -4,9 +4,12 @@
 #include "airstrike/game/Sound.h"
 
 #include <algorithm>
+#include <charconv>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <format>
+#include <optional>
 #include <span>
 
 
@@ -349,6 +352,72 @@ namespace hanatoka::airstrike
 		}
 		for (uint32 address : gameDone)
 			text.mGameDone.push_back(executable.string(address));
+		return text;
+	}
+
+	Menus::ExecutableText::Entries Menus::ExecutableText::toEntries() const
+	{
+		Entries entries;
+		entries.emplace_back("talk/count", std::to_string(mTalk.size()));
+		for (size_t i = 0; i < mTalk.size(); ++i)
+		{
+			for (size_t j = 0; j < mTalk[i].size(); ++j)
+			{
+				entries.emplace_back(std::format("talk/{}/{}/speaker", i, j), std::to_string(mTalk[i][j].mSpeaker));
+				entries.emplace_back(std::format("talk/{}/{}/text", i, j), mTalk[i][j].mText);
+			}
+		}
+		for (size_t i = 0; i < mPages.size(); ++i)
+		{
+			entries.emplace_back(std::format("pages/{}/title", i), mPages[i].mTitle);
+			for (size_t j = 0; j < mPages[i].mLines.size(); ++j)
+				entries.emplace_back(std::format("pages/{}/line/{}", i, j), mPages[i].mLines[j]);
+		}
+		for (size_t i = 0; i < mGameDone.size(); ++i)
+			entries.emplace_back(std::format("gamedone/{}", i), mGameDone[i]);
+		return entries;
+	}
+
+	Menus::ExecutableText Menus::ExecutableText::fromEntries(const Entries& entries)
+	{
+		constexpr size_t MAX_INDEX = 1000;		// (the user folder's file: a damaged index doesn't grow a list unbounded)
+		auto number = [](std::string_view text) -> std::optional<size_t>
+		{
+			size_t value = 0;
+			const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), value);
+			return (error == std::errc() && end == text.data() + text.size() && value < MAX_INDEX) ? std::optional(value) : std::nullopt;
+		};
+		auto at = []<typename T>(std::vector<T>& list, size_t index) -> T&
+		{
+			if (list.size() <= index)
+				list.resize(index + 1);
+			return list[index];
+		};
+		ExecutableText text;
+		for (const auto& [key, value] : entries)
+		{
+			std::vector<std::string_view> parts;
+			for (size_t start = 0; start <= key.size();)
+			{
+				const size_t end = std::min(key.find('/', start), key.size());
+				parts.push_back(std::string_view(key).substr(start, end - start));
+				start = end + 1;
+			}
+			const std::optional<size_t> a = (parts.size() > 1) ? number(parts[1]) : std::nullopt;
+			const std::optional<size_t> b = (parts.size() > 2) ? number(parts[2]) : std::nullopt;
+			if (parts.size() == 2 && parts[0] == "talk" && parts[1] == "count" && number(value))
+				text.mTalk.resize(*number(value));
+			else if (parts.size() == 4 && parts[0] == "talk" && a && b && parts[3] == "speaker")
+				at(at(text.mTalk, *a), *b).mSpeaker = int(number(value).value_or(0));
+			else if (parts.size() == 4 && parts[0] == "talk" && a && b && parts[3] == "text")
+				at(at(text.mTalk, *a), *b).mText = value;
+			else if (parts.size() == 3 && parts[0] == "pages" && a && parts[2] == "title")
+				at(text.mPages, *a).mTitle = value;
+			else if (parts.size() == 4 && parts[0] == "pages" && a && parts[2] == "line" && number(parts[3]))
+				at(at(text.mPages, *a).mLines, *number(parts[3])) = value;
+			else if (parts.size() == 2 && parts[0] == "gamedone" && a)
+				at(text.mGameDone, *a) = value;
+		}
 		return text;
 	}
 

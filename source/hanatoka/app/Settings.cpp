@@ -46,7 +46,6 @@ namespace hanatoka::app
 	{
 		mLoadedRoot = root;
 		mDevMode = root.getBool("DevMode", mDevMode);
-		mGameFolder = root.getString("GameFolder", mGameFolder);
 
 		const JsonValue window = root.find("Window") ? *root.find("Window") : JsonValue();
 		mWindowWidth = static_cast<int>(std::clamp<int64>(window.getInt("Width", mWindowWidth), 320, 16384));
@@ -77,7 +76,7 @@ namespace hanatoka::app
 	{
 		JsonValue root = mLoadedRoot.isObject() ? mLoadedRoot : JsonValue::makeObject();
 		root["DevMode"] = mDevMode;
-		root["GameFolder"] = mGameFolder;
+		root.remove("GameFolder");			// (before the game data setup, 2026-10-25: the game played in place)
 
 		JsonValue& window = root["Window"];
 		window["Width"] = mWindowWidth;

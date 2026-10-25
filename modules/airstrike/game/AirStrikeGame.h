@@ -59,7 +59,8 @@ namespace hanatoka::airstrike
 		Progress mProgress;
 		std::vector<std::string> mHelicopterNames;
 		// The executable the menus read their text from (the radio talk, the information pages, the game's end: user
-		// decision 2026-10-24), with the SHA-1 their addresses are for (the look's); a missing or other copy leaves them out
+		// decision 2026-10-24), with the SHA-1 their addresses are for (the look's); the setup takes the text into
+		// dataexe.bin and refuses a missing or other copy (user, 2026-10-25)
 		app::GameFile mExecutable;
 	};
 
@@ -70,6 +71,8 @@ namespace hanatoka::airstrike
 
 		app::GameInfo getInfo() const override							{ return mTitle.mInfo; }
 		std::vector<app::GameVersion> getSupportedVersions() const override	{ return mTitle.mVersions; }
+		app::GameFile getExecutable() const override					{ return mTitle.mExecutable; }
+		std::optional<app::ExecutableData> readExecutableData(std::vector<uint8> executable) const override;
 
 		bool startup(app::Application& application, const std::filesystem::path& gameFolder, const app::GameVersion* version) override;
 		void runFrame(app::FrameContext& context) override;

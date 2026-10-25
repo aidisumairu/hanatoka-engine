@@ -1,13 +1,12 @@
 /*
 *	Settings: `settings.json` in the user data folder.
 *
-*	Engine settings (the game folder, window, display, audio, dev mode) plus a "Game" section the game module reads and
+*	Engine settings (window, display, audio, dev mode) plus a "Game" section the game module reads and
 *	writes itself (its controls, options). The options screens are the game's own (docs/design.md). Missing keys keep their defaults, unknown keys are kept
 *	when the file is written back, a file that doesn't parse is set aside as settings.json.bad.
 *
 *	{
 *		"DevMode": false,
-*		"GameFolder": "D:\Games\AirStrike3D II",
 *		"Window": { "Width": 1280, "Height": 960, "Fullscreen": false, "VSync": true,
 *		            "Scaling": "fit", "Aspect": "square", "Filter": "pixelart", "Shader": "none",
 *		            "Renderer": "opengl" },
@@ -41,7 +40,6 @@ namespace hanatoka::app
 		};
 
 		bool mDevMode = false;
-		std::string mGameFolder;					// UTF-8; empty until the first start found it
 		int mWindowWidth = 1280;
 		int mWindowHeight = 960;
 		bool mFullscreen = false;

@@ -18,7 +18,8 @@
 | Widescreen | **An enhancement that doesn't stretch the UI** (user, 2026-10-18): the 3D view widens to the window's aspect (the same vertical view, more to the sides), while the HUD, menus and full-screen images keep their original proportions (proposal: HUD elements anchored to their screen edges, menus and full-screen images centred at 4:3). Off by default like every enhancement |
 | Separate engine | **Hanatoka is its own engine, not part of Hanuka** (user, 2026-10-18, following the recommendation): Hanuka's core is translating console CPU code onto a frame-based hardware model, which doesn't fit compiled x86 Windows programs; what fits is shared (below) |
 | Method | **Reverse engineering the games' executables** (user, 2026-10-18): the engine's behaviour, the game logic, the file formats and the Windows / DirectX use come from the executables (Ghidra) |
-| Assets | **Loaded from the player's own game folder** (user, 2026-10-18): the engine reads the original files where the game installed them; nothing of a game ships, no conversion step that writes game data elsewhere. **To change** (user, 2026-10-25; plan [data-setup.md](data-setup.md), not built): the first setup copies the needed data from the player's folder or zip into Hanatoka's user folder (`data/`, the executable's data as `data/dataexe.bin`); still the player's own, never shipped |
+| Assets | **Copied once from the player's own copy into Hanatoka's user folder** (user, 2026-10-25, replacing "loaded from the player's game folder, in place" of 2026-10-18; built, [data-setup.md](data-setup.md)): the first setup takes the game's installed folder **or a zip of it**, copies its data folder as `<user data>/data/`, the text that lives only in the executable as `data/dataexe.bin`, described by `data/manifest.json`; the game then plays from that copy. **Always copied**, no playing in place (user, 2026-10-25). **The executable missing or not the known one: the setup refuses** (user, 2026-10-25). Still the player's own, never shipped or committed |
+| Zip reading | **A small reader of our own on zlib** (user, 2026-10-25, over miniz): `hanatoka::zip` (stored and deflated entries, no ZIP64), zlib 1.3.1 fetched and built by cmake/HanatokaZlib.cmake |
 | Sharing with Hanuka | **libhanahanu, a shared base repo as a submodule of both engines** (user, 2026-10-20; replaces "a copy that drifts", 2026-10-19): only what both engines can use (core, platform, the dev mode's shell); each engine keeps its app, renderers, input mappings and dev viewers. Started from Hanatoka's copy; Hanatoka switched first, Hanuka adopts it in its own session |
 | Trial data | **No full / trial check** (user, 2026-10-19): if a trial copy's data turns out identical to the full version's, it runs as the full game (the games are abandonware); the data hashes stay the supported list |
 | Game repos | **Use hanatoka-engine as a git submodule** (user, 2026-10-19) |
@@ -28,7 +29,7 @@
 | Original behaviour | **What the code does is kept, quirks included** (user, 2026-10-23): when the reading shows a behaviour that looks unintended (e.g. the HUD's mirrored power-up panels culled by the 2D layer's clockwise culling), the engine does the same; changes only as an option (H6). **The mirrored panels** (user, 2026-10-25): Options' Enhancements "Mirrored Panels", **on by default**, draws them (the sequels' player 2 HUD, the single player's power-up panels) |
 | Frame rate | **60 frames a second by default; 120 / 144 / 180 / 240 / unlocked as an option** (user, 2026-10-23, after the game ran fast on a high-refresh display): `Settings::mFrameRate` (settings.json `Window.FrameRate`, `-framerate=`), a limiter in the app's loop; the option in the game's options menu once the menus exist. If a higher rate turns out to need much changing (game logic or assets tied to frames), it stays locked at 60 |
 | Information menu | **Restored** (user, 2026-10-24, replacing "left out" of the same day): its 8 pages are read from the player's executable, as the radio talk is (next row); without a readable copy the button stays out (Credits and Quit a row up) |
-| Text in the executable | **Read from the player's copy at run time** (user, 2026-10-24): AirStrike 3D II's levels' radio talk (0x49d530) and the information pages live only in its executable; the title names it with its SHA-1 (`AirStrikeTitle::mExecutable`), `formats/Executable` reads the PE sections, the engine keeps only the addresses and the layout. A missing or other executable leaves both out (the levels start at once, Mission Complete follows the end directly) |
+| Text in the executable | **Read from the player's copy** (user, 2026-10-24): AirStrike 3D II's levels' radio talk (0x49d530) and the information pages live only in its executable; the title names it with its SHA-1 (`AirStrikeTitle::mExecutable`), `formats/Executable` reads the PE sections, the engine keeps only the addresses and the layout. Since the data setup (2026-10-25) it is read **once, at the setup**, into `dataexe.bin`, and a missing or other executable makes the setup refuse (above) |
 | Options menu (AirStrike 3D II) | **The original's display rows remapped** (user, 2026-10-24): Resolution = window size presets, Refresh rate = the frame-rate cap (60 / 120 / 144 / 180 / 240 / unlocked), Fullscreen = borderless fullscreen, Color Depth removed; Apply applies them. **Hanatoka's own options (renderer, widescreen, …) as extra rows in the same panel**, drawn the same way |
 | Gamepads | **SDL only, their own bindings, no WinMM joystick** (user, 2026-10-24, replacing "as the original's joystick" of the same day): **each player on one device** (Configure Controls' Device: Keyboard, Mouse (keyboard and mouse) or a gamepad by name; the mouse and a gamepad for one player only, the keyboard shared; the rows the device's bindings); defaults RT fire, RB switch weapon, LT missile, LB switch missile, A / B use item, X / Y switch item, d-pad and left stick to move (360°, by the stick's depth); **Button Labels** an Options row (Xbox default, PlayStation, Nintendo), not detected; **Trigger Fire Rate** an Options enhancement (the fire rate by the trigger's pull); the d-pad / stick, A, B navigate the menus, Start pauses. **AirStrike 3D**: its script takes the direction bits only, so the stick gives 8 directions; **Analog Movement** (user, 2026-10-25), an Enhancements option, off by default, gives the sequels' any angle and depth |
 | Options layout | **Renderer the top row, Refresh rate shown as "FPS Limit" in fps** (user, 2026-10-24); **three tabs** on the panel's title tab: General (the original's rows and Hanatoka's renderer / FPS limit), Enhancements (Hanatoka's), Controls (Configure Controls, its Device a button); Left / Right or LB / RB switch them; no "Options" title over them (user, 2026-10-24: cleaner); Information paged by Left / Right only, keys and pad (user, 2026-10-24); Mouse Control removed (the Mouse & Keyboard device). **AirStrike 3D's Options: the same three tabs** (user, 2026-10-25, over its original one page with Configure Controls as a picture button), in its own look: its Options / Configure Controls headers, its black box with the tabs along the top, its picture buttons Back and Apply; its information paged by Left / Right as II's |
@@ -87,8 +88,9 @@ hanatoka-engine/               this repo
   source/hanatoka/             Hanatoka's own core on libhanahanu (Hanahanu.h reads its names as Hanatoka's own)
     gpu/         the 3D renderer the games draw with (Renderer.h: Direct3D 8's fixed-function pipeline as an
                  interface), each backend's extension: on opengl and vulkan (docs/game/rendering.md)
-    app/         application framework (Hanatoka's own: variable frame time, no engine menus): first start (find the
-                 game folder), settings, command line, the main loop
+    app/         application framework (Hanatoka's own: variable frame time, no engine menus): first start (the game
+                 data setup, GameFolder.h), settings, command line, the main loop
+    zip/         zip files read and written on zlib (fetched and built by cmake/HanatokaZlib.cmake)
     audio/       WAV sounds and their mixer, tracker modules (MO3) through libopenmpt (fetched and built by
                  cmake/HanatokaOpenMpt.cmake, its bundled minimp3 and stb_vorbis for MO3's compressed samples)
   modules/airstrike/           the AirStrike engine (DivoGames), shared by the three games
@@ -113,13 +115,15 @@ engines use; Hanatoka finds it as its `libhanahanu` submodule, else the sibling 
 
 ## First start (bring your own game)
 
-1. The player picks the game's installation folder (file dialog or drag and drop; remembered in the settings).
-2. The engine identifies the version by the SHA-1 of key data files (the `.apk` archives) against the game's list of
-   supported versions (kept in the game's repo: the only game-derived values the repos carry, as Hanuka's ROM
-   checksums).
-3. Assets are read from that folder whenever needed; nothing is copied or converted into our folders. Save data,
-   settings and logs go to the user data folder (as Hanuka: `%APPDATA%\HanatokaEngine\<game>`, portable mode with a
-   `user` folder).
+1. The player picks the game's installation folder **or a zip of it** (a message box asks which, then the folder or
+   file dialog; or drag and drop; `-setup=<path>` on the command line). Details: [data-setup.md](data-setup.md).
+2. The engine finds the game in it (at any depth) and identifies the version by the SHA-1 of key data files (the `.apk`
+   archives) against the game's list of supported versions (kept in the game's repo: the only game-derived values the
+   repos carry, as Hanuka's ROM checksums). The executable must be there and be the known one, or the setup refuses.
+3. The game's data folder is copied into the user data folder as `data/` (with `dataexe.bin`, the executable's text,
+   and `manifest.json`); every later start checks the manifest and plays from there, never from the game's folder.
+   Save data, settings and logs go to the user data folder too (as Hanuka: `%APPDATA%\Hanatoka\<game>`, portable
+   mode with a `user` folder next to the executable).
 4. Copy-protected or CD-based installs: what the game reads from the disc (CD audio, data files left on the disc)
    comes from a folder the player provides (a copy of the disc's files, CD audio as files); to decide per game. The
    AirStrike games need none of this: everything is in the install folder, and their CD check is off.
@@ -136,9 +140,10 @@ Possible with what is already chosen; client side only, no server beyond static 
 - **Main loop**: browsers don't allow a blocking loop. `Application::run`'s `while (!mQuit)` becomes one frame per
   call (SDL3's main callbacks, `SDL_AppIterate`, on every platform rather than a web-only branch). Single-threaded,
   so no `SharedArrayBuffer` / cross-origin isolation headers are needed.
-- **The game folder**: picked in the browser (`<input webkitdirectory>`) **on every visit** (user, 2026-10-20: no
-  copy kept in the browser's storage) and mounted into Emscripten's file system; `FileSystem` and `Apk` read it as on
-  the desktop, and the SHA-1 identification is unchanged. The files are read on the player's machine and never
+- **The game folder**: picked in the browser (`<input webkitdirectory>`, or the zip as one file: the data setup's
+  reader) **on every visit** (user, 2026-10-20: no copy kept in the browser's storage) and mounted into Emscripten's
+  file system; `FileSystem` and `Apk` read it as on the desktop, and the SHA-1 identification is unchanged. (To
+  square with the 2026-10-25 setup when the web build starts: the setup's copy then lives in memory for the visit.) The files are read on the player's machine and never
   uploaded; the page ships only our code (the asset rules hold).
 - **Settings, saves, logs**: the browser's persistent storage (IDBFS or OPFS) instead of `%APPDATA%`.
 - **Display**: the canvas fills the page; borderless fullscreen is the Fullscreen API, mouse capture is pointer lock,

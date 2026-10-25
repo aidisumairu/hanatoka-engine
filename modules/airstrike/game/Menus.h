@@ -77,6 +77,12 @@ namespace hanatoka::airstrike
 			};
 			std::vector<Page> mPages;
 			std::vector<std::string> mGameDone;
+
+			// As the setup's dataexe.bin keeps it (docs/data-setup.md): "talk/count", "talk/<list>/<line>/speaker" and
+			// ".../text", "pages/<page>/title", "pages/<page>/line/<line>", "gamedone/<line>"
+			using Entries = std::vector<std::pair<std::string, std::string>>;
+			Entries toEntries() const;
+			static ExecutableText fromEntries(const Entries& entries);	// unknown keys skipped
 		};
 		// Read from AirStrike 3D II 2.51's or Gulf Thunder 2.71's executable, by the look (the caller checks it is that
 		// one); empty where it reads nothing

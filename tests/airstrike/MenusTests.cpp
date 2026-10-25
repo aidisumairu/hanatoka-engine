@@ -1011,3 +1011,23 @@ HANATOKA_TEST(menus_airstrike3d_start_keys)
 	HANATOKA_CHECK(menus.keyDown(Menus::KEY_RETURN) == Menus::Action::StartGame);
 	HANATOKA_CHECK(menus.choices().mLevel == 1 && menus.choices().mCoop);
 }
+
+HANATOKA_TEST(menus_executable_text_survives_dataexe_entries)
+{
+	// The setup's dataexe.bin keeps the executable's text as entries: back as it was, the empty talk lists included
+	Menus::ExecutableText text;
+	text.mTalk = { { { 0, "Snake here." }, { 1, "Roger." } }, {}, { { 1, "Done." } }, {} };
+	text.mPages = { { "WEAPONS", { "Line one", " ", "Line three" } }, { "ITEMS", {} } };
+	text.mGameDone = { "Congratulations!", " " };
+	const Menus::ExecutableText back = Menus::ExecutableText::fromEntries(text.toEntries());
+	HANATOKA_CHECK_EQUAL(back.mTalk.size(), size_t(4));
+	HANATOKA_CHECK_EQUAL(back.mTalk[0].size(), size_t(2));
+	HANATOKA_CHECK_EQUAL(back.mTalk[0][1].mSpeaker, 1);
+	HANATOKA_CHECK_EQUAL(back.mTalk[2][0].mText, std::string("Done."));
+	HANATOKA_CHECK(back.mTalk[3].empty());
+	HANATOKA_CHECK_EQUAL(back.mPages.size(), size_t(2));
+	HANATOKA_CHECK_EQUAL(back.mPages[0].mLines[2], std::string("Line three"));
+	HANATOKA_CHECK_EQUAL(back.mPages[1].mTitle, std::string("ITEMS"));
+	HANATOKA_CHECK_EQUAL(back.mGameDone.size(), size_t(2));
+	HANATOKA_CHECK(Menus::ExecutableText::fromEntries({ { "pages/99999/title", "x" }, { "odd", "y" } }).mPages.empty());
+}

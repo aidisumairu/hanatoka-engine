@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
+#include <format>
 
 
 namespace hanatoka::app
@@ -207,62 +208,97 @@ namespace hanatoka::app
 			mWindow.toggleFullscreen();
 			return;
 		}
-		if (event.type == SDL_EVENT_DROP_FILE && !mGameStarted && nullptr != event.drop.data)
-			tryGameFolder(platform::pathFromUtf8(event.drop.data), true);
+		if (event.type == SDL_EVENT_DROP_FILE && !mGameStarted && !mVersions.empty() && nullptr != event.drop.data)
+			setUpFrom(platform::pathFromUtf8(event.drop.data), true);
 		mInput.handleEvent(event);
 	}
 
 	bool Application::prepareGame()
 	{
 		if (mVersions.empty())
-			return tryGameFolder({}, false);
-		if (const std::optional<std::string> folder = mCommandLine.getString("gamefolder"))
+			return startGame(nullptr);
+		if (!mDataChecked)
 		{
-			if (tryGameFolder(platform::pathFromUtf8(*folder), false))
-				return true;
-			mQuit = mFailed = true;	// a test run's folder that isn't the game: no dialog
-			return false;
+			mDataChecked = true;
+			if (const std::optional<std::string> source = mCommandLine.getString("setup"))
+			{
+				if (!setUpFrom(platform::pathFromUtf8(*source), false))
+					mQuit = mFailed = true;		// a test run's source that isn't the game: no dialog
+				return mGameStarted;
+			}
+			std::string problem;
+			if (const GameVersion* version = checkGameData(mUserDataPath / "data", mVersions, problem))
+				return startGame(version);
+			HANAHANU_LOG_INFO("The game data isn't set up ({}): asking for the game", problem);
 		}
-		if (!mSettings.mGameFolder.empty() && tryGameFolder(platform::pathFromUtf8(mSettings.mGameFolder), false))
-			return true;
-		mSettings.mGameFolder.clear();
-		if (std::optional<std::filesystem::path> chosen = mFolderDialog.takeResult())
-		{
-			if (tryGameFolder(*chosen, true))
-				return true;
-			platform::showErrorMessage(mInfo.mName, "This folder doesn't hold a supported version of " + mInfo.mName
-				+ ". Choose the folder the game is installed in.");
-		}
-		if (!mFolderDialog.isOpen() && !mQuit)
-		{
-			SDL_SetWindowTitle(mWindow.getSdlWindow(), ("Choose the " + mInfo.mName + " folder").c_str());
-			mFolderDialog.openFolder(mWindow);
-		}
-		return false;
+		if (std::optional<std::filesystem::path> chosen = mDialog.takeResult())
+			setUpFrom(*chosen, true);
+		if (!mGameStarted && !mQuit && !mDialog.isOpen())
+			askForGame();
+		return mGameStarted;
 	}
 
-	bool Application::tryGameFolder(const std::filesystem::path& folder, bool remember)
+	void Application::askForGame()
+	{
+		// (SDL's dialogs pick a folder or a file, not either)
+		const SDL_MessageBoxButtonData buttons[] = {
+			{ SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT, 1, "Game folder..." },
+			{ 0, 2, "Zip file..." },
+			{ SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT, 0, "Quit" } };
+		const std::string message = "Hanatoka plays " + mInfo.mName + " from a copy of the game's data in its own folder, made "
+			"once from your installed game.\n\nChoose the folder the game is installed in, or a zip file of it.";
+		const SDL_MessageBoxData box = { SDL_MESSAGEBOX_INFORMATION | SDL_MESSAGEBOX_BUTTONS_LEFT_TO_RIGHT, mWindow.getSdlWindow(),
+			mInfo.mName.c_str(), message.c_str(), int(std::size(buttons)), buttons, nullptr };
+		int choice = 0;
+		if (!SDL_ShowMessageBox(&box, &choice) || choice <= 0)
+		{
+			mQuit = true;
+			return;
+		}
+		SDL_SetWindowTitle(mWindow.getSdlWindow(), ("Choose the " + mInfo.mName + ((choice == 1) ? " folder" : " zip file")).c_str());
+		if (choice == 1)
+			mDialog.openFolder(mWindow);
+		else
+			mDialog.open(mWindow, { { mInfo.mName + " (zip)", "zip" } });
+	}
+
+	bool Application::setUpFrom(const std::filesystem::path& source, bool interactive)
 	{
 		if (mGameStarted)
 			return true;
-		const GameVersion* version = nullptr;
-		if (!mVersions.empty())
+		GameDataSetup setup;
+		setup.mSource = source;
+		setup.mUserData = mUserDataPath;
+		setup.mGameName = mInfo.mName;
+		setup.mHanatokaVersion = HANATOKA_VERSION_STRING;
+		setup.mVersions = &mVersions;
+		setup.mExecutable = mGame.getExecutable();
+		setup.mReadExecutable = [this](std::vector<uint8> bytes) { return mGame.readExecutableData(std::move(bytes)); };
+		setup.mProgress = [this](size_t done, size_t total)
 		{
-			version = identifyGameVersion(folder, mVersions);
-			if (nullptr == version)
-			{
-				HANAHANU_LOG_WARNING("Not a supported version of {}: {}", mInfo.mName, platform::pathToUtf8(folder));
-				return false;
-			}
-			HANAHANU_LOG_INFO("{} {} in {}", mInfo.mName, version->mName, platform::pathToUtf8(folder));
-			if (remember)
-			{
-				mSettings.mGameFolder = platform::pathToUtf8(folder);
-				saveSettings();
-			}
-		}
+			SDL_SetWindowTitle(mWindow.getSdlWindow(), std::format("{}: setting up the game's data, {} / {} files", mInfo.mName,
+				done, total).c_str());
+			SDL_PumpEvents();			// (the window stays responsive; its events wait for the loop)
+		};
+		SDL_SetWindowTitle(mWindow.getSdlWindow(), (mInfo.mName + ": reading the game").c_str());
+		std::string error;
+		const GameVersion* version = app::setUpGameData(setup, error);
 		SDL_SetWindowTitle(mWindow.getSdlWindow(), mInfo.mName.c_str());
-		if (!mGame.startup(*this, folder, version))
+		if (nullptr == version)
+		{
+			HANAHANU_LOG_WARNING("The game data couldn't be set up from {}: {}", platform::pathToUtf8(source), error);
+			if (interactive)
+				platform::showErrorMessage(mInfo.mName, error);
+			return false;
+		}
+		return startGame(version);
+	}
+
+	bool Application::startGame(const GameVersion* version)
+	{
+		SDL_SetWindowTitle(mWindow.getSdlWindow(), mInfo.mName.c_str());
+		const std::filesystem::path data = (nullptr != version) ? mUserDataPath / "data" : std::filesystem::path();
+		if (!mGame.startup(*this, data, version))
 		{
 			mQuit = mFailed = true;
 			return false;

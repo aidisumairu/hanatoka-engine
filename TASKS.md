@@ -113,7 +113,10 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
       credits; its input (Mouse Control by the cursor, the pad by the direction bits), its own HUD and its loading
       picture; II's and Gulf Thunder's loading comics; AirStrike 3D's 20 weapon slots; Options' Mirrored Panels and
       Analog Movement)
-- [ ] The game data setup (docs/data-setup.md): the data copied into the user folder, dataexe.bin, zip support, test zips
+- [x] The game data setup (docs/data-setup.md, 2026-10-25): the game folder or a zip of it, copied into the user folder
+      as `data/` with `dataexe.bin` and `manifest.json` (always copied; the setup refuses without the known executable);
+      `hanatoka::zip` on zlib; `hanatoka-airstrike pack`; set up from zips of all six copies (the January AirStrike 3D
+      build refused: its text addresses aren't read yet)
 
 ## H6 — Enhancements (each an option, off by default)
 - [ ] Widescreen without a stretched UI (the 3D view widens; HUD, menus and full-screen images keep their
@@ -122,7 +125,8 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
 ## H7 — Platforms and releases
 - [ ] Windows package (with the Direct3D 11 / 12, OpenGL and Vulkan backends), then Linux and Android (each game repo
       packages its game); the player points it at their installed copy; the third-party notices in each package
-      (SDL3, Dear ImGui, libopenmpt with minimp3 and stb_vorbis)
+      (SDL3, Dear ImGui, libopenmpt with minimp3 and stb_vorbis, zlib; the backends' SDKs: the Agility SDK, D3D12MA,
+      VMA, the Vulkan headers)
 - [ ] Web build, client side only (user, 2026-10-20; design.md, "Web build"): Emscripten, WebGL2 on the OpenGL
       backend's ES 3.0 path, the main loop as a per-frame callback, the player's game folder picked in the browser on
       every visit and read there (nothing uploaded or kept, nothing of the game served), settings and saves in the

@@ -1,4 +1,4 @@
-# Checkpoint — 2026-10-25 (formats, entities, the script interpreter, H2, the world, the level's end, H4: the level drawn, the HUD, D3D12MA, the frame rate cap, the dev mode, the render hitches, Vulkan's pipeline cache, the backends' modern paths, the starting upgrades, the menus, AirStrike 3D's start-game menu, its other menus)
+# Checkpoint — 2026-10-25 (formats, entities, the script interpreter, H2, the world, the level's end, H4: the level drawn, the HUD, D3D12MA, the frame rate cap, the dev mode, the render hitches, Vulkan's pipeline cache, the backends' modern paths, the starting upgrades, the menus, AirStrike 3D's start-game menu, its other menus, the game data setup)
 
 Start here each session. Then [docs/design.md](docs/design.md), [TASKS.md](TASKS.md) and
 [docs/reverse-engineering.md](docs/reverse-engineering.md).
@@ -7,7 +7,9 @@ Start here each session. Then [docs/design.md](docs/design.md), [TASKS.md](TASKS
 
 - **Never commit or distribute a game's files** (executables, DLLs, data, assets) or anything generated from them
   (decompiled code, extracted assets, dumps, Ghidra projects). The player's installed copy is the only source.
-- **Assets load from the player's game folder** (user, 2026-10-18), at run time, in place.
+- **Assets come from the player's own copy, set up once** (user, 2026-10-25, replacing "from the game folder, in place"
+  of 2026-10-18): the first start copies the game's data folder (from its installed folder or a zip of it) into
+  Hanatoka's user folder (`data/`, `dataexe.bin`, `manifest.json`); the game plays from that copy.
 - **Our own code**, written from the reverse engineering; decompiler output is a reading aid only. MIT.
 - **Don't commit unless asked**; at the end of each session give the commit message for each changed repo (the user
   commits).
@@ -25,7 +27,8 @@ Start here each session. Then [docs/design.md](docs/design.md), [TASKS.md](TASKS
 - **First games: three helicopter shoot 'em ups** that share the same or a similar engine (named below).
 - **Method: reverse engineering the executables** (Ghidra); the engine is rebuilt from it with game-specific
   enhancements.
-- **Assets from the actual game folder**: nothing of the games ships or is converted into our folders.
+- **Assets from the actual game folder**: nothing of the games ships or is converted into our folders (since
+  2026-10-25 copied once into the player's own Hanatoka user folder: the standing rule above).
 - **Name: hanatoka-engine** (`E:\Code\hanatoka-engine`).
 - **The three games: AirStrike 3D (v1.70), AirStrike 3D II (v2.51), AirStrike 3D II: Gulf Thunder (v2.71)**
   (DivoGames); local copies in `games/` (ignored by git).
@@ -104,9 +107,10 @@ Start here each session. Then [docs/design.md](docs/design.md), [TASKS.md](TASKS
   glowing rectangle with "P1" at its bottom left, always shown.
 - **The HUD's mirrored panels** (user, 2026-10-25, over the 2026-10-23 "culled as read"): an Enhancements option,
   "Mirrored Panels", **on by default** (the sequels' player 2 HUD and the single player's power-up panels drawn).
-- **The game data copied into Hanatoka's user folder** (user, 2026-10-25; plan in docs/data-setup.md, not built yet:
-  replaces "in place" once built): the needed data files as `data/`, the executable's data as `data/dataexe.bin`, the
-  first setup from the game folder or a zip.
+- **The game data copied into Hanatoka's user folder** (user, 2026-10-25; built, docs/data-setup.md; replaces "in
+  place"): the game's data folder as `data/`, the executable's text as `data/dataexe.bin`, the first setup from the game
+  folder or a zip. Its open points (user, 2026-10-25): **zip reading by our own reader on zlib** (not miniz); **always
+  copy** (no playing in place as a fallback); **the executable missing (or not the known one): the setup refuses**.
 - **AirStrike 3D's gamepad movement**: 8 directions as its script takes them; **Analog Movement** (user, 2026-10-25), an
   Enhancements option, off by default: any angle, the speed by the stick's depth, as the sequels.
 - **AirStrike 3D's Options in II's three tabs** (user, 2026-10-25, over its original one page with Configure Controls as
@@ -811,6 +815,22 @@ engine; the three game repos Debug and Release), 134 tests (new: world_airstrike
 hud_airstrike3d_has_its_own_panels); our AirStrike 3D started from the menus (a window shot: the HUD drawn; the run tool:
 the keys move the helicopter).
 
+**2026-10-25, the game data setup** (user: "continue", the plan's open points answered: zlib, always copy, refuse
+without the executable; and the READMEs' credits). Built: zlib 1.3.1 (cmake/HanatokaZlib.cmake, its sources only, as
+libopenmpt), `hanatoka::zip` (`ZipReader` / `ZipWriter`: stored and deflated, CRC-checked, no ZIP64), the setup in
+`app/GameFolder` (`setUpGameData`: the source a folder or zip, the game found at any depth, the version by SHA-1, the
+executable checked and read first, the data folder copied into `data.partial/` then renamed; `checkGameData` by the
+manifest; `dataexe.bin`'s writer and reader), `Application::prepareGame` (the set-up data, `-setup=`, else the message
+box and a dialog; drops), `Game::getExecutable` / `readExecutableData` (AirStrike: `Menus::ExecutableText::toEntries` /
+`fromEntries`), `Settings::mGameFolder` dropped (an old "GameFolder" key removed when the settings are written),
+`-gamefolder` replaced by `-setup`, `hanatoka-airstrike pack`. Checked: Debug builds clean (the engine, the three game
+repos), the tests pass (new: zip_writes_and_reads_stored_and_deflated_entries, game_data_setup_copies_the_data_folder,
+game_data_setup_reads_a_zip_with_the_game_nested, game_data_setup_refuses_without_the_known_executable,
+menus_executable_text_survives_dataexe_entries); each game set up with `-portable -setup=` from the zips of both its
+installs (the January AirStrike 3D refused, as decided) and from a folder, then started from the manifest alone. READMEs
+(the engine, libhanahanu, the three games): the state, the setup, the dependencies' credits and licenses, the games'
+owners.
+
 - Inventory pages: [docs/games/airstrike-3d.md](docs/games/airstrike-3d.md),
   [docs/games/airstrike-3d-ii.md](docs/games/airstrike-3d-ii.md),
   [docs/games/airstrike-3d-ii-gulf-thunder.md](docs/games/airstrike-3d-ii-gulf-thunder.md); side by side and the
@@ -924,9 +944,14 @@ the keys move the helicopter).
    Mirrored Panels off as the original), the single player's power-up panels; AirStrike 3D with a gamepad and Analog
    Movement on (any angle, the speed by the stick's depth; off: 8 directions); the loading comics (II: missions 1 … 7,
    8 … 13, 14 on each their own; Gulf: the comic with the level's name; none when quitting to the menus); AirStrike 3D's
-   next level starting with the first weapon only, and its tenth weapon kept within a level. **Next**: **the game data
-   setup** (plan: [docs/data-setup.md](docs/data-setup.md), the user's request 2026-10-25: the data copied into
-   Hanatoka's user folder, `dataexe.bin`, zip support, test zips of our copies; its open points to the user first).
+   next level starting with the first weapon only, and its tenth weapon kept within a level. **The game data setup**
+   (built 2026-10-25, [docs/data-setup.md](docs/data-setup.md)): **the user tests** a first start with an empty user
+   folder (the user's own: `%APPDATA%\Hanatoka\<game>`, or `-portable`'s): the message box (Game folder... / Zip
+   file... / Quit), each dialog, a folder or zip dropped on the window, the title's progress, then the game from the
+   copy; a wrong folder, a zip of something else, a copy without its executable (each refused with its message); the
+   next start playing straight away; `-setup=<folder or zip>` again. The test zips are in `games/` (`*.zip`,
+   `Other-*.zip`). **Open**: the January AirStrike 3D build is refused (its text's addresses: the page table and a
+   title naming both executables, if the user wants it accepted).
 3. **The draw code, open points**: whether the shadows are as faint as the original's (a sandbox screenshot), the terrain's texture
    orientation against a screenshot from the sandbox, AirStrike 3D's OpenGL renderer and its water, the `water`
    value, the 14 32-bit TGAs with 0 alpha bits in AirStrike 3D II (D3DX would load them opaque).

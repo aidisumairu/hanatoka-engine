@@ -19,7 +19,8 @@ Short form of the standing rules (details in CHECKPOINT.md):
 
 - Never commit or distribute a game's files (executables, DLLs, data, assets) or anything generated from them
   (decompiled code, extracted assets, dumps, Ghidra projects). The player's own installed copy is the only source:
-  every asset is loaded from their game folder at run time.
+  the first start copies its data into Hanatoka's user folder on their machine (docs/data-setup.md), and every asset
+  is loaded from that copy.
 - Our engine code is our own, written from the reverse engineering (names, behaviour, formats documented in docs/);
   decompiler output is a reading aid only and is never pasted into the source.
 - Don't commit unless asked. At the end of each session, give the commit message for each changed repo (the user

@@ -1,15 +1,16 @@
 /*
 *	The application a game's executable runs (Hanatoka's own; the platform layer is Hanuka's, a copy that drifts):
 *	start-up (SDL, the user data folder, the log, the settings, the window, input, audio, the dev mode), the first start
-*	(the game folder: chosen in a folder dialog or dropped on the window, identified by its files' SHA-1, remembered),
-*	then the main loop: events, one game frame with the time since the last one, the image presented, the dev UI over it.
-*	No engine menus: the options are the game's own (docs/design.md).
+*	(the game data setup, GameFolder.h: the installed game's folder or a zip of it, chosen in a dialog or dropped on the
+*	window, copied into the user data folder once; later starts check that copy), then the main loop: events, one game
+*	frame with the time since the last one, the image presented, the dev UI over it. No engine menus: the options are
+*	the game's own (docs/design.md).
 *
 *	Command line:
 *		-dev                  dev mode for this run (or the "DevMode" setting; in every build, off by default)
 *		-devopen=<names>      dev windows to open ("Performance,Log")
 *		-renderer=<name>      software, opengl-software, opengl or vulkan for this run (3D on opengl only)
-*		-gamefolder=<path>    the game folder for this run (not remembered)
+*		-setup=<path>         the game data set up (again) from this game folder or zip, then the game (no dialogs)
 *		-frames=<n>           quit after n frames (smoke tests)
 *		-windowshot=<file>    with -frames: the window as a PNG after the last frame (checks)
 *		-portable             the user data in a `user` folder next to the executable
@@ -65,9 +66,11 @@ namespace hanatoka::app
 		bool startup();
 		void shutdown();
 		void handleEvent(const SDL_Event& event);
-		// Before the game started: the remembered or given folder, else a dialog; true once the game runs
+		// Before the game started: the data set up before, -setup's source, else the player asked; true once the game runs
 		bool prepareGame();
-		bool tryGameFolder(const std::filesystem::path& folder, bool remember);
+		void askForGame();						// a folder or a zip, then its dialog
+		bool setUpFrom(const std::filesystem::path& source, bool interactive);	// the setup, then the game
+		bool startGame(const GameVersion* version);
 		void runPass(double seconds);
 		void waitForFramePeriod();				// until the next frame's start under the frame rate cap (timed: mParts)
 
@@ -80,12 +83,13 @@ namespace hanatoka::app
 		platform::Window mWindow;
 		platform::Input mInput;
 		platform::AudioOutput mAudio;
-		platform::FileDialog mFolderDialog;
+		platform::FileDialog mDialog;
 		std::unique_ptr<dev::DevMode> mDevMode;
 		std::vector<GameVersion> mVersions;
+		bool mDataChecked = false;					// the set-up data or -setup tried (once)
 		bool mGameStarted = false;
 		bool mQuit = false;
-		bool mFailed = false;						// exit code 1: the game folder or the game's start-up failed
+		bool mFailed = false;						// exit code 1: -setup or the game's start-up failed
 		int64 mFrameLimit = -1;
 		std::string mWindowShot;						// -windowshot=FILE: the window as PNG after the last of -frames
 		std::optional<platform::gpu::BackendType> mNextRenderer;	// setNextRenderer's; none: the one running

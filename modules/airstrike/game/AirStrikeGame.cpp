@@ -747,21 +747,24 @@ namespace hanatoka::airstrike
 		return (found != mProgress.mLevels.end()) ? int(found - mProgress.mLevels.begin()) : -1;
 	}
 
+	std::optional<app::ExecutableData> AirStrikeGame::readExecutableData(std::vector<uint8> bytes) const
+	{
+		// At the setup (the application checked the SHA-1): the text the menus take from the player's executable
+		Executable executable;
+		if (!executable.load(std::move(bytes)))
+			return std::nullopt;
+		return Menus::readExecutableText(executable, mTitle.mMenuLook).toEntries();
+	}
+
 	void AirStrikeGame::readExecutableText(const std::filesystem::path& gameFolder)
 	{
-		// The text the menus take from the player's executable, if it's the one the addresses are for
+		// The setup's copy of it (dataexe.bin)
 		if (mTitle.mExecutable.mPath.empty())
 			return;
-		const std::filesystem::path path = app::findGameFile(gameFolder, mTitle.mExecutable.mPath);
-		std::optional<std::vector<uint8>> bytes = path.empty() ? std::nullopt : file::readBinary(path);
-		Executable executable;
-		if (!bytes || sha1Hex(bytes->data(), bytes->size()) != mTitle.mExecutable.mSha1 || !executable.load(std::move(*bytes)))
-		{
-			HANAHANU_LOG_WARNING("{}: {}; the radio talk and the information pages are left out", mTitle.mExecutable.mPath,
-				bytes ? "not the known version" : "not found");
-			return;
-		}
-		mMenus.setExecutableText(Menus::readExecutableText(executable, mTitle.mMenuLook));
+		if (const std::optional<app::ExecutableData> data = app::readExecutableData(gameFolder / "dataexe.bin"))
+			mMenus.setExecutableText(Menus::ExecutableText::fromEntries(*data));
+		else
+			HANAHANU_LOG_WARNING("dataexe.bin couldn't be read; the radio talk and the information pages are left out");
 	}
 
 	void AirStrikeGame::readKeys(const platform::Input& input, float seconds)

@@ -38,6 +38,7 @@ list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_LIST_DIR}/cmake")
 include(HanatokaCompilerOptions)
 include(HanatokaAddGame)
 include(HanatokaOpenMpt)
+include(HanatokaZlib)
 
 # Executables of the top-level build in one folder (tools, test runner)
 if (PROJECT_IS_TOP_LEVEL)

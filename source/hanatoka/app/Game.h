@@ -1,7 +1,7 @@
 /*
 *	The interface a game implements; the Application calls it.
 *
-*	Start-up (with the player's game folder, its version identified), one call per frame with the time since the last
+*	Start-up (with the game's data set up from the player's copy, its version identified), one call per frame with the time since the last
 *	one (PC games step by the frame time; the AirStrike games cap it at 100 ms themselves), shutdown. The game draws its
 *	image and appends its sound each frame; its options and enhancements are its own menus (docs/design.md), kept in
 *	the settings' "Game" and "Enhancements" sections.
@@ -16,6 +16,7 @@
 #include "hanatoka/gpu/Renderer.h"
 
 #include <filesystem>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -59,11 +60,17 @@ namespace hanatoka::app
 
 		virtual GameInfo getInfo() const = 0;
 
-		// The versions the game runs, identified by their files' SHA-1; empty: the game needs no game folder
+		// The versions the game runs, identified by their files' SHA-1; empty: the game needs no game data
 		virtual std::vector<GameVersion> getSupportedVersions() const	{ return {}; }
 
-		// After the platform start-up and the game folder's identification (version null without supported versions);
-		// false ends the program with exit code 1 (the game logs why). Dev panels are registered here
+		// The executable the setup takes the game's own data from (its path in the game folder and SHA-1; empty path:
+		// none), and that data as dataexe.bin's entries (null: it couldn't be read)
+		virtual GameFile getExecutable() const							{ return {}; }
+		virtual std::optional<ExecutableData> readExecutableData(std::vector<uint8> executable) const	{ (void)executable; return ExecutableData(); }
+
+		// After the platform start-up and the game data's setup or check (GameFolder.h): gameFolder is the copy in the
+		// user folder (<user data>/data: the game's data folder and dataexe.bin; version null without supported
+		// versions); false ends the program with exit code 1 (the game logs why). Dev panels are registered here
 		// (Application::getDevMode(), null without dev mode)
 		virtual bool startup(Application& application, const std::filesystem::path& gameFolder, const GameVersion* version) = 0;
 		virtual void shutdown(Application& application)					{ (void)application; }
