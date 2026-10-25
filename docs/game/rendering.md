@@ -208,7 +208,10 @@ record of negative width is culled. Per record (0x54 bytes) `R_Draw2DQuad` (0x42
 (pixel centres), w × h, a texture rectangle (v flipped) × the colour (no texture: the colour alone), an optional second
 texture (both stages: 0x435bf0, [menus.md](menus.md)), an angle (degrees, turned about the quad's centre), texture −1
 a line, −2 an outline. Fog back on with the level's. Hanatoka: `LevelRenderer::draw2D` (textured and filled quads, texel
-rectangles, the second texture, the angle; no lines or outlines).
+rectangles, the second texture, the angle; no lines or outlines). The −0.5 is **not** carried over (2026-10-26): it is
+Direct3D 9's texel-to-pixel rule, and the backends' pixel centres are already at +0.5; kept, every texel straddled two
+pixels and the bilinear filter blurred the text and pictures against the original's (the user's side-by-side at
+800 × 600). The same for the brightness quad (0x430eb0).
 
 ## Sprites
 

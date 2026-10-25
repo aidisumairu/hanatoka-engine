@@ -386,7 +386,8 @@ game over): the level's name typed at 8 a second from the level clock's first se
 font_alpha.tga, text additive on font.tga, the glyph widths 0x49cc50); the panels (0x407d20): lives, the health bar
 (it clamps the helicopter's health to its maximum, as the original), the weapon's levels and icon, the missiles, the
 score, the power-ups (the icon table from the switch, read case by case). `LevelRenderer::draw2D` (R_Setup2D /
-R_Draw2DQuad: 800 × 600 orthographic, half-pixel shift, v flipped; the HUD textures with or without mipmaps as the
+R_Draw2DQuad: 800 × 600 orthographic, v flipped; the original's −0.5 shift dropped (2026-10-26: Direct3D 9's rule,
+our backends' pixel centres are at +0.5 already, kept it blurred the 2D layer); the HUD textures with or without mipmaps as the
 original loads them). `World::levelTime` (0x49f90c). Read, not built: multiplayer's panels (0x408b00, not read),
 the message (0x406f80: only the cheat codes set it), the fade (0x40b1c0: nothing sets its value), the developer
 counters (0x40aa40), the typing sound. R_Setup2D keeps clockwise culling, so the mirrored (negative-width) power-up
@@ -966,18 +967,72 @@ a 3440 × 1440 window, pillarboxed). **Not checked by me**: Options, the wheel a
 1. **Ghidra**: rerun names.py / HanatokaNames.java after new docs/re names (tools/ghidra/README.md; last run
    2026-10-26, all four projects); AirStrike 3D's rows: tag a build-specific address `(January)` / `(October)`. Ghidra
    needs ~2 GB free virtual memory (it failed once with a small paging file).
-2. **The user tests the fixes from their 2026-10-26 report** (their report: General, the wheel and the 3D resolution
-   all correct; the preview's glows right but the helicopter still dark; asked for a render scale and the cursor fixed
-   in a pillarboxed window):
-   - **Choose Helicopter's preview** (II, Gulf Thunder): now unlit as the original's (0x407850 sets RF_NOLIGHTING on
-     it and its attachments): bright, the camo clear.
-   - **Render Scale** (General, after Resolution): 50 … 100 %, 100 by default, at once (the 3D softer below 100);
-     **Resolution greyed** while the Fullscreen row is On.
-   - **The cursor in a wider window** (ultrawide, pillarboxed): the menus answer where the 4:3 picture shows them.
-3. Open from that work: the Video Setup's other keys (ShowTris and the counters) left out, the originals' window
-   procedure not checked for WM_MOUSEWHEEL (the wheel is Hanatoka's either way), no settings round-trip test (the
-   options' load and save live in `AirStrikeGame`, outside the unit tests); the mouse mapping assumes the Fit scaling
-   (settings.json's Window.Scaling "integer" would leave the image smaller than the mapped area at a low render scale).
+2. **Plans from the user's 2026-10-26 report** (the preview, Render Scale, greyed Resolution and the pillarboxed cursor
+   tested: **all pass**; plans only, not built, user: "don't implement any of it now"):
+   - **Built, to test** (user, 2026-10-26: the original's text sharper at 800 × 600 side by side): the 2D quads and the
+     brightness quad no longer moved by −0.5 (Direct3D 9's texel-to-pixel shift; our backends already sample pixel
+     centres at +0.5, so every texel straddled two pixels). Check the menus and HUD at 800 × 600 against the original.
+   - **The text not sharper at a higher resolution** (user): the 2D layer is the 800 × 600 space scaled up, and the
+     font is the game's own `gfx\ui\font.tga` (30 × 15 cells, 0x425d50), so a larger image only magnifies its
+     texels. Options to weigh, the user decides: (a) as is (the original's look at any size); (b) the 2D layer's
+     sampling by the Texture Filter / Screen Filter (nearest for crisp edges, linear as now) and its quads snapped to
+     whole image pixels at the image's own scale (sharper edges, no new detail); (c) the text drawn from a
+     high-resolution font of our own (an MIT or OFL typeface rasterised at the image's scale, matching the original's
+     metrics from 0x49cc50; never the game's files redistributed) as an Enhancements option, "HD Text", off by default.
+     The menu pictures (interface.tga, the buttons) stay the game's textures either way.
+   - **Performance: push the frame rate** (user's shot: about 90 fps unlocked at 1920 × 1440, Debug build, the process
+     at ~7 % CPU and ~5 % GPU: one thread is the limit, not the hardware). Plan: (1) measure the **Release** build first
+     (Debug's unoptimised code, the script VM above all, is many times slower), unlocked, VSync off, with the dev mode's
+     Performance window (update / render / audio / present parts, the GPU time) on a busy level and the menus;
+     (2) then the hotspots found, likely candidates: `LevelRenderer`'s per-frame CPU work (each model's ambient-cube
+     lighting and vertex rebuild per draw, `modelVertices` copies, `lightTerrainChunk` every visible leaf every frame,
+     the particle and sprite quads), per-draw uploads and state changes (batching the 2D layer's quads and the static
+     models' vertices into per-model buffers made once), the script VM's dispatch; the present's wait (the frame
+     latency, a mailbox / immediate present mode when unlocked); (3) keep the game's logic rate as it is (the frame
+     rate decision of 2026-10-23: rates above 60 checked when all the games are done). Record the numbers before and
+     after in docs/game/rendering.md.
+   - **The mouse with Integer scaling** (user: adjust for it too): map the mouse over the presentation's actual
+     rectangle rather than recomputing Fit: libhanahanu's `gpu::computeGameRect` (GpuBackend.h, already public) gives the rectangle the presentation
+     uses (Fit / Integer / Stretch, the aspect mode) from the window's pixels, the image size and `Window::getPresentation`; `AirStrikeGame::runMenus` maps
+     the window position through it into 800 × 600 (window points to pixels by the window's pixel density).
+3. **Hanatoka's branding** (user, 2026-10-26; plan, not built):
+   - **The splash, drawn natively** (the engine's, every game): `E:\Code\hanatoka-splash` (the user's Remotion project,
+     not a git repo: `src/logo.ts` the logo's layers as SVG paths in one space with pivots, `src/animation.ts` the
+     timeline, `svg/` the layers, `public/jingle.wav` 3.2 s and `jingle-full.wav` 4.5 s, the user's own jingle) ported,
+     not its video played. The animation is rigid layers only (the "0", the "1", four flower pieces, one path per
+     letter of HANATOKA and ENGINE), each with an opacity and a scale / turn / offset about its pivot, on the purple
+     #9E7BBF, so it maps onto textured quads: per layer a texture rasterised from its SVG path at the image's size at
+     the splash's start (sharp at any resolution; **nanosvg**, zlib licence, a new third-party library: the user to
+     allow it, else the layers pre-rendered once to PNGs in `assets/splash/` and loaded with stb_image), drawn through
+     `gpu::Renderer` (the 2D path, as the loading screens). The timeline ported as our C++ (`hanatoka::splash`, beside
+     `hanatoka::app`): Remotion's `spring` (damping / stiffness / mass, its default config 14 / 100 / 1 and the per-layer
+     ones) and `interpolate` with clamping, evaluated at fractional frames (t × 30) so it is smooth at any frame rate;
+     the 30 fps timeline (0–4 purple, 4–24 the "0", 14–30 the "1", 24–45 the bloom, 46–74 the wordmark, 74–96 the
+     breathing hold), the logo 0.6 of the image's short side, centred. Its frame: a fade in from black (0.5 s), the
+     animation (3.2 s), a fade out to black (0.5 s) with `jingle-full.wav`'s ring-out under it (4.5 s in all; lengths
+     to settle when built); the jingle into the game's audio through the mixer. A key, click or pad press skips to its
+     fade out (as the intros' presses speed their pages). Drawn in the game's image (4:3 in the AirStrike games, so
+     pillarboxed with the rest). The SVGs and the jingle are the user's own work: committed to `assets/splash/` (MIT,
+     "aidisumairu" credited), embedded in the executables (a CMake-generated byte array), so no file ships beside them.
+   - **Where it plays**: after the original's developer / publisher screen, before the rest of the intros. AirStrike:
+     Settings.xml's DivoGames page, then the Hanatoka splash, then (II) the comic; `Intro` gets the splash as a page
+     kind after the BuiltIn pages (docs/game/intro.md); `-nointro` skips it too. Other games: their module places it
+     the same way; the engine gives the splash, the module its place.
+   - **The icon** (`assets/logo_icon.jpg`, 2048 × 2048): every Hanatoka executable (the tools, the test game, the
+     games) gets it, made once into `assets/hanatoka.ico` (16, 32, 48, 256) and a PNG for the window (committed,
+     derived from the user's branding); Windows: a resource script added by `hanatoka_add_game` and the tools' CMake
+     (the executable's icon), and `SDL_SetWindowIcon` at the window's creation (the title bar, the taskbar, other
+     platforms). A game repo's own icon wins when it has one (`hanatoka_add_game(... ICON <its .ico / .png>)`, or by
+     convention `assets/icon.ico` and `assets/icon.png` in the game repo); none of the three has one now.
+   - **The READMEs**: Hanatoka's README shows `assets/promotional_screen.jpg` at its top (linked by its
+     relative path); each game repo's README titled "Powered by Hanatoka Engine" (its first heading or a line under the
+     game's title, the wording settled when written), linking the engine.
+4. Settled (user, 2026-10-26): the Video Setup's other keys **left out**: they aren't in the original's dialog either,
+   only config.ini's `[Debug]` developer counters (ShowTris 0x49f8dc one number (0x20e4540, likely the triangles
+   drawn), ShowTexBinds 0x49f8e0 (0x20e4548, likely the texture binds), ShowCounters 0x49f8e4: the model lists' records
+   and three more numbers); the dev mode's Performance and Renderer panels cover them. The originals' window
+   procedure is **not checked** for the wheel (Hanatoka's input, user). Still open: no settings round-trip test (the
+   options' load and save live in `AirStrikeGame`, outside the unit tests).
 
 **The user's own** (user, 2026-10-26): checking against the original (TASKS H4) and H5's play-through of every level
 and boss are done by the user and their friends as testers; their reports come back as next steps.

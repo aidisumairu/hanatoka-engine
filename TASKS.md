@@ -111,10 +111,16 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
       and its crossings logged (`isOverBudget`), OpenGL's DSA and SPIR-V (tier Modern). HDR not built (user,
       2026-10-26: old games, SDR images); the dev mode's GPU memory line tested good by the user
 - [ ] Checking against the original: by the user and their friends as testers (user, 2026-10-26); their reports
-      become tasks. Built 2026-10-26, to be tested by the user: the launcher's options in Options' General (VSync,
+      become tasks. Built and tested good (user, 2026-10-26): the launcher's options in Options' General (VSync,
       Texture Filter with Anisotropic, Screen Filter, Screen Shader, System Cursor, Show FPS; General scrolls), the
-      mouse wheel in lists and General, Choose Helicopter's preview with its sprites (the red glows), the 3D drawn
-      at the window's resolution (its largest 4:3)
+      mouse wheel in lists and General, Choose Helicopter's preview (its sprites, unlit), the 3D drawn at the window's
+      resolution (its largest 4:3), Render Scale, Resolution greyed in fullscreen, the mouse in a pillarboxed window.
+      Planned (CHECKPOINT's next steps): sharper text at high resolutions (options for the user), performance
+      (Release measured first), the mouse with Integer scaling
+- [ ] Hanatoka's branding (user, 2026-10-26; CHECKPOINT's next steps): the animated splash drawn natively (ported from
+      `../hanatoka-splash`: layers, springs, jingle) after the original's developer screen in every game (AirStrike:
+      after DivoGames), fading in and out; Hanatoka's icon on every engine executable (a game's own wins); the README
+      with the promotional screen, the game repos' READMEs "Powered by Hanatoka Engine"
 
 - [x] The dev mode for monitoring and debugging (user, 2026-10-23): frame times (parts, percentiles, 1% lows, spikes,
       the cap, CSV, hitch log, overlay; libhanahanu's DevMode), the Renderer, World and Entities panels (`game/DevPanels`)

@@ -562,8 +562,9 @@ namespace hanatoka::airstrike
 			out.mColor = color;
 			return out;
 		};
-		const std::array<Vertex, 4> vertices = { corner(-0.5f, -0.5f), corner(-0.5f, SCREEN_2D_HEIGHT - 0.5f),
-			corner(SCREEN_2D_WIDTH - 0.5f, -0.5f), corner(SCREEN_2D_WIDTH - 0.5f, SCREEN_2D_HEIGHT - 0.5f) };
+		// Without the original's Direct3D 9 half-pixel shift (as draw2D)
+		const std::array<Vertex, 4> vertices = { corner(0.0f, 0.0f), corner(0.0f, SCREEN_2D_HEIGHT),
+			corner(SCREEN_2D_WIDTH, 0.0f), corner(SCREEN_2D_WIDTH, SCREEN_2D_HEIGHT) };
 		renderer.draw(state, Primitive::TriangleStrip, vertices.data(), uint32(vertices.size()));
 	}
 
@@ -681,7 +682,7 @@ namespace hanatoka::airstrike
 		for (const Quad2D& quad : quads)
 		{
 			// R_Draw2DQuad (0x42e1c0): the blend, the texture × the colour (none: the colour alone, 0x435a30), the corners
-			// moved by half a pixel to the pixels' centres, a strip of four with the texture's rectangle (v flipped)
+			// (moved by half a pixel there, see below), a strip of four with the texture's rectangle (v flipped)
 			DrawState state = defaultState(false);
 			state.mDepthTest = false;
 			state.mDepthWrite = false;
@@ -730,7 +731,9 @@ namespace hanatoka::airstrike
 			}
 			const auto channel = [&](size_t i) { return uint32(std::clamp(int(quad.mColor[i] * 255.0f), 0, 255)); };
 			const uint32 color = (channel(3) << 24) | (channel(0) << 16) | (channel(1) << 8) | channel(2);
-			const float x = quad.mX - 0.5f, y = quad.mY - 0.5f;
+			// The original's −0.5 is Direct3D 9's texel-to-pixel shift; the backends' pixel centres are already at +0.5, so
+			// the quad stays where it is (shifted, every texel straddled two pixels: the text blurred)
+			const float x = quad.mX, y = quad.mY;
 			// An angle turns the quad about its centre (the world matrix Translation(−c) × RotationZ × Translation(c))
 			const float radians = float(double(quad.mAngle) * 3.1415927 / 180.0);
 			const float cosine = std::cos(radians), sine = std::sin(radians);

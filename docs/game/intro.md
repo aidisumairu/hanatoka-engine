@@ -18,6 +18,11 @@ during the intros), the main menu. No menu music plays during the intros (user, 
 stops the background level's music when they start and starts it when they end. `-nointro` skips the intros (for
 checks).
 
+**Hanatoka's splash** (user, 2026-10-26; planned, not built: CHECKPOINT's next steps): the engine's animated splash
+(`hanatoka::splash`, ported from the user's Remotion project, drawn natively with its jingle) as a page after the
+original's developer / publisher pages and before the rest: in all three games DivoGames, then Hanatoka, then (II)
+Story1 … 4. Its own fade in from black and out to black; a press skips to its fade out; `-nointro` skips it as well.
+
 ## The pages (800 × 600 2D layer)
 
 - **DivoGames** (8 s; all three games the same): white; `gfx\logo.tga`'s symbol (u 0.7 … 1) widening from the centre
