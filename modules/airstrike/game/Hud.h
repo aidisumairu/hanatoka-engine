@@ -125,6 +125,7 @@ namespace hanatoka::airstrike
 		void update(World& world);
 		// (Hanatoka's Mirrored Panels, an enhancement: the records of negative width drawn mirrored, not culled)
 		void setMirroredPanels(bool on)					{ mMirroredPanels = on; }
+		void setSystemCursor(bool on)					{ mSystemCursor = on; }	// (mc_cur.tga not drawn: the system's shown)
 
 	private:
 		void addTitle(World& world);					// 0x407ab0
@@ -134,10 +135,12 @@ namespace hanatoka::airstrike
 		void addAirStrike3DPanels(World& world, int player, bool coop);
 		void addLives(World& world, int player, int x, int step, int most = 10);
 		void addHealthBar(World& world, int player, float x, float sign);	// sign −1: mirrored from x
+		void addMoveCursor(World& world);				// mc_cur.tga at the cursor − (7, 7) while the cursor steers
 
 	private:
 		int mTyped = 0;									// 0x2219424: the title's last character typed
 		bool mMirroredPanels = false;
+		bool mSystemCursor = false;
 	};
 
 }

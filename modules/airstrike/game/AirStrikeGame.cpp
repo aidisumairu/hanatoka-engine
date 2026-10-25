@@ -344,21 +344,27 @@ namespace hanatoka::airstrike
 		{
 			readKeys(*context.mInput, float(std::min(context.mSeconds, 0.1)));
 			// The original puts the cursor back to the window's centre each frame: here SDL's relative mode, the
-			// motion since the last frame as the offset (y up)
+			// motion since the last frame as the offset (y up). Steering with the cursor (AirStrike 3D's): the mouse over
+			// the image, the window holding it (not relative, so the System Cursor setting can show the system's)
 			mWorld->setCursorOffset(context.mInput->getMouseDeltaX(), -context.mInput->getMouseDeltaY());
+			if (float x = 0.0f, y = 0.0f; mWorld->cursorSteering()
+				&& mouseInImage(*context.mInput, context.mImage->getWidth(), context.mImage->getHeight(), x, y))
+				mWorld->setCursor(x, y);
 		}
 		// The cursor captured while the game has the input and a player to steer (the dev UI keeps it otherwise)
 		const bool captured = nullptr != context.mInput && !mMenus.isOpen() && !mWorld->level()->mIntermission && !mWorld->gameOver()
 			&& !mWorld->levelEnded();
 		if (captured != mCursorCaptured && nullptr != mWindow)
 		{
-			SDL_SetWindowRelativeMouseMode(mWindow, captured);
+			SDL_SetWindowRelativeMouseMode(mWindow, captured && !mWorld->cursorSteering());
+			SDL_SetWindowMouseGrab(mWindow, captured && mWorld->cursorSteering());
 			mCursorCaptured = captured;
 		}
-		// The menus draw their own cursor (the system cursor setting off): the system's hidden over the window meanwhile
-		if (mMenus.isOpen() && nullptr != context.mInput && !mOptions.mSystemCursor)
+		// The menus draw their own cursor, the game mc_cur.tga while it steers (the system cursor setting off): the
+		// system's hidden over the window meanwhile
+		if (nullptr != context.mInput && !mOptions.mSystemCursor && (mMenus.isOpen() || (captured && mWorld->cursorSteering())))
 			SDL_HideCursor();
-		else if (!captured)
+		else if (!captured || mWorld->cursorSteering())
 			SDL_ShowCursor();
 		// The original's frame loop caps the step at 100 ms; paused, the world stands still (its clocks wound back)
 		if (!mPaused)
@@ -512,22 +518,29 @@ namespace hanatoka::airstrike
 		return true;
 	}
 
-	void AirStrikeGame::runMenus(const platform::Input& input, int imageWidth, int imageHeight)
+	bool AirStrikeGame::mouseInImage(const platform::Input& input, int imageWidth, int imageHeight, float& x, float& y) const
 	{
-		// The mouse over the window into the 2D layer's 800 × 600 (the original: × 800 / the display's width, both axes):
-		// over the rectangle the presentation draws the image in (Fit / Integer / Stretch: a wider window's pillarbox bars
+		// Over the rectangle the presentation draws the image in (Fit / Integer / Stretch: a wider window's pillarbox bars
 		// and Integer's borders outside it, user 2026-10-26), in the window's pixels
 		int pixelsWide = 0, pixelsHigh = 0;
-		if (nullptr != mWindow && nullptr != mApplication && imageWidth > 0 && imageHeight > 0
-			&& SDL_GetWindowSizeInPixels(mWindow, &pixelsWide, &pixelsHigh) && pixelsWide > 0 && pixelsHigh > 0)
-		{
-			const platform::gpu::Rect rect = platform::gpu::computeGameRect(pixelsWide, pixelsHigh, imageWidth, imageHeight,
-				mApplication->getWindow().getPresentation());
-			const float density = std::max(SDL_GetWindowPixelDensity(mWindow), 0.01f);
-			if (rect.mWidth > 0.0f && rect.mHeight > 0.0f)
-				menuAction(mMenus.mouseMoved(int((input.getMouseX() * density - rect.mX) * SCREEN_2D_WIDTH / rect.mWidth),
-					int((input.getMouseY() * density - rect.mY) * SCREEN_2D_HEIGHT / rect.mHeight)));
-		}
+		if (nullptr == mWindow || nullptr == mApplication || imageWidth <= 0 || imageHeight <= 0
+			|| !SDL_GetWindowSizeInPixels(mWindow, &pixelsWide, &pixelsHigh) || pixelsWide <= 0 || pixelsHigh <= 0)
+			return false;
+		const platform::gpu::Rect rect = platform::gpu::computeGameRect(pixelsWide, pixelsHigh, imageWidth, imageHeight,
+			mApplication->getWindow().getPresentation());
+		const float density = std::max(SDL_GetWindowPixelDensity(mWindow), 0.01f);
+		if (rect.mWidth <= 0.0f || rect.mHeight <= 0.0f)
+			return false;
+		x = (input.getMouseX() * density - rect.mX) * float(imageWidth) / rect.mWidth;
+		y = (input.getMouseY() * density - rect.mY) * float(imageHeight) / rect.mHeight;
+		return true;
+	}
+
+	void AirStrikeGame::runMenus(const platform::Input& input, int imageWidth, int imageHeight)
+	{
+		// The mouse over the window into the 2D layer's 800 × 600 (the original: × 800 / the display's width, both axes)
+		if (float x = 0.0f, y = 0.0f; mouseInImage(input, imageWidth, imageHeight, x, y))
+			menuAction(mMenus.mouseMoved(int(x * SCREEN_2D_WIDTH / float(imageWidth)), int(y * SCREEN_2D_HEIGHT / float(imageHeight))));
 		// The wheel (Hanatoka's: SDL's wheel events, whole notches; a precise wheel's parts carried over)
 		mWheelRest += input.getWheel();
 		if (const int notches = int(mWheelRest); notches != 0)
@@ -1002,10 +1015,12 @@ namespace hanatoka::airstrike
 				// stick from half its depth, 8 directions; with Analog Movement the world steers it instead)
 				else if (mTitle.mEngine == EngineVersion::AirStrike3D && !mOptions.mAnalogMovement)
 					down = down || depth[row] >= PAD_PRESSED;
-				// Down every frame while held (as Windows' key repeat sends it again), up once
+				// Down every frame while held (as Windows' key repeat sends it again: a held switch scrolls), up once.
+				// (Weapon Switching's Press to Switch, Hanatoka's: the switch weapon row down at its press alone)
 				bool& was = mKeysHeld[player * Menus::BINDINGS + row];
-				if (down || was)
-					mWorld->keyAction(int(player), BITS[row], down);
+				const bool send = (row == 1 && mOptions.mWeaponSwitchPress) ? down && !was : down;
+				if (send || was)
+					mWorld->keyAction(int(player), BITS[row], send);
 				was = down;
 			}
 		}
@@ -1165,6 +1180,8 @@ namespace hanatoka::airstrike
 		mOptions.mTriggerFire = int(std::clamp<int64>(game.getInt("TriggerFireRate", 0), 0, 3));
 		mOptions.mMirroredPanels = game.getBool("MirroredPanels", true);
 		mOptions.mAnalogMovement = game.getBool("AnalogMovement", false);
+		mOptions.mMouseMovement = int(std::clamp<int64>(game.getInt("MouseMovement", 0), 0, 1));
+		mOptions.mWeaponSwitchPress = game.getBool("WeaponSwitchPress", false);
 		mMenus.setOptions(mOptions);
 	}
 
@@ -1180,6 +1197,7 @@ namespace hanatoka::airstrike
 			mRenderer->setNearest2D(mOptions.mScreenFilter == int(platform::FilterMode::Nearest));
 		}
 		mHud.setMirroredPanels(mOptions.mMirroredPanels);
+		mHud.setSystemCursor(mOptions.mSystemCursor);
 		// VSync (the backend's swap interval or present mode), the presentation's filter and shader (the texture filter:
 		// the renderer's each frame)
 		if (nullptr != mApplication)
@@ -1196,6 +1214,8 @@ namespace hanatoka::airstrike
 		{
 			mWorld->setCameraMode(mOptions.mCamera);
 			mWorld->setAnalogMovement(mOptions.mAnalogMovement);
+			// (Mouse Movement: changed in the menus, so the window's mouse mode follows at the next capture)
+			mWorld->setCursorSteering((mTitle.mEngine == EngineVersion::AirStrike3D) == (mOptions.mMouseMovement == 0));
 			mWorld->setMousePlayer((mOptions.mDevices[0] == Menus::DEVICE_MOUSE) ? 0 : (mOptions.mDevices[1] == Menus::DEVICE_MOUSE) ? 1 : -1);
 		}
 	}
@@ -1222,6 +1242,8 @@ namespace hanatoka::airstrike
 		game["TriggerFireRate"] = int64(mOptions.mTriggerFire);
 		game["MirroredPanels"] = mOptions.mMirroredPanels;
 		game["AnalogMovement"] = mOptions.mAnalogMovement;
+		game["MouseMovement"] = int64(mOptions.mMouseMovement);
+		game["WeaponSwitchPress"] = mOptions.mWeaponSwitchPress;
 		static constexpr const char* SECTIONS[] = { "Controls", "Controls2", "PadControls", "PadControls2" };
 		for (size_t set = 0; set < 4; ++set)
 		{

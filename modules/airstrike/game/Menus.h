@@ -147,9 +147,13 @@ namespace hanatoka::airstrike
 			int mTriggerFire = 0;
 			// Enhancements: the HUD's mirrored panels drawn (the sequels' player 2 column and single-player power-ups, which
 			// the original's 2D culling hides; user, 2026-10-25: on by default), AirStrike 3D's gamepad movement at any angle
-			// and speed by the stick's depth (its script takes 8 directions)
+			// and speed by the stick's depth (its script takes 8 directions), the mouse's movement (0 the game's own, 1 the
+			// other's: AirStrike 3D's cursor the helicopter follows, the sequels' motion moving it), Switch Weapon on its
+			// press alone (the originals': each frame while held, scrolling)
 			bool mMirroredPanels = true;
 			bool mAnalogMovement = false;
+			int mMouseMovement = 0;
+			bool mWeaponSwitchPress = false;
 		};
 
 		// A helicopter as Choose Helicopter shows it: its name (0x49cbec) and its definition's speed and health (the

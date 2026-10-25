@@ -85,7 +85,7 @@ namespace hanatoka::airstrike
 		constexpr const char* RENDER_SCALES[] = { "50%", "60%", "70%", "80%", "90%", "100%" };	// (index × 10 + 50)
 		constexpr int VSYNC_ID = 14, TEXTURE_FILTER_ID = 15, SCREEN_FILTER_ID = 16, SCREEN_SHADER_ID = 17, SYSTEM_CURSOR_ID = 18,
 			SHOW_FPS_ID = 19, RENDER_SCALE_ID = 21, RENDERER_ID = 40, RESOLUTION_ID = 41, FRAME_RATE_ID = 42, FULLSCREEN_ID = 43, SOUND3D_ID = 44,
-			SCROLLER_ID = 45;
+			SCROLLER_ID = 45, MOUSE_MOVEMENT_ID = 22, WEAPON_SWITCH_ID = 23;
 		constexpr int ROW_HEIGHT = 20, GENERAL_ROWS_SHOWN = 12;	// (General's rows from y 200: to 420 shown, in the panel)
 
 		constexpr int DEVICE_ROW = 20;			// Configure Controls' Device (an id past the rows' table: Backspace there does nothing)
@@ -1996,6 +1996,8 @@ namespace hanatoka::airstrike
 			case SCREEN_SHADER_ID:	mOptions.mScreenShader = item.mValue;		return Action::OptionsChanged;
 			case SYSTEM_CURSOR_ID:	mOptions.mSystemCursor = item.mValue != 0;	return Action::OptionsChanged;
 			case SHOW_FPS_ID:		mOptions.mShowFps = item.mValue != 0;		return Action::OptionsChanged;
+			case MOUSE_MOVEMENT_ID:	mOptions.mMouseMovement = item.mValue;		return Action::OptionsChanged;
+			case WEAPON_SWITCH_ID:	mOptions.mWeaponSwitchPress = item.mValue != 0;	return Action::OptionsChanged;
 			case RENDER_SCALE_ID:	mOptions.mRenderScale = item.mValue * 10 + 50;	return Action::OptionsChanged;
 			case 9:
 				// Apply: the display rows kept (the original then restarts its video: here the game applies them)
@@ -2805,7 +2807,8 @@ namespace hanatoka::airstrike
 
 	void Menus::buildEnhancements()
 	{
-		// (Hanatoka's) Button Labels, Trigger Fire Rate
+		// (Hanatoka's) Button Labels, Trigger Fire Rate, Analog Movement or Fix Missing HUD, Mouse Movement,
+		// Weapon Switching
 		Menu& menu = mEnhancements;
 		menu.mItems.clear();
 		const int dy = isAirStrike3D() ? -25 : 0;
@@ -2831,6 +2834,8 @@ namespace hanatoka::airstrike
 			cycler(13, "Analog Movement:", 240, offOn, mOptions.mAnalogMovement ? 1 : 0);
 		else
 			cycler(12, "Fix Missing HUD:", 240, offOn, mOptions.mMirroredPanels ? 1 : 0);		// (Mirrored Panels; the name: user decision)
+		cycler(MOUSE_MOVEMENT_ID, "Mouse Movement:", 260, { "Original", isAirStrike3D() ? "AirStrike 3D II" : "AirStrike 3D" }, mOptions.mMouseMovement);
+		cycler(WEAPON_SWITCH_ID, "Weapon Switching:", 280, { "Hold to Scroll", "Press to Switch" }, mOptions.mWeaponSwitchPress ? 1 : 0);
 		addTabs(menu, 1);
 	}
 

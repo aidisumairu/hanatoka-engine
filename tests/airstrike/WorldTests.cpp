@@ -294,27 +294,60 @@ HANATOKA_TEST(world_players_input_and_game_over)
 
 HANATOKA_TEST(world_airstrike3d_mouse_sets_the_direction_bits)
 {
-	// AirStrike 3D's mouse control (0x40b550): the cursor (from the window's centre, moved by the mouse) against the
-	// helicopter's window rectangle's centre (y up from the bottom), 20 past it: right sets RIGHT, left LEFT, above AHEAD;
-	// within: none
+	// AirStrike 3D's mouse control (0x40b550): the cursor (the mouse over the image) against the helicopter's window
+	// rectangle's centre (y up from the bottom), 20 past it: right sets RIGHT, left LEFT, above AHEAD; within: none
 	Level level;
 	World world(level.mFiles, level.mObjects, EngineVersion::AirStrike3D);
 	world.newGame(0, { 1, 0, 0, 0, 0, 0, 0, 0, 0 });
 	world.startLevel(level.mLevel, level.mMap, level.mTerrain, { "heli" });
 	world.setScreenSize(800, 600);
 	Entity& heli = *world.playerEntity(0);
-	const auto frame = [&](float dx, float dy)
+	const auto frame = [&](float x, float y)
 	{
 		heli.mScreenMin = { 380.0f, 180.0f, 0.0f };		// (the centre (400, 200) up: 400 from the top)
 		heli.mScreenMax = { 420.0f, 220.0f, 0.0f };
-		world.setCursorOffset(dx, dy);
+		world.setCursor(x, y);
 		world.runFrame(1.0f / 60.0f);
 		return uint32(world.machine().memory().getFloat(world.playerRecord(0) + PlayerRecord::ACTION));
 	};
-	HANATOKA_CHECK_EQUAL(frame(30.0f, -100.0f), PlayerAction::RIGHT);				// the cursor (430, 400)
-	HANATOKA_CHECK_EQUAL(frame(-45.0f, 25.0f), PlayerAction::AHEAD);				// (385, 375)
-	HANATOKA_CHECK_EQUAL(frame(-10.0f, -25.0f), PlayerAction::LEFT);				// (375, 400)
-	HANATOKA_CHECK_EQUAL(frame(25.0f, 0.0f), 0u);									// (400, 400): within
+	HANATOKA_CHECK_EQUAL(frame(430.0f, 400.0f), PlayerAction::RIGHT);
+	HANATOKA_CHECK_EQUAL(frame(385.0f, 375.0f), PlayerAction::AHEAD);
+	HANATOKA_CHECK_EQUAL(frame(375.0f, 400.0f), PlayerAction::LEFT);
+	HANATOKA_CHECK_EQUAL(frame(400.0f, 400.0f), 0u);								// within
+}
+
+HANATOKA_TEST(world_mouse_movement_swapped)
+{
+	// (Hanatoka's Mouse Movement) the sequels steering with the cursor: the bits as AirStrike 3D's, the motion unused;
+	// AirStrike 3D with the sequels' motion: its velocity + 2000 a second along it, the cursor not drawn
+	Level level;
+	World sequel(level.mFiles, level.mObjects, EngineVersion::AirStrike3DII);
+	sequel.newGame(0, { 1, 0, 0, 0, 0, 0, 0, 0, 0 });
+	sequel.startLevel(level.mLevel, level.mMap, level.mTerrain, { "heli" });
+	sequel.setScreenSize(800, 600);
+	sequel.setCursorSteering(true);
+	Entity& heli = *sequel.playerEntity(0);
+	heli.mScreenMin = { 380.0f, 180.0f, 0.0f };
+	heli.mScreenMax = { 420.0f, 220.0f, 0.0f };
+	sequel.setCursor(430.0f, 400.0f);
+	sequel.setCursorOffset(0.0f, 5.0f);
+	sequel.runFrame(1.0f / 60.0f);
+	const uint32 accel = sequel.playerRecord(0) + PlayerRecord::ACCELERATION;
+	HANATOKA_CHECK_EQUAL(sequel.machine().memory().getFloat(accel), 1.0f);
+	HANATOKA_CHECK_EQUAL(sequel.machine().memory().getFloat(accel + 4), 0.0f);
+
+	World world(level.mFiles, level.mObjects, EngineVersion::AirStrike3D);
+	world.newGame(0, { 1, 0, 0, 0, 0, 0, 0, 0, 0 });
+	world.startLevel(level.mLevel, level.mMap, level.mTerrain, { "heli" });
+	world.setCursorSteering(false);
+	world.setCursor(430.0f, 400.0f);
+	float x = 0.0f, y = 0.0f;
+	HANATOKA_CHECK(!world.cursor2D(x, y));
+	Entity& heli3d = *world.playerEntity(0);
+	world.setCursorOffset(3.0f, 4.0f);
+	world.runFrame(0.1f);
+	HANATOKA_CHECK(world.get(heli3d, Field::VELOCITY) > 0.0f);
+	HANATOKA_CHECK(world.get(heli3d, Field::VELOCITY + 1) > world.get(heli3d, Field::VELOCITY));
 }
 
 HANATOKA_TEST(world_airstrike3d_analog_movement)

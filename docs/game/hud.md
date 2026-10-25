@@ -120,7 +120,13 @@ the cursor moves by the mouse's motion (the window holds the mouse), centred at 
 sequels' 360°). **Analog Movement** (Hanatoka's enhancement, Options' Enhancements, off by default): a gamepad's stick
 steers instead of the bits: before the scripts, each axis's velocity moves toward 150 × the stick at 670 a second (the
 bits' net, 1000 − 330) and the script's decay (330 a second) is added ahead, so after the script it is that velocity:
-any angle, the speed by the stick's depth.
+any angle, the speed by the stick's depth. **Mouse Movement** (Hanatoka's enhancement, user 2026-10-26, Original by
+default): the other games' steering. The cursor steering (AirStrike 3D's, or the sequels' with "AirStrike 3D") is the
+mouse's position over the image with the window holding the mouse (not relative), the bits as above, the sequels'
+movement from them; the sequels draw their own `gfx\mc_cur.tga` (II's `HUD_Init` loads it too); with **System Cursor**
+on the system's cursor is shown instead of `mc_cur.tga`. AirStrike 3D with "AirStrike 3D II": the mouse's motion (SDL's
+relative mode) adds 2000 a second along it to the helicopter's velocity (a key's 1000, the sequels' offset at length 2),
+which the script clamps and decays.
 
 **Mirrored Panels** (Hanatoka's enhancement for the sequels, on by default: user, 2026-10-25): the records of negative
 width (player 2's frames, health bar, panels and underlines in multiplayer; the single player's power-up panels and

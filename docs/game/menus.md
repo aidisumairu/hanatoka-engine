@@ -333,7 +333,10 @@ the drawn one skipped). **Show FPS** `[Debug] ShowFPS` (II 0x49f8d8, AirStrike 3
 not for a models-only view) the same count, "FPS:" at (20, 200) and the number at (150, 200). **VSync**
 `[Display] WaitVSync` (0 by default; Hanatoka's settings.json `Window.VSync`, on by default). **Enhancements**: Button Labels (200), Trigger Fire
 Rate (220: Off / Primary / Missile / Both), "Fix Missing HUD" (240, the sequels': Mirrored Panels, renamed by the user
-2026-10-25; on by default, user 2026-10-25; the HUD's mirrored panels drawn, hud.md) or in AirStrike 3D Analog Movement (240, off by default; hud.md, its input). **Controls**:
+2026-10-25; on by default, user 2026-10-25; the HUD's mirrored panels drawn, hud.md) or in AirStrike 3D Analog Movement (240, off by default; hud.md, its input), Mouse Movement (260: Original / the
+other games' steering, AirStrike 3D's "AirStrike 3D II", the sequels' "AirStrike 3D"; user 2026-10-26; hud.md, its
+input) and Weapon Switching (280: Hold to Scroll, the originals' (a held key sent each frame), or Press to Switch, one
+weapon per press; user 2026-10-26). **Controls**:
 Configure Controls (below), its Device as a button at (400,
 520). Mouse Control is gone: Configure Controls' Mouse & Keyboard device replaces it. Each tab is its own menu (`Kind::
 Options`, `Enhancements`, `Controls`); a tab replaces the stack's top, already faded in.

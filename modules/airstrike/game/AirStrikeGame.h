@@ -111,6 +111,8 @@ namespace hanatoka::airstrike
 		// The menus' input (0x415d20's messages: the mouse in the 800 × 600 space, the presses since the last frame) and
 		// what an activated item asks for
 		void runMenus(const platform::Input& input, int imageWidth, int imageHeight);	// the image: the presentation's rectangle
+		// The mouse over the presentation's rectangle into the image's pixels (x right, y down; outside it past its edges)
+		bool mouseInImage(const platform::Input& input, int imageWidth, int imageHeight, float& x, float& y) const;
 		bool runIntro(app::FrameContext& context);		// false once the intros are over (the frame then the menus')
 		void runSound(app::FrameContext& context);		// the sound's frame and this frame's samples
 		void menuAction(Menus::Action action);

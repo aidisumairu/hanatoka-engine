@@ -61,7 +61,8 @@ namespace hanatoka::airstrike
 
 	World::World(FileSystem& files, const ObjectTable& objects, EngineVersion version)
 		: mFiles(files), mObjects(objects), mScoreNumber(objects.find("score_num")),
-		  mWavegunHit(objects.find("wavegun_hit")), mVersion(version)
+		  mWavegunHit(objects.find("wavegun_hit")), mVersion(version),
+		  mCursorSteering(version == EngineVersion::AirStrike3D)
 	{
 		mPool.resize(ENTITY_POOL_SIZE);
 		for (std::unique_ptr<Entity>& e : mPool)
@@ -1096,13 +1097,12 @@ namespace hanatoka::airstrike
 		// AirStrike 3D's mouse control (0x40b550, MouseControl on, player 1's actions not disabled; Hanatoka's: the mouse's
 		// player): each direction bit set or cleared by where the cursor is against the helicopter's window rectangle's
 		// centre, 20 past it (in the 800 × 600 space) right, left, up (ahead) or down (back). Its scripts read the bits,
-		// not the movement below. The cursor here moves by the mouse's motion (the window holds the mouse)
-		if (mVersion == EngineVersion::AirStrike3D && mMousePlayer >= 0 && mMousePlayer < players)
+		// not the movement below. The cursor here is the mouse's over the image (the window holds the mouse). (Mouse
+		// Movement's AirStrike 3D in the sequels: the same, their movement below from the bits)
+		if (mCursorSteering && mMousePlayer >= 0 && mMousePlayer < players && mCursor[0] >= 0.0f)
 		{
-			if (mCursor[0] < 0.0f)
-				mCursor = { float(mScreenWidth) * 0.5f, float(mScreenHeight) * 0.5f };
-			mCursor[0] = std::clamp(mCursor[0] + mCursorOffset[0], 0.0f, float(mScreenWidth));
-			mCursor[1] = std::clamp(mCursor[1] - mCursorOffset[1], 0.0f, float(mScreenHeight));
+			mCursor[0] = std::clamp(mCursor[0], 0.0f, float(mScreenWidth));
+			mCursor[1] = std::clamp(mCursor[1], 0.0f, float(mScreenHeight));
 			const uint32 record = playerRecord(mMousePlayer);
 			const Entity* helicopter = mPlayers[size_t(mMousePlayer)];
 			if (nullptr != helicopter && memory.at(record + PlayerRecord::ACTIONS_DISABLED) == 0)
@@ -1117,6 +1117,21 @@ namespace hanatoka::airstrike
 				set(PlayerAction::AHEAD, mCursor[1] < y - zone);
 				set(PlayerAction::BACK, mCursor[1] > y + zone);
 				memory.setFloat(record + PlayerRecord::ACTION, float(bits));
+			}
+		}
+
+		// (Mouse Movement's AirStrike 3D II in AirStrike 3D) the sequels' offset at length 2 as its velocity: a key adds
+		// 1000 a second to it, so 2000 a second along the mouse's motion; the script clamps and decays it
+		if (mVersion == EngineVersion::AirStrike3D && !mCursorSteering && mMousePlayer >= 0 && mMousePlayer < players
+			&& (mCursorOffset[0] != 0.0f || mCursorOffset[1] != 0.0f))
+		{
+			Entity* helicopter = mPlayers[size_t(mMousePlayer)];
+			if (nullptr != helicopter && get(*helicopter, Field::DEAD) == 0.0f
+				&& memory.at(playerRecord(mMousePlayer) + PlayerRecord::ACTIONS_DISABLED) == 0)
+			{
+				const float length = std::sqrt(mCursorOffset[0] * mCursorOffset[0] + mCursorOffset[1] * mCursorOffset[1]);
+				for (uint32 axis = 0; axis < 2; ++axis)
+					set(*helicopter, Field::VELOCITY + axis, get(*helicopter, Field::VELOCITY + axis) + mCursorOffset[axis] / length * 2000.0f * seconds);
 			}
 		}
 
@@ -1169,7 +1184,8 @@ namespace hanatoka::airstrike
 			}
 			// Then the mouse (MouseControl on): player 1 (Hanatoka's: the mouse's player) not disabled and no direction
 			// held, the cursor's offset set to length 2
-			if (player == mMousePlayer && memory.at(record + PlayerRecord::ACTIONS_DISABLED) == 0 && input[0] == 0.0f && input[1] == 0.0f)
+			if (player == mMousePlayer && !mCursorSteering && memory.at(record + PlayerRecord::ACTIONS_DISABLED) == 0 && input[0] == 0.0f
+				&& input[1] == 0.0f)
 			{
 				input = { mCursorOffset[0], mCursorOffset[1], 0.0f };
 				setVectorLengthSingle(input, 2.0f);

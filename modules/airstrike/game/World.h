@@ -220,9 +220,14 @@ namespace hanatoka::airstrike
 		int mapStars() const;
 		float rankFactor() const;
 		// The mouse (G_PlayerInput, with MouseControl on): the cursor's offset from the window's centre since the last
-		// frame (x right, y up), player 1's movement when no direction key is held. (AirStrike 3D's: the cursor moved by
-		// it, in window pixels, steers instead: playerInput)
+		// frame (x right, y up), player 1's movement when no direction key is held. (AirStrike 3D's: the cursor, in the
+		// image's pixels from the top left, steers instead: playerInput)
 		void setCursorOffset(float x, float y)				{ mCursorOffset = { x, y }; }
+		void setCursor(float x, float y)					{ mCursor = { x, y }; }
+		// (Hanatoka's Mouse Movement, an enhancement) the cursor steers as AirStrike 3D's (its default), else the mouse's
+		// motion as the sequels' (theirs)
+		void setCursorSteering(bool on)						{ mCursorSteering = on; }
+		bool cursorSteering() const							{ return mCursorSteering; }
 		// A gamepad's movement (Hanatoka's): x right, y ahead, length up to 1 (the stick's depth), a player's movement when
 		// no direction key is held (before the mouse); kept until set again
 		void setPadMove(int player, float x, float y)		{ mPadMove[size_t(player & 1)] = { x, y }; }
@@ -236,13 +241,13 @@ namespace hanatoka::airstrike
 		int upgradeKinds() const							{ return (mVersion == EngineVersion::AirStrike3D) ? PlayerRecord::UPGRADE_SLOTS : PlayerRecord::UPGRADE_KINDS; }
 		// (Hanatoka's Analog Movement, AirStrike 3D's: a gamepad's movement at any angle, its speed by the stick's depth)
 		void setAnalogMovement(bool on)						{ mAnalogMovement = on; }
-		// AirStrike 3D's mouse control's cursor in the 800 × 600 space (x right, y down); false without a mouse player or
-		// before its first input
+		// AirStrike 3D's mouse control's cursor in the 800 × 600 space (x right, y down); false without a mouse player, the
+		// cursor not steering or before its first input
 		bool cursor2D(float& x, float& y) const
 		{
 			x = mCursor[0] * 800.0f / float(mScreenWidth);
 			y = mCursor[1] * 600.0f / float(mScreenHeight);
-			return mMousePlayer >= 0 && mCursor[0] >= 0.0f;
+			return mCursorSteering && mMousePlayer >= 0 && mCursor[0] >= 0.0f;
 		}
 		bool gameOver() const								{ return mGameOver; }
 		void endGame()										{ mGameOver = true; }	// GameOver (0x410e70): the game-over menu
@@ -403,6 +408,7 @@ namespace hanatoka::airstrike
 		int32 mScreenHeight = 480;
 		std::array<float, 2> mCursorOffset = {};
 		std::array<float, 2> mCursor = {};			// (AirStrike 3D's mouse control: the cursor, window pixels from the top left)
+		bool mCursorSteering = false;
 		bool mAnalogMovement = false;
 		std::array<std::array<float, 2>, 2> mPadMove = {};
 		View mView;

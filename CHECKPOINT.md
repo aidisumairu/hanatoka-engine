@@ -984,6 +984,17 @@ a 3440 × 1440 window, pillarboxed). **Not checked by me**: Options, the wheel a
      (Vertical sync, Max Frame Rate, G-SYNC / Low Latency for the game). The user's 90 fps (Debug, 1920 × 1440) wasn't
      reproduced. Hotspot work (the per-frame model lighting, the 2D quads' batching) only if a later measurement shows
      the CPU as the limit.
+   - **Mouse Movement and Weapon Switching** (user, 2026-10-26, Options' Enhancements, all three; built): Mouse
+     Movement Original / "AirStrike 3D II" (AirStrike 3D) or "AirStrike 3D" (the sequels): `World::setCursorSteering`.
+     The cursor steering now takes the mouse's position over the image (`AirStrikeGame::mouseInImage`, the menus' mapping)
+     with the window grabbing the mouse, not relative mode, so **System Cursor** shows the system's cursor in a level and
+     `mc_cur.tga` isn't drawn (the user's bug: it didn't); the sequels draw their own `gfx\mc_cur.tga`. AirStrike 3D
+     with the sequels' motion: velocity + 2000 a second along it (hud.md). Weapon Switching: Hold to Scroll (the
+     originals': a held key sent each frame) / Press to Switch (`readKeys`: the switch weapon row on its press alone;
+     the missile and power-up switches still scroll). Checked: Debug builds clean (engine, the three games), the tests
+     pass (a new mouse-movement test). **To test**: each game in both Mouse Movement modes, with System Cursor off and on;
+     Original AirStrike 3D's cursor now follows the system's speed (it was the raw motion); a pillarboxed window; Weapon
+     Switching both ways, keyboard and pad.
 3. **Hanatoka's branding** (user, 2026-10-26; plan, not built):
    - **The splash, drawn natively** (the engine's, every game): `E:\Code\hanatoka-splash` (the user's Remotion project,
      not a git repo: `src/logo.ts` the logo's layers as SVG paths in one space with pivots, `src/animation.ts` the

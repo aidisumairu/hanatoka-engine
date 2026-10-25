@@ -54,6 +54,7 @@
 | Resolution | **The game drawn at it** (user, 2026-10-26, all three games): the image the Resolution's size, not a fixed 1024 × 768 scaled up (built: the largest 4:3 in the window's pixels, a wider window pillarboxed). **Render Scale** in General (user, 2026-10-26): 50, 60, 70, 80, 90, 100 %, 100 by default; Resolution greyed while Fullscreen is on |
 | Sequel Effects (AirStrike 3D) | **Dropped** (user, 2026-10-25: considering not doing it; the plan stays in docs/game/particles.md): the particle engine is the same; the sequels' effects would come from a set-up sequel's data |
 | Option and header names | AirStrike 3D's Options header on every tab; the sequels' Mirrored Panels labelled **"Fix Missing HUD"** (user, 2026-10-25) |
+| Mouse Movement, Weapon Switching | **Enhancements in all three** (user, 2026-10-26): **Mouse Movement** Original / the other games' (AirStrike 3D: the cursor the helicopter follows; the sequels: the mouse's motion moving it), the cursor mode's cursor the game's `mc_cur.tga` or, System Cursor on, the system's; **Weapon Switching** Hold to Scroll (the originals') / Press to Switch (one per press) |
 | Name | **hanatoka-engine** (user, 2026-10-18) |
 | License | MIT, by aidisumairu (as Hanuka) |
 

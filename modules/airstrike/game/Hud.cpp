@@ -243,11 +243,7 @@ namespace hanatoka::airstrike
 			// 0x4041b0: the level's name, the panels, then (MouseControl on) mc_cur.tga added at the cursor − (7, 7)
 			for (int player = 0; player < (world.multiplayer() ? 2 : 1); ++player)
 				addAirStrike3DPanels(world, player, world.multiplayer());
-			if (float x = 0.0f, y = 0.0f; world.cursor2D(x, y))
-			{
-				setColor(1.0f, 1.0f, 1.0f, 1.0f);
-				addPicture(HudTexture::MouseCursor, int32(x) - 7, int32(y) - 7, BlendMode::Add);
-			}
+			addMoveCursor(world);
 			return;
 		}
 		if (!world.multiplayer())
@@ -269,6 +265,18 @@ namespace hanatoka::airstrike
 				quad.mWidth = -quad.mWidth;
 				std::swap(quad.mTexRect[0], quad.mTexRect[2]);
 			}
+		}
+		addMoveCursor(world);
+	}
+
+	void Hud::addMoveCursor(World& world)
+	{
+		// (the sequels': with Mouse Movement's AirStrike 3D, their own mc_cur.tga, which their HUD_Init loads too; the
+		// System Cursor setting: the system's instead)
+		if (float x = 0.0f, y = 0.0f; !mSystemCursor && world.cursor2D(x, y))
+		{
+			setColor(1.0f, 1.0f, 1.0f, 1.0f);
+			addPicture(HudTexture::MouseCursor, int32(x) - 7, int32(y) - 7, BlendMode::Add);
 		}
 	}
 
