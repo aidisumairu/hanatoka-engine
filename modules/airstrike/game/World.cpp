@@ -862,18 +862,24 @@ namespace hanatoka::airstrike
 	void World::placePreview(Entity& e, const Vector3& position, const Vector3& angles)
 	{
 		// 0x4079c0 / 0x407850: the position and angles set; with no parent the world position is the position and the axes
-		// the angles' (0x416eb0); the attachments placed on it
+		// the angles' (0x416eb0); the attachments placed on it. Each submitted with RF_NOLIGHTING ORed into its render
+		// flags (+0x120 |= 1): the preview is unlit, its vertices the record's colour (the skin at full brightness, not
+		// the night level's sun). (AirStrike 3D's banner, 0x401b30, builds its own record: not read, left lit)
+		ScriptMemory& memory = mMachine.memory();
+		const uint32 unlit = (mVersion == EngineVersion::AirStrike3D) ? 0u : RenderFlags::NO_LIGHTING;
 		setVector(e, Field::POSITION, position);
 		setVector(e, Field::ANGLES, angles);
 		setVector(e, Field::WORLD_POSITION, position);
 		const Axes axes = anglesToAxis(angles);
 		for (uint32 i = 0; i < 9; ++i)
 			set(e, Field::AXES + i, axes[i]);
-		const auto attach = [this](const auto& self, Entity& parent) -> void
+		memory.at(e.mBlock + Field::RENDER_FLAGS * 4) |= unlit;
+		const auto attach = [this, &memory, unlit](const auto& self, Entity& parent) -> void
 		{
 			for (std::unique_ptr<Entity>& child : parent.mChildren)
 			{
 				attachToParent(*child);
+				memory.at(child->mBlock + Field::RENDER_FLAGS * 4) |= unlit;
 				self(self, *child);
 			}
 		};

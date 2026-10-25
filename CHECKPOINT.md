@@ -135,6 +135,9 @@ Start here each session. Then [docs/design.md](docs/design.md), [TASKS.md](TASKS
   semaphores, OpenGL's 4.x paths).
 - **The sequels' particle effects as an AirStrike 3D enhancement: planned, the user decides** (user, 2026-10-26: "if the
   later game effects is considered an enhancement, plan to make an enhancement option"; docs/game/particles.md).
+- **Render Scale in Options' General** (user, 2026-10-26): 50, 60, 70, 80, 90, 100 %, 100 by default; **Resolution
+  greyed while Fullscreen is on**. **The menus' mouse over the 4:3 picture** in a wider (pillarboxed) window (user, the
+  same day: it followed the whole ultrawide width).
 - **Game repos use hanatoka-engine as a git submodule**; **dev mode in every build, off by default**; **all the
   proposed third-party libraries allowed** (SDL3, Dear ImGui, Vulkan SDK, libopenmpt, stb_image or libjpeg / libpng,
   zlib) (user, 2026-10-19).
@@ -963,22 +966,18 @@ a 3440 × 1440 window, pillarboxed). **Not checked by me**: Options, the wheel a
 1. **Ghidra**: rerun names.py / HanatokaNames.java after new docs/re names (tools/ghidra/README.md; last run
    2026-10-26, all four projects); AirStrike 3D's rows: tag a build-specific address `(January)` / `(October)`. Ghidra
    needs ~2 GB free virtual memory (it failed once with a small paging file).
-2. **The user tests 2026-10-26's (later) build** (all three games, every backend):
-   - **Options' General**: 15 rows, 12 shown, the scroller at the panel's right (its arrows, its track), the wheel over
-     the rows, Up / Down / Tab through every row (the hidden ones scroll in), in all three looks (AirStrike 3D's scroller
-     in its box). VSync on / off at once (tearing, the frame rate unlocked); Texture Filter Bilinear (the new default:
-     the originals') / Trilinear / Anisotropic on the terrain far ahead; Screen Filter and Shader at once; System Cursor
-     (the OS's arrow over the menus, no drawn cursor); Show FPS ("FPS: 60" at the left in II / Gulf Thunder, "FPS:" and
-     the number in AirStrike 3D, in the menus too); all kept after a restart.
-   - **The wheel** over the mission lists (II, Gulf Thunder, AirStrike 3D's level list): 3 rows a notch, the selection
-     kept.
-   - **Choose Helicopter's preview** (II, Gulf Thunder; AirStrike 3D's banner): the red nose and tail glows now (its
-     sprites). If it is still darker than the original, the lighting is next (both read the level's sun; see menus.md).
-   - **The 3D at the window's resolution**: sharper at large windows / fullscreen; a widescreen window pillarboxed;
-     resizing the window and Resolution's Apply without a hitch worth noting.
-3. Open from that work: a render scale (e.g. 50 … 200 %; to decide), the Video Setup's other keys (ShowTris and the
-   counters) left out, the originals' window procedure not checked for WM_MOUSEWHEEL (the wheel is Hanatoka's either way),
-   no settings round-trip test (the options' load and save live in `AirStrikeGame`, outside the unit tests).
+2. **The user tests the fixes from their 2026-10-26 report** (their report: General, the wheel and the 3D resolution
+   all correct; the preview's glows right but the helicopter still dark; asked for a render scale and the cursor fixed
+   in a pillarboxed window):
+   - **Choose Helicopter's preview** (II, Gulf Thunder): now unlit as the original's (0x407850 sets RF_NOLIGHTING on
+     it and its attachments): bright, the camo clear.
+   - **Render Scale** (General, after Resolution): 50 … 100 %, 100 by default, at once (the 3D softer below 100);
+     **Resolution greyed** while the Fullscreen row is On.
+   - **The cursor in a wider window** (ultrawide, pillarboxed): the menus answer where the 4:3 picture shows them.
+3. Open from that work: the Video Setup's other keys (ShowTris and the counters) left out, the originals' window
+   procedure not checked for WM_MOUSEWHEEL (the wheel is Hanatoka's either way), no settings round-trip test (the
+   options' load and save live in `AirStrikeGame`, outside the unit tests); the mouse mapping assumes the Fit scaling
+   (settings.json's Window.Scaling "integer" would leave the image smaller than the mapped area at a low render scale).
 
 **The user's own** (user, 2026-10-26): checking against the original (TASKS H4) and H5's play-through of every level
 and boss are done by the user and their friends as testers; their reports come back as next steps.

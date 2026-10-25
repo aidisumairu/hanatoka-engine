@@ -82,8 +82,9 @@ namespace hanatoka::airstrike
 		constexpr const char* TEXTURE_FILTERS[] = { "Bilinear", "Trilinear", "Anisotropic" };
 		constexpr const char* SCREEN_FILTERS[] = { "Pixel Art", "Nearest", "Linear" };
 		constexpr const char* SCREEN_SHADERS[] = { "None", "Scanlines", "CRT", "Scale2x" };
+		constexpr const char* RENDER_SCALES[] = { "50%", "60%", "70%", "80%", "90%", "100%" };	// (index × 10 + 50)
 		constexpr int VSYNC_ID = 14, TEXTURE_FILTER_ID = 15, SCREEN_FILTER_ID = 16, SCREEN_SHADER_ID = 17, SYSTEM_CURSOR_ID = 18,
-			SHOW_FPS_ID = 19, RENDERER_ID = 40, RESOLUTION_ID = 41, FRAME_RATE_ID = 42, FULLSCREEN_ID = 43, SOUND3D_ID = 44,
+			SHOW_FPS_ID = 19, RENDER_SCALE_ID = 21, RENDERER_ID = 40, RESOLUTION_ID = 41, FRAME_RATE_ID = 42, FULLSCREEN_ID = 43, SOUND3D_ID = 44,
 			SCROLLER_ID = 45;
 		constexpr int ROW_HEIGHT = 20, GENERAL_ROWS_SHOWN = 12;	// (General's rows from y 200: to 420 shown, in the panel)
 
@@ -1995,6 +1996,7 @@ namespace hanatoka::airstrike
 			case SCREEN_SHADER_ID:	mOptions.mScreenShader = item.mValue;		return Action::OptionsChanged;
 			case SYSTEM_CURSOR_ID:	mOptions.mSystemCursor = item.mValue != 0;	return Action::OptionsChanged;
 			case SHOW_FPS_ID:		mOptions.mShowFps = item.mValue != 0;		return Action::OptionsChanged;
+			case RENDER_SCALE_ID:	mOptions.mRenderScale = item.mValue * 10 + 50;	return Action::OptionsChanged;
 			case 9:
 				// Apply: the display rows kept (the original then restarts its video: here the game applies them)
 				mOptions.mRenderer = rowValue(menu, RENDERER_ID);
@@ -2736,6 +2738,7 @@ namespace hanatoka::airstrike
 		const std::vector<std::string> offOn = names(OFF_ON);
 		cycler(RENDERER_ID, "Renderer:", mOptions.mRenderers, mOptions.mRenderer);
 		cycler(RESOLUTION_ID, "Resolution:", mOptions.mResolutions, mOptions.mResolution);
+		cycler(RENDER_SCALE_ID, "Render Scale:", names(RENDER_SCALES), std::clamp((mOptions.mRenderScale - 50) / 10, 0, 5));
 		cycler(FRAME_RATE_ID, "FPS Limit:", mOptions.mFrameRates, mOptions.mFrameRate);
 		cycler(FULLSCREEN_ID, "Fullscreen:", offOn, mOptions.mFullscreen ? 1 : 0);
 		cycler(VSYNC_ID, "VSync:", offOn, mOptions.mVSync ? 1 : 0);
@@ -2922,6 +2925,9 @@ namespace hanatoka::airstrike
 	void Menus::updateOptions(Menu& menu)
 	{
 		// 0x42c560: Apply hidden and disabled (it sinks away) unless a display row differs from what's applied
+		// (Hanatoka's, user 2026-10-26: Resolution greyed while Fullscreen is On, the display's size then: Render Scale lowers it)
+		Item& resolution = *std::find_if(menu.mItems.begin(), menu.mItems.end(), [](const Item& i) { return i.mId == RESOLUTION_ID; });
+		resolution.mFlags = (rowValue(menu, FULLSCREEN_ID) != 0) ? (resolution.mFlags | DISABLED) : (resolution.mFlags & ~DISABLED);
 		Item& apply = *std::find_if(menu.mItems.begin(), menu.mItems.end(), [](const Item& i) { return i.mId == 9; });
 		apply.mFlags |= HIDDEN | DISABLED;
 		if (rowValue(menu, RENDERER_ID) != mOptions.mRenderer || rowValue(menu, RESOLUTION_ID) != mOptions.mResolution

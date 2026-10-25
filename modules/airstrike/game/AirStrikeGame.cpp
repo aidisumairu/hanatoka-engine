@@ -301,12 +301,14 @@ namespace hanatoka::airstrike
 		// The image at the window's resolution (user, 2026-10-26: the 3D drawn at the chosen Resolution, as the originals
 		// drew at their video mode; fullscreen the display's): the largest 4:3 in the window's pixels (the originals' and
 		// the 2D layer's shape: a wider window pillarboxed, the Widescreen enhancement apart), the renderer's target and
-		// depth remade at its next beginFrame (the same states: nothing compiled); the shadow map and water keep theirs
+		// depth remade at its next beginFrame (the same states: nothing compiled); the shadow map and water keep theirs.
+		// Render Scale (Hanatoka's, 50 … 100 %) shrinks it, the presentation scaling it up to the same 4:3 area
 		int pixelsWide = 0, pixelsHigh = 0;
 		if (nullptr != mWindow && SDL_GetWindowSizeInPixels(mWindow, &pixelsWide, &pixelsHigh) && pixelsWide > 0 && pixelsHigh > 0)
 		{
-			const int imageWidth = std::min(pixelsWide, pixelsHigh * 4 / 3);
-			const int imageHeight = std::min(pixelsHigh, imageWidth * 3 / 4);
+			const int fullWidth = std::min(pixelsWide, pixelsHigh * 4 / 3);
+			const int imageWidth = std::max(fullWidth * mOptions.mRenderScale / 100, 4);
+			const int imageHeight = std::max(std::min(pixelsHigh, fullWidth * 3 / 4) * mOptions.mRenderScale / 100, 3);
 			if (imageWidth != context.mImage->getWidth() || imageHeight != context.mImage->getHeight())
 				context.mImage->resize(imageWidth, imageHeight);
 		}
@@ -511,14 +513,19 @@ namespace hanatoka::airstrike
 
 	void AirStrikeGame::runMenus(const platform::Input& input)
 	{
-		// The mouse over the window into the 2D layer's 800 × 600 (the original: × 800 / the display's width, both axes;
-		// here per axis, as the layer is stretched over the window)
+		// The mouse over the window into the 2D layer's 800 × 600 (the original: × 800 / the display's width, both axes):
+		// over the image's 4:3 area, centred in the window (a wider window's pillarbox bars outside it, user 2026-10-26)
 		int windowWidth = 0, windowHeight = 0;
 		if (nullptr != mWindow)
 			SDL_GetWindowSize(mWindow, &windowWidth, &windowHeight);
 		if (windowWidth > 0 && windowHeight > 0)
-			menuAction(mMenus.mouseMoved(int(input.getMouseX() * SCREEN_2D_WIDTH / float(windowWidth)),
-				int(input.getMouseY() * SCREEN_2D_HEIGHT / float(windowHeight))));
+		{
+			const float areaWidth = std::min(float(windowWidth), float(windowHeight) * 4.0f / 3.0f);
+			const float areaHeight = std::min(float(windowHeight), areaWidth * 3.0f / 4.0f);
+			const float left = (float(windowWidth) - areaWidth) * 0.5f, top = (float(windowHeight) - areaHeight) * 0.5f;
+			menuAction(mMenus.mouseMoved(int((input.getMouseX() - left) * SCREEN_2D_WIDTH / areaWidth),
+				int((input.getMouseY() - top) * SCREEN_2D_HEIGHT / areaHeight)));
+		}
 		// The wheel (Hanatoka's: SDL's wheel events, whole notches; a precise wheel's parts carried over)
 		mWheelRest += input.getWheel();
 		if (const int notches = int(mWheelRest); notches != 0)
@@ -1106,6 +1113,7 @@ namespace hanatoka::airstrike
 		mOptions.mSound3D = game.getBool("Sound3D", false);
 		mOptions.mCamera = int(std::clamp<int64>(game.getInt("Camera", 1), 0, 3));
 		mOptions.mTextureFilter = int(std::clamp<int64>(game.getInt("TextureFilter", 0), 0, 2));
+		mOptions.mRenderScale = int(std::clamp<int64>(game.getInt("RenderScale", 100), 50, 100)) / 10 * 10;
 		mOptions.mSystemCursor = game.getBool("SystemCursor", false);
 		mOptions.mShowFps = game.getBool("ShowFPS", false);
 		mOptions.mBindings = DEFAULT_BINDINGS;
@@ -1197,6 +1205,7 @@ namespace hanatoka::airstrike
 		game["Sound3D"] = mOptions.mSound3D;
 		game["Camera"] = int64(mOptions.mCamera);
 		game["TextureFilter"] = int64(mOptions.mTextureFilter);
+		game["RenderScale"] = int64(mOptions.mRenderScale);
 		game["SystemCursor"] = mOptions.mSystemCursor;
 		game["ShowFPS"] = mOptions.mShowFps;
 		game["ButtonLabels"] = int64(mOptions.mPadLabels);

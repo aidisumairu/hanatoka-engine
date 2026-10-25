@@ -307,7 +307,9 @@ Refresh rate the frame-rate cap, Fullscreen borderless), Color Depth goes, Hanat
 size), the tabs' names on the panel's title tab (the shown one orange, the others green, white under the mouse; the
 mouse clicks them; Left / Right from the keyboard unless the focused row is a cycler or slider, LB / RB from the pad,
 Page Up / Down too), no "Options" title (user decision, 2026-10-24: cleaner); Back at (50, 520) leaves from any tab. **General**
-(user decision 2026-10-26: the launcher's Video Setup rows in it): Renderer, Resolution, "FPS Limit:" ("60 fps" …
+(user decision 2026-10-26: the launcher's Video Setup rows in it): Renderer, Resolution (greyed while the Fullscreen
+row is On: the display's size then), Render Scale (Hanatoka's, user 2026-10-26: 50 … 100 % in tens, 100 by default,
+at once: the image that share of the window's 4:3, scaled up; id 21, settings.json Game.RenderScale), "FPS Limit:" ("60 fps" …
 "Unlocked"), Fullscreen, VSync, Brightness, Texture Filter (Bilinear / Trilinear / Anisotropic), Screen Filter (Pixel Art /
 Nearest / Linear), Screen Shader (None / Scanlines / CRT / Scale2x), Sound / Music Volume, 3D Sound, Camera, System
 Cursor, Show FPS: 20 apart from y 200 (the original's gaps gone; AirStrike 3D's 25 higher), **12 shown, the rest
@@ -481,15 +483,20 @@ view), then the rest of the records.
 without): `R_SetupScene` with +0x34 skips the terrain, frustum, marks, skid marks, shadows, water and particles, but
 still runs `R_DrawSprites` (0x42fe80) after the model lists, with the sprites' axes from this view (0x20e4510). Built:
 `drawPreview` draws the tree's sprites after its models, `drawSprite` faces the current view (the preview's in its
-pass). The lighting is the level's sun and ambient in both (R_LightModel's globals), and the fog the device's in both:
-left as they are.
+pass). **Unlit** (the user: still too dark after the sprites): 0x407850 ORs RF_NOLIGHTING (0x1) into the render
+flags (+0x120) of the preview entity and of each attachment it submits, so `R_DrawModel` gives every vertex the
+record's colour (+0x170 … from the entity's +0xf4) instead of `R_LightModel`'s night sun: the skin at full brightness.
+Built: `World::placePreview` sets it in the sequels (AirStrike 3D's banner, 0x401b30, builds its own record through
+0x4099f0: not read, left lit).
 
 ## Input (the window procedure 0x415d20)
 
 **The mouse wheel** (Hanatoka's, user 2026-10-26; the originals take none, not checked in 0x415d20 yet): `Menus::wheel`,
 3 rows a notch (`WHEEL_ROWS`), over a list's box (the sequels' mission list, AirStrike 3D's level list) its first row
 shown, over General's rows its scroll; clamped, the selection left alone. From libhanahanu's `Input::getWheel` (SDL's
-wheel events), whole notches (a precise wheel's parts carried over).
+wheel events), whole notches (a precise wheel's parts carried over). **The mouse's place** (user 2026-10-26): the
+window's position mapped over the image's 4:3 area centred in it (the presentation's Fit rectangle), so in a wider
+window the pillarbox bars lie outside the 800 × 600 space, not stretched into it.
 
 While the game runs (0x2219144): mouse move → 0x411390 (the position × the scale, then `UI_UpdateFocus`: the item
 under the mouse (not disabled, edges inclusive; none: +0x108 = −1, the focus kept) becomes hovered (timer reset) and

@@ -122,6 +122,7 @@ namespace hanatoka::airstrike
 			// Nearest, 2 Linear) and shader (0 None, 1 Scanlines, 2 CRT, 3 Scale2x), the OS's cursor over the menus
 			// instead of the drawn one, the original's FPS counter
 			bool mVSync = true;
+			int mRenderScale = 100;					// (Hanatoka's) the image's share of the window, 50 … 100 % in tens
 			int mTextureFilter = 0;
 			int mScreenFilter = 0;
 			int mScreenShader = 0;
