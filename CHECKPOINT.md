@@ -992,6 +992,18 @@ the helicopter's texture under the shield.
    absent): over the list's box, a notch moves the first row shown by 3 (or 1; to settle), clamped, the selection
    left alone (as the scrollbar's arrows). The wheel from libhanahanu's input (SDL's mouse wheel event; check it's
    passed on) into `Menus`' mouse input. Docs: menus.md (type 5, the level list, Hanatoka's Options).
+5. **The 3D drawn at the chosen resolution** (user, 2026-10-26, all three games; plan, not built): the game's image is
+   always `GameInfo::mImageWidth` × `mImageHeight` (1024 × 768, `Application`'s `mImage.resize`), Resolution changes
+   only the window, and the picture is scaled up to it: the models, terrain and 2D look the same at every
+   resolution. Wanted: the image at the Resolution (the window's size in pixels; fullscreen the display's), so
+   the 3D is drawn at that resolution, as the originals drew at their video mode. To do: `Application` resizes `mImage`
+   with the window (`Game` "it can resize it": from the module or the engine on a resize / Resolution change), the
+   renderers' targets and depth buffers remade at the new size (behind the loading screen, as a renderer switch;
+   "nothing compiled in play" holds: same states, other sizes); the 2D layer stays the 800 × 600 space scaled to the
+   image (the original: × width / 800), the preview's viewport too; the shadow map and the water stay their own
+   sizes. The presentation's scaling then does nothing at 1:1; Screen Filter / Shader still apply. Check the aspect:
+   a widescreen Resolution with the 4:3 2D (pillarboxed or the Widescreen enhancement's). A Hanatoka extra to decide
+   when built: a render scale (e.g. 50 … 200 %).
 
 **The user's own** (user, 2026-10-26): checking against the original (TASKS H4) and H5's play-through of every level
 and boss are done by the user and their friends as testers; their reports come back as next steps.
