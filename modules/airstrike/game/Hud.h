@@ -42,7 +42,14 @@ namespace hanatoka::airstrike
 		Icons2, Icons3, MissionComplete1, MissionComplete2, Restart1, Restart2, Quit1, Quit2, Continue1, Continue2, GameOver0,
 		GameOver3, TopScores0, TopScores1, TopScores2, OptionsHeader0, OptionsHeader1, OptionsHeader2, ControlsHeader0,
 		ControlsHeader1, ControlsHeader2, ApplyOk1, ApplyOk2, Slider, SlideButton1, SlideButton2,
-		MainBarAirStrike3D, MouseCursor, Loading };	// (AirStrike 3D's HUD: mainbar.tga, mc_cur.tga; menu\loading.tga)
+		MainBarAirStrike3D, MouseCursor, Loading,	// (AirStrike 3D's HUD: mainbar.tga, mc_cur.tga; menu\loading.tga)
+		// The loading comics' pieces (loadingComic): AirStrike 3D II's 18, Gulf Thunder's 8 after them
+		LoadingComics, LoadingComicsEnd = LoadingComics + 26 };
+
+	// A loading comic's piece: AirStrike 3D II's comic 0 … 2, column 0 … 2, row 0 (the panel) or 1 (the strip under it),
+	// gfx\ui\comix\loading<comic + 1>_<column + 1>_<row + 1> (0x40acc0); Gulf Thunder's (comic −1) row 0 … 1, column
+	// 0 … 3, loading1_<row>_<column> (0x40ac20)
+	HudTexture loadingComic(int comic, int column, int row);
 
 	struct HudTextureFile
 	{
@@ -109,6 +116,8 @@ namespace hanatoka::airstrike
 		// 0x40ac80: the records of this frame (none at an intermission, after the level's end or the game over).
 		// Clamps the helicopter's health to its maximum, as the original's health bar does
 		void update(World& world);
+		// (Hanatoka's Mirrored Panels, an enhancement: the records of negative width drawn mirrored, not culled)
+		void setMirroredPanels(bool on)					{ mMirroredPanels = on; }
 
 	private:
 		void addTitle(World& world);					// 0x407ab0
@@ -121,6 +130,7 @@ namespace hanatoka::airstrike
 
 	private:
 		int mTyped = 0;									// 0x2219424: the title's last character typed
+		bool mMirroredPanels = false;
 	};
 
 }

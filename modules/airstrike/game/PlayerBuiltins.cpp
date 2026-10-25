@@ -69,13 +69,13 @@ namespace hanatoka::airstrike
 		vm.defineFunction("G_GetUpgrade", [w](ScriptMachine& m)
 			{
 				const int32 kind = scriptTruncate(m.argumentFloat(0));
-				m.setReturn((uint32(kind) < uint32(UPGRADE_KINDS))
+				m.setReturn((kind >= 0 && kind < w->upgradeKinds())
 					? float(recordInt(*w, w->playerRecord(selfPlayer(*w, m)) + UPGRADES + uint32(kind) * 4)) : 0.0f);
 			});
 		vm.defineFunction("G_SetUpgrade", [w](ScriptMachine& m)
 			{
 				const int32 kind = scriptTruncate(m.argumentFloat(0));
-				if (uint32(kind) < uint32(UPGRADE_KINDS))
+				if (kind >= 0 && kind < w->upgradeKinds())
 					recordInt(*w, w->playerRecord(selfPlayer(*w, m)) + UPGRADES + uint32(kind) * 4) = scriptTruncate(m.argumentFloat(1));
 			});
 

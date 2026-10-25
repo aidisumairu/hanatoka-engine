@@ -126,6 +126,11 @@ namespace hanatoka::airstrike
 			std::array<std::array<std::array<int, 2>, BINDINGS>, 2> mPadBindings = {};
 			PadStyle mPadLabels = PadStyle::Xbox;
 			int mTriggerFire = 0;
+			// Enhancements: the HUD's mirrored panels drawn (the sequels' player 2 column and single-player power-ups, which
+			// the original's 2D culling hides; user, 2026-10-25: on by default), AirStrike 3D's gamepad movement at any angle
+			// and speed by the stick's depth (its script takes 8 directions)
+			bool mMirroredPanels = true;
+			bool mAnalogMovement = false;
 		};
 
 		// A helicopter as Choose Helicopter shows it: its name (0x49cbec) and its definition's speed and health (the
@@ -184,6 +189,8 @@ namespace hanatoka::airstrike
 			std::array<int, 4> mViewport = { 170, 160, 460, 270 };
 		};
 		const Preview& preview() const						{ return mPreview; }
+		// Gulf Thunder's loading screen's backdrop (0x40acb0: its menus' 0x429b00, white)
+		void drawLoadingBackdrop(Layer2D& layer)			{ drawGulfBackdrop(0.0f, 0xffffffffu, layer); }
 		// A key's name as Configure Controls shows it (0x423560: "???" for none), a pad code's (Hanatoka's)
 		static std::string keyName(int key);
 		static std::string padName(int code, PadStyle style);

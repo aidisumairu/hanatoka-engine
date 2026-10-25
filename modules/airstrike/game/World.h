@@ -74,13 +74,16 @@ namespace hanatoka::airstrike
 	// The player record's fields (0x164 bytes; docs/game/entities.md)
 	namespace PlayerRecord
 	{
-		inline constexpr uint32 BYTES = 0x164;
+		// (Hanatoka's record: the sequels' layout, but the upgrades moved to its end, +0x164, with AirStrike 3D's 20 slots:
+		// the sequels' are 9 at +0x11c, AirStrike 3D's 20 at +0x115 of its packed 0x171 bytes)
+		inline constexpr uint32 BYTES = 0x1b4;
 		inline constexpr uint32 ACTION = 0x8c, MAX_HEALTH = 0x90, SCORES = 0x94, SAVED_LIVES = 0x98, LIVES = 0x9c,
 			STARS = 0xa0, COUNTER1 = 0xa4, COUNTER2 = 0xa8, COUNTER3 = 0xac, SPEED_FACTOR = 0xb0, WEAPON = 0xb4,
 			FREEZE_HEALTH = 0xb8, ACTIONS_DISABLED = 0xbc, POWER_UPS = 0xc0, POWER_UP = 0x100, MISSILES = 0x104,
-			MISSILE = 0x118, UPGRADES = 0x11c, SAVED_SCORE = 0x140, SAVED_RATING = 0x144, KILLS = 0x148, ACCELERATION = 0x14c,
-			END_LIVES = 0x158, END_SCORE = 0x15c, END_RATING = 0x160;		// EndLevel's; the next G_NewGame continues from them
-		inline constexpr int POWER_UP_KINDS = 16, MISSILE_KINDS = 5, UPGRADE_KINDS = 9;
+			MISSILE = 0x118, SAVED_SCORE = 0x140, SAVED_RATING = 0x144, KILLS = 0x148, ACCELERATION = 0x14c,
+			END_LIVES = 0x158, END_SCORE = 0x15c, END_RATING = 0x160,		// EndLevel's; the next G_NewGame continues from them
+			UPGRADES = 0x164;
+		inline constexpr int POWER_UP_KINDS = 16, MISSILE_KINDS = 5, UPGRADE_KINDS = 9, UPGRADE_SLOTS = 20;
 	}
 
 	// p_action's bits, one per key binding (0x410bf0; set while the key is held): the attacks and the direction keys
@@ -227,6 +230,10 @@ namespace hanatoka::airstrike
 		int cameraMode() const								{ return mCameraMode; }
 		void setMousePlayer(int player)						{ mMousePlayer = player; }	// (Hanatoka's: −1 none, else whose device it is)
 		EngineVersion version() const						{ return mVersion; }
+		// The weapons' upgrade slots used: the sequels' 9, AirStrike 3D's 20 (its G_GetUpgrade 0x41c3d0 takes 0 … 19)
+		int upgradeKinds() const							{ return (mVersion == EngineVersion::AirStrike3D) ? PlayerRecord::UPGRADE_SLOTS : PlayerRecord::UPGRADE_KINDS; }
+		// (Hanatoka's Analog Movement, AirStrike 3D's: a gamepad's movement at any angle, its speed by the stick's depth)
+		void setAnalogMovement(bool on)						{ mAnalogMovement = on; }
 		// AirStrike 3D's mouse control's cursor in the 800 × 600 space (x right, y down); false without a mouse player or
 		// before its first input
 		bool cursor2D(float& x, float& y) const
@@ -325,7 +332,7 @@ namespace hanatoka::airstrike
 		Entity* allocate();
 		void free(Entity& e);
 		void spawnMapObjects();
-		void playerInput();
+		void playerInput(float seconds);
 		void runEntities();
 		void updateCamera(float seconds);					// G_UpdateCamera (0x414e90)
 		void playCamera(float seconds);						// ... in play: the scroll, the mode, x after the helicopter
@@ -389,6 +396,7 @@ namespace hanatoka::airstrike
 		int32 mScreenHeight = 480;
 		std::array<float, 2> mCursorOffset = {};
 		std::array<float, 2> mCursor = {};			// (AirStrike 3D's mouse control: the cursor, window pixels from the top left)
+		bool mAnalogMovement = false;
 		std::array<std::array<float, 2>, 2> mPadMove = {};
 		View mView;
 		ViewBounds mViewBounds;

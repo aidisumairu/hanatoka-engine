@@ -317,6 +317,52 @@ HANATOKA_TEST(world_airstrike3d_mouse_sets_the_direction_bits)
 	HANATOKA_CHECK_EQUAL(frame(25.0f, 0.0f), 0u);									// (400, 400): within
 }
 
+HANATOKA_TEST(world_airstrike3d_analog_movement)
+{
+	// (Hanatoka's Analog Movement) a gamepad's stick sets AirStrike 3D's helicopter's velocity per axis toward 150 × the
+	// stick at 670 a second, the script's decay (330 a second) added ahead; its bits stay clear; off: nothing
+	Level level;
+	World world(level.mFiles, level.mObjects, EngineVersion::AirStrike3D);
+	world.newGame(0, { 1, 0, 0, 0, 0, 0, 0, 0, 0 });
+	world.startLevel(level.mLevel, level.mMap, level.mTerrain, { "heli" });
+	world.setMousePlayer(-1);
+	Entity& heli = *world.playerEntity(0);
+	world.setPadMove(0, 0.6f, -0.8f);
+	world.runFrame(0.1f);
+	HANATOKA_CHECK_EQUAL(world.get(heli, Field::VELOCITY), 0.0f);
+	world.setAnalogMovement(true);
+	world.runFrame(0.1f);
+	HANATOKA_CHECK(std::fabs(world.get(heli, Field::VELOCITY) - 100.0f) < 0.01f);			// 67 + 33
+	HANATOKA_CHECK(std::fabs(world.get(heli, Field::VELOCITY + 1) + 100.0f) < 0.01f);
+	world.set(heli, Field::VELOCITY, 90.0f);												// the target 90: held there
+	world.runFrame(0.1f);
+	HANATOKA_CHECK(std::fabs(world.get(heli, Field::VELOCITY) - 123.0f) < 0.01f);
+	HANATOKA_CHECK_EQUAL(uint32(world.machine().memory().getFloat(world.playerRecord(0) + PlayerRecord::ACTION)), 0u);
+}
+
+HANATOKA_TEST(world_airstrike3d_next_level_resets_the_weapons)
+{
+	// AirStrike 3D's G_NewGame (0x408b50) at every level: the 20 slots cleared, the first at 1, p_weapon 0; the sequels
+	// carry their upgrades to the next level
+	for (const EngineVersion version : { EngineVersion::AirStrike3D, EngineVersion::AirStrike3DII })
+	{
+		Level level;
+		World world(level.mFiles, level.mObjects, version);
+		world.newGame(0, { 1, 0, 0, 0, 0, 0, 0, 0, 0 });
+		world.startLevel(level.mLevel, level.mMap, level.mTerrain, { "heli" });
+		ScriptMemory& memory = world.machine().memory();
+		const uint32 slots = world.playerRecord(0) + PlayerRecord::UPGRADES;
+		memory.at(slots + 8 * 4) = 2;
+		memory.setFloat(world.playerRecord(0) + PlayerRecord::WEAPON, 8.0f);
+		world.carryOver(1);
+		const bool reset = version == EngineVersion::AirStrike3D;
+		HANATOKA_CHECK_EQUAL(memory.at(slots + 8 * 4), reset ? 0u : 2u);
+		HANATOKA_CHECK_EQUAL(memory.at(slots), 1u);
+		HANATOKA_CHECK_EQUAL(memory.getFloat(world.playerRecord(0) + PlayerRecord::WEAPON), reset ? 0.0f : 8.0f);
+	}
+	HANATOKA_CHECK_EQUAL(PlayerRecord::UPGRADES + PlayerRecord::UPGRADE_SLOTS * 4, PlayerRecord::BYTES);
+}
+
 HANATOKA_TEST(world_rotate_to_turns_at_the_turn_speed)
 {
 	Level level;

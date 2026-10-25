@@ -48,8 +48,9 @@ and faded out in the next: the alpha 255 − (t − typing time − 3) × 255 tr
 
 **The mirrored panels**: a negative width turns the quad clockwise on the screen and the device culls clockwise faces
 (the sprite pass restores it before the 2D layer; `R_Setup2D` doesn't change it), so as read the power-ups' panels and
-underlines are culled and only their icons and counts show. Hanatoka keeps the original's culling (user, 2026-10-23: the
-original's behaviour as read).
+underlines are culled and only their icons and counts show. Hanatoka keeps the original's culling as an option (user,
+2026-10-23: the original's behaviour as read; 2026-10-25: Options' Mirrored Panels, on by default, draws them: the last
+section).
 
 ## Multiplayer's panels (0x408b00)
 
@@ -116,4 +117,11 @@ bits (each held adds 1000 × the frame time to the velocity, which decays by 330
 analog movement (no `GetPlayerAccel`). **Hanatoka's**: the mouse's player (Configure Controls' Device) is Mouse Control's;
 the cursor moves by the mouse's motion (the window holds the mouse), centred at a level's start, drawn as the original's
 `mc_cur.tga`; a gamepad's movement rows set the direction bits (the stick from half its depth: 8 directions, not the
-sequels' 360°).
+sequels' 360°). **Analog Movement** (Hanatoka's enhancement, Options' Enhancements, off by default): a gamepad's stick
+steers instead of the bits: before the scripts, each axis's velocity moves toward 150 × the stick at 670 a second (the
+bits' net, 1000 − 330) and the script's decay (330 a second) is added ahead, so after the script it is that velocity:
+any angle, the speed by the stick's depth.
+
+**Mirrored Panels** (Hanatoka's enhancement for the sequels, on by default: user, 2026-10-25): the records of negative
+width (player 2's frames, health bar, panels and underlines in multiplayer; the single player's power-up panels and
+underlines) drawn as the original meant them: from the other edge, positive, the texture's u reversed, instead of culled.

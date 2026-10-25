@@ -271,16 +271,13 @@ namespace hanatoka::airstrike
 			drawLogo(*context.mImage);
 			return;
 		}
-		// A level asked for: AirStrike 3D's loading picture this frame (0x404230: a black screen, white loading.tga 256
-		// square at (272, 172), the progress line (10, 595) 780 × the progress wide, here 0), the level the next
+		// A level asked for: its loading screen this frame, the level the next
 		if (mLevelPending && mLoadingShown)
 			loadPendingLevel();
 		else if (mLevelPending)
 		{
 			Layer2D loading;
-			loading.addFill(0.0f, 0.0f, 800.0f, 600.0f, 0xff000000u, BlendMode::None);
-			loading.setColor(1.0f, 1.0f, 1.0f, 1.0f);
-			loading.addQuad(HudTexture::Loading, 272.0f, 172.0f, 256.0f, 256.0f, { 0.0f, 0.0f, 1.0f, 1.0f }, BlendMode::Alpha);
+			drawLoading(loading);
 			mRenderer->draw(*context.mRenderer, *mWorld, loading.quads(), context.mImage->getWidth(), context.mImage->getHeight());
 			mLoadingShown = true;
 			return;
@@ -540,12 +537,68 @@ namespace hanatoka::airstrike
 
 	void AirStrikeGame::requestLevel(const std::string& id, int difficulty, std::vector<std::string> helicopters, Start start)
 	{
-		// AirStrike 3D's G_StartLevel first shows its loading picture (0x404230): the level waits for the frame that draws
-		// it (runFrame). The sequels' loading comics aren't built: at once
+		// G_StartLevel first shows the loading screen: the level waits for the frame that draws it (runFrame)
 		mPendingLevel = { id, difficulty, std::move(helicopters), start };
 		mLevelPending = true;
-		if (mTitle.mMenuLook != MenuLook::AirStrike3D)
-			loadPendingLevel();
+	}
+
+	void AirStrikeGame::drawLoading(Layer2D& layer)
+	{
+		// The original redraws it as the loading goes on, its bar filling; here the load is one step: drawn once, empty.
+		// A black screen; a game level's picture (not the menus' background level: the flags 0x54329a, 0x4d4375)
+		const int level = progressIndex(mPendingLevel.mId);
+		const bool picture = level >= 0;
+		layer.addFill(0.0f, 0.0f, 800.0f, 600.0f, 0xff000000u, BlendMode::None);
+		layer.setColor(1.0f, 1.0f, 1.0f, 1.0f);
+		switch (mTitle.mMenuLook)
+		{
+		case MenuLook::AirStrike3D:
+			// 0x404230: loading.tga 256 square at (272, 172); the progress line (10, 595) 780 × the progress, 1 high
+			if (picture)
+				layer.addQuad(HudTexture::Loading, 272.0f, 172.0f, 256.0f, 256.0f, { 0.0f, 0.0f, 1.0f, 1.0f }, BlendMode::Alpha);
+			break;
+		case MenuLook::AirStrike3DII:
+			// 0x40adf0 (the comic by the start level, 0x40acc0: from level 13 the third, from 7 the second): three
+			// columns 267 wide, a panel 264 high at y 135 over a strip 66 high, opaque; the bar's outline (340, 500)
+			// 200 × 10 and "Loading" at (260, 496), orange
+			if (picture)
+			{
+				const int comic = (level > 12) ? 2 : (level > 6) ? 1 : 0;
+				for (int column = 0; column < 3; ++column)
+				{
+					const float x = float(column * 267);
+					layer.addQuad(loadingComic(comic, column, 0), x, 135.0f, 267.0f, 264.0f, { 0.001953125f, 0.001953125f, 0.998046875f, 0.998046875f },
+						BlendMode::None);
+					layer.addQuad(loadingComic(comic, column, 1), x, 399.0f, 267.0f, 66.0f, { 0.001953125f, 0.0078125f, 0.998046875f, 0.9921875f },
+						BlendMode::None);
+				}
+			}
+			layer.addOutline(340.0f, 500.0f, 200.0f, 10.0f, 0xff00a0ffu, BlendMode::None);
+			layer.addText("Loading", 260, 496, 0xff00a0ffu);
+			break;
+		case MenuLook::GulfThunder:
+			// 0x40acb0: two rows of four at y 65 and 321, 256 square (the last 64 wide), white at alpha 207, blended; its
+			// menus' backdrop in white over it; the bar's outline (340, 575) 200 × 10 light grey; the level's name centred
+			// at (400, 550) orange, "Loading" at (260, 571) light grey
+			if (picture)
+			{
+				layer.setColor(1.0f, 1.0f, 1.0f, 207.0f / 255.0f);
+				for (int row = 0; row < 2; ++row)
+				{
+					for (int column = 0; column < 4; ++column)
+						layer.addQuad(loadingComic(-1, column, row), float(column * 256), float(65 + row * 256), (column < 3) ? 256.0f : 64.0f,
+							256.0f, (column < 3) ? std::array<float, 4>{ 0.001953125f, 0.001953125f, 0.998046875f, 0.998046875f }
+							: std::array<float, 4>{ 0.0078125f, 0.001953125f, 0.9921875f, 0.998046875f }, BlendMode::Alpha);
+				}
+				mMenus.drawLoadingBackdrop(layer);
+			}
+			layer.addOutline(340.0f, 575.0f, 200.0f, 10.0f, 0xffbfbfbfu, BlendMode::None);
+			if (const auto found = std::find_if(mLevels.begin(), mLevels.end(), [&](const LevelDef& l) { return l.mId == mPendingLevel.mId; });
+				picture && found != mLevels.end())
+				layer.addText(found->mName, 400, 550, 0xff00a0ffu, Layer2D::TEXT_CENTRED);
+			layer.addText("Loading", 260, 571, 0xffbfbfbfu);
+			break;
+		}
 	}
 
 	void AirStrikeGame::loadPendingLevel()
@@ -789,8 +842,8 @@ namespace hanatoka::airstrike
 					}
 				}
 				// (AirStrike 3D's scripts move by the direction bits alone: a gamepad's movement rows set them too, the
-				// stick from half its depth, 8 directions)
-				else if (mTitle.mEngine == EngineVersion::AirStrike3D)
+				// stick from half its depth, 8 directions; with Analog Movement the world steers it instead)
+				else if (mTitle.mEngine == EngineVersion::AirStrike3D && !mOptions.mAnalogMovement)
 					down = down || depth[row] >= PAD_PRESSED;
 				// Down every frame while held (as Windows' key repeat sends it again), up once
 				bool& was = mKeysHeld[player * Menus::BINDINGS + row];
@@ -943,6 +996,8 @@ namespace hanatoka::airstrike
 		if (mOptions.mDevices[1] != Menus::DEVICE_KEYBOARD && mOptions.mDevices[1] == mOptions.mDevices[0])
 			mOptions.mDevices[1] = Menus::DEVICE_KEYBOARD;
 		mOptions.mTriggerFire = int(std::clamp<int64>(game.getInt("TriggerFireRate", 0), 0, 3));
+		mOptions.mMirroredPanels = game.getBool("MirroredPanels", true);
+		mOptions.mAnalogMovement = game.getBool("AnalogMovement", false);
 		mMenus.setOptions(mOptions);
 	}
 
@@ -954,9 +1009,11 @@ namespace hanatoka::airstrike
 		mSound.setVolumes(mOptions.mSfxVolume, mOptions.mMusicVolume);
 		if (mRenderer)
 			mRenderer->setBrightness(mOptions.mBrightness);
+		mHud.setMirroredPanels(mOptions.mMirroredPanels);
 		if (mWorld)
 		{
 			mWorld->setCameraMode(mOptions.mCamera);
+			mWorld->setAnalogMovement(mOptions.mAnalogMovement);
 			mWorld->setMousePlayer((mOptions.mDevices[0] == Menus::DEVICE_MOUSE) ? 0 : (mOptions.mDevices[1] == Menus::DEVICE_MOUSE) ? 1 : -1);
 		}
 	}
@@ -977,6 +1034,8 @@ namespace hanatoka::airstrike
 			devices.push(device);
 		game["Devices"] = devices;
 		game["TriggerFireRate"] = int64(mOptions.mTriggerFire);
+		game["MirroredPanels"] = mOptions.mMirroredPanels;
+		game["AnalogMovement"] = mOptions.mAnalogMovement;
 		static constexpr const char* SECTIONS[] = { "Controls", "Controls2", "PadControls", "PadControls2" };
 		for (size_t set = 0; set < 4; ++set)
 		{

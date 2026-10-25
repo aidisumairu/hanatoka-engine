@@ -81,11 +81,12 @@ namespace hanatoka::airstrike
 		enum class Start : uint8 { NewGame, Restart, Next };
 		bool loadLevel(const std::string& id, int difficulty = 2, std::vector<std::string> helicopters = {},
 			Start start = Start::NewGame);
-		// A level the menus ask for: AirStrike 3D's after a frame showing its loading picture, the sequels' at once; a
-		// failure tells the player
+		// A level the menus ask for: loaded after a frame showing the loading screen; a failure tells the player
 		void requestLevel(const std::string& id, int difficulty = 2, std::vector<std::string> helicopters = {},
 			Start start = Start::NewGame);
 		void loadPendingLevel();
+		// The loading screen (AirStrike 3D's picture 0x404230, II's comic 0x40adf0, Gulf Thunder's 0x40acb0)
+		void drawLoading(Layer2D& layer);
 		// The level's end (EndLevel): its radio talk, then (0x427f40) the progress (the next level and the level's
 		// helicopter open, the last game's level) and Mission Complete
 		void levelEnded();

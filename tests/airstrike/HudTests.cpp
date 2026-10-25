@@ -226,3 +226,25 @@ HANATOKA_TEST(hud_airstrike3d_has_its_own_panels)
 	HANATOKA_CHECK(nullptr != quadAt(hud, HudTexture::Missiles, 11.0f, 76.0f));
 	HANATOKA_CHECK(nullptr != quadAt(hud, HudTexture::Font, 65.0f, 76.0f));
 }
+
+HANATOKA_TEST(hud_mirrored_panels_option_draws_them)
+{
+	// (Hanatoka's Mirrored Panels) player 2's column, mirrored by a negative width in the original (and culled there),
+	// made positive from the other edge with the texture's u reversed
+	Level level;
+	World world(level.mFiles, level.mObjects, EngineVersion::AirStrike3DII);
+	world.newGame(0, { 1, 0, 0, 0, 0, 0, 0, 0, 0 });
+	world.startLevel(level.mLevel, level.mMap, level.mTerrain, { "heli", "heli" });
+	Hud hud;
+	hud.update(world);
+	const auto negative = [&hud]() { return std::count_if(hud.quads().begin(), hud.quads().end(), [](const Quad2D& q) { return q.mWidth < 0.0f; }); };
+	HANATOKA_CHECK(negative() > 0);
+	const Quad2D* frame = quadAt(hud, HudTexture::MainBar, 800.0f, 6.0f);		// player 2's health frame, −232 wide
+	HANATOKA_CHECK(nullptr != frame && frame->mWidth == -232.0f);
+	const float u0 = frame->mTexRect[0], u1 = frame->mTexRect[2];
+	hud.setMirroredPanels(true);
+	hud.update(world);
+	HANATOKA_CHECK_EQUAL(negative(), 0);
+	frame = quadAt(hud, HudTexture::MainBar, 568.0f, 6.0f);
+	HANATOKA_CHECK(nullptr != frame && frame->mWidth == 232.0f && frame->mTexRect[0] == u1 && frame->mTexRect[2] == u0);
+}

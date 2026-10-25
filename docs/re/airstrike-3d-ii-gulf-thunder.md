@@ -22,6 +22,8 @@ functions, each pair of the menus checked by its code. "Same code": identical on
 | 0x4077b0 |  | II 0x407850; same code |
 | 0x407920 | `M_DrawHelicopterPreview` | II 0x4079c0; same code |
 | 0x40abe0 | `HUD_Draw` | II 0x40ac80; same code |
+| 0x40ac20 | `G_LoadComic` | II 0x40acc0; differs: one comic of eight, `gfx\ui\comix\loading1_<row 0, 1>_<column 0 … 3>` (0x436e70) into 0x4bfe9c … 0x4bfeb8; the progress 0x4bfe74 (read 2026-10-25) |
+| 0x40acb0 | `G_DrawLoading` | II 0x40adf0; differs: unless 0x5410e2, white at alpha 207, blended, two rows at y 65 and 321: (256 × c, y) 256 square, the fourth 64 wide (UV 1/128 … 0.992); then the menus' backdrop (0x429b00, white); the bar light grey (0xffbfbfbf) at (340, 575); the level's name (the level record +0x10) centred at (400, 550) orange, "Loading" at (260, 571) light grey |
 | 0x40d3a0 | `G_FindLevel` | II 0x40d410; same code |
 | 0x40e5f0 | `G_Teardown` | II 0x40e660; same code |
 | 0x40f6e0 |  | II 0x410cb0; same code |

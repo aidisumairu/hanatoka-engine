@@ -302,7 +302,9 @@ mouse clicks them; Left / Right from the keyboard unless the focused row is a cy
 Page Up / Down too), no "Options" title (user decision, 2026-10-24: cleaner); Back at (50, 520) leaves from any tab. **General**: Renderer
 (200), Resolution (220), "FPS Limit:" (240: "60 fps" … "Unlocked"), Fullscreen (260), Brightness (280), Sound / Music
 Volume (320, 340), 3D Sound (360), Camera (400); Apply (620, 520). **Enhancements**: Button Labels (200), Trigger Fire
-Rate (220: Off / Primary / Missile / Both). **Controls**: Configure Controls (below), its Device as a button at (400,
+Rate (220: Off / Primary / Missile / Both), Mirrored Panels (240, the sequels': on by default, user 2026-10-25; the HUD's
+mirrored panels drawn, hud.md) or in AirStrike 3D Analog Movement (240, off by default; hud.md, its input). **Controls**:
+Configure Controls (below), its Device as a button at (400,
 520). Mouse Control is gone: Configure Controls' Mouse & Keyboard device replaces it. Each tab is its own menu (`Kind::
 Options`, `Enhancements`, `Controls`); a tab replaces the stack's top, already faded in.
 

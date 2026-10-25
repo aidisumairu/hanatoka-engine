@@ -1749,6 +1749,12 @@ namespace hanatoka::airstrike
 			case 11:
 				mOptions.mTriggerFire = item.mValue;
 				return Action::OptionsChanged;
+			case 12:
+				mOptions.mMirroredPanels = item.mValue != 0;
+				return Action::OptionsChanged;
+			case 13:
+				mOptions.mAnalogMovement = item.mValue != 0;
+				return Action::OptionsChanged;
 			case 9:
 				// Apply: the display rows kept (the original then restarts its video: here the game applies them)
 				mOptions.mRenderer = menu.mItems[0].mValue;
@@ -2476,6 +2482,11 @@ namespace hanatoka::airstrike
 			int(mOptions.mPadLabels));
 		cycler(11, "Trigger Fire Rate:", 220, std::vector<std::string>(std::begin(TRIGGER_FIRE), std::end(TRIGGER_FIRE)),
 			mOptions.mTriggerFire);
+		const std::vector<std::string> offOn(std::begin(OFF_ON), std::end(OFF_ON));
+		if (isAirStrike3D())
+			cycler(13, "Analog Movement:", 240, offOn, mOptions.mAnalogMovement ? 1 : 0);
+		else
+			cycler(12, "Mirrored Panels:", 240, offOn, mOptions.mMirroredPanels ? 1 : 0);
 		addTabs(menu, 1);
 	}
 

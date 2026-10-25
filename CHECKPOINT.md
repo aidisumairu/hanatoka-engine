@@ -102,6 +102,13 @@ Start here each session. Then [docs/design.md](docs/design.md), [TASKS.md](TASKS
   Up / Down / Left / Right (locked ones skipped); Start on A / Return; in 2 Players player 2's device as set in
   Configure Controls moves only player 2's helicopter; the mouse as the original; the focused section marked by a
   glowing rectangle with "P1" at its bottom left, always shown.
+- **The HUD's mirrored panels** (user, 2026-10-25, over the 2026-10-23 "culled as read"): an Enhancements option,
+  "Mirrored Panels", **on by default** (the sequels' player 2 HUD and the single player's power-up panels drawn).
+- **The game data copied into Hanatoka's user folder** (user, 2026-10-25; plan in docs/data-setup.md, not built yet:
+  replaces "in place" once built): the needed data files as `data/`, the executable's data as `data/dataexe.bin`, the
+  first setup from the game folder or a zip.
+- **AirStrike 3D's gamepad movement**: 8 directions as its script takes them; **Analog Movement** (user, 2026-10-25), an
+  Enhancements option, off by default: any angle, the speed by the stick's depth, as the sequels.
 - **AirStrike 3D's Options in II's three tabs** (user, 2026-10-25, over its original one page with Configure Controls as
   a picture button): in its look (its headers, its black box with the tabs along the top, its picture buttons).
 - **Game repos use hanatoka-engine as a git submodule**; **dev mode in every build, off by default**; **all the
@@ -909,9 +916,17 @@ the keys move the helicopter).
    (the helicopter follows the mc_cur ring, 20 pixels of dead zone; compare the feel with the sandbox's Mouse Control),
    a gamepad's d-pad and stick (8 directions, the stick from half its depth), the keyboard; the HUD against the sandbox
    (the health bar and frame, the weapon's panel and icon, the missiles' and power-ups' panels and counts, the score, the
-   lives; co-op's two columns); the loading picture's flash before a level. **Next**: II's and Gulf Thunder's loading
-   comics; AirStrike 3D's player record (20 weapon slots cleared each level by its `G_NewGame`, the helicopter choice at
-   +0x88) with its game.
+   lives; co-op's two columns); the loading picture's flash before a level. **Then built (2026-10-25)**: II's and Gulf
+   Thunder's loading comics (0x40acc0 / 0x40adf0, Gulf's 0x40ac20 / 0x40acb0: `AirStrikeGame::drawLoading` for the three
+   looks), Options' Enhancements Mirrored Panels (on) and AirStrike 3D's Analog Movement (off), AirStrike 3D's 20 weapon
+   slots (`PlayerRecord::UPGRADES` moved to the record's end, 20 slots; `World::upgradeKinds`; reset at each level as its
+   G_NewGame). **The user tests**: co-op in II / Gulf Thunder (player 2's health bar and panels on the right, and with
+   Mirrored Panels off as the original), the single player's power-up panels; AirStrike 3D with a gamepad and Analog
+   Movement on (any angle, the speed by the stick's depth; off: 8 directions); the loading comics (II: missions 1 … 7,
+   8 … 13, 14 on each their own; Gulf: the comic with the level's name; none when quitting to the menus); AirStrike 3D's
+   next level starting with the first weapon only, and its tenth weapon kept within a level. **Next**: **the game data
+   setup** (plan: [docs/data-setup.md](docs/data-setup.md), the user's request 2026-10-25: the data copied into
+   Hanatoka's user folder, `dataexe.bin`, zip support, test zips of our copies; its open points to the user first).
 3. **The draw code, open points**: whether the shadows are as faint as the original's (a sandbox screenshot), the terrain's texture
    orientation against a screenshot from the sandbox, AirStrike 3D's OpenGL renderer and its water, the `water`
    value, the 14 32-bit TGAs with 0 alpha bits in AirStrike 3D II (D3DX would load them opaque).

@@ -814,7 +814,9 @@ namespace hanatoka::airstrike
 			memory.setFloat(record + PlayerRecord::SAVED_LIVES, float(recordInt(memory, record + PlayerRecord::END_LIVES)));
 			memory.at(record + PlayerRecord::SAVED_SCORE) = memory.at(record + PlayerRecord::END_SCORE);
 			memory.at(record + PlayerRecord::SAVED_RATING) = memory.at(record + PlayerRecord::END_RATING);
-			// 0x4138f0
+			// 0x4138f0 (AirStrike 3D's 0x408b50: its 20 slots cleared, the first at 1)
+			for (int i = 0; i < PlayerRecord::UPGRADE_SLOTS; ++i)
+				recordInt(memory, record + PlayerRecord::UPGRADES + uint32(i) * 4) = 0;
 			for (int i = 0; i < PlayerRecord::UPGRADE_KINDS; ++i)
 			{
 				recordInt(memory, record + PlayerRecord::UPGRADES + uint32(i) * 4) = upgrades[size_t(i)];
@@ -893,6 +895,18 @@ namespace hanatoka::airstrike
 			const float share = memory.getFloat(record + PlayerRecord::STARS) / stars + score / levelScore * 0.5f;
 			memory.setFloat(record + PlayerRecord::SAVED_RATING, share + memory.getFloat(record + PlayerRecord::SAVED_RATING));
 			memory.setFloat(record + PlayerRecord::SAVED_LIVES, memory.getFloat(record + PlayerRecord::LIVES));
+		}
+		// AirStrike 3D's G_NewGame (0x408b50) runs at every level's start, the next too: both players' 20 weapon slots
+		// cleared, the first at 1, p_weapon 0 (the upgrades aren't carried, as the sequels' are)
+		if (mVersion == EngineVersion::AirStrike3D)
+		{
+			for (int player = 0; player < 2; ++player)
+			{
+				const uint32 record = playerRecord(player);
+				for (int i = 0; i < PlayerRecord::UPGRADE_SLOTS; ++i)
+					recordInt(memory, record + PlayerRecord::UPGRADES + uint32(i) * 4) = (i == 0) ? 1 : 0;
+				memory.setFloat(record + PlayerRecord::WEAPON, 0.0f);
+			}
 		}
 		mStartLevel = nextStartLevel;
 	}
@@ -997,9 +1011,9 @@ namespace hanatoka::airstrike
 		ScriptMemory& memory = mMachine.memory();
 		const uint32 record = playerRecord(player);
 		const int weapon = scriptTruncate(memory.getFloat(record + PlayerRecord::WEAPON));
-		for (int i = 1; i < PlayerRecord::UPGRADE_KINDS; ++i)
+		for (int i = 1; i < upgradeKinds(); ++i)
 		{
-			const int next = (weapon + i) % PlayerRecord::UPGRADE_KINDS;
+			const int next = (weapon + i) % upgradeKinds();
 			// shortcut: a negative p_weapon makes the original read before the upgrades; taken as none owned
 			if (next >= 0 && memory.at(record + PlayerRecord::UPGRADES + uint32(next) * 4) != 0)
 			{
@@ -1043,7 +1057,7 @@ namespace hanatoka::airstrike
 		return true;
 	}
 
-	void World::playerInput()
+	void World::playerInput(float seconds)
 	{
 		ScriptMemory& memory = mMachine.memory();
 		const int players = int(mPlayers.size());
@@ -1100,6 +1114,31 @@ namespace hanatoka::airstrike
 			}
 		}
 
+		// (Hanatoka's Analog Movement, an enhancement) AirStrike 3D's player script moves each axis by its bit alone: each
+		// held adds 1000 a second to the velocity, which decays by 330 a second toward 0, at most 150. Here a gamepad's
+		// stick sets each axis's velocity instead, toward 150 × the stick at the bits' net 670 a second, the script's decay
+		// added ahead (its bits stay clear): its angle and depth kept
+		if (mVersion == EngineVersion::AirStrike3D && mAnalogMovement)
+		{
+			for (int player = 0; player < std::min(players, 2); ++player)
+			{
+				Entity* helicopter = mPlayers[size_t(player)];
+				const std::array<float, 2>& move = mPadMove[size_t(player)];
+				if (nullptr == helicopter || get(*helicopter, Field::DEAD) != 0.0f
+					|| memory.at(playerRecord(player) + PlayerRecord::ACTIONS_DISABLED) != 0 || (move[0] == 0.0f && move[1] == 0.0f))
+					continue;
+				for (uint32 axis = 0; axis < 2; ++axis)
+				{
+					const float target = move[axis] * 150.0f;
+					float v = get(*helicopter, Field::VELOCITY + axis);
+					v = (v < target) ? std::min(v + 670.0f * seconds, target) : std::max(v - 670.0f * seconds, target);
+					if (v != 0.0f)
+						v += ((v > 0.0f) ? 330.0f : -330.0f) * seconds;
+					set(*helicopter, Field::VELOCITY + axis, v);
+				}
+			}
+		}
+
 		// The movement input from the direction bits, a diagonal set to length 1
 		for (int player = 0; player < players; ++player)
 		{
@@ -1149,7 +1188,7 @@ namespace hanatoka::airstrike
 		mBeams.clear();
 		updateCamera(seconds);
 		spawnMapObjects();
-		playerInput();
+		playerInput(seconds);
 		if (mGameOver)
 			return;
 		runEntities();

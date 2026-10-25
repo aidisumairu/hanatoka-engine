@@ -84,8 +84,29 @@ namespace hanatoka::airstrike
 		constexpr uint32 SELECTED = 0xffffffffu, NOT_SELECTED = 0x40ffffffu;		// white, a quarter opaque
 	}
 
+	HudTexture loadingComic(int comic, int column, int row)
+	{
+		return HudTexture(uint8(HudTexture::LoadingComics) + ((comic < 0) ? 18 + row * 4 + column : comic * 6 + column * 2 + row));
+	}
+
 	HudTextureFile hudTextureFile(HudTexture texture)
 	{
+		// The loading comics' pieces (no mipmaps: 0x438550, 0x436e70)
+		if (texture >= HudTexture::LoadingComics && texture < HudTexture::LoadingComicsEnd)
+		{
+			static const std::array<std::string, 26> PATHS = []()
+			{
+				std::array<std::string, 26> paths;
+				for (int i = 0; i < 26; ++i)
+				{
+					const std::string name = (i < 18) ? std::to_string(i / 6 + 1) + "_" + std::to_string(i / 2 % 3 + 1) + "_" + std::to_string(i % 2 + 1)
+						: "1_" + std::to_string((i - 18) / 4) + "_" + std::to_string((i - 18) % 4);
+					paths[size_t(i)] = "gfx\\ui\\comix\\loading" + name + ".tga";
+				}
+				return paths;
+			}();
+			return { PATHS[size_t(uint8(texture) - uint8(HudTexture::LoadingComics))].c_str(), false };
+		}
 		switch (texture)
 		{
 		case HudTexture::MainBar:	return { "gfx\\ui\\mainbar2.tga", false };
@@ -218,6 +239,19 @@ namespace hanatoka::airstrike
 		{
 			addPlayerPanels(world, 0);
 			addPlayerPanels(world, 1);
+		}
+		// (Mirrored Panels: a negative width made positive from the other edge, the texture's u reversed: the same picture
+		// the original meant, which its 2D layer's culling hides)
+		if (mMirroredPanels)
+		{
+			for (Quad2D& quad : mQuads)
+			{
+				if (quad.mWidth >= 0.0f)
+					continue;
+				quad.mX += quad.mWidth;
+				quad.mWidth = -quad.mWidth;
+				std::swap(quad.mTexRect[0], quad.mTexRect[2]);
+			}
 		}
 	}
 

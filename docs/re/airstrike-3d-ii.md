@@ -269,6 +269,8 @@ functions (0x41f290 … 0x421ba0), not named one by one here.
 
 | Address | Our name | What it does |
 |---|---|---|
+| 0x40acc0 | `G_LoadComic` | From `G_StartLevel` (0x40e216): the loading bar's progress (0x4c2034) 0; by the start level (0x2219140) above 12 the comic 3, above 6 the comic 2, else 1: `gfx\ui\comix\loading<n>_<column 1 … 3>_<1, 2>` (no extension; 0x438550, no mipmaps) into 0x4c205c … 0x4c2070 |
+| 0x40adf0 | `G_DrawLoading` | Redrawn as the loading goes on (`G_LoadParticles` and the others advance 0x4c2034): `R_BeginFrame`; a black fill 800 × 600; unless 0x54329a (the menus' background level), white, the three columns opaque: (267 × c, 135) 267 × 264 UV (1/512 … 0.998) and (267 × c, 399) 267 × 66 UV (1/512, 1/128) … (0.998, 0.992); the bar orange (0xa0ff): its outline (type −2) (340, 500) 200 × 10, its fill 200 × the progress; "Loading" at (260, 496) orange; drawn and shown at once |
 | 0x40ac80 | `HUD_Draw` | In `G_Frame` after the updates: unless an intermission (0x54329a) or the level's end / game over (0x54329b): 0x407ab0, then 0x408b00 in multiplayer (0x2219145) else 0x407d20, then 0x406f80 |
 | 0x407ab0 | `HUD_DrawLevelName` | From the level clock 0x49f90c ≥ 1: the level's name (record 0x543288 + 0x10) typed at 8 a second (0x2219424 the last typed; `sounds\type.wav` 0x4c2040 per character but a space), shown 3 s more, faded in the next; centred at y 500, shadow at + 2, 502 |
 | 0x407d20 | `HUD_DrawPanels` | Player 1's lives (at most 10), health bar (clamps the helicopter's health to +0x70), weapon panel, missile panels, score, power-up panels |
