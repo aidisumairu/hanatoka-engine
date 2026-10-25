@@ -960,15 +960,19 @@ the helicopter's texture under the shield.
    - **Texture Filter**: Bilinear (GL_LINEAR_MIPMAP_NEAREST; II's point mip filter, `R_DeviceDefaults` 0x42f620) /
      Trilinear (GL_LINEAR_MIPMAP_LINEAR, AirStrike 3D's 0x1fa82f4, `R_UploadTexture` 0x418a20); the original's
      default kept (to read in the dialog's code / config.ini `[Graphics] TextureFilter`). Applied in the three
-     renderers' samplers (all four backends), live; maybe anisotropic as a Hanatoka extra (to ask).
+     renderers' samplers (all four backends), live; **Anisotropic** as a Hanatoka extra (user, 2026-10-26: yes;
+     trilinear with the backend's max anisotropy, or 2× … 16× as values, to settle when built).
    - **Screen Filter** (Hanatoka's, `Presentation::mFilter`: Pixel Art / Nearest / Linear) and **Screen Shader**
      (`Presentation::mShader`: None / Scanlines / CRT / Scale2x; not on software): settings.json `Window.Filter` /
      `Window.Shader` exist, now rows.
-   - **Layout**: General holds 9 rows from y 200 to 400 (gaps at 300 and 380), the panel ends at 485, Apply at 520;
-     6 more don't fit at 20 apart. **To decide with the user**: a fourth tab "Display" (Renderer, Resolution, FPS
-     Limit, Fullscreen, VSync, Brightness, Texture Filter, Screen Filter, Screen Shader; General keeps sound, Camera,
-     System Cursor, Show FPS), or General's rows packed tighter. `Menus::buildOptions`, its handler, `Options` /
-     settings.json load and save, the three looks (AirStrike 3D's rows 25 higher).
+   - **Layout** (user, 2026-10-26): General **scrolls**, as the mission selection's list does: the rows 20 apart in
+     the panel's box (9 now from y 200 to 400, the panel ends at 485, Apply at 520; 15 rows with the new ones), those
+     past the box hidden, the list's scrollbar (type 5's look: `interface.tga`'s arrows, track and thumb at the box's
+     right; AirStrike 3D's `scroller_1/2` in its look) on the right; the focus moving off the shown rows (Up / Down,
+     Tab, the pad) scrolls them into view; the arrows and the track by the mouse, the wheel (step 4). The new rows'
+     place: after Fullscreen (VSync), after Brightness (Texture Filter, Screen Filter, Screen Shader), at the end
+     (System Cursor, Show FPS). `Menus::buildOptions`, its handler, `Options` / settings.json load and save, the three
+     looks (AirStrike 3D's rows 25 higher).
    - Docs: menus.md (Hanatoka's Options), design.md's decisions; a settings round-trip test.
 3. **Choose Helicopter's preview too dark, no red glow** (II and Gulf Thunder; user's shot 2026-10-26: the original's
    helicopter bright, its camo clear, red glowing lights at the nose and tail; ours dark and glowless). Read
@@ -982,6 +986,12 @@ the helicopter's texture under the shield.
      preview); ours may take the night level's.
    Then fix in the shared renderers (all three backends' paths), compare against the user's shot. AirStrike 3D's
    preview (0x407920) checked for the same.
+4. **The mouse wheel scrolls lists** (user, 2026-10-26; plan, not built): the mission selection in all three games
+   (II's and Gulf Thunder's type 5 list, AirStrike 3D's level list with `scroller_1/2`) and Options' General (step 2).
+   The originals take no wheel (their window procedure 0x415d20 to check for WM_MOUSEWHEEL; a Hanatoka extra if
+   absent): over the list's box, a notch moves the first row shown by 3 (or 1; to settle), clamped, the selection
+   left alone (as the scrollbar's arrows). The wheel from libhanahanu's input (SDL's mouse wheel event; check it's
+   passed on) into `Menus`' mouse input. Docs: menus.md (type 5, the level list, Hanatoka's Options).
 
 **The user's own** (user, 2026-10-26): checking against the original (TASKS H4) and H5's play-through of every level
 and boss are done by the user and their friends as testers; their reports come back as next steps.

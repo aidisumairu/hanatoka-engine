@@ -113,7 +113,8 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
 - [ ] Checking against the original: by the user and their friends as testers (user, 2026-10-26); their reports
       become tasks. First: the launcher's options in Options (VSync, System Cursor, Show FPS, Texture Filter,
       Hanatoka's screen filter and shader) and Choose Helicopter's preview (too dark, no red glow) in II and Gulf
-      Thunder (CHECKPOINT's plan)
+      Thunder (CHECKPOINT's plan); General scrolling, Anisotropic too; the mouse wheel scrolling the mission
+      selection in all three games and General
 
 - [x] The dev mode for monitoring and debugging (user, 2026-10-23): frame times (parts, percentiles, 1% lows, spikes,
       the cap, CSV, hitch log, overlay; libhanahanu's DevMode), the Renderer, World and Entities panels (`game/DevPanels`)
