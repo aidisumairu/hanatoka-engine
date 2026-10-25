@@ -13,8 +13,8 @@ byte conversion wraps (Hanatoka: per version). The parser differs only in `damag
 look of AirStrike 3D's effects against the sequels' comes from **the games' data** (their `particles\*.ps` and textures),
 not from the engine.
 
-**Plan, not built: "Sequel Effects"** (an enhancement for AirStrike 3D, off by default, user 2026-10-26 "plan to make
-an enhancement option"). The only way to give AirStrike 3D the sequels' effects is to use the sequels' particle
+**Dropped, not built: "Sequel Effects"** (an enhancement for AirStrike 3D, off by default, user 2026-10-26 "plan to make
+an enhancement option"; 2026-10-25 the user considers not doing it, so it's off the next steps; kept here if that changes). The only way to give AirStrike 3D the sequels' effects is to use the sequels' particle
 definitions and textures, which come from a sequel's copy, not AirStrike 3D's. It would read them from the player's own
 set-up AirStrike 3D II (or Gulf Thunder) data in Hanatoka's user folder when there is one (the option greyed otherwise),
 mapping each AirStrike 3D particle system to the sequel's of the same name. Open for the user: whether drawing one

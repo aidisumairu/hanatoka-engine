@@ -885,7 +885,7 @@ Thunder's frame 0x42c470, AirStrike 3D's October 0x42c000 …; menus.md): `World
 text-definitions.md): `ObjectTable` / `ParticleTable::setVersion` (no speed, civilian, skid_mark, FL_ONWATER_NORMAL /
 _FLAT, TOUCH_CIVILIAN; touch set 1 / 2 / 3); test Objects_AirStrike3D_keys; its data loads without warnings. **Its
 particles** (0x413820, 0x414600, 0x413a50; particles.md): the sequels' code; its colour clamped (drawn so); the effects'
-difference is the data: "Sequel Effects" planned, not built (the user decides). **G_Teardown** read (0x40e660 and
+difference is the data: "Sequel Effects" considered, dropped (user, 2026-10-25: likely not done). **G_Teardown** read (0x40e660 and
 0x417e90; G_RegisterObjectType 0x411c10). Gulf Thunder's Choose Helicopter: II's numbers (closed). **libhanahanu**:
 markers on every backend (`GpuBackend::beginMarker` / `endMarker`, `ScopedMarker`: GL debug groups, D3D11 annotations,
 D3D12 events, Vulkan debug-utils labels; `Renderer::beginMarker` and LevelRenderer's passes), WARP (`HANAHANU_WARP`),
@@ -938,15 +938,12 @@ mission 1 on every backend (rendering.md: vulkan modern = floor = validation, sy
    against the sandbox; AirStrike 3D's particle colours (clamped as its OpenGL's). The libhanahanu paths: nothing to see
    but the same pictures (each backend; `HANAHANU_WARP=1` for d3d11 / d3d12 on the software rasterizer; RenderDoc or PIX
    now show the passes' markers).
-1. **The user decides the "Sequel Effects" plan** (docs/game/particles.md: AirStrike 3D's particle engine is the
-   sequels'; its effects differ by its data, so the option would draw a set-up sequel's particle definitions and
-   textures in AirStrike 3D): build it or not, and which sequel's set.
-2. **The draw code, open points**: whether the shadows are as faint as the original's (a sandbox screenshot), the
+1. **The draw code, open points**: whether the shadows are as faint as the original's (a sandbox screenshot), the
    terrain's texture orientation against a screenshot from the sandbox, the 14 32-bit TGAs with 0 alpha bits in AirStrike
    3D II (D3DX would load them opaque). Left in libhanahanu README's table: d3d12's DRED and GPU-based validation, the
    backends' own presentation on their modern paths, `VK_EXT_memory_budget`, OpenGL's DSA and SPIR-V, HDR.
-3. **The saves' `game.bin`** (TASKS H5: read and written as the original's, or kept as Hanatoka's progress.json:
+2. **The saves' `game.bin`** (TASKS H5: read and written as the original's, or kept as Hanatoka's progress.json:
    user decision 2026-10-24 keeps progress.json; open whether to import a player's game.bin once).
-4. Ghidra: a project of the October AirStrike 3D build (`AirStrike3D.exe`) for its rows in docs/re/airstrike-3d.md
+3. Ghidra: a project of the October AirStrike 3D build (`AirStrike3D.exe`) for its rows in docs/re/airstrike-3d.md
    (tools/ghidra/README.md); rerun names.py / HanatokaNames.java after new docs/re names (last run 2026-10-25, II and
    Gulf Thunder; 2026-10-26's names not applied yet).

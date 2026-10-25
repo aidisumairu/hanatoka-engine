@@ -123,8 +123,8 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
       Missing HUD") and Analog Movement; the menus tested good by the user; the intros (Settings.xml's DivoGames page,
       II's comic, docs/game/intro.md) and the main menu's version and copyright lines; 2026-10-26: the "?" items'
       tutorial tip in all three; AirStrike 3D's parsers to its own keys; Gulf Thunder's Choose Helicopter checked (II's
-      numbers); Settings.xml's Logotypes skipped (user: GameTonic's). Left: the saves' `game.bin`; the "Sequel Effects"
-      enhancement, planned (docs/game/particles.md), for the user's decision)
+      numbers); Settings.xml's Logotypes skipped (user: GameTonic's). Left: the saves' `game.bin` (the "Sequel Effects"
+      enhancement dropped, user 2026-10-25; the plan in docs/game/particles.md))
 - [x] The game data setup (docs/data-setup.md, 2026-10-25): the game folder or a zip of it, copied into the user folder
       as `data/` with `dataexe.bin` and `manifest.json` (always copied; the setup refuses without the known executable);
       `hanatoka::zip` on zlib; `hanatoka-airstrike pack`; set up from zips of all six copies (the January AirStrike 3D
