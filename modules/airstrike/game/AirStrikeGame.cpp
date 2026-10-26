@@ -1036,9 +1036,17 @@ namespace hanatoka::airstrike
 					down = down || depth[row] >= PAD_PRESSED;
 				// Down every frame while held (as Windows' key repeat sends it again: a held switch scrolls), up once.
 				// (Weapon Switching's Press to Switch, Hanatoka's: the switch weapon, missiles and item rows down at
-				// their press alone)
+				// their press alone; Hold to Scroll steps them at 60 a second, the originals' frame, at any frame rate)
 				bool& was = mKeysHeld[player * Menus::BINDINGS + row];
-				const bool send = (row < MOVE_ROWS && row % 2 == 1 && mOptions.mWeaponSwitchPress) ? down && !was : down;
+				bool send = down;
+				if (row < MOVE_ROWS && row % 2 == 1)
+				{
+					float& heldFor = mSwitchHeld[player * Menus::BINDINGS + row];
+					heldFor = (down && was) ? heldFor + seconds : 0.0f;
+					send = down && (!was || (!mOptions.mWeaponSwitchPress && heldFor >= 0.5f / 60.0f));
+					if (send && was)
+						heldFor = std::min(heldFor - 1.0f / 60.0f, 1.0f / 60.0f);
+				}
 				if (send || was)
 					mWorld->keyAction(int(player), BITS[row], send);
 				was = down;

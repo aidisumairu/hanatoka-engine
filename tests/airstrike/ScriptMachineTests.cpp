@@ -176,6 +176,37 @@ HANATOKA_TEST(script_machine_latent_wait_with_timer)
 	HANATOKA_CHECK_EQUAL(thread.mIp, 0);
 }
 
+HANATOKA_TEST(script_machine_wait_lasts_its_60_fps_length)
+{
+	// timer 0.1 lasts 7 frames at 60 fps (the float steps), so 28 at 240; a one-frame timer stays one frame
+	HANATOKA_CHECK_EQUAL(scriptTimerAt60(0.1f), 7 / 60.0);
+	HANATOKA_CHECK_EQUAL(scriptTimerAt60(0.01f), 0.0);
+	HANATOKA_CHECK_EQUAL(scriptTimerAt60(0.0f), 0.0);
+	const auto framesWaited = [](float timer, float frameTime)
+	{
+		Fixture f;
+		defineMathBuiltins(f.vm);
+		f.vm.setFrameTime(frameTime);
+		ScriptFile file = makeScript({
+			ins(Op::SetTimer, IA, imm(timer)),			// 0  timer
+			ins(Op::CallWait, 0, -1, 1),				// 1  wait sleep
+			ins(Op::End) });
+		file.mFunctions = { "sleep" };
+		ScriptThread thread = f.start(std::move(file));
+		int frames = 0;
+		do
+		{
+			f.main(thread);
+			++frames;
+		} while (thread.mIp == 1 && frames < 1000);
+		return frames;
+	};
+	HANATOKA_CHECK_EQUAL(framesWaited(0.1f, 1.0f / 60.0f), 7);
+	HANATOKA_CHECK_EQUAL(framesWaited(0.1f, 1.0f / 240.0f), 28);
+	HANATOKA_CHECK_EQUAL(framesWaited(0.1f, 1.0f / 144.0f), 17);		// 118.1 ms, the frame nearest 116.7
+	HANATOKA_CHECK_EQUAL(framesWaited(0.01f, 1.0f / 240.0f), 3);		// the original's countdown
+}
+
 HANATOKA_TEST(script_machine_handlers_save_slots_and_place)
 {
 	Fixture f;

@@ -18,10 +18,11 @@
 *	  hanatoka-airstrike scripts <game folder>                    every script, checked; the ones objects and maps name
 *	  hanatoka-airstrike vm <game folder>                         every script's events run on stub engine built-ins:
 *	                                                              what the virtual machine trips over
-*	  hanatoka-airstrike run <game folder> <level id> [frames] [p_action]
+*	  hanatoka-airstrike run <game folder> <level id> [frames] [p_action] [fps]
 *	                                                              a level played headless (60 frames per second, player
 *	                                                              1 holding the p_action bits given, e.g. 0x11 ahead and
-*	                                                              firing): the entities each second, the stubs called
+*	                                                              firing; fps another rate): the entities each second,
+*	                                                              the stubs called
 *	  hanatoka-airstrike pack <game folder> <output.zip>          what the game data setup needs (the data folder, the
 *	                                                              executable it accepts) zipped under one top folder,
 *	                                                              deflated: the setup's test zips
@@ -80,7 +81,7 @@ namespace
 			"hanatoka-airstrike script <game folder> <path>\n"
 			"hanatoka-airstrike scripts <game folder>\n"
 			"hanatoka-airstrike vm <game folder>\n"
-			"hanatoka-airstrike run <game folder> <level id> [frames] [p_action]\n"
+			"hanatoka-airstrike run <game folder> <level id> [frames] [p_action] [fps]\n"
 			"hanatoka-airstrike pack <game folder> <output.zip>\n");
 		return 2;
 	}
@@ -300,6 +301,11 @@ namespace
 			if (name.ends_with(".exe") && name.find(" ii") != std::string::npos)
 				return EngineVersion::AirStrike3DII;
 		}
+		// (A set-up data folder: no executable, its manifest's "Game" names the sequels "AirStrike 3D II…")
+		std::ifstream manifest(gameFolder / "manifest.json");
+		const std::string text((std::istreambuf_iterator<char>(manifest)), std::istreambuf_iterator<char>());
+		if (text.find("\"AirStrike 3D II") != std::string::npos)
+			return EngineVersion::AirStrike3DII;
 		return EngineVersion::AirStrike3D;
 	}
 
@@ -931,7 +937,7 @@ namespace
 			printf("  %5zu  %s\n", count, kind.c_str());
 		return 0;
 	}
-	int run(const char* gameFolder, const char* levelId, int frames, uint32 action)
+	int run(const char* gameFolder, const char* levelId, int frames, uint32 action, int fps)
 	{
 		FileSystem files;
 		if (!mountOrReport(files, gameFolder))
@@ -1004,9 +1010,9 @@ namespace
 					if (action & bit)
 						world.keyAction(0, bit, true);
 				}
-				world.runFrame(1.0f / 60.0f);
+				world.runFrame(1.0f / float(fps));
 				const bool stopped = world.levelEnded() || world.gameOver();
-				if (frame % 60 == 0 || frame == frames || stopped)
+				if (frame % fps == 0 || frame == frames || stopped)
 					report(frame);
 				if (stopped)
 				{
@@ -1056,8 +1062,9 @@ int main(int argc, char* argv[])
 		return scripts(argv[2]);
 	if (command == "vm" && argc == 3)
 		return vm(argv[2]);
-	if (command == "run" && argc >= 4 && argc <= 6)
-		return run(argv[2], argv[3], (argc >= 5) ? std::atoi(argv[4]) : 600, (argc == 6) ? uint32(std::strtoul(argv[5], nullptr, 0)) : 0);
+	if (command == "run" && argc >= 4 && argc <= 7)
+		return run(argv[2], argv[3], (argc >= 5) ? std::atoi(argv[4]) : 600, (argc >= 6) ? uint32(std::strtoul(argv[5], nullptr, 0)) : 0,
+			(argc == 7) ? std::max(1, std::atoi(argv[6])) : 60);
 	if (command == "pack" && argc == 4)
 		return pack(argv[2], argv[3]);
 	if (command == "terrain" && argc >= 3 && argc <= 5)

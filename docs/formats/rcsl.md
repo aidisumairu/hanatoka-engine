@@ -137,7 +137,11 @@ From `SL_Execute` (0x41eb10), `SL_RunEntity` (0x41f130) and `SL_CreateThread` (0
   steps); the caller's instruction pointer is put back afterwards.
 - `wait`: the done flag is cleared, the callee runs; not done and the timer at 0: the thread waits for done forever
   (a NaN timer too); otherwise the timer counts down by the frame time and the wait ends at ≤ 0. When it ends, the
-  instruction pointer moves on but the run still ends there (the next statement runs next frame).
+  instruction pointer moves on but the run still ends there (the next statement runs next frame). So a wait lasts
+  whole frames, `timer 0.1` 7 at 60 fps (116.7 ms, the float steps) but 24 at 240 (100 ms): firing and timed events
+  faster at higher rates. **Hanatoka** (user, 2026-10-26) ends a wait on the frame nearest its length at 60 fps (a tie
+  the later one; `scriptTimerAt60`, ScriptThread::mTimer60), so it lasts the same at any frame rate; a wait of one 60
+  fps frame or less (a per-frame yield), over a minute, or not a positive duration counts down as the original.
 - The step limit counts executed instructions; the 10,000th that doesn't end the run is followed by the error.
 - `SL_RunEntity` copies 16 slots whatever the script's slot count (Hanatoka gives every thread at least 16).
 - Scripts touch only their slots, entity blocks and engine variables; a null entity plus a field offset (a `create`

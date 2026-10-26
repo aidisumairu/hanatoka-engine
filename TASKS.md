@@ -155,7 +155,8 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
 - [x] Widescreen without a stretched UI: General's Aspect Ratio (4:3 default, 16:9, Auto), the 3D view widens, the 2D
       layer kept 4:3 in the middle, the HUD and the FPS counter at the image's edges, AirStrike 3D's and Gulf Thunder's
       menu bars across it (2026-10-26)
-- [ ] The display's resolution, higher frame rates, gamepads and rebinding
+- [ ] The display's resolution, higher frame rates, gamepads and rebinding (2026-10-26: higher rates checked, the
+      scripts' waits and Hold to Scroll held to their 60 fps lengths; left: the user's test at 120 … 240)
 
 ## H7 — Platforms and releases
 - [ ] Windows package (with the Direct3D 11 / 12, OpenGL and Vulkan backends), then Linux and Android (each game repo

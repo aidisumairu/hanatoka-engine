@@ -69,7 +69,12 @@ namespace hanatoka::airstrike
 		int32 mStackCount = 0;
 		std::array<uint32, SCRIPT_STACK_SIZE> mStack = {};
 		float mTimer = 0.0f;								// for latent calls (`timer`, `wait`)
+		double mTimer60 = 0.0;								// (Hanatoka's) the timer's time at 60 fps left, 0: none
 	};
+
+	// (Hanatoka's) How long `timer seconds; wait` lasts at 60 fps: the original's countdown by 1/60 in whole frames.
+	// 0 when it lasts one frame (a per-frame yield, kept per frame at any rate), is over a minute, or isn't a duration
+	double scriptTimerAt60(float seconds);
 
 	// A float cell's integer, as the original's _ftol: truncated, the low 32 bits of the 64-bit result (0 for NaN and
 	// values beyond 64 bits)

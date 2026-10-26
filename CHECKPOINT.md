@@ -995,7 +995,17 @@ a 3440 × 1440 window, pillarboxed). **Not checked by me**: Options, the wheel a
 
 **Weapon Switching's Press to Switch for all three switches** (user, 2026-10-26, the user to test): Switch Missiles
 and Switch Item now one per press too, as Switch Weapon (AirStrikeGame's key rows 1, 3, 5). Checked: Debug build
-clean, the tests pass; not seen in the game yet.
+clean, the tests pass; not seen in the game yet. **Tested pass by the user** (2026-10-26) with the settled item 2 and
+H3's Files panel.
+
+**Rates above 60 checked, the timed events adjusted** (2026-10-26, the user to test; user: "make an adjustment for the
+timed events"). The logic already runs on the frame time (the scroll the same at 60 and 240), but the scripts' waits
+last whole frames (`timer 0.1` 116.7 ms at 60 fps, 100 ms at 240: firing up to ~17 % faster) and Hold to Scroll steps
+once a frame. Now a wait ends on the frame nearest its 60 fps length (`scriptTimerAt60`, `ScriptThread::mTimer60`; one
+frame or less, over a minute: the original's countdown) and Hold to Scroll steps at 60 a second
+(`AirStrikeGame::mSwitchHeld`). `hanatoka-airstrike run` takes an fps and reads a set-up data folder's version from
+its manifest. Checked: Debug build clean, 154 tests (a wait-length test), every game's level run headless at 60 and
+240 fps (the same scroll, comparable scores). **Not checked**: in the game at 120 / 144 / 240.
 
 **H3 built-ins done** (2026-10-26): the last five stubs, read in AirStrike 3D II and both AirStrike 3D builds (the same
 code addresses): `TraceLine` / `TraceLineDamage` (`World::traceLine`, `traceLineDamage`: the screen segment against

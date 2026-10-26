@@ -16,6 +16,16 @@ namespace hanatoka::airstrike
 		constexpr uint32 MAX_CELLS = 0x01000000;		// 64 MB of cells; keeps addresses below 1.0f's bits
 	}
 
+	double scriptTimerAt60(float seconds)
+	{
+		if (!(seconds > 0.0f && seconds <= 60.0f))
+			return 0.0;
+		int frames = 0;
+		for (float left = seconds; left > 0.0f; left -= 1.0f / 60.0f)		// (the float steps: 0.1 lasts 7 frames)
+			++frames;
+		return (frames > 1) ? frames / 60.0 : 0.0;
+	}
+
 	uint32 ScriptMemory::allocate(uint32 cells)
 	{
 		cells = std::max(cells, 1u);
@@ -358,15 +368,27 @@ namespace hanatoka::airstrike
 					if (thread.mTimer == 0.0f)
 						return 0;
 					thread.mTimer -= frameTime();
-					if (!(thread.mTimer <= 0.0f))
+					// (Hanatoka's: at any frame rate the wait ends on the frame nearest its 60 fps length, as the
+					// originals ran: else a 0.1 s fire delay is 116.7 ms at 60 fps but 100 ms at 240)
+					if (thread.mTimer60 > 0.0)
+					{
+						thread.mTimer60 -= frameTime();
+						if (thread.mTimer60 > frameTime() * 0.5 - 1e-6)		// (a tie waits, as the original's ≤ 0)
+							return 0;
+					}
+					else if (!(thread.mTimer <= 0.0f))
 						return 0;
 				}
 				++thread.mIp;
 				thread.mTimer = 0.0f;
+				thread.mTimer60 = 0.0;
 				mMemory.at(cellB()) = mReturn;
 				return 0;
 			}
-			case ScriptOpcode::SetTimer:		thread.mTimer = valueA(); break;
+			case ScriptOpcode::SetTimer:
+				thread.mTimer = valueA();
+				thread.mTimer60 = scriptTimerAt60(thread.mTimer);
+				break;
 			default:							break;		// 22, 23 and unknown opcodes do nothing
 			}
 			++thread.mIp;
