@@ -995,7 +995,7 @@ a 3440 × 1440 window, pillarboxed). **Not checked by me**: Options, the wheel a
 
 4. **H7 started (2026-10-26): the platforms' first-start defaults** (user; design.md "Platform defaults", the user to
    test). Windows: Fullscreen on (`Settings::mFullscreen`), Aspect Ratio 16:9 (`Menus::DEFAULT_ASPECT_RATIO`), Direct3D
-   12 as before. Linux: Vulkan (falls back to OpenGL), an AppImage only. Android: Auto, OpenGL ES, and no Fullscreen or
+   12 as before. Linux: Fullscreen on, 16:9, Vulkan (falls back to OpenGL), an AppImage only. Android: Auto, OpenGL ES, and no Fullscreen or
    Resolution row (`Menus::DISPLAY_SIZE_ROWS`: Apply keeps both as they are). Only a first start (no settings.json)
    gets them. Checked: Debug build clean, the tests pass, the three games built; Linux and Android not compiled (no
    build yet). **Web hosting for testing: GitHub Pages** (user): it fits the plan (static, single-threaded, HTTPS).

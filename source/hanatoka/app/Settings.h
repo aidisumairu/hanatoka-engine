@@ -42,8 +42,8 @@ namespace hanatoka::app
 		bool mDevMode = false;
 		int mWindowWidth = 1280;
 		int mWindowHeight = 960;
-		// Fullscreen at the first start on Windows and Android (user, 2026-10-26; Android always is)
-#if defined(_WIN32) || defined(__ANDROID__)
+		// Fullscreen at the first start on Windows, Linux and Android (user, 2026-10-26; Android always is)
+#if defined(_WIN32) || defined(__linux__)
 		bool mFullscreen = true;
 #else
 		bool mFullscreen = false;

@@ -108,11 +108,11 @@ namespace hanatoka::airstrike
 		static constexpr const char* DEVICE_KEYBOARD = "Keyboard";
 		static constexpr const char* DEVICE_MOUSE = "Mouse";
 		static bool isPadDevice(const std::string& device)	{ return device != DEVICE_KEYBOARD && device != DEVICE_MOUSE; }
-		// Aspect Ratio at the first start (user, 2026-10-26): 16:9 on Windows, Auto on Android, 4:3 elsewhere
-#if defined(_WIN32)
-		static constexpr int DEFAULT_ASPECT_RATIO = 1;
-#elif defined(__ANDROID__)
+		// Aspect Ratio at the first start (user, 2026-10-26): 16:9 on Windows and Linux, Auto on Android, 4:3 elsewhere
+#if defined(__ANDROID__)
 		static constexpr int DEFAULT_ASPECT_RATIO = 2;
+#elif defined(_WIN32) || defined(__linux__)
+		static constexpr int DEFAULT_ASPECT_RATIO = 1;
 #else
 		static constexpr int DEFAULT_ASPECT_RATIO = 0;
 #endif
