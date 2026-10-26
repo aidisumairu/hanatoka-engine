@@ -76,3 +76,31 @@ function(hanatoka_add_icon target)
 	file(CONFIGURE OUTPUT "${rc}" CONTENT "1 ICON \"${icon}\"\n")
 	target_sources(${target} PRIVATE "${rc}")
 endfunction()
+
+#	hanatoka_package_game(<target>)
+#
+#	A game repo's player package (CPack, a zip: `cpack --config build/msvc/CPackConfig.cmake -C Release`), once per
+#	game repo: the executable, the DirectX 12 Agility SDK's runtime in D3D12\ (Windows), the game repo's LICENSE as
+#	LICENSE.txt and every library's license in THIRD_PARTY_NOTICES.txt. Nothing of the game: the player's installed copy
+#	is set up at the first start. Only the "game" component, so the fetched libraries' own install rules stay out.
+
+function(hanatoka_package_game target)
+	install(TARGETS ${target} RUNTIME DESTINATION . COMPONENT game)
+	if (WIN32)
+		install(FILES "${HANAHANU_AGILITY_DIR}/bin/x64/D3D12Core.dll" DESTINATION D3D12 COMPONENT game)
+	endif()
+	install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/LICENSE" DESTINATION . RENAME LICENSE.txt COMPONENT game)
+	hanahanu_write_notices("${CMAKE_CURRENT_BINARY_DIR}/THIRD_PARTY_NOTICES.txt")
+	install(FILES "${CMAKE_CURRENT_BINARY_DIR}/THIRD_PARTY_NOTICES.txt" DESTINATION . COMPONENT game)
+
+	get_target_property(name ${target} OUTPUT_NAME)
+	if (NOT name)
+		set(name ${target})
+	endif()
+	string(TOLOWER "${CMAKE_SYSTEM_NAME}" system)
+	set(CPACK_GENERATOR ZIP)
+	set(CPACK_PACKAGE_FILE_NAME "${name}-${PROJECT_VERSION}-${system}-x64")
+	set(CPACK_INSTALL_CMAKE_PROJECTS "${CMAKE_BINARY_DIR};${PROJECT_NAME};game;/")
+	set(CPACK_PACKAGE_DIRECTORY "${CMAKE_BINARY_DIR}/package")
+	include(CPack)
+endfunction()

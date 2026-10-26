@@ -16,6 +16,7 @@ FetchContent_Declare(nanosvg
 	DOWNLOAD_EXTRACT_TIMESTAMP ON
 	SOURCE_SUBDIR no-cmake-project)		# only the headers
 FetchContent_MakeAvailable(nanosvg)
+hanahanu_add_notice("NanoSVG" "${nanosvg_SOURCE_DIR}/LICENSE.txt")
 
 add_library(hanatoka_nanosvg INTERFACE)
 add_library(hanatoka::nanosvg ALIAS hanatoka_nanosvg)

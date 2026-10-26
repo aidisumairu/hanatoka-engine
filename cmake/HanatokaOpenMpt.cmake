@@ -16,6 +16,14 @@ FetchContent_Declare(libopenmpt
 	DOWNLOAD_EXTRACT_TIMESTAMP ON
 	SOURCE_SUBDIR no-cmake-project)		# libopenmpt has no CMake project: only the sources are made available
 FetchContent_MakeAvailable(libopenmpt)
+hanahanu_add_notice("libopenmpt ${HANATOKA_OPENMPT_VERSION}" "${libopenmpt_SOURCE_DIR}/LICENSE")
+hanahanu_add_notice("minimp3 (in libopenmpt)" "${libopenmpt_SOURCE_DIR}/include/minimp3/LICENSE")
+# stb_vorbis: its license is the comment closing the source
+file(READ "${libopenmpt_SOURCE_DIR}/include/stb_vorbis/stb_vorbis.c" stbVorbis)
+string(FIND "${stbVorbis}" "This software is available under 2 licenses" stbVorbisLicense REVERSE)
+string(SUBSTRING "${stbVorbis}" ${stbVorbisLicense} -1 stbVorbis)
+file(WRITE "${CMAKE_BINARY_DIR}/generated/hanatoka/StbVorbisNotice.txt" "${stbVorbis}")
+hanahanu_add_notice("stb_vorbis (in libopenmpt)" "${CMAKE_BINARY_DIR}/generated/hanatoka/StbVorbisNotice.txt")
 
 # The Makefile's lists (COMMON_, SOUNDLIB_, LIBOPENMPT_CXX_SOURCES), without the archive support and the test build
 set(openmpt_dir "${libopenmpt_SOURCE_DIR}")

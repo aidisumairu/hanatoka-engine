@@ -35,6 +35,7 @@ endif()
 add_subdirectory("${HANAHANU_DIR}" libhanahanu)
 
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_LIST_DIR}/cmake")
+hanahanu_add_notice("Hanatoka Engine" "${CMAKE_CURRENT_LIST_DIR}/LICENSE")
 include(HanatokaCompilerOptions)
 include(HanatokaAddGame)
 include(HanatokaOpenMpt)

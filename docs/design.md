@@ -152,6 +152,18 @@ engines use; Hanatoka finds it as its `libhanahanu` submodule, else the sibling 
    comes from a folder the player provides (a copy of the disc's files, CD audio as files); to decide per game. The
    AirStrike games need none of this: everything is in the install folder, and their CD check is off.
 
+## Packages (H7)
+
+Each game repo packages its own game: `hanatoka_package_game(<target>)` (cmake/HanatokaAddGame.cmake) after
+`hanatoka_add_game()`, then `cpack --config build/msvc/CPackConfig.cmake -C Release` makes
+`build/msvc/package/<game>-<version>-windows-x64.zip`: the executable (the static runtime, SDL3 built in), the Agility
+SDK's `D3D12\D3D12Core.dll`, the game repo's LICENSE as `LICENSE.txt` and `THIRD_PARTY_NOTICES.txt`. Nothing of the
+game: the first start sets up the player's copy. The notices file is written at configure time from every library's
+own license (libhanahanu's `hanahanu_add_notice()` beside each library it fetches or carries, Hanatoka's beside its
+own: SDL3, the Vulkan headers' copyright comment, the Agility SDK, D3D12MA, VMA, Dear ImGui, libopenmpt, minimp3,
+stb_vorbis's closing comment, zlib, NanoSVG, and libhanahanu's and Hanatoka's own MIT). Only the `game` install
+component goes in, so the fetched libraries' own install rules stay out. Next: Linux's AppImage, Android, the web build.
+
 ## Web build (plan, H7)
 
 Possible with what is already chosen; client side only, no server beyond static files (user, 2026-10-20).

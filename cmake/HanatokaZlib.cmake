@@ -16,6 +16,7 @@ FetchContent_Declare(zlib
 	DOWNLOAD_EXTRACT_TIMESTAMP ON
 	SOURCE_SUBDIR no-cmake-project)		# only the sources (zlib's CMakeLists would rename its zconf.h)
 FetchContent_MakeAvailable(zlib)
+hanahanu_add_notice("zlib ${HANATOKA_ZLIB_VERSION}" "${zlib_SOURCE_DIR}/LICENSE")
 
 set(zlib_dir "${zlib_SOURCE_DIR}")
 add_library(hanatoka_zlib STATIC

@@ -999,8 +999,13 @@ a 3440 × 1440 window, pillarboxed). **Not checked by me**: Options, the wheel a
    Resolution row (`Menus::DISPLAY_SIZE_ROWS`: Apply keeps both as they are). Only a first start (no settings.json)
    gets them. Checked: Debug build clean, the tests pass, the three games built; Linux and Android not compiled (no
    build yet). **Web hosting for testing: GitHub Pages** (user): it fits the plan (static, single-threaded, HTTPS).
-   **Next**: the Windows package in each game repo (CMake `install` + the third-party notices, a zip), then Linux's
-   AppImage, Android, the web build.
+   **The Windows package done** (2026-10-26, the user to test; design.md "Packages"): `hanatoka_package_game(<target>)`
+   in each game repo's CMakeLists, `cpack --config build/msvc/CPackConfig.cmake -C Release` →
+   `build/msvc/package/<game>-0.1.0-windows-x64.zip` (the exe, `D3D12\D3D12Core.dll`, LICENSE.txt,
+   THIRD_PARTY_NOTICES.txt from libhanahanu's new `hanahanu_add_notice()` / `hanahanu_write_notices()`). Checked: Debug
+   build clean, the tests pass, the three zips made, II's unzipped exe starts on its own (per-user folder). **Not
+   checked**: a clean machine (no Vulkan SDK / dev tools), Direct3D 12 from the zip's `D3D12\` on an older Windows.
+   **Next**: Linux's AppImage, Android, the web build.
 
 **Weapon Switching's Press to Switch for all three switches** (user, 2026-10-26, the user to test): Switch Missiles
 and Switch Item now one per press too, as Switch Weapon (AirStrikeGame's key rows 1, 3, 5). Checked: Debug build

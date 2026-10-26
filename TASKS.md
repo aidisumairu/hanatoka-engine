@@ -161,8 +161,9 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
 ## H7 — Platforms and releases
 - [x] The platforms' first-start defaults (user, 2026-10-26; design.md "Platform defaults"): Windows Fullscreen on and
       16:9, Linux the same with Vulkan, Android Auto and OpenGL ES without the Fullscreen and Resolution rows
-- [ ] Windows package (with the Direct3D 11 / 12, OpenGL and Vulkan backends), then Linux (an AppImage only) and
-      Android (each game repo packages its game); the player points it at their installed copy; the third-party notices in each package
+- [x] Windows package (2026-10-26; design.md "Packages"): `hanatoka_package_game()`, a CPack zip per game repo with
+      the executable, `D3D12\D3D12Core.dll`, LICENSE.txt and THIRD_PARTY_NOTICES.txt
+- [ ] Linux (an AppImage only) and Android packages (each game repo packages its game); the player points it at their installed copy; the third-party notices in each package
       (SDL3, Dear ImGui, libopenmpt with minimp3 and stb_vorbis, zlib; the backends' SDKs: the Agility SDK, D3D12MA,
       VMA, the Vulkan headers)
 - [ ] Web build, client side only (user, 2026-10-20; design.md, "Web build"): Emscripten, WebGL2 on the OpenGL
