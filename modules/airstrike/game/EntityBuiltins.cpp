@@ -21,6 +21,12 @@ namespace hanatoka::airstrike
 		// The original follows the block's cell 0 to the entity: a block that is none crashes it
 		Entity& argumentEntity(World& world, ScriptMachine& m, int index)	{ return world.scriptEntity(m.argument(index)); }
 		Entity& selfEntity(World& world, ScriptMachine& m)					{ return world.scriptEntity(m.self()); }
+		// A vector argument: the address of its three cells
+		Vector3 argumentVector(ScriptMachine& m, int index)
+		{
+			const uint32 at = m.argument(index);
+			return { m.memory().getFloat(at), m.memory().getFloat(at + 4), m.memory().getFloat(at + 8) };
+		}
 
 		Entity* rootOf(Entity& e)
 		{
@@ -539,12 +545,27 @@ namespace hanatoka::airstrike
 					&& 0.0f < m.memory().getFloat(block + Field::HEALTH * 4)) ? 1.0f : 0.0f);
 			});
 
+		vm.defineFunction("TraceLine", [w](ScriptMachine& m)		// (from, to, touch bits): the first hit's block, else 0
+			{ m.setReturnBits(w->traceLine(argumentVector(m, 0), argumentVector(m, 1), uint32(scriptTruncate(m.argumentFloat(2))))); });
+		vm.defineFunction("TraceLineDamage", [w](ScriptMachine& m)	// (from, to, damage)
+			{ w->traceLineDamage(selfEntity(*w, m), argumentVector(m, 0), argumentVector(m, 1), m.argumentFloat(2)); });
+
+		// The renderer's
+		vm.defineFunction("PlaceLight", [w](ScriptMachine& m)		// (position, colour, radius)
+			{
+				const Vector3 color = argumentVector(m, 1);
+				w->placeLight(argumentVector(m, 0), color, m.argumentFloat(2));
+			});
+		vm.defineFunction("TerraMorph", [w](ScriptMachine& m)		// (position, morph map)
+			{ w->terraMorph(argumentVector(m, 0), m.string(m.argument(1))); });
+		vm.defineFunction("debug", [](ScriptMachine&) {});		// (an empty function in every build)
+
 		// The game's
 		vm.defineFunction("EndLevel", [w](ScriptMachine&) { w->endLevel(); });
 		vm.defineFunction("GameOver", [w](ScriptMachine&) { w->endGame(); });
 		vm.defineFunction("CameraQuake", [w](ScriptMachine& m) { w->cameraQuake(m.argumentFloat(0)); });
 
-		// Every other built-in: done at once, returning 0, until its step
+		// Any built-in still undefined (none now): done at once, returning 0
 		for (const ScriptName& name : scriptFunctions())
 		{
 			if (vm.hasFunction(name.mName))

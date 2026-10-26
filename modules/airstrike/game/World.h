@@ -25,6 +25,7 @@
 #include "airstrike/formats/LevelMap.h"
 #include "airstrike/formats/ModelFile.h"
 #include "airstrike/formats/ObjectDefinitions.h"
+#include "airstrike/formats/TgaImage.h"
 #include "airstrike/formats/WeaponDefinitions.h"
 #include "airstrike/game/Particles.h"
 #include "airstrike/game/Path.h"
@@ -172,8 +173,8 @@ namespace hanatoka::airstrike
 		~World();
 
 		// G_StartLevel's game part: the pools, the players' helicopters (`playerHelicopters`, by name; empty: none), one
-		// spawn and think. The map and terrain are kept by reference
-		void startLevel(const LevelDef& level, const LevelMap& map, const Terrain& terrain,
+		// spawn and think. The map and terrain are kept by reference (TerraMorph changes the terrain's heights)
+		void startLevel(const LevelDef& level, const LevelMap& map, Terrain& terrain,
 			const std::vector<std::string>& playerHelicopters = {});
 
 		// G_NewGame (0x410dc0) at a start level (the level list's index): both players' lives 2, score and rating 0, unless
@@ -304,6 +305,18 @@ namespace hanatoka::airstrike
 		void damage(Entity& e, float amount, int player);			// G_Damage
 		// Lightning (0x421310): a beam to, and damage × the frame's time to, each enemy in view within the radius in x, y
 		void lightning(Entity& self, float radius);
+		// PlaceLight (0x420db0, R_AddLight 0x4305f0): a point light this frame; none past 32
+		void placeLight(const Vector3& position, const std::array<float, 3>& color, float radius);
+		// TerraMorph (the sequels' 0x421a90, 0x41a670): an 8-bit morph map (`<name>` with `.tga`) centred on the position,
+		// each pixel's (value − 128) × (hmax − hmin) / 255 added to the terrain vertex under it (with water: only those not
+		// below the water height)
+		void terraMorph(const Vector3& position, std::string_view name);
+		// TraceLine (0x420fd0): the screen segment between two points against the screen rectangles: TOUCH_PLAYER the
+		// living helicopters', then TOUCH_ENEMIES / TOUCH_CIVILIAN the in-view living entities of side 2 / 5 (newest
+		// first); the first hit's script block, else 0
+		uint32 traceLine(const Vector3& from, const Vector3& to, uint32 flags);
+		// TraceLineDamage (0x421180): as TraceLine by the caller's touch bits, damage to every model hit (no player credited)
+		void traceLineDamage(const Entity& self, const Vector3& from, const Vector3& to, float amount);
 		// G_ScorePopup (0x414350): the player's score (at most 10^9) and the score's digits as `score_num` entities
 		void scorePopup(const Vector3& position, int32 score, int player);
 		void runEvent(Entity& e, ScriptEvent event);				// SL_RunEntity
@@ -378,7 +391,9 @@ namespace hanatoka::airstrike
 
 		const LevelDef* mLevel = nullptr;
 		const LevelMap* mMap = nullptr;
-		const Terrain* mTerrain = nullptr;
+		Terrain* mTerrain = nullptr;
+		// TerraMorph's maps (0x2103cd8), loaded once; null: none or not 8-bit. (The original keeps 64 at most: the data has 5)
+		std::unordered_map<std::string, std::unique_ptr<TgaImage>> mMorphMaps;
 
 		std::vector<std::unique_ptr<Entity>> mPool;
 		std::vector<Entity*> mFree;
@@ -433,7 +448,7 @@ namespace hanatoka::airstrike
 	void definePlayerBuiltins(World& world);
 
 	// The built-ins that act on the world's entities (create, remove, attach, callbacks, move, rotate, paths, targets,
-	// damage, the terrain); every other built-in the engine knows is a stub until its step (done at once, returning 0;
+	// damage, traces, the terrain, lights); a built-in left undefined (none now) is a stub (done at once, returning 0;
 	// listed once in the world's warnings). Defined last
 	void defineEntityBuiltins(World& world);
 

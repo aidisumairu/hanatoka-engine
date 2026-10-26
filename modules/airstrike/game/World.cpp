@@ -1,6 +1,7 @@
 #include "airstrike/game/World.h"
 
 #include "airstrike/formats/FileSystem.h"
+#include "airstrike/formats/Texture.h"
 #include "airstrike/game/Sound.h"
 #include "airstrike/script/ScriptBuiltins.h"
 #include "airstrike/script/ScriptFile.h"
@@ -312,6 +313,124 @@ namespace hanatoka::airstrike
 				e->mEffectTimer = 0.0f;
 				spawnEntity(mWavegunHit, to);
 			}
+		}
+	}
+
+	void World::placeLight(const Vector3& position, const std::array<float, 3>& color, float radius)
+	{
+		if (mLights.size() >= 32)
+			return;
+		DynamicLight& light = mLights.emplace_back();
+		light.mPosition = position;
+		light.mColor = color;
+		light.mRadius = radius;
+	}
+
+	void World::terraMorph(const Vector3& position, std::string_view name)
+	{
+		// The map as R_LoadTGA (0x41c3d0) reads it, the name's extension cut and `.tga` added (0x41a560); 8 bits only
+		const std::string key = normalizeApkPath(std::string(name));
+		auto found = mMorphMaps.find(key);
+		if (found == mMorphMaps.end())
+		{
+			auto image = std::make_unique<TgaImage>();
+			std::string path, error;
+			if (!loadTexture(mFiles, name, EngineVersion::AirStrike3D, *image, path, error))
+			{
+				warnOnce(error);
+				image.reset();
+			}
+			else if (image->mFormat != TextureFormat::Luminance)
+				image.reset();
+			found = mMorphMaps.emplace(key, std::move(image)).first;
+		}
+		const TgaImage* map = found->second.get();
+		if (nullptr == map || nullptr == mTerrain || nullptr == mLevel)
+			return;
+
+		// Centred on the position's cell (truncated), the map's rows as stored; outside the grid skipped
+		const float scale = (mLevel->mHeightMax - mLevel->mHeightMin) / 255.0f;
+		const int32 x0 = int32(position[0] / 40.0f - float(int32(map->mWidth) / 2));
+		const int32 y0 = int32(position[1] / 40.0f - float(int32(map->mHeight) / 2));
+		for (int32 i = 0; i < int32(map->mWidth); ++i)
+		{
+			for (int32 j = 0; j < int32(map->mHeight); ++j)
+			{
+				const int32 x = x0 + i, y = y0 + j;
+				if (x < 0 || x >= int32(mTerrain->mColumns) || y < 0 || y >= int32(mTerrain->mRows))
+					continue;
+				float& z = mTerrain->mPositions[size_t(y) * mTerrain->mColumns + size_t(x)][2];
+				if (mTerrain->mWater && mTerrain->mWaterHeight > z)
+					continue;
+				z = float(int32(map->mPixels[(size_t(j) * map->mWidth + size_t(i)) * 4]) - 128) * scale + z;
+			}
+		}
+	}
+
+	uint32 World::traceLine(const Vector3& from, const Vector3& to, uint32 flags)
+	{
+		// AirStrike 3D's (0x41bd40): no early end, TOUCH_ENEMIES only (side 2)
+		const bool sequel = mVersion != EngineVersion::AirStrike3D;
+		const Vector3 a = projectPoint(mView, from), b = projectPoint(mView, to);
+		if (sequel && 0 == flags)
+			return 0;
+		if (flags & TouchFlags::PLAYER)
+		{
+			for (const Entity* helicopter : mPlayers)
+			{
+				if (nullptr != helicopter && get(*helicopter, Field::DEAD) == 0.0f
+					&& segmentInRect(a, b, helicopter->mScreenMin, helicopter->mScreenMax))
+					return helicopter->mBlock;
+			}
+		}
+		if (sequel ? (flags == TouchFlags::PLAYER) : !(flags & TouchFlags::ENEMIES))
+			return 0;
+		for (const Entity* e : mEntities)
+		{
+			if ((e->mFlags & EntityFlags::REMOVED) || !(e->mFlags & EntityFlags::IN_VIEW))
+				continue;
+			const float side = get(*e, Field::SIDE);
+			if (!(((flags & TouchFlags::ENEMIES) && side == 2.0f) || (sequel && (flags & TouchFlags::CIVILIAN) && side == 5.0f)))
+				continue;
+			if (0.0f < get(*e, Field::HEALTH) && segmentInRect(a, b, e->mScreenMin, e->mScreenMax))
+				return e->mBlock;
+		}
+		return 0;
+	}
+
+	void World::traceLineDamage(const Entity& self, const Vector3& from, const Vector3& to, float amount)
+	{
+		// The caller's touch bits; AirStrike 3D's (0x41bea0): the players only for TOUCH_PLAYER alone, the entities only
+		// for TOUCH_ENEMIES alone (side 2). Every hit damaged, newest first; models only (not FL_POINT_COLLISION), alive
+		const bool sequel = mVersion != EngineVersion::AirStrike3D;
+		const uint32 touch = self.mTouch;
+		const Vector3 a = projectPoint(mView, from), b = projectPoint(mView, to);
+		if (sequel && 0 == touch)
+			return;
+		if (sequel ? (touch & TouchFlags::PLAYER) : (touch == TouchFlags::PLAYER))
+		{
+			for (Entity* helicopter : mPlayers)
+			{
+				if (nullptr != helicopter && get(*helicopter, Field::DEAD) == 0.0f
+					&& segmentInRect(a, b, helicopter->mScreenMin, helicopter->mScreenMax))
+					damage(*helicopter, amount, -1);
+			}
+		}
+		if (sequel ? (touch == TouchFlags::PLAYER) : (touch != TouchFlags::ENEMIES))
+			return;
+		ScriptMemory& memory = mMachine.memory();
+		for (Entity* e : mEntities)
+		{
+			if ((e->mFlags & EntityFlags::REMOVED) || !(e->mFlags & EntityFlags::IN_VIEW))
+				continue;
+			const float side = get(*e, Field::SIDE);
+			if (!(((touch & TouchFlags::ENEMIES) && side == 2.0f) || (sequel && (touch & TouchFlags::CIVILIAN) && side == 5.0f)))
+				continue;
+			if (memory.at(e->mBlock + Field::TYPE * 4) != 0 || (scriptTruncate(get(*e, Field::FLAGS)) & ObjectFlags::POINT_COLLISION)
+				|| get(*e, Field::DEAD) != 0.0f)
+				continue;
+			if (segmentInRect(a, b, e->mScreenMin, e->mScreenMax))
+				damage(*e, amount, -1);
 		}
 	}
 
@@ -689,7 +808,7 @@ namespace hanatoka::airstrike
 			&& position[2] + r > ((nullptr != mLevel) ? mLevel->mHeightMin : 0.0f);
 	}
 
-	void World::startLevel(const LevelDef& level, const LevelMap& map, const Terrain& terrain,
+	void World::startLevel(const LevelDef& level, const LevelMap& map, Terrain& terrain,
 		const std::vector<std::string>& playerHelicopters)
 	{
 		// G_RestartLevel (0x410cd0): the difficulty's factors (only clamped above in the original), the players' values

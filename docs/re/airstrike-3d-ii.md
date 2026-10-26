@@ -180,6 +180,13 @@ matters for checking against the original (seed it the same, or record the value
 | 0x4206b0 / 0x420840 | `SL_RadialDamage` / `SL_RadialDamagePlayer` | Area damage per second, × distance / radius |
 | 0x4214a0 | `SL_PushPlayer` | The caller's player's helicopter pushed away from it |
 | 0x421310 | `SL_Lightning` | (radius): a beam record (flags 0x1000, sort 3) and damage to each enemy in view within the radius in x / y; `wavegun_hit` (0x2106334) every 0.2 s of its effect timer |
+| 0x401040 | `SL_Debug` | The `debug` built-in: an empty function (`ret`) |
+| 0x420db0 | `SL_PlaceLight` | (position, colour, radius): `R_AddLight` (0x4305f0) |
+| 0x420fd0 | `SL_TraceLine` | (from, to, touch bits): both points projected (0x41cee0); bits 0 → 0; TOUCH_PLAYER: each player's helicopter not dead whose screen rectangle the segment meets (0x417650) → its script block; exactly TOUCH_PLAYER → 0; else the live entities (newest first) not removed, in view, of side 2 (TOUCH_ENEMIES) or 5 (TOUCH_CIVILIAN), with health → the first hit's block; else 0 |
+| 0x421180 | `SL_TraceLineDamage` | (from, to, damage): as SL_TraceLine by the caller's touch bits (+0x60), every hit damaged (`G_Damage`, no player); the entities: type 0, not FL_POINT_COLLISION, not dead (health not tested) |
+| 0x421a90 | `SL_TerraMorph` | (position, map name): 0x41a670 |
+| 0x41a560 | `R_FindMorphMap` | A morph map by name (64 records of 0x94 at 0x2103cd8, count 0x2103cd4): the extension cut (0x422c60), `.tga`, `R_LoadTGA`; kept only when 8 bits per pixel |
+| 0x41a670 | `R_TerraMorph` | The map centred on the position's cell (x / 40 − width / 2, y / 40 − height / 2, truncated), rows as stored; each vertex inside the grid (with water 0x2103ca4: not below the water height 0x2103cb0) z += (pixel − 128) × (hmax 0x2102dc8 − hmin 0x2102dc4) / 255; only the z, nothing rebuilt |
 | 0x41a1e0 | `G_TerrainHeight` | The terrain's z at (x, y): bilinear on the vertex grid (0x2102e5c, 12-byte vertices; columns 0x2102db8, rows 0x2102dbc, spacing 0x2102dc0) |
 | 0x415290 | `G_ResetCamera` | The level start's camera: `g_map_pos` 32 or a checkpoint's row × 40, the camera mode's values (0x49db28, mode 0x49db68), speed factor 1 |
 | 0x417ef0 | `R_ModelTag` | A model tag's origin and axes by name (`origin`: the zero vector 0x221914c, identity); "Tag '%s' not found in model '%s'" |

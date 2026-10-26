@@ -883,11 +883,15 @@ namespace hanatoka::airstrike
 			for (uint32 k = 0; k < 3; ++k)
 				color |= (uint32(int32(std::min(float(mTerrain->mColors[i][k]) + sum[k] * 255.0f, 255.0f))) & 0xffu) << (16 - 8 * k);
 			c.mVertices[v].mColor = color;
+			c.mVertices[v].mPosition[2] = p[2];		// (TerraMorph's changes: the original draws the vertices as they are)
 		}
 		if (chunk < mChunkTiles.size())
 			for (TileBatch& batch : mChunkTiles[chunk])
 				for (size_t v = 0; v < batch.mVertices.size(); ++v)
+				{
 					batch.mVertices[v].mColor = c.mVertices[batch.mTerrainVertices[v] - first].mColor;
+					batch.mVertices[v].mPosition[2] = c.mVertices[batch.mTerrainVertices[v] - first].mPosition[2];
+				}
 	}
 
 	void LevelRenderer::drawWater(Renderer& renderer, World& world)

@@ -69,6 +69,10 @@ that build only, the rest in both. Data addresses differ (the October build's `.
 | 0x456228 (January) | (table) | The engine variables: name, player 1 address, player 2 address (24) |
 | 0x40c150 | `G_CameraQuake` | As AirStrike 3D II's 0x414d80 (timer 0x1fdb2d4, amplitude 0x1ebe5f0, clock 0x1ebe654) |
 | 0x41bb90 | `SL_CameraQuake` | As AirStrike 3D II's 0x420e20 |
+| 0x41a350 | `SL_Debug` | Empty, as AirStrike 3D II's |
+| 0x41bb20 | `SL_PlaceLight` | As AirStrike 3D II's 0x420db0 (`R_AddLight` 0x40dd00) |
+| 0x41bd40 | `SL_TraceLine` | As AirStrike 3D II's 0x420fd0 but no early end at bits 0, the entities only for TOUCH_ENEMIES (side 2; no civilians) |
+| 0x41bea0 | `SL_TraceLineDamage` | As AirStrike 3D II's 0x421180 but the players only for touch exactly TOUCH_PLAYER, the entities only for exactly TOUCH_ENEMIES (side 2) |
 | 0x419b10 | `G_KeepInView` | As AirStrike 3D II's 0x41d4b0 (planes 0x1fa7d68); called from `G_UpdateCamera` (0x40c260) with 10 |
 | 0x407570 | `SL_EndLevel` | Two flags (0x4d52d6, 0x458eab) and 0x4269b0: the levels opened in the menus, the next screen (after level 20 the end); no player record values |
 | 0x408b50 (January) | `G_NewGame` | The difficulty (0x4567c0, clamped above at 4) picks four floats from the 16-byte rows at 0x4567d8; per player record (0x171 bytes at 0x1ebd3a8, count 0x4567bc) health factor 1 and the saved values; `G_StartLevel`; then **both players' 20 weapon slots (+0x115, 0x50 bytes) cleared and slot 0 set to 1**, the current weapon (+0xb0) 0: no starting-upgrade table (the sequels have one per start level) |

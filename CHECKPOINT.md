@@ -980,6 +980,19 @@ a 3440 × 1440 window, pillarboxed). **Not checked by me**: Options, the wheel a
    the default bindings), `menus_options_survive_settings_round_trip` (defaults, every value through the file's text,
    the clamps).
 
+3. **H3's last item, the dev mode's viewers for all formats**: waiting on the user's call. Text-only viewers (scripts'
+   disassembly, the text definitions, the archives' listing, sound / music playback) fit the existing panels; images
+   and models need an ImGui texture on every libhanahanu backend first (GRAPHICS_BACKENDS.md applies).
+
+**H3 built-ins done** (2026-10-26): the last five stubs, read in AirStrike 3D II and both AirStrike 3D builds (the same
+code addresses): `TraceLine` / `TraceLineDamage` (`World::traceLine`, `traceLineDamage`: the screen segment against
+the screen rectangles; AirStrike 3D's no civilians), `PlaceLight` (`World::placeLight`), `TerraMorph` (the sequels:
+`World::terraMorph`, the 8-bit morph maps into the terrain's z; World keeps the terrain mutable, the renderer copies the
+z into its chunks and tiles each frame), `debug` (empty in every build). docs/formats/wav.md and mo3.md written.
+Checked: Debug build clean, 153 tests pass (a trace / light test), every level of the three games run headless 4000
+frames with fire held: no stub, no fault. **Not checked**: TerraMorph's craters and the lasers' hits seen in the game;
+TerraMorph itself has no test (needs a morph map file).
+
 **The user's own** (user, 2026-10-26): checking against the original (TASKS H4) and H5's play-through of every level
 and boss are done by the user and their friends as testers; their reports come back as next steps.
 

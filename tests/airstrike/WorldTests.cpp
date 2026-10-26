@@ -661,3 +661,39 @@ HANATOKA_TEST(world_keys_set_and_clear_their_bits_unless_actions_are_disabled)
 	world.keyAction(0, PlayerAction::AHEAD, false);
 	HANATOKA_CHECK_EQUAL(memory.getFloat(action), float(PlayerAction::AHEAD));
 }
+
+HANATOKA_TEST(world_trace_line_finds_and_damages_on_the_screen)
+{
+	Level level;
+	World world(level.mFiles, level.mObjects, EngineVersion::AirStrike3DII);
+	world.startLevel(level.mLevel, level.mMap, level.mTerrain);
+	Entity& tank = *world.spawnEntity(level.mObjects.find("tank"), { 100.0f, 300.0f, 0.0f });
+	Entity& caster = *world.spawnEntity(level.mObjects.find("star"), { 100.0f, 100.0f, 0.0f });
+	tank.mFlags |= EntityFlags::IN_VIEW;
+	tank.mScreenMin = { -1e6f, -1e6f, 0.0f };		// any segment meets it
+	tank.mScreenMax = { 1e6f, 1e6f, 0.0f };
+	const Vector3 from = { 100.0f, 100.0f, 0.0f }, to = { 100.0f, 500.0f, 0.0f };
+
+	// The sequels: no bits, nothing; enemies (side 2) found, not as civilians; with no health, missed
+	HANATOKA_CHECK_EQUAL(world.traceLine(from, to, 0), 0u);
+	HANATOKA_CHECK_EQUAL(world.traceLine(from, to, TouchFlags::ENEMIES), tank.mBlock);
+	HANATOKA_CHECK_EQUAL(world.traceLine(from, to, TouchFlags::CIVILIAN), 0u);
+
+	// Damage by the caster's touch bits, no factor
+	const float health = world.get(tank, Field::HEALTH);
+	caster.mTouch = TouchFlags::ENEMIES;
+	world.traceLineDamage(caster, from, to, 3.0f);
+	HANATOKA_CHECK_EQUAL(world.get(tank, Field::HEALTH), health - 3.0f);
+	caster.mTouch = TouchFlags::CIVILIAN;
+	world.traceLineDamage(caster, from, to, 3.0f);
+	HANATOKA_CHECK_EQUAL(world.get(tank, Field::HEALTH), health - 3.0f);
+
+	world.set(tank, Field::HEALTH, 0.0f);
+	HANATOKA_CHECK_EQUAL(world.traceLine(from, to, TouchFlags::ENEMIES), 0u);
+
+	// PlaceLight: a point light this frame, 32 at most
+	for (int i = 0; i < 40; ++i)
+		world.placeLight(from, { 1.0f, 0.5f, 0.0f }, 80.0f);
+	HANATOKA_CHECK_EQUAL(world.lights().size(), size_t(32));
+	HANATOKA_CHECK(!world.lights().front().mSpot && world.lights().front().mRadius == 80.0f);
+}

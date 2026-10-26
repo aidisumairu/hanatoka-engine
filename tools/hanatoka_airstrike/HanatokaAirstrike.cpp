@@ -960,7 +960,7 @@ namespace
 			printf("error: %s\n", error.c_str());
 			return 1;
 		}
-		const Terrain terrain = buildTerrain(map, *level, version);
+		Terrain terrain = buildTerrain(map, *level, version);
 		World world(files, objects, version);
 		world.setWeapons(weapons);
 		world.setMousePlayer(-1);			// (the keys given steer; AirStrike 3D's mouse control would override them)

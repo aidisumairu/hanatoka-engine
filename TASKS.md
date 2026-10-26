@@ -52,7 +52,8 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
       `textures`)
 - [x] The terrain build (2026-10-19): docs/formats/terrain.md, `buildTerrain`, `buildTerrainTexture`,
       `computeTileTexCoords`; both branches; every level of every install builds (`hanatoka-airstrike terrain`)
-- [ ] Sounds, music; each with a `docs/formats/` page; viewers for all formats in the dev mode
+- [ ] Sounds, music; each with a `docs/formats/` page (2026-10-26: wav.md, mo3.md); viewers for all formats in the dev
+      mode (not started: images and models need a texture in the dev UI on every libhanahanu backend)
 - [x] `game.bin` (saves / high scores, `G_LoadBin`): not read or written, Hanatoka keeps `progress.json`, no import of a
       player's game.bin (user, 2026-10-24 / 2026-10-25)
 - [x] `RCSL` compiled scripts: the file, the instruction set, threads and events, a disassembler (2026-10-19):
@@ -62,10 +63,10 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
       `hanatoka-airstrike vm` runs every script on stub built-ins
 - [x] The entity system in code (2026-10-19): `World` (pool, record, spawner, states, think, attachments, damage,
       the camera's scroll), `hanatoka-airstrike run`; every level of the three games runs headless without a fault
-- [ ] The engine built-ins: 10 of 101 left as stubs (2026-10-19: the paths, LockTarget, the player built-ins (items,
-      input, respawn, FreezeHealth, SetModel), RotateTo / RotateToClamp, Shoot, RadialDamage(Player), PushPlayer done;
-      2026-10-20: EndLevel, GameOver, CameraQuake). Left: TraceLine(Damage), Lightning; the renderer's, HUD's and
-      sound's (PlaceLight, ShowTutorialHint, TerraMorph, StartSound, the looping sounds), debug
+- [x] The engine built-ins: all 101 (2026-10-19: the paths, LockTarget, the player built-ins (items, input, respawn,
+      FreezeHealth, SetModel), RotateTo / RotateToClamp, Shoot, RadialDamage(Player), PushPlayer; 2026-10-20: EndLevel,
+      GameOver, CameraQuake; 2026-10-23: the sounds, Lightning; 2026-10-26: ShowTutorialHint, TraceLine(Damage),
+      PlaceLight, TerraMorph, debug); every level of the three games runs headless without a stub
 - [x] The camera and the level's end (2026-10-20): G_KeepInView, the shake (yaw, roll, field of view), the in-play
       camera each frame, the multiplayer follow; EndLevel's record values and G_NewGame carrying on; G_ScorePopup;
       the `p_action` bits named (fire 0x1); `run` with held input (mission 1 flown and fired: kills score)

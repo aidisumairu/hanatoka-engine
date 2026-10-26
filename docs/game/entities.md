@@ -459,7 +459,7 @@ script (through `GetPlayerAccel`, which fills the vector only for a player's hel
 Other player built-ins: `IsMultiplayer`, `IsPlayerInGame(p)` (the record's helicopter is set), `GetMapPosOfs` (the
 camera mode's y offset), `GetPlayersDistance` (multiplayer with both players' lives ≥ 0: the caller's y minus the
 other's, else −1), `FreezeHealth(e, on)` (the entity's invulnerable flag), `SetModel(name)` (the caller's model; the
-radius stays), `ShowTutorialHint(text)` (0x42dd20: the "Tutorial Tip" dialog, menus.md; built 2026-10-26), `TerraMorph` (0x41a670), `CameraQuake(x)` (0x420e20:
+radius stays), `ShowTutorialHint(text)` (0x42dd20: the "Tutorial Tip" dialog, menus.md; built 2026-10-26), `TerraMorph(position, map)` (the sequels, 0x421a90 / 0x41a670: an 8-bit `morphmaps\` TGA centred on the position's cell, each pixel's (value − 128) × (hmax − hmin) / 255 added to the terrain vertex under it, with water only to those not below it; the explosions' craters; built 2026-10-26), `PlaceLight(position, colour, radius)` (0x420db0: a point light this frame, as an entity's `light`), `debug` (empty in every build), `CameraQuake(x)` (0x420e20:
 the amplitude, a 3-second timer, the shake's clock 0; the shake below).
 
 **The level's end.** `EndLevel` (0x40e730): 0x49ddf4 = the start level (0x2219140) + 1; for both player records:
@@ -543,3 +543,15 @@ named (`PlayerAction`). `run` takes the held `p_action` bits (e.g. 0x11: ahead a
 - What scale 0 means for the draw code (+0x104 → +0x158 each frame; the definition's `scale` is overwritten).
 - The camera record (0x20df0a8; `camera` is not an entity: +0x54 / +0x58 = viewNear / viewFar), its two set-ups.
 - AirStrike 3D's spawner, states and touch compared in detail (only the constructor and the think were).
+
+## Traces (TraceLine, TraceLineDamage; built 2026-10-26)
+
+`TraceLine(from, to, bits)` (0x420fd0) and `TraceLineDamage(from, to, damage)` (0x421180; the big lasers) decide on the
+window as touches do: both points projected through the view, the segment between them tested against screen
+rectangles (`G_SegmentInRect`, Collision). TraceLine with bits 0 gives 0; TOUCH_PLAYER: each helicopter not dead, the
+first hit's script block; exactly TOUCH_PLAYER: 0 then; else the live entities newest first, not removed, in view, of
+side 2 (TOUCH_ENEMIES) or 5 (TOUCH_CIVILIAN), with health: the first hit's block, else 0. TraceLineDamage takes the
+bits from the caller's touch and damages every hit (no player credited, no damage factor); the entities must be models
+(type 0, not FL_POINT_COLLISION) and not dead. AirStrike 3D's (0x41bd40, 0x41bea0): no civilians; TraceLine has no end
+at bits 0; TraceLineDamage tests the players only for touch exactly TOUCH_PLAYER and the entities only for exactly
+TOUCH_ENEMIES.
