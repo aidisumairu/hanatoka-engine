@@ -52,8 +52,9 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
       `textures`)
 - [x] The terrain build (2026-10-19): docs/formats/terrain.md, `buildTerrain`, `buildTerrainTexture`,
       `computeTileTexCoords`; both branches; every level of every install builds (`hanatoka-airstrike terrain`)
-- [ ] Sounds, music; each with a `docs/formats/` page (2026-10-26: wav.md, mo3.md); viewers for all formats in the dev
-      mode (not started: images and models need a texture in the dev UI on every libhanahanu backend)
+- [x] Sounds, music; each with a `docs/formats/` page (2026-10-26: wav.md, mo3.md); viewers for all formats in the dev
+      mode (2026-10-26: the Files panel, `game/DevPanels`: models, TGA images, level maps, scripts, sounds, music, text,
+      else hex)
 - [x] `game.bin` (saves / high scores, `G_LoadBin`): not read or written, Hanatoka keeps `progress.json`, no import of a
       player's game.bin (user, 2026-10-24 / 2026-10-25)
 - [x] `RCSL` compiled scripts: the file, the instruction set, threads and events, a disassembler (2026-10-19):

@@ -3,10 +3,17 @@
 */
 
 #include "airstrike/game/DevPanels.h"
+#include "airstrike/formats/FileSystem.h"
+#include "airstrike/formats/Texture.h"
 #include "airstrike/game/Sound.h"
 #include "airstrike/game/World.h"
+#include "airstrike/script/ScriptDisassembler.h"
+#include "airstrike/script/ScriptFile.h"
 #include "hanahanu/dev/DevMode.h"
+#include "hanahanu/platform/ImageTexture.h"
+#include "hanahanu/platform/Platform.h"
 #include "hanahanu/platform/Window.h"
+#include "hanatoka/audio/Mixer.h"
 #include "hanatoka/gpu/Renderer.h"
 
 #include <imgui.h>
@@ -14,10 +21,13 @@
 #include <algorithm>
 #include <array>
 #include <cfloat>
+#include <cmath>
 #include <cstring>
 #include <format>
 #include <memory>
 #include <string>
+#include <system_error>
+#include <utility>
 #include <vector>
 
 
@@ -262,14 +272,443 @@ namespace hanatoka::airstrike
 			else
 				ImGui::TextDisabled("The selected entity is gone (block 0x%x)", state.mSelected);
 		}
+		// The Files panel: one row per loose file or archive entry
+		struct FileRow
+		{
+			std::string mPath;
+			uint64 mSize = 0;
+			ApkArchive* mArchive = nullptr;			// null: the loose file
+			const ApkEntry* mEntry = nullptr;
+		};
+
+		enum class ViewKind { Lines, Image, Model, Sound, Music };
+
+		struct FilesState
+		{
+			std::vector<FileRow> mRows;				// made when the panel first shows
+			char mFilter[96] = {};
+			int mSelected = -1;
+			ViewKind mKind = ViewKind::Lines;
+			std::vector<std::string> mLines;		// what was found, then the text, disassembly or hex
+			Framebuffer mImage;						// the image, the map's heights or the model's texture
+			platform::ImageTexture mTexture;
+			Model mModel;
+			bool mModelTextured = false;
+			float mYaw = 0.6f;
+			float mPitch = 0.4f;
+			float mZoom = 1.0f;
+			float mImageZoom = 1.0f;
+			std::shared_ptr<const audio::PcmSound> mPcm;
+			audio::Mixer::VoiceId mVoice = 0;
+		};
+
+		void listFiles(FilesState& state, FileSystem& files)
+		{
+			for (const auto& [path, loose] : files.getLooseFiles())
+			{
+				std::error_code error;
+				state.mRows.push_back({ path, std::filesystem::file_size(loose, error) });
+			}
+			for (const auto& archive : files.getArchives())
+			{
+				for (const ApkEntry& entry : archive->getEntries())
+					state.mRows.push_back({ entry.mPath, entry.mSize, archive.get(), &entry });
+			}
+		}
+
+		// TGA rows are bottom first; the dev texture is 0x00RRGGBB from the top, alpha shown over a checkerboard
+		void toFramebuffer(const TgaImage& image, Framebuffer& out, bool checker)
+		{
+			out.resize(int(image.mWidth), int(image.mHeight));
+			for (uint32 y = 0; y < image.mHeight; ++y)
+			{
+				const uint8* in = &image.mPixels[size_t(image.mHeight - 1 - y) * image.mWidth * 4];
+				uint32* row = out.getRow(int(y));
+				for (uint32 x = 0; x < image.mWidth; ++x, in += 4)
+				{
+					const uint32 back = (((x >> 3) ^ (y >> 3)) & 1) ? 0x99 : 0x66;
+					const uint32 a = checker ? in[3] : 255;
+					const auto mix = [&](uint32 c) { return (c * a + back * (255 - a)) / 255; };
+					row[x] = (mix(in[0]) << 16) | (mix(in[1]) << 8) | mix(in[2]);
+				}
+			}
+		}
+
+		std::string objectName(const ObjectTable& objects, int type)
+		{
+			return (type >= 1 && type <= int(objects.size())) ? objects.get(type).mName : std::format("#{}", type);
+		}
+
+		void openFile(FilesState& state, FileSystem& files, Sound& sound, const ObjectTable& objects, EngineVersion version)
+		{
+			const FileRow& row = state.mRows[size_t(state.mSelected)];
+			sound.mixer().stop(state.mVoice);
+			state.mVoice = 0;
+			state.mPcm.reset();
+			state.mModel = Model {};
+			state.mModelTextured = false;
+			state.mImageZoom = 1.0f;
+			state.mLines.clear();
+			state.mKind = ViewKind::Lines;
+			const std::optional<std::vector<uint8>> data = (nullptr != row.mArchive) ? row.mArchive->read(*row.mEntry) : files.read(row.mPath);
+			if (!data)
+			{
+				state.mLines.push_back("Can't be read");
+				return;
+			}
+			const std::vector<uint8>& bytes = *data;
+			const uint32 magic = (bytes.size() >= 4) ? (uint32(bytes[0]) | (uint32(bytes[1]) << 8) | (uint32(bytes[2]) << 16) | (uint32(bytes[3]) << 24)) : 0;
+			const size_t dot = row.mPath.rfind('.');
+			const std::string extension = (dot != std::string::npos) ? row.mPath.substr(dot + 1) : "";
+			state.mLines.push_back(std::format("{} bytes, {}", bytes.size(), (nullptr != row.mArchive)
+				? std::format("{} at 0x{:x}{}", platform::pathToUtf8(row.mArchive->getPath().filename()), row.mEntry->mOffset,
+					row.mEntry->mEncrypted ? ", encrypted" : "")
+				: std::string("loose")));
+			std::string error;
+			std::vector<std::string> warnings;
+
+			if (magic == MDL_MAGIC)
+			{
+				if (!parseModel(row.mPath, bytes, state.mModel, error, &warnings))
+					state.mLines.push_back(error);
+				else
+				{
+					const Model& m = state.mModel;
+					state.mKind = ViewKind::Model;
+					state.mLines.push_back(std::format("Model version {}, {} vertices, {} faces, {} normals, radius {:g}", m.mVersion,
+						m.mVertices.size(), m.mFaces.size(), m.mSmoothNormals ? "smooth" : "flat", m.mRadius));
+					std::string tags;
+					for (const ModelTag& tag : m.mTags)
+						tags += (tags.empty() ? "" : ", ") + tag.mName;
+					state.mLines.push_back("Tags: " + (tags.empty() ? std::string("none") : tags));
+					// As the renderer: the skin of an object with this model (the first one using it), else the model's own name
+					std::string skin = m.mTexture;
+					for (int i = 1; i <= int(objects.size()); ++i)
+					{
+						const ObjectDef& def = objects.get(i);
+						if (!def.mSkin.empty() && normalizeApkPath(def.mModel) == row.mPath)
+						{
+							skin = def.mSkin;
+							state.mLines.push_back("Skin from the object " + def.mName);
+							break;
+						}
+					}
+					TgaImage texture;
+					std::string path;
+					std::string textureError;
+					state.mModelTextured = loadTexture(files, skin, version, texture, path, textureError);
+					state.mLines.push_back("Texture " + skin + ": " + (state.mModelTextured ? path : textureError));
+					if (state.mModelTextured)
+						toFramebuffer(texture, state.mImage, false);
+				}
+			}
+			else if (magic == HMAP_MAGIC)
+			{
+				LevelMap map;
+				if (!parseLevelMap(row.mPath, bytes, objects, map, error, &warnings))
+					state.mLines.push_back(error);
+				else
+				{
+					// The heights, the level's start at the bottom
+					state.mKind = ViewKind::Image;
+					state.mImage.resize(int(map.mWidth), int(map.mLength));
+					for (uint32 y = 0; y < map.mLength; ++y)
+					{
+						for (uint32 x = 0; x < map.mWidth; ++x)
+						{
+							const uint32 h = map.mHeights[size_t(y) * map.mWidth + x];
+							state.mImage.getRow(int(map.mLength - 1 - y))[x] = (h << 16) | (h << 8) | h;
+						}
+					}
+					state.mImageZoom = 3.0f;
+					state.mLines.push_back(std::format("Map {} x {} cells (heights shown), {} objects, {} stars", map.mWidth, map.mLength,
+						map.mObjects.size(), map.mStarCount));
+					for (const MapObject& o : map.mObjects)
+						state.mLines.push_back(std::format("  ({}, {}) {}, direction {}{}{}{}", o.mX, o.mY, objectName(objects, o.mType),
+							o.mDirection, (o.mItem > 0) ? ", item " + objectName(objects, o.mItem) : "",
+							o.mScript.empty() ? "" : ", script " + o.mScript, o.mHasPath ? std::format(", a path of {}", o.mPath.size()) : ""));
+				}
+			}
+			else if (magic == RCSL_MAGIC)
+			{
+				ScriptFile script;
+				if (!parseScript(row.mPath, bytes, script, error, &warnings))
+					state.mLines.push_back(error);
+				else
+				{
+					const std::vector<std::string> lines = disassembleScript(script);
+					state.mLines.insert(state.mLines.end(), lines.begin(), lines.end());
+				}
+			}
+			else if (extension == "tga")
+			{
+				TgaImage image;
+				if (!parseTga(row.mPath, bytes, image, error, &warnings))
+					state.mLines.push_back(error);
+				else
+				{
+					state.mKind = ViewKind::Image;
+					toFramebuffer(image, state.mImage, true);
+					state.mLines.push_back(std::format("TGA type {}, {} x {}, {} bits, {} alpha bits", image.mType, image.mWidth, image.mHeight,
+						image.mBits, image.mAlphaBits));
+				}
+			}
+			else if (extension == "wav")
+			{
+				audio::PcmSound pcm;
+				if (!audio::decodeWav(bytes, pcm, error))
+					state.mLines.push_back(error);
+				else
+				{
+					state.mKind = ViewKind::Sound;
+					state.mLines.push_back(std::format("WAVE {} Hz, {} channel(s), {:.2f} s", pcm.mRate, pcm.mChannels,
+						double(pcm.frames()) / std::max(pcm.mRate, 1)));
+					state.mPcm = std::make_shared<const audio::PcmSound>(std::move(pcm));
+				}
+			}
+			else if (extension == "mo3")
+				state.mKind = ViewKind::Music;
+			else if (std::all_of(bytes.begin(), bytes.end(), [](uint8 c) { return c >= 0x20 || c == '\t' || c == '\r' || c == '\n'; }))
+			{
+				std::string line;
+				for (const uint8 c : bytes)
+				{
+					if (c == '\n')
+						state.mLines.push_back(std::exchange(line, {}));
+					else if (c != '\r')
+						line += char(c);
+				}
+				state.mLines.push_back(line);
+			}
+			else
+			{
+				// shortcut: a hex dump of the first 64 KB for what isn't read here (the sequels' JPEGs), a viewer when one is needed
+				for (size_t offset = 0; offset < std::min<size_t>(bytes.size(), 0x10000); offset += 16)
+				{
+					std::string hex;
+					std::string text;
+					for (size_t i = offset; i < std::min(offset + 16, bytes.size()); ++i)
+					{
+						hex += std::format(" {:02x}", bytes[i]);
+						text += (bytes[i] >= 0x20 && bytes[i] < 0x7f) ? char(bytes[i]) : '.';
+					}
+					state.mLines.push_back(std::format("{:08x} {:<48}  {}", offset, hex, text));
+				}
+			}
+			for (const std::string& warning : warnings)
+				state.mLines.push_back("warning: " + warning);
+		}
+
+		ImTextureRef textureRef(const platform::ImageTexture& texture)
+		{
+			return ImTextureRef(static_cast<ImTextureID>(texture.getImGuiTextureId()));
+		}
+
+		// shortcut: the faces sorted far to near, no depth buffer (crossing faces can draw wrong); a depth buffer if that gets in the way
+		void drawModel(FilesState& state, platform::Window& window)
+		{
+			const Model& m = state.mModel;
+			const bool textured = state.mModelTextured && state.mTexture.update(window, state.mImage);
+			ImGui::SliderFloat("zoom", &state.mZoom, 0.25f, 8.0f, "%.2f", ImGuiSliderFlags_Logarithmic);
+			ImGui::SameLine();
+			ImGui::TextDisabled("(drag to turn)");
+			const ImVec2 avail = ImGui::GetContentRegionAvail();
+			const ImVec2 size(std::max(avail.x, 120.0f), std::max(avail.y, 120.0f));
+			ImGui::InvisibleButton("##model", size);
+			if (ImGui::IsItemActive())
+			{
+				state.mYaw += ImGui::GetIO().MouseDelta.x * 0.01f;
+				state.mPitch = std::clamp(state.mPitch + ImGui::GetIO().MouseDelta.y * 0.01f, -1.57f, 1.57f);
+			}
+			const ImVec2 min = ImGui::GetItemRectMin();
+			const ImVec2 max = ImGui::GetItemRectMax();
+			const ImVec2 centre((min.x + max.x) * 0.5f, (min.y + max.y) * 0.5f);
+			const float scale = 0.45f * std::min(size.x, size.y) * state.mZoom / std::max(m.mRadius, 1e-3f);
+
+			// Turned about z (up), then tilted about x: the screen's x and z, the depth along y (away from the viewer)
+			const float cy = std::cos(state.mYaw), sy = std::sin(state.mYaw), cp = std::cos(state.mPitch), sp = std::sin(state.mPitch);
+			std::vector<Vector3> view(m.mVertices.size());
+			for (size_t i = 0; i < view.size(); ++i)
+			{
+				const Vector3& v = m.mVertices[i];
+				const float x = v[0] * cy - v[1] * sy;
+				const float y = v[0] * sy + v[1] * cy;
+				view[i] = { x, y * cp - v[2] * sp, y * sp + v[2] * cp };
+			}
+			std::vector<std::pair<float, size_t>> order;
+			for (size_t f = 0; f < m.mFaces.size(); ++f)
+			{
+				const auto& vi = m.mFaces[f].mVertices;
+				if (vi[0] < view.size() && vi[1] < view.size() && vi[2] < view.size())
+					order.emplace_back(view[vi[0]][1] + view[vi[1]][1] + view[vi[2]][1], f);
+			}
+			std::sort(order.begin(), order.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
+
+			ImDrawList* const list = ImGui::GetWindowDrawList();
+			list->AddRectFilled(min, max, IM_COL32(40, 40, 48, 255));
+			list->PushClipRect(min, max, true);
+			if (textured)
+				list->PushTexture(textureRef(state.mTexture));
+			const ImVec2 white = ImGui::GetFontTexUvWhitePixel();
+			for (const auto& [depth, f] : order)
+			{
+				const ModelFace& face = m.mFaces[f];
+				const Vector3& a = view[face.mVertices[0]];
+				const Vector3& b = view[face.mVertices[1]];
+				const Vector3& c = view[face.mVertices[2]];
+				// Lit from the viewer: the face normal's share along the view axis
+				const float nx = (b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1]);
+				const float ny = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]);
+				const float nz = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+				const float length = std::sqrt(nx * nx + ny * ny + nz * nz);
+				const int shade = int(255.0f * (0.35f + 0.65f * ((length > 0.0f) ? std::abs(ny) / length : 1.0f)));
+				const ImU32 colour = IM_COL32(shade, shade, shade, 255);
+				list->PrimReserve(3, 3);
+				for (int k = 0; k < 3; ++k)
+				{
+					const Vector3& p = view[face.mVertices[k]];
+					const uint16 t = face.mTexCoords[k];
+					const ImVec2 uv = (textured && t < m.mTexCoords.size()) ? ImVec2(m.mTexCoords[t][0], 1.0f - m.mTexCoords[t][1]) : white;
+					list->PrimVtx(ImVec2(centre.x + p[0] * scale, centre.y - p[2] * scale), uv, colour);
+				}
+			}
+			if (textured)
+				list->PopTexture();
+			list->PopClipRect();
+		}
+
+		void drawFilesPanel(FilesState& state, platform::Window& window, Sound& sound, FileSystem& files, const ObjectTable& objects,
+			EngineVersion version)
+		{
+			if (state.mRows.empty())
+				listFiles(state, files);
+			if (ImGui::CollapsingHeader(std::format("Archives ({})###archives", files.getArchives().size()).c_str()))
+			{
+				ImGui::TextWrapped("Data folder %s, %zu loose files", platform::pathToUtf8(files.getDataFolder()).c_str(), files.getLooseFiles().size());
+				for (const auto& archive : files.getArchives())
+					ImGui::Text("%s: %zu entries", platform::pathToUtf8(archive->getPath().filename()).c_str(), archive->getEntries().size());
+				for (const std::string& error : files.getErrors())
+					ImGui::TextWrapped("%s", error.c_str());
+			}
+			ImGui::SetNextItemWidth(ImGui::GetFontSize() * 16.0f);
+			ImGui::InputTextWithHint("##filter", "path contains", state.mFilter, sizeof(state.mFilter));
+
+			std::vector<int> shown;
+			const std::string filter = normalizeApkPath(state.mFilter);
+			for (size_t i = 0; i < state.mRows.size(); ++i)
+			{
+				if (filter.empty() || state.mRows[i].mPath.find(filter) != std::string::npos)
+					shown.push_back(int(i));
+			}
+			int open = -1;
+			if (ImGui::BeginTable("##files", 3, ImGuiTableFlags_ScrollY | ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV
+				| ImGuiTableFlags_Resizable, ImVec2(0.0f, ImGui::GetContentRegionAvail().y * 0.35f)))
+			{
+				ImGui::TableSetupScrollFreeze(0, 1);
+				ImGui::TableSetupColumn("path", ImGuiTableColumnFlags_WidthStretch);
+				ImGui::TableSetupColumn("in");
+				ImGui::TableSetupColumn("size");
+				ImGui::TableHeadersRow();
+				ImGuiListClipper clipper;
+				clipper.Begin(int(shown.size()));
+				while (clipper.Step())
+				{
+					for (int i = clipper.DisplayStart; i < clipper.DisplayEnd; ++i)
+					{
+						const int index = shown[size_t(i)];
+						const FileRow& row = state.mRows[size_t(index)];
+						ImGui::TableNextRow();
+						ImGui::TableNextColumn();
+						ImGui::PushID(index);
+						if (ImGui::Selectable(row.mPath.c_str(), state.mSelected == index, ImGuiSelectableFlags_SpanAllColumns))
+							open = index;
+						ImGui::PopID();
+						ImGui::TableNextColumn();
+						ImGui::TextUnformatted((nullptr != row.mArchive) ? platform::pathToUtf8(row.mArchive->getPath().filename()).c_str() : "loose");
+						ImGui::TableNextColumn();
+						ImGui::Text("%llu", static_cast<unsigned long long>(row.mSize));
+					}
+				}
+				ImGui::EndTable();
+			}
+			if (open >= 0)
+			{
+				state.mSelected = open;
+				openFile(state, files, sound, objects, version);
+			}
+			ImGui::Separator();
+			if (state.mSelected < 0)
+			{
+				ImGui::TextDisabled("Select a file");
+				return;
+			}
+			const std::string& path = state.mRows[size_t(state.mSelected)].mPath;
+			ImGui::TextUnformatted(path.c_str());
+			if (state.mKind == ViewKind::Sound || state.mKind == ViewKind::Music)
+			{
+				// The music through the game's player: the level's music stops (the next level starts its own)
+				if (ImGui::Button("Play"))
+				{
+					sound.mixer().stop(state.mVoice);
+					if (state.mKind == ViewKind::Sound)
+						state.mVoice = sound.mixer().play(state.mPcm, 1.0f, false);
+					else
+						sound.playMusic(path);
+				}
+				ImGui::SameLine();
+				if (ImGui::Button("Stop"))
+				{
+					if (state.mKind == ViewKind::Sound)
+						sound.mixer().stop(state.mVoice);
+					else
+						sound.stopMusic();
+				}
+			}
+			if (state.mKind == ViewKind::Model)
+			{
+				for (const std::string& line : state.mLines)
+					ImGui::TextWrapped("%s", line.c_str());
+				drawModel(state, window);
+				return;
+			}
+			if (state.mKind == ViewKind::Image)
+			{
+				ImGui::SliderFloat("zoom", &state.mImageZoom, 0.25f, 8.0f, "%.2f", ImGuiSliderFlags_Logarithmic);
+				if (ImGui::BeginChild("##image", ImVec2(0.0f, ImGui::GetContentRegionAvail().y * 0.6f), ImGuiChildFlags_Borders,
+					ImGuiWindowFlags_HorizontalScrollbar))
+				{
+					if (state.mTexture.update(window, state.mImage))
+						ImGui::Image(textureRef(state.mTexture), ImVec2(state.mImage.getWidth() * state.mImageZoom,
+							state.mImage.getHeight() * state.mImageZoom));
+					else
+						ImGui::TextDisabled("No dev texture on this backend");
+				}
+				ImGui::EndChild();
+			}
+			if (ImGui::BeginChild("##lines", ImVec2(0.0f, 0.0f), ImGuiChildFlags_Borders, ImGuiWindowFlags_HorizontalScrollbar))
+			{
+				ImGuiListClipper clipper;
+				clipper.Begin(int(state.mLines.size()));
+				while (clipper.Step())
+				{
+					for (int i = clipper.DisplayStart; i < clipper.DisplayEnd; ++i)
+						ImGui::TextUnformatted(state.mLines[size_t(i)].c_str());
+				}
+			}
+			ImGui::EndChild();
+		}
 	}
 
-	void addDevPanels(dev::DevMode& devMode, platform::Window& window, std::function<World*()> world, const Sound& sound)
+	void addDevPanels(dev::DevMode& devMode, platform::Window& window, std::function<World*()> world, Sound& sound, FileSystem& files,
+		const ObjectTable& objects, EngineVersion version)
 	{
 		const auto state = std::make_shared<PanelState>();
 		devMode.addPanel("Renderer", [state, &window]() { drawRendererPanel(*state, window); });
 		devMode.addPanel("World", [state, world, &sound]() { drawWorldPanel(*state, world(), sound); });
 		devMode.addPanel("Entities", [state, world]() { drawEntitiesPanel(*state, world()); });
+		const auto filesState = std::make_shared<FilesState>();
+		devMode.addPanel("Files", [filesState, &window, &sound, &files, &objects, version]()
+			{ drawFilesPanel(*filesState, window, sound, files, objects, version); });
 	}
 
 }

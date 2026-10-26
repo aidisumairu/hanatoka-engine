@@ -56,6 +56,7 @@
 | Sequel Effects (AirStrike 3D) | **Dropped** (user, 2026-10-25: considering not doing it; the plan stays in docs/game/particles.md): the particle engine is the same; the sequels' effects would come from a set-up sequel's data |
 | Option and header names | AirStrike 3D's Options header on every tab; the sequels' Mirrored Panels labelled **"Fix Missing HUD"** (user, 2026-10-25) |
 | Mouse Movement, Weapon Switching | **Enhancements in all three** (user, 2026-10-26): **Mouse Movement** Original / the other games' (AirStrike 3D: the cursor the helicopter follows; the sequels: the mouse's motion moving it), the cursor mode's cursor the game's `mc_cur.tga` or, System Cursor on, the system's; **Weapon Switching** Hold to Scroll (the originals') / Press to Switch (one per press) |
+| Dev viewers | **All formats, images and models included** (user, 2026-10-26): one "Files" dev panel (every loose file and archive entry, a viewer by magic then extension); images and models on libhanahanu's existing dev-panel textures (`ImageTexture`, all six backends), the models drawn with ImGui's textured triangles sorted far to near |
 | Name | **hanatoka-engine** (user, 2026-10-18) |
 | License | MIT, by aidisumairu (as Hanuka) |
 

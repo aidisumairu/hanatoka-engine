@@ -980,9 +980,18 @@ a 3440 × 1440 window, pillarboxed). **Not checked by me**: Options, the wheel a
    the default bindings), `menus_options_survive_settings_round_trip` (defaults, every value through the file's text,
    the clamps).
 
-3. **H3's last item, the dev mode's viewers for all formats**: waiting on the user's call. Text-only viewers (scripts'
-   disassembly, the text definitions, the archives' listing, sound / music playback) fit the existing panels; images
-   and models need an ImGui texture on every libhanahanu backend first (GRAPHICS_BACKENDS.md applies).
+3. **H3's last item done (2026-10-26, the user to test): the dev mode's Files panel** (`-devopen=Files`, the Game menu;
+   user: all formats, images and models too). Every loose file and archive entry (the archives' listing, a path
+   filter, where each comes from and its size); the selected one viewed by its magic, then its extension: `MDL!` models
+   (the skin of the first object using the model, as the renderer, else the model's own name; textured ImGui triangles
+   sorted far to near, no depth buffer: a shortcut; drag to turn, zoom), TGA images (alpha over a checkerboard, zoom),
+   `HMAP` maps (the heights as an image, every object with its item, script and path), `RCSL` scripts (disassembled),
+   `.wav` (played on the game's mixer), `.mo3` (played as the game's music: the level's music stops), text (the
+   definitions, decrypted), else a hex dump of the first 64 KB (the sequels' JPEGs: no decoder). libhanahanu needed
+   nothing: its `ImageTexture` / `GpuBackend::createTexture` already worked on all six backends (the earlier note that it
+   didn't was wrong). Checked: Debug build clean, the tests pass, the three games built and run with the panel; a model,
+   an image, a script, a map, a sound and an object file seen in II (opengl), the textured model on all five GPU and
+   software backends (d3d12 and software looked at). **Not checked**: the sound and music heard, dragging the model.
 
 **H3 built-ins done** (2026-10-26): the last five stubs, read in AirStrike 3D II and both AirStrike 3D builds (the same
 code addresses): `TraceLine` / `TraceLineDamage` (`World::traceLine`, `traceLineDamage`: the screen segment against

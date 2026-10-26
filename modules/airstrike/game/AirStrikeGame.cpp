@@ -185,7 +185,7 @@ namespace hanatoka::airstrike
 		mWindow = application.getWindow().getSdlWindow();
 		mApplication = &application;
 		if (dev::DevMode* const devMode = application.getDevMode())
-			addDevPanels(*devMode, application.getWindow(), [this]() { return mWorld.get(); }, mSound);
+			addDevPanels(*devMode, application.getWindow(), [this]() { return mWorld.get(); }, mSound, mFiles, mObjects, mTitle.mEngine);
 		// G_Init (0x410eb0): the menus over the background level, intro1 or intro2 by rand() & 1 (AirStrike 3D's 0x408ce0:
 		// intro1 … intro4, below); -level starts a level straight away (no menus)
 		initOptions(application);
