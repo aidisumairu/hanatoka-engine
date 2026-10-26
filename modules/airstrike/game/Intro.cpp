@@ -16,7 +16,9 @@ namespace hanatoka::airstrike
 
 		void fillScreen(Layer2D& layer, uint32 color, BlendMode blend)
 		{
+			layer.setAnchor(Anchor::Across);			// (Hanatoka's: the whole of a wider image)
 			layer.addFill(0.0f, 0.0f, SCREEN_2D_WIDTH, SCREEN_2D_HEIGHT, color, blend);
+			layer.setAnchor(Anchor::Centre);
 		}
 
 		// Story3's comic pieces (from introComic(16)) and where each group stands, blended by alpha
