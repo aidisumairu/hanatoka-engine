@@ -1035,9 +1035,10 @@ namespace hanatoka::airstrike
 				else if (mTitle.mEngine == EngineVersion::AirStrike3D && !mOptions.mAnalogMovement)
 					down = down || depth[row] >= PAD_PRESSED;
 				// Down every frame while held (as Windows' key repeat sends it again: a held switch scrolls), up once.
-				// (Weapon Switching's Press to Switch, Hanatoka's: the switch weapon row down at its press alone)
+				// (Weapon Switching's Press to Switch, Hanatoka's: the switch weapon, missiles and item rows down at
+				// their press alone)
 				bool& was = mKeysHeld[player * Menus::BINDINGS + row];
-				const bool send = (row == 1 && mOptions.mWeaponSwitchPress) ? down && !was : down;
+				const bool send = (row < MOVE_ROWS && row % 2 == 1 && mOptions.mWeaponSwitchPress) ? down && !was : down;
 				if (send || was)
 					mWorld->keyAction(int(player), BITS[row], send);
 				was = down;

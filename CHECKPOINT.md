@@ -993,6 +993,10 @@ a 3440 × 1440 window, pillarboxed). **Not checked by me**: Options, the wheel a
    an image, a script, a map, a sound and an object file seen in II (opengl), the textured model on all five GPU and
    software backends (d3d12 and software looked at). **Not checked**: the sound and music heard, dragging the model.
 
+**Weapon Switching's Press to Switch for all three switches** (user, 2026-10-26, the user to test): Switch Missiles
+and Switch Item now one per press too, as Switch Weapon (AirStrikeGame's key rows 1, 3, 5). Checked: Debug build
+clean, the tests pass; not seen in the game yet.
+
 **H3 built-ins done** (2026-10-26): the last five stubs, read in AirStrike 3D II and both AirStrike 3D builds (the same
 code addresses): `TraceLine` / `TraceLineDamage` (`World::traceLine`, `traceLineDamage`: the screen segment against
 the screen rectangles; AirStrike 3D's no civilians), `PlaceLight` (`World::placeLight`), `TerraMorph` (the sequels:
