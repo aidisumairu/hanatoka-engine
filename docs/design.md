@@ -162,7 +162,17 @@ game: the first start sets up the player's copy. The notices file is written at 
 own license (libhanahanu's `hanahanu_add_notice()` beside each library it fetches or carries, Hanatoka's beside its
 own: SDL3, the Vulkan headers' copyright comment, the Agility SDK, D3D12MA, VMA, Dear ImGui, libopenmpt, minimp3,
 stb_vorbis's closing comment, zlib, NanoSVG, and libhanahanu's and Hanatoka's own MIT). Only the `game` install
-component goes in, so the fetched libraries' own install rules stay out. Next: Linux's AppImage, Android, the web build.
+component goes in, so the fetched libraries' own install rules stay out.
+
+**Linux: an AppImage** (2026-10-26): the same function with CPack's AppImage generator (CMake 4.2+; `appimagetool`
+and `patchelf` on the PATH), `cpack --config build/linux/CPackConfig.cmake -C Release` →
+`build/linux/package/<game>-<version>-linux-x64.AppImage`: `bin/<game>`, `share/applications/<game>.desktop`, the
+icon in `share/icons/hicolor/256x256/apps/` (the game repo's `assets/icon.png`, else Hanatoka's), LICENSE.txt and
+THIRD_PARTY_NOTICES.txt. SDL3 is built in and opens X11 / Wayland, the GL and Vulkan loaders and the audio servers at
+run time, and the C++ runtime is linked statically (`-static-libstdc++ -static-libgcc`), so the executable needs only
+glibc; its floor is the build machine's (Ubuntu 26.04: glibc 2.43). Shortcut: an older distribution's build (a
+container) lowers it when players need that. The user folder is SDL's pref path (`~/.local/share/Hanatoka/<game>`), as
+the AppImage is read-only. Next: Android, the web build.
 
 ## Web build (plan, H7)
 

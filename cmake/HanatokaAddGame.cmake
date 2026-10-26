@@ -79,13 +79,39 @@ endfunction()
 
 #	hanatoka_package_game(<target>)
 #
-#	A game repo's player package (CPack, a zip: `cpack --config build/msvc/CPackConfig.cmake -C Release`), once per
-#	game repo: the executable, the DirectX 12 Agility SDK's runtime in D3D12\ (Windows), the game repo's LICENSE as
-#	LICENSE.txt and every library's license in THIRD_PARTY_NOTICES.txt. Nothing of the game: the player's installed copy
-#	is set up at the first start. Only the "game" component, so the fetched libraries' own install rules stay out.
+#	A game repo's player package (CPack: `cpack --config build/<preset>/CPackConfig.cmake -C Release`), once per game
+#	repo: the executable, the game repo's LICENSE as LICENSE.txt and every library's license in THIRD_PARTY_NOTICES.txt.
+#	Windows: a zip, with the DirectX 12 Agility SDK's runtime in D3D12\. Linux: an AppImage (CMake 4.2+, appimagetool and
+#	patchelf on the PATH), the executable in bin/ with a .desktop entry and the icon (the game repo's assets/icon.png,
+#	else Hanatoka's). Nothing of the game: the player's installed copy is set up at the first start. Only the "game"
+#	component, so the fetched libraries' own install rules stay out.
 
 function(hanatoka_package_game target)
-	install(TARGETS ${target} RUNTIME DESTINATION . COMPONENT game)
+	get_target_property(name ${target} OUTPUT_NAME)
+	if (NOT name)
+		set(name ${target})
+	endif()
+	string(TOLOWER "${CMAKE_SYSTEM_NAME}" system)
+	set(bin .)
+	if (system STREQUAL "linux")
+		set(bin bin)
+		# The C++ runtime built in, so a distribution with an older libstdc++ runs it (glibc stays the build machine's)
+		target_link_options(${target} PRIVATE -static-libstdc++ -static-libgcc)
+		set(icon "${CMAKE_CURRENT_SOURCE_DIR}/assets/icon.png")
+		if (NOT EXISTS "${icon}")
+			set(icon "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/../assets/hanatoka.png")
+		endif()
+		file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/${name}.desktop" CONTENT
+			"[Desktop Entry]\nType=Application\nName=${PROJECT_DESCRIPTION}\nExec=${name}\nIcon=${name}\nCategories=Game;\nTerminal=false\n")
+		install(FILES "${CMAKE_CURRENT_BINARY_DIR}/${name}.desktop" DESTINATION share/applications COMPONENT game)
+		install(FILES "${icon}" DESTINATION share/icons/hicolor/256x256/apps RENAME ${name}.png COMPONENT game)
+		set(CPACK_PACKAGE_ICON "${name}.png")
+		set(CPACK_GENERATOR AppImage)
+	else()
+		set(CPACK_GENERATOR ZIP)
+	endif()
+
+	install(TARGETS ${target} RUNTIME DESTINATION ${bin} COMPONENT game)
 	if (WIN32)
 		install(FILES "${HANAHANU_AGILITY_DIR}/bin/x64/D3D12Core.dll" DESTINATION D3D12 COMPONENT game)
 	endif()
@@ -93,12 +119,6 @@ function(hanatoka_package_game target)
 	hanahanu_write_notices("${CMAKE_CURRENT_BINARY_DIR}/THIRD_PARTY_NOTICES.txt")
 	install(FILES "${CMAKE_CURRENT_BINARY_DIR}/THIRD_PARTY_NOTICES.txt" DESTINATION . COMPONENT game)
 
-	get_target_property(name ${target} OUTPUT_NAME)
-	if (NOT name)
-		set(name ${target})
-	endif()
-	string(TOLOWER "${CMAKE_SYSTEM_NAME}" system)
-	set(CPACK_GENERATOR ZIP)
 	set(CPACK_PACKAGE_FILE_NAME "${name}-${PROJECT_VERSION}-${system}-x64")
 	set(CPACK_INSTALL_CMAKE_PROJECTS "${CMAKE_BINARY_DIR};${PROJECT_NAME};game;/")
 	set(CPACK_PACKAGE_DIRECTORY "${CMAKE_BINARY_DIR}/package")

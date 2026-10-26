@@ -253,7 +253,7 @@ namespace hanatoka::airstrike
 		void openMissionComplete(const MissionStats& stats);
 		void openGameOver();
 		// After the last level (0x427f40 with the level 17): the game's end (0x4289c0) pushed instead of Mission Complete
-		void openGameDone(const MissionStats& stats = {});	// (the numbers: AirStrike 3D's shows them)
+		void openGameDone(const MissionStats& stats);	// (the numbers: AirStrike 3D's shows them)
 		// G_StartLevel's end and EndLevel (0x4234b0): the level's radio talk (level: the progress' index), the game paused
 		// meanwhile; false if it has none (the game goes on: at the end, Mission Complete). Over: frame()'s Briefing- /
 		// DebriefingClosed

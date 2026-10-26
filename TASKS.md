@@ -163,7 +163,10 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
       16:9, Linux the same with Vulkan, Android Auto and OpenGL ES without the Fullscreen and Resolution rows
 - [x] Windows package (2026-10-26; design.md "Packages"): `hanatoka_package_game()`, a CPack zip per game repo with
       the executable, `D3D12\D3D12Core.dll`, LICENSE.txt and THIRD_PARTY_NOTICES.txt
-- [ ] Linux (an AppImage only) and Android packages (each game repo packages its game); the player points it at their installed copy; the third-party notices in each package
+- [x] Linux builds (2026-10-26; GCC 15 in WSL Ubuntu 26.04: clean, 154 tests pass, the games run) and the AppImage
+      (design.md "Packages": CPack's AppImage generator in `hanatoka_package_game()`; the AppDir checked, the
+      AppImage itself not made yet: `appimagetool` not installed)
+- [ ] Android packages (each game repo packages its game); the player points it at their installed copy; the third-party notices in each package
       (SDL3, Dear ImGui, libopenmpt with minimp3 and stb_vorbis, zlib; the backends' SDKs: the Agility SDK, D3D12MA,
       VMA, the Vulkan headers)
 - [ ] Web build, client side only (user, 2026-10-20; design.md, "Web build"): Emscripten, WebGL2 on the OpenGL

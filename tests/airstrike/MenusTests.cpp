@@ -663,7 +663,7 @@ HANATOKA_TEST(menus_game_done)
 	text.mGameDone = { "Ab", " " };
 	f.mMenus.setExecutableText(text);
 	f.mMenus.closeAll();
-	f.mMenus.openGameDone();
+	f.mMenus.openGameDone({});
 	// 1 s: only the black fill; 3.95 s: the panels fading in, Continue and the text not drawn yet
 	f.mMenus.frame(1.0f, f.mLayer);
 	HANATOKA_CHECK(!hasQuad(f.mLayer, HudTexture::GameDone11, 0.0f, 80.0f));

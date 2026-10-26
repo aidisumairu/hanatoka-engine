@@ -1005,7 +1005,18 @@ a 3440 × 1440 window, pillarboxed). **Not checked by me**: Options, the wheel a
    THIRD_PARTY_NOTICES.txt from libhanahanu's new `hanahanu_add_notice()` / `hanahanu_write_notices()`). Checked: Debug
    build clean, the tests pass, the three zips made, II's unzipped exe starts on its own (per-user folder). **Not
    checked**: a clean machine (no Vulkan SDK / dev tools), Direct3D 12 from the zip's `D3D12\` on an older Windows.
-   **Next**: Linux's AppImage, Android, the web build.
+   **Linux done (2026-10-26, the user to test; design.md "Packages")**: the first Linux build, in WSL Ubuntu 26.04
+   (GCC 15, CMake 4.2; the build tools installed there with apt). Build trees in WSL's own file system
+   (`~/hanatoka-build/engine`, `~/hanatoka-build/airstrike3d-ii`, sources from `/mnt/e`): FetchContent's rename fails
+   on `/mnt/e` (Permission denied). Fixes: `Menus::openGameDone` without a default argument (GCC rejects a nested
+   struct's `= {}` inside its class), libhanahanu: `-Wno-missing-field-initializers` for GCC / Clang (the code's
+   partial `{ .sType = ... }` initialization), glslangValidator optional in `find_package(Vulkan)`, two enum / flags
+   conditionals cast. Checked: Linux Debug clean, 154 tests pass; II built (Debug, Release) and run in WSLg on Vulkan
+   (llvmpipe), the first-start setup into `~/.local/share/Hanatoka/airstrike3d-ii`; the AppDir from `cmake --install
+   --component game` (bin, .desktop validated, icon, licenses) runs, the executable needs only libc / libm (glibc 2.43
+   floor). Windows unchanged (Debug clean, tests, the three games, II's zip). **Not made**: the `.AppImage` file itself:
+   `appimagetool` isn't in Ubuntu's archive and downloading it was blocked (the user to install it in WSL's
+   `~/.local/bin` from github.com/AppImage/appimagetool, then cpack). **Next**: the AppImage made, Android, the web build.
 
 **Weapon Switching's Press to Switch for all three switches** (user, 2026-10-26, the user to test): Switch Missiles
 and Switch Item now one per press too, as Switch Weapon (AirStrikeGame's key rows 1, 3, 5). Checked: Debug build
