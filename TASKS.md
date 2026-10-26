@@ -155,15 +155,17 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
 - [x] Widescreen without a stretched UI: General's Aspect Ratio (4:3 default, 16:9, Auto), the 3D view widens, the 2D
       layer kept 4:3 in the middle, the HUD and the FPS counter at the image's edges, AirStrike 3D's and Gulf Thunder's
       menu bars across it (2026-10-26)
-- [ ] The display's resolution, higher frame rates, gamepads and rebinding (2026-10-26: higher rates checked, the
-      scripts' waits and Hold to Scroll held to their 60 fps lengths; left: the user's test at 120 … 240)
+- [x] The display's resolution, higher frame rates, gamepads and rebinding (2026-10-26: higher rates checked, the
+      scripts' waits and Hold to Scroll held to their 60 fps lengths; tested good by the user at 120 … 240)
 
 ## H7 — Platforms and releases
-- [ ] Windows package (with the Direct3D 11 / 12, OpenGL and Vulkan backends), then Linux and Android (each game repo
-      packages its game); the player points it at their installed copy; the third-party notices in each package
+- [x] The platforms' first-start defaults (user, 2026-10-26; design.md "Platform defaults"): Windows Fullscreen on and
+      16:9, Linux Vulkan, Android Auto and OpenGL ES without the Fullscreen and Resolution rows
+- [ ] Windows package (with the Direct3D 11 / 12, OpenGL and Vulkan backends), then Linux (an AppImage only) and
+      Android (each game repo packages its game); the player points it at their installed copy; the third-party notices in each package
       (SDL3, Dear ImGui, libopenmpt with minimp3 and stb_vorbis, zlib; the backends' SDKs: the Agility SDK, D3D12MA,
       VMA, the Vulkan headers)
 - [ ] Web build, client side only (user, 2026-10-20; design.md, "Web build"): Emscripten, WebGL2 on the OpenGL
       backend's ES 3.0 path, the main loop as a per-frame callback, the player's game folder picked in the browser on
       every visit and read there (nothing uploaded or kept, nothing of the game served), settings and saves in the
-      browser's storage; static files, hosting discussed after the main platforms
+      browser's storage; static files, tested on GitHub Pages (user, 2026-10-26)

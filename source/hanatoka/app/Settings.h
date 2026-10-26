@@ -42,16 +42,24 @@ namespace hanatoka::app
 		bool mDevMode = false;
 		int mWindowWidth = 1280;
 		int mWindowHeight = 960;
+		// Fullscreen at the first start on Windows and Android (user, 2026-10-26; Android always is)
+#if defined(_WIN32) || defined(__ANDROID__)
+		bool mFullscreen = true;
+#else
 		bool mFullscreen = false;
+#endif
 		bool mVSync = true;
 		// Frames a second at most (user, 2026-10-23: 60 by default, as the originals ran on their displays; 120, 144,
 		// 180, 240 or 0 = unlocked as an option)
 		int mFrameRate = 60;
 		platform::Presentation mPresentation;
 		// The backend at the first start (user, 2026-10-23: Direct3D 12 on Windows, falling back to Direct3D 11 then
-		// OpenGL; OpenGL elsewhere); the player's choice is kept in settings.json
+		// OpenGL; 2026-10-26: Vulkan on Linux, falling back to OpenGL; OpenGL ES on Android); the player's choice is
+		// kept in settings.json
 #if defined(_WIN32)
 		platform::gpu::BackendType mRenderer = platform::gpu::BackendType::Direct3D12;
+#elif defined(__linux__) && !defined(__ANDROID__)
+		platform::gpu::BackendType mRenderer = platform::gpu::BackendType::Vulkan;
 #else
 		platform::gpu::BackendType mRenderer = platform::gpu::BackendType::OpenGl;
 #endif

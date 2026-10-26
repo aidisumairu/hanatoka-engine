@@ -108,6 +108,20 @@ namespace hanatoka::airstrike
 		static constexpr const char* DEVICE_KEYBOARD = "Keyboard";
 		static constexpr const char* DEVICE_MOUSE = "Mouse";
 		static bool isPadDevice(const std::string& device)	{ return device != DEVICE_KEYBOARD && device != DEVICE_MOUSE; }
+		// Aspect Ratio at the first start (user, 2026-10-26): 16:9 on Windows, Auto on Android, 4:3 elsewhere
+#if defined(_WIN32)
+		static constexpr int DEFAULT_ASPECT_RATIO = 1;
+#elif defined(__ANDROID__)
+		static constexpr int DEFAULT_ASPECT_RATIO = 2;
+#else
+		static constexpr int DEFAULT_ASPECT_RATIO = 0;
+#endif
+		// Android has no Fullscreen or Resolution row: the game always fills the phone's screen (user, 2026-10-26)
+#if defined(__ANDROID__)
+		static constexpr bool DISPLAY_SIZE_ROWS = false;
+#else
+		static constexpr bool DISPLAY_SIZE_ROWS = true;
+#endif
 		struct Options
 		{
 			std::vector<std::string> mResolutions;	// "%dx%d": window size presets
@@ -124,7 +138,7 @@ namespace hanatoka::airstrike
 			// instead of the drawn one, the original's FPS counter
 			bool mVSync = true;
 			int mRenderScale = 100;					// (Hanatoka's) the image's share of the window, 50 … 100 % in tens
-			int mAspectRatio = 0;					// (Hanatoka's Widescreen) the image's: 0 4:3, 1 16:9, 2 Auto (the window's)
+			int mAspectRatio = DEFAULT_ASPECT_RATIO;	// (Hanatoka's Widescreen) the image's: 0 4:3, 1 16:9, 2 Auto (the window's)
 			int mTextureFilter = 0;
 			int mScreenFilter = 0;
 			int mScreenShader = 0;

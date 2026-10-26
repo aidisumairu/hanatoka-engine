@@ -57,6 +57,8 @@
 | Option and header names | AirStrike 3D's Options header on every tab; the sequels' Mirrored Panels labelled **"Fix Missing HUD"** (user, 2026-10-25) |
 | Mouse Movement, Weapon Switching | **Enhancements in all three** (user, 2026-10-26): **Mouse Movement** Original / the other games' (AirStrike 3D: the cursor the helicopter follows; the sequels: the mouse's motion moving it), the cursor mode's cursor the game's `mc_cur.tga` or, System Cursor on, the system's; **Weapon Switching** Hold to Scroll (the originals') / Press to Switch (one per press; the weapon, missiles and item switches alike, user 2026-10-26) |
 | Dev viewers | **All formats, images and models included** (user, 2026-10-26): one "Files" dev panel (every loose file and archive entry, a viewer by magic then extension); images and models on libhanahanu's existing dev-panel textures (`ImageTexture`, all six backends), the models drawn with ImGui's textured triangles sorted far to near |
+| Platform defaults (H7) | At the first start (user, 2026-10-26): **Windows** Direct3D 12 (then 11, then OpenGL), Fullscreen on, Aspect Ratio 16:9; **Linux** an AppImage only, Vulkan (then OpenGL); **Android** no Fullscreen or Resolution row (always the phone's screen at its full resolution), Aspect Ratio Auto, OpenGL ES; the rest as on Windows |
+| Web build's test hosting | **GitHub Pages** (user, 2026-10-26): static files only, which the web plan already needs (single-threaded, so no cross-origin isolation headers, which Pages can't send) |
 | Name | **hanatoka-engine** (user, 2026-10-18) |
 | License | MIT, by aidisumairu (as Hanuka) |
 
@@ -172,8 +174,9 @@ Possible with what is already chosen; client side only, no server beyond static 
   sound starts after the first click (browser rules).
 - **Not on the web**: the native folder dialog (`SDL_ShowOpenFolderDialog`), drag and drop of a folder onto the
   window (to check per browser), command-line options (from the page's URL instead, if needed).
-- **Hosting**: static files (`.html`, `.js`, `.wasm`); where they are hosted is **discussed after the main platforms
-  are done** (user, 2026-10-20).
+- **Hosting**: static files (`.html`, `.js`, `.wasm`), on **GitHub Pages** for testing (user, 2026-10-26). Pages fits:
+  HTTPS (the folder picker and the Fullscreen API want a secure context), `.wasm` served as `application/wasm`, no
+  custom headers needed (single-threaded). Its limits: 100 MB a file, ~1 GB a site, ~100 GB a month of traffic (soft).
 
 ## Checking against the original
 
@@ -184,5 +187,5 @@ oracle. How the original's state is captured (a debugger script, a memory reader
 
 ## Open questions
 
-- **Where the web build is hosted** (each game repo's GitHub Pages, or one page for the three games): to discuss
-  after the main platforms (Windows, Linux, Android) are done (user, 2026-10-20).
+- **Where the web build is hosted**: GitHub Pages for testing (user, 2026-10-26); each game repo's own Pages or one
+  page for the three games still open.

@@ -372,8 +372,8 @@ HANATOKA_TEST(menus_options_general_scrolls)
 	f.mMenus.keyDown(Menus::KEY_UP);						// past FPS Limit and the greyed Resolution? FPS Limit first
 	f.mMenus.keyDown(Menus::KEY_UP);						// then Render Scale
 	HANATOKA_CHECK(f.mMenus.keyDown(Menus::KEY_RIGHT) == Menus::Action::OptionsChanged && f.mMenus.options().mRenderScale == 60);
-	f.mMenus.keyDown(Menus::KEY_UP);						// then Aspect Ratio (4:3 by default) to 16:9
-	HANATOKA_CHECK(f.mMenus.keyDown(Menus::KEY_RIGHT) == Menus::Action::OptionsChanged && f.mMenus.options().mAspectRatio == 1);
+	f.mMenus.keyDown(Menus::KEY_UP);						// then Aspect Ratio, one step on from its default
+	HANATOKA_CHECK(f.mMenus.keyDown(Menus::KEY_RIGHT) == Menus::Action::OptionsChanged && f.mMenus.options().mAspectRatio == Menus::DEFAULT_ASPECT_RATIO + 1);
 }
 
 HANATOKA_TEST(menus_configure_controls)
@@ -1105,7 +1105,7 @@ HANATOKA_TEST(menus_options_survive_settings_round_trip)
 	HANATOKA_CHECK_EQUAL(defaults.mPadBindings[1][0][0], Menus::PAD_RT);
 	HANATOKA_CHECK_EQUAL(defaults.mDevices[0], std::string(Menus::DEVICE_MOUSE));
 	HANATOKA_CHECK(defaults.mMirroredPanels);
-	HANATOKA_CHECK_EQUAL(defaults.mAspectRatio, 0);
+	HANATOKA_CHECK_EQUAL(defaults.mAspectRatio, Menus::DEFAULT_ASPECT_RATIO);
 
 	// Every value off its default, written, through settings.json's text, and read back
 	Menus::Options options = defaults;

@@ -357,7 +357,7 @@ namespace hanatoka::airstrike
 		options.mCamera = int(std::clamp<int64>(game.getInt("Camera", 1), 0, 3));
 		options.mTextureFilter = int(std::clamp<int64>(game.getInt("TextureFilter", 0), 0, 2));
 		options.mRenderScale = int(std::clamp<int64>(game.getInt("RenderScale", 100), 50, 100)) / 10 * 10;
-		options.mAspectRatio = int(std::clamp<int64>(game.getInt("AspectRatio", 0), 0, 2));
+		options.mAspectRatio = int(std::clamp<int64>(game.getInt("AspectRatio", DEFAULT_ASPECT_RATIO), 0, 2));
 		options.mSystemCursor = game.getBool("SystemCursor", false);
 		options.mShowFps = game.getBool("ShowFPS", false);
 		options.mBindings = DEFAULT_BINDINGS;
@@ -2122,9 +2122,12 @@ namespace hanatoka::airstrike
 			case 9:
 				// Apply: the display rows kept (the original then restarts its video: here the game applies them)
 				mOptions.mRenderer = rowValue(menu, RENDERER_ID);
-				mOptions.mResolution = rowValue(menu, RESOLUTION_ID);
 				mOptions.mFrameRate = rowValue(menu, FRAME_RATE_ID);
-				mOptions.mFullscreen = rowValue(menu, FULLSCREEN_ID) != 0;
+				if (DISPLAY_SIZE_ROWS)
+				{
+					mOptions.mResolution = rowValue(menu, RESOLUTION_ID);
+					mOptions.mFullscreen = rowValue(menu, FULLSCREEN_ID) != 0;
+				}
 				mOptions.mSound3D = rowValue(menu, SOUND3D_ID) != 0;
 				return Action::ApplyDisplay;
 			default:
@@ -2859,11 +2862,13 @@ namespace hanatoka::airstrike
 		const auto names = [](const auto& list) { return std::vector<std::string>(std::begin(list), std::end(list)); };
 		const std::vector<std::string> offOn = names(OFF_ON);
 		cycler(RENDERER_ID, "Renderer:", mOptions.mRenderers, mOptions.mRenderer);
-		cycler(RESOLUTION_ID, "Resolution:", mOptions.mResolutions, mOptions.mResolution);
+		if (DISPLAY_SIZE_ROWS)
+			cycler(RESOLUTION_ID, "Resolution:", mOptions.mResolutions, mOptions.mResolution);
 		cycler(ASPECT_RATIO_ID, "Aspect Ratio:", names(ASPECT_RATIOS), mOptions.mAspectRatio);
 		cycler(RENDER_SCALE_ID, "Render Scale:", names(RENDER_SCALES), std::clamp((mOptions.mRenderScale - 50) / 10, 0, 5));
 		cycler(FRAME_RATE_ID, "FPS Limit:", mOptions.mFrameRates, mOptions.mFrameRate);
-		cycler(FULLSCREEN_ID, "Fullscreen:", offOn, mOptions.mFullscreen ? 1 : 0);
+		if (DISPLAY_SIZE_ROWS)
+			cycler(FULLSCREEN_ID, "Fullscreen:", offOn, mOptions.mFullscreen ? 1 : 0);
 		cycler(VSYNC_ID, "VSync:", offOn, mOptions.mVSync ? 1 : 0);
 		slider(3, "Brightness:", float(double(mOptions.mBrightness) * 10.0));
 		cycler(TEXTURE_FILTER_ID, "Texture Filter:", names(TEXTURE_FILTERS), mOptions.mTextureFilter);
@@ -3052,12 +3057,16 @@ namespace hanatoka::airstrike
 	{
 		// 0x42c560: Apply hidden and disabled (it sinks away) unless a display row differs from what's applied
 		// (Hanatoka's, user 2026-10-26: Resolution greyed while Fullscreen is On, the display's size then: Render Scale lowers it)
-		Item& resolution = *std::find_if(menu.mItems.begin(), menu.mItems.end(), [](const Item& i) { return i.mId == RESOLUTION_ID; });
-		resolution.mFlags = (rowValue(menu, FULLSCREEN_ID) != 0) ? (resolution.mFlags | DISABLED) : (resolution.mFlags & ~DISABLED);
+		if (DISPLAY_SIZE_ROWS)
+		{
+			Item& resolution = *std::find_if(menu.mItems.begin(), menu.mItems.end(), [](const Item& i) { return i.mId == RESOLUTION_ID; });
+			resolution.mFlags = (rowValue(menu, FULLSCREEN_ID) != 0) ? (resolution.mFlags | DISABLED) : (resolution.mFlags & ~DISABLED);
+		}
 		Item& apply = *std::find_if(menu.mItems.begin(), menu.mItems.end(), [](const Item& i) { return i.mId == 9; });
 		apply.mFlags |= HIDDEN | DISABLED;
-		if (rowValue(menu, RENDERER_ID) != mOptions.mRenderer || rowValue(menu, RESOLUTION_ID) != mOptions.mResolution
-			|| rowValue(menu, FRAME_RATE_ID) != mOptions.mFrameRate || (rowValue(menu, FULLSCREEN_ID) != 0) != mOptions.mFullscreen
+		if (rowValue(menu, RENDERER_ID) != mOptions.mRenderer || rowValue(menu, FRAME_RATE_ID) != mOptions.mFrameRate
+			|| (DISPLAY_SIZE_ROWS && (rowValue(menu, RESOLUTION_ID) != mOptions.mResolution
+				|| (rowValue(menu, FULLSCREEN_ID) != 0) != mOptions.mFullscreen))
 			|| (rowValue(menu, SOUND3D_ID) != 0) != mOptions.mSound3D)
 			apply.mFlags &= ~(HIDDEN | DISABLED);
 	}
