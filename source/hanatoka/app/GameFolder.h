@@ -29,12 +29,15 @@ namespace hanatoka::app
 	{
 		std::string mPath;			// relative to the game folder, '/' between folders (matched case-insensitively)
 		std::string mSha1;			// 40 lowercase hex digits
+		uint64 mSize = 0;			// in bytes (the file lists and the executable: a zip in any layout matched by it)
 	};
 
 	struct GameVersion
 	{
 		std::string mName;			// e.g. "2.51"
-		std::vector<GameFile> mFiles;
+		std::vector<GameFile> mFiles;			// what identifies it (the first one also where the game's top is)
+		std::vector<GameFile> mDataFiles;		// every file under its data folder (hanatoka-airstrike files): a source
+												// without the game's folders set up by these files' SHA-1
 	};
 
 	// dataexe.bin's entries: a key ("pages/2/title") and the bytes the executable has there, in order
@@ -42,7 +45,8 @@ namespace hanatoka::app
 
 	struct GameDataSetup
 	{
-		std::filesystem::path mSource;				// the game folder, or a zip of it (the game at any depth inside)
+		std::filesystem::path mSource;				// the game folder, or a zip of it (the game at any depth inside, or
+													// its files in any layout: matched by the versions' mDataFiles)
 		std::filesystem::path mUserData;			// the data goes to <user data>/data
 		std::string mGameName;
 		std::string mHanatokaVersion;

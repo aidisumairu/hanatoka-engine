@@ -2,7 +2,7 @@
 *	The game data setup: zips read and written; the setup from a folder and from a zip with the game nested in it
 *	(versions by their files' SHA-1, names matched whatever their case, only the data folder copied, dataexe.bin from
 *	the executable); its refusals (no executable, another executable, an unknown version) leaving the earlier setup as
-*	it was; the manifest's check finding a missing file.
+*	it was; the manifest's check finding a missing file; a zip in any layout set up by its files' SHA-1.
 */
 
 #include "framework/Test.h"
@@ -159,4 +159,39 @@ HANATOKA_TEST(game_data_setup_refuses_without_the_known_executable)
 	HANATOKA_CHECK(nullptr == app::setUpGameData(game.mSetup, error));
 
 	HANATOKA_CHECK(file::readText(manifest) == before);		// the earlier setup as it was
+}
+
+HANATOKA_TEST(game_data_setup_matches_files_in_any_layout_by_sha1)
+{
+	TempFolder folder;
+	Game game(folder);
+	const std::string pak = sha1Hex("archive one", 11), logo = sha1Hex("a loose file", 12);
+	game.mVersions[1].mDataFiles = { { "data/pak0.apk", pak, 11 }, { "data/gfx/logo.tga", logo, 12 },
+		{ "data/gfx/copy.tga", logo, 12 } };
+	game.mSetup.mExecutable.mSize = 22;
+	ZipWriter writer;
+	HANATOKA_CHECK(writer.open(folder.mPath / "flat.zip"));
+	HANATOKA_CHECK(writer.add("one.bin", bytes("archive one"), true));
+	HANATOKA_CHECK(writer.add("misc/two", bytes("a loose file"), false));
+	HANATOKA_CHECK(writer.add("run me.exe", bytes("the executable's bytes"), true));
+	HANATOKA_CHECK(writer.add("extra.txt", bytes("not on the list"), true));
+	HANATOKA_CHECK(writer.close());
+
+	game.mSetup.mSource = folder.mPath / "flat.zip";
+	std::string error;
+	const app::GameVersion* version = app::setUpGameData(game.mSetup, error);
+	HANATOKA_CHECK_EQUAL(version ? version->mName : error, std::string("2.0"));
+	const std::filesystem::path data = folder.mPath / "user" / "data";
+	HANATOKA_CHECK_EQUAL(text(file::readBinary(data / "data" / "pak0.apk")), std::string("archive one"));
+	HANATOKA_CHECK_EQUAL(text(file::readBinary(data / "data" / "gfx" / "logo.tga")), std::string("a loose file"));
+	HANATOKA_CHECK_EQUAL(text(file::readBinary(data / "data" / "gfx" / "copy.tga")), std::string("a loose file"));
+	HANATOKA_CHECK(!std::filesystem::exists(data / "extra.txt"));
+	const std::optional<app::ExecutableData> exe = app::readExecutableData(data / "dataexe.bin");
+	HANATOKA_CHECK(exe && exe->size() == 1 && (*exe)[0].second == "the executable's bytes");
+	HANATOKA_CHECK(nullptr != app::checkGameData(data, game.mVersions, error));
+
+	// A file of the list missing: refused, naming it
+	game.mVersions[1].mDataFiles.push_back({ "data/gfx/gone.tga", sha1Hex("gone", 4), 4 });
+	HANATOKA_CHECK(nullptr == app::setUpGameData(game.mSetup, error));
+	HANATOKA_CHECK(error.find("data/gfx/gone.tga") != std::string::npos);
 }

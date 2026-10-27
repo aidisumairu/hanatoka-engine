@@ -26,6 +26,9 @@
 *	  hanatoka-airstrike pack <game folder> <output.zip>          what the game data setup needs (the data folder, the
 *	                                                              executable it accepts) zipped under one top folder,
 *	                                                              deflated: the setup's test zips
+*	  hanatoka-airstrike files <game folder>                      every file under the data folder and the executables
+*	                                                              (path, SHA-1, size) as a game repo's version list:
+*	                                                              zips in any layout matched by them
 *
 *	Extracted files and packed zips are the game's data: keep them out of the repo (the ignored `extracted/` and `games/`
 *	folders).
@@ -48,6 +51,7 @@
 #include "hanatoka/audio/ModulePlayer.h"
 #include "hanatoka/zip/Zip.h"
 #include "hanahanu/core/File.h"
+#include "hanahanu/core/Sha1.h"
 
 #include <algorithm>
 #include <cctype>
@@ -82,7 +86,8 @@ namespace
 			"hanatoka-airstrike scripts <game folder>\n"
 			"hanatoka-airstrike vm <game folder>\n"
 			"hanatoka-airstrike run <game folder> <level id> [frames] [p_action] [fps]\n"
-			"hanatoka-airstrike pack <game folder> <output.zip>\n");
+			"hanatoka-airstrike pack <game folder> <output.zip>\n"
+			"hanatoka-airstrike files <game folder>\n");
 		return 2;
 	}
 
@@ -139,6 +144,53 @@ namespace
 			return 1;
 		}
 		printf("%zu files (%llu MB) packed into %s\n", files.size(), (unsigned long long)(bytes >> 20), output);
+		return 0;
+	}
+
+	// Printed as C++ initializers for a version's mDataFiles (the game repos' source/files-<version>.inc), the top
+	// folder's executables as a comment for title.mExecutable
+	int listFiles(const char* gameFolder)
+	{
+		const std::filesystem::path folder = std::filesystem::absolute(gameFolder).lexically_normal();
+		auto lower = [](std::string text) { std::transform(text.begin(), text.end(), text.begin(), [](char c) { return char(std::tolower(uint8(c))); }); return text; };
+		auto line = [](const std::filesystem::path& file, const std::string& name) -> bool
+		{
+			const std::optional<std::vector<uint8>> data = hanatoka::file::readBinary(file);
+			if (!data)
+				return false;
+			printf("{ \"%s\", \"%s\", %zu },\n", name.c_str(), hanatoka::sha1Hex(data->data(), data->size()).c_str(), data->size());
+			return true;
+		};
+		std::error_code error;
+		std::vector<std::string> names;
+		for (const std::filesystem::directory_entry& entry : std::filesystem::directory_iterator(folder, error))
+		{
+			if (entry.is_regular_file() && lower(entry.path().extension().string()) == ".exe")
+			{
+				printf("// ");
+				line(entry.path(), entry.path().filename().string());
+			}
+		}
+		const std::filesystem::path data = folder / "data";
+		for (const std::filesystem::directory_entry& entry : std::filesystem::recursive_directory_iterator(data, error))
+		{
+			if (entry.is_regular_file())
+				names.push_back(std::filesystem::relative(entry.path(), folder).generic_string());
+		}
+		std::sort(names.begin(), names.end());
+		for (const std::string& name : names)
+		{
+			if (!line(folder / name, name))
+			{
+				printf("error: %s can't be read\n", name.c_str());
+				return 1;
+			}
+		}
+		if (error || names.empty())
+		{
+			printf("error: no data folder in %s\n", gameFolder);
+			return 1;
+		}
 		return 0;
 	}
 
@@ -1065,6 +1117,8 @@ int main(int argc, char* argv[])
 	if (command == "run" && argc >= 4 && argc <= 7)
 		return run(argv[2], argv[3], (argc >= 5) ? std::atoi(argv[4]) : 600, (argc >= 6) ? uint32(std::strtoul(argv[5], nullptr, 0)) : 0,
 			(argc == 7) ? std::max(1, std::atoi(argv[6])) : 60);
+	if (command == "files" && argc == 3)
+		return listFiles(argv[2]);
 	if (command == "pack" && argc == 4)
 		return pack(argv[2], argv[3]);
 	if (command == "terrain" && argc >= 3 && argc <= 5)

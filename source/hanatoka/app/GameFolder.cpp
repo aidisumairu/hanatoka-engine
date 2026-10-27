@@ -13,6 +13,7 @@
 #include <format>
 #include <fstream>
 #include <map>
+#include <set>
 #include <system_error>
 
 
@@ -153,6 +154,92 @@ namespace hanatoka::app
 				break;
 			}
 		}
+		const Source::File* executable = nullptr;
+		if (nullptr != version && !setup.mExecutable.mPath.empty())
+		{
+			const auto file = files.find(lower(setup.mExecutable.mPath));
+			executable = (file != files.end()) ? file->second : nullptr;
+		}
+
+		// What is copied: each source file and its path in data/ (by the structure: everything under the game's data
+		// folder, archives and loose files, each path as the source has it)
+		std::vector<std::pair<const Source::File*, std::string>> copies;
+		const std::string missingExecutable = std::format("The game's executable, {}, isn't in {}: {} takes the game's "
+			"text from it. Choose the folder the game is installed in (or a zip of all of it).", setup.mExecutable.mPath,
+			sourceName, setup.mGameName);
+		const bool hasLists = std::any_of(setup.mVersions->begin(), setup.mVersions->end(), [](const GameVersion& v) { return !v.mDataFiles.empty(); });
+		if (nullptr != version && (setup.mExecutable.mPath.empty() || nullptr != executable))
+		{
+			HANAHANU_LOG_INFO("{} {} found in {}{}", setup.mGameName, version->mName, sourceName, root.empty() ? "" : " under " + root);
+			for (const auto& [path, file] : files)
+			{
+				if (path.starts_with("data/"))
+					copies.emplace_back(file, file->mPath.substr(root.size()));
+			}
+		}
+		else if (hasLists)
+		{
+			// Else by hash (user, 2026-10-27): the files in any layout, each matched by its SHA-1 against the versions'
+			// lists and copied to its listed path; the version the one whose list is complete
+			version = nullptr;
+			std::set<uint64> sizes = { setup.mExecutable.mSize };
+			for (const GameVersion& candidate : *setup.mVersions)
+			{
+				for (const GameFile& file : candidate.mDataFiles)
+					sizes.insert(file.mSize);
+			}
+			std::map<std::string, const Source::File*> byHash;
+			for (const Source::File& file : source.mFiles)
+			{
+				std::string ignored;
+				const std::optional<std::vector<uint8>> data = sizes.contains(file.mSize) ? source.read(file, ignored) : std::nullopt;
+				if (data)
+					byHash.emplace(sha1Hex(data->data(), data->size()), &file);
+			}
+			const GameVersion* closest = nullptr;
+			size_t closestFound = 0;
+			for (const GameVersion& candidate : *setup.mVersions)
+			{
+				const size_t matched = size_t(std::count_if(candidate.mDataFiles.begin(), candidate.mDataFiles.end(),
+					[&](const GameFile& file) { return byHash.contains(file.mSha1); }));
+				if (matched > closestFound)
+				{
+					closest = &candidate;
+					closestFound = matched;
+				}
+				if (!candidate.mDataFiles.empty() && matched == candidate.mDataFiles.size())
+				{
+					version = &candidate;
+					break;
+				}
+			}
+			if (nullptr == version && nullptr != closest)
+			{
+				std::string missing;
+				size_t count = 0;
+				for (const GameFile& file : closest->mDataFiles)
+				{
+					if (!byHash.contains(file.mSha1) && ++count <= 5)
+						missing += (count > 1 ? ", " : "") + file.mPath;
+				}
+				outError = std::format("{} holds {} {} files but not all of them: {}{} missing.", sourceName,
+					setup.mGameName, closest->mName, missing, count > 5 ? std::format(" and {} more", count - 5) : "");
+				return nullptr;
+			}
+			if (nullptr != version)
+			{
+				HANAHANU_LOG_INFO("{} {} found in {} by its files' SHA-1", setup.mGameName, version->mName, sourceName);
+				const auto exe = byHash.find(setup.mExecutable.mSha1);
+				executable = (exe != byHash.end()) ? exe->second : nullptr;
+				if (!setup.mExecutable.mPath.empty() && nullptr == executable)
+				{
+					outError = missingExecutable;
+					return nullptr;
+				}
+				for (const GameFile& file : version->mDataFiles)
+					copies.emplace_back(byHash[file.mSha1], file.mPath);
+			}
+		}
 		if (nullptr == version)
 		{
 			outError = found ? std::format("{} holds {} files but not a supported version of them (other archives, or "
@@ -161,20 +248,17 @@ namespace hanatoka::app
 					setup.mVersions->empty() || setup.mVersions->front().mFiles.empty() ? "data" : setup.mVersions->front().mFiles.front().mPath);
 			return nullptr;
 		}
-		HANAHANU_LOG_INFO("{} {} found in {}{}", setup.mGameName, version->mName, sourceName, root.empty() ? "" : " under " + root);
+		if (!setup.mExecutable.mPath.empty() && nullptr == executable)
+		{
+			outError = missingExecutable;
+			return nullptr;
+		}
 
 		// The executable first: without the known one the setup refuses (user, 2026-10-25), before anything is copied
 		ExecutableData executableData;
-		if (!setup.mExecutable.mPath.empty())
+		if (nullptr != executable)
 		{
-			const auto file = files.find(lower(setup.mExecutable.mPath));
-			if (file == files.end())
-			{
-				outError = std::format("The game's executable, {}, isn't in {}: {} takes the game's text from it. Choose "
-					"the folder the game is installed in (or a zip of all of it).", setup.mExecutable.mPath, sourceName, setup.mGameName);
-				return nullptr;
-			}
-			std::optional<std::vector<uint8>> bytes = source.read(*file->second, outError);
+			std::optional<std::vector<uint8>> bytes = source.read(*executable, outError);
 			if (!bytes)
 				return nullptr;
 			const std::string sha1 = sha1Hex(bytes->data(), bytes->size());
@@ -193,17 +277,9 @@ namespace hanatoka::app
 			executableData = std::move(*data);
 		}
 
-		// The data files: everything under the game's data folder (archives and loose files), each path as the source has it
-		std::vector<const Source::File*> copies;
 		uint64 total = 0;
-		for (const auto& [path, file] : files)
-		{
-			if (path.starts_with("data/"))
-			{
-				copies.push_back(file);
-				total += file->mSize;
-			}
-		}
+		for (const auto& [file, path] : copies)
+			total += file->mSize;
 		std::error_code error;
 		std::filesystem::create_directories(setup.mUserData, error);
 		const std::filesystem::space_info space = std::filesystem::space(setup.mUserData, error);
@@ -233,10 +309,10 @@ namespace hanatoka::app
 		list = JsonValue::makeArray();
 		for (size_t i = 0; i < copies.size(); ++i)
 		{
-			const std::optional<std::vector<uint8>> data = source.read(*copies[i], outError);
+			const std::optional<std::vector<uint8>> data = source.read(*copies[i].first, outError);
 			if (!data)
 				return failed(outError);
-			const std::string path = copies[i]->mPath.substr(root.size());
+			const std::string& path = copies[i].second;
 			if (!writeFile(partial / platform::pathFromUtf8(path), data->data(), data->size()))
 				return failed(std::format("{} couldn't be written in {}.", path, platform::pathToUtf8(partial)));
 			JsonValue entry = JsonValue::makeObject();

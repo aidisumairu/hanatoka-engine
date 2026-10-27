@@ -222,7 +222,7 @@ user's test session follows with the phone on USB debugging.
 
 **Hanatoka (the AirStrike module, the game repos)**
 
-1. **The zip setup in any layout** (all platforms): [data-setup.md](data-setup.md).
+1. **The zip setup in any layout** (all platforms): [data-setup.md](data-setup.md). **Built 2026-10-27.**
 2. **Touch controls in play**: each game repo's `source/<game>_touch_ui/png/` art (normal and pressed) embedded in its
    executable (cmake/HanatokaEmbed.cmake), drawn on the 2D layer at the preview's places (`preview_ingame.png`): stick →
    movement as the gamepad's left stick (AirStrike 3D: 8 directions unless Analog Movement), fire held, missile, item,

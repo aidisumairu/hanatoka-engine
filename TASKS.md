@@ -170,8 +170,8 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
       device yet: the user to test). **Tested by the user** (2026-10-27): starts, sets up from a zip, plays with a
       gamepad; touch doesn't play, the FPS limit stays 60 on a 144 Hz phone (the Android block below)
 - [ ] The Android block, before the web build (user, 2026-10-27; design.md "Android (H7)"):
-  - [ ] The zip setup in any folder layout, files matched by SHA-1 (all platforms; data-setup.md): the versions' file
-        lists, the tool command that prints them, the hash match, a test
+  - [x] The zip setup in any folder layout, files matched by SHA-1 (all platforms; data-setup.md): the versions' file
+        lists, the tool command that prints them, the hash match, a test (2026-10-27)
   - [ ] libhanahanu: landscape and reverse landscape only; the safe area; the refresh rate the FPS limit asks for
         (60 on a 144 Hz phone now); the input devices present (mouse, physical keyboard, touch, hot-plug); the touch
         router, stick and buttons (docs/android/TOUCHCONTROLSGUIDE.md); the OpenGL ES path against the GPU guides

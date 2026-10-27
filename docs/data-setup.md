@@ -87,7 +87,7 @@ Later starts: `<user data>/data/manifest.json` valid → mount `data/` and start
   a zip built in the test (stored and deflated entries, a nested root), `dataexe.bin` written and read back, the
   manifest's check finding a missing file.
 
-## Zips in any layout (plan, user 2026-10-27)
+## Zips in any layout (user 2026-10-27, built the same day)
 
 The user's request: a zip whose files aren't in the game's own folders (all in one folder, renamed or extra folders)
 still sets up, each file matched by its hash, and copied into `data/` **with the right structure** (as now).
@@ -101,6 +101,18 @@ still sets up, each file matched by its hash, and copied into `data/` **with the
   (an entry's own name and folder ignored), the executable found by its SHA-1 the same way. Files not on the list are
   left out (no path to put them at); a list missing files: refused, naming them.
 - Unit test: a zip built in the test with the files flat and renamed, set up to the right paths.
+
+**Built** (2026-10-27): `GameVersion::mDataFiles` and `GameFile::mSize` (GameFolder.h); the structure is used when it
+finds the version and the executable at the game's top, else the hash match (`setUpGameData`; only entries whose size
+is on a list are read, a content listed at two paths written to both). The lists are each game repo's
+`source/files-<version>.inc` (`hanatoka-airstrike files <game folder>`, the executables' lines left out), included in
+its Main.cpp's `mVersions`; `title.mExecutable` gained its size. AirStrike 3D: `files-1.70.inc` and
+`files-1.70-patch.inc` (from the second install); II: `files-2.51.inc`, `files-2.51-other.inc`; Gulf Thunder:
+`files-2.71.inc` (both installs the same). **A limit**: the list is the whole data folder, so a distributor's other
+`data/Settings.xml` (AirStrike 3D's two installs differ in it) makes the hash match refuse; the structure path still
+takes such a copy. Fixed on the way: a deflated empty entry (II has empty `.mdl` files) failed in `ZipReader::read`
+(zlib refuses a null output). Checked: a zip of II with every file renamed into seven folders set up byte-identical
+(1613 files) and played 300 frames; the test `game_data_setup_matches_files_in_any_layout_by_sha1`.
 
 ## Checked (2026-10-25)
 

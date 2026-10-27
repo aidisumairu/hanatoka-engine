@@ -1,4 +1,4 @@
-# Checkpoint — 2026-10-27 (the Android block planned; formats, entities, the script interpreter, H2, the world, the level's end, H4: the level drawn, the HUD, D3D12MA, the frame rate cap, the dev mode, the render hitches, Vulkan's pipeline cache, the backends' modern paths, the starting upgrades, the menus, AirStrike 3D's start-game menu, its other menus, the game data setup, the pipelines prepared, the live renderer switch, the intros, the tutorial tip, AirStrike 3D's water, the backends' modern paths, the launcher's options)
+# Checkpoint — 2026-10-27 (the Android block planned, zips in any layout; formats, entities, the script interpreter, H2, the world, the level's end, H4: the level drawn, the HUD, D3D12MA, the frame rate cap, the dev mode, the render hitches, Vulkan's pipeline cache, the backends' modern paths, the starting upgrades, the menus, AirStrike 3D's start-game menu, its other menus, the game data setup, the pipelines prepared, the live renderer switch, the intros, the tutorial tip, AirStrike 3D's water, the backends' modern paths, the launcher's options)
 
 Start here each session. Then [docs/design.md](docs/design.md), [TASKS.md](TASKS.md) and
 [docs/reverse-engineering.md](docs/reverse-engineering.md).
@@ -1056,6 +1056,13 @@ a 3440 × 1440 window, pillarboxed). **Not checked by me**: Options, the wheel a
    by touch (swipe scroll, sliders, no highlight from touch: the user saw a highlighted option change when touching
    elsewhere). **Testing is its own session** (user): the phone on USB debugging then; this block is built and
    checked on Windows (and the Android build compiling) only.
+   **(a) done (2026-10-27, the user to test)**: a zip (or folder) in any layout sets up by its files' SHA-1 (data-setup.md
+   "Zips in any layout"): `GameVersion::mDataFiles`, `GameFile::mSize`, the game repos' `source/files-<version>.inc` from
+   `hanatoka-airstrike files <game folder>`, the executables' sizes in Main.cpp. Fixed: `ZipReader` failed on a deflated
+   empty entry (II's empty `.mdl` files). Checked: Debug builds clean (engine, three games), 155 tests; a renamed,
+   scattered zip of II set up byte-identical and played. **A limit**: a distributor's other `data/Settings.xml` makes the
+   hash match refuse (the structure path still works). To test: a zip with the folders flattened, on Windows and the phone.
+   **Next: (b)**, libhanahanu's Android parts.
 
 **Weapon Switching's Press to Switch for all three switches** (user, 2026-10-26, the user to test): Switch Missiles
 and Switch Item now one per press too, as Switch Weapon (AirStrikeGame's key rows 1, 3, 5). Checked: Debug build

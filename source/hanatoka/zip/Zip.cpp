@@ -134,7 +134,8 @@ namespace hanatoka
 			}
 			stream.next_in = packed.data();
 			stream.avail_in = uInt(packed.size());
-			stream.next_out = data.data();
+			uint8 none = 0;		// an empty entry's: zlib refuses a null output even with no room asked for
+			stream.next_out = data.empty() ? &none : data.data();
 			stream.avail_out = uInt(data.size());
 			const int result = inflate(&stream, Z_FINISH);
 			const uLong written = stream.total_out;
