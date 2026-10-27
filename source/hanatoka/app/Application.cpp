@@ -349,6 +349,7 @@ namespace hanatoka::app
 	{
 		mFrameRate = rate;
 		mFramePeriodNs = (rate > 0 && mFrameStep <= 0.0) ? 1'000'000'000ull / uint64(rate) : 0;		// (-framestep runs flat out)
+		mWindow.setFrameRate((rate > 0) ? rate : 240);		// Android's display at the cap (unlocked: the fastest offered)
 	}
 
 	void Application::waitForFramePeriod()

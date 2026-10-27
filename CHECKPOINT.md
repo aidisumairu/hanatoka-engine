@@ -1062,7 +1062,22 @@ a 3440 × 1440 window, pillarboxed). **Not checked by me**: Options, the wheel a
    empty entry (II's empty `.mdl` files). Checked: Debug builds clean (engine, three games), 155 tests; a renamed,
    scattered zip of II set up byte-identical and played. **A limit**: a distributor's other `data/Settings.xml` makes the
    hash match refuse (the structure path still works). To test: a zip with the folders flattened, on Windows and the phone.
-   **Next: (b)**, libhanahanu's Android parts.
+   **(b) built (2026-10-27, the user to test)**, all but the GLES check: libhanahanu's `Window` sets
+   `SDL_HINT_ORIENTATIONS` "LandscapeLeft LandscapeRight" (default priority: an engine's own wins), `getSafeArea()`
+   (SDL's insets; SDL itself already does the immersive mode and draws into the cutouts when fullscreen, Hanatoka's
+   Android default), `setFrameRate()` (Android: `ANativeWindow_setFrameRate[WithChangeStrategy]` looked up with dlsym,
+   API 30 / 31, "always" switching; re-applied when SDL's surface pointer changes after a resume); Hanatoka's
+   `setFrameRate` asks for the cap (unlocked: 240). `Input::hasMouse` / `hasKeyboard` / `hasTouchscreen`, re-read each
+   second: Android by JNI (`android.view.InputDevice`'s sources, virtual devices left out, keyboards only alphabetic);
+   Windows / Linux a mouse and keyboard taken as present, the touchscreen from SDL's direct touch devices, Windows'
+   `SM_DIGITIZER`, or a finger seen. `platform/Touch.h`: `TouchControls` (a finger owns its control till it lifts, the
+   nearest hit area, buttons held off the art, the stick clamped with a dead zone rescaled, all released on cancel /
+   focus loss / background; SDL's mouse and pen fingers ignored), `touchUnit` (short edge × 0.09, ≥ 48 dp). Works on
+   any SDL touchscreen: Windows, Linux (X11 / Wayland; **the user tests on the Steam Deck's screen in its native
+   touchscreen mode**), Android. Touch-to-mouse stays on until Hanatoka's menus read fingers ((f)). Checked: Windows
+   Debug clean, 157 tests (a touch router test, the 48 dp floor); Linux (WSL, GCC) clean, 157 pass; Android compiled
+   clean (a vexing parse fixed). **Not checked**: anything on a device (frame rate switch, device list, touch).
+   **Next**: the GLES path against the GPU guides (libhanahanu README's gaps), then (c) the touch controls in play.
 
 **Weapon Switching's Press to Switch for all three switches** (user, 2026-10-26, the user to test): Switch Missiles
 and Switch Item now one per press too, as Switch Weapon (AirStrikeGame's key rows 1, 3, 5). Checked: Debug build

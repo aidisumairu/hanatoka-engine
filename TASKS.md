@@ -172,9 +172,10 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
 - [ ] The Android block, before the web build (user, 2026-10-27; design.md "Android (H7)"):
   - [x] The zip setup in any folder layout, files matched by SHA-1 (all platforms; data-setup.md): the versions' file
         lists, the tool command that prints them, the hash match, a test (2026-10-27)
-  - [ ] libhanahanu: landscape and reverse landscape only; the safe area; the refresh rate the FPS limit asks for
-        (60 on a 144 Hz phone now); the input devices present (mouse, physical keyboard, touch, hot-plug); the touch
-        router, stick and buttons (docs/android/TOUCHCONTROLSGUIDE.md); the OpenGL ES path against the GPU guides
+  - [x] libhanahanu (2026-10-27): landscape and reverse landscape only; the safe area; the refresh rate the FPS limit
+        asks for (the surface's frame rate); the input devices present (mouse, physical keyboard, touch, hot-plug); the
+        touch router, stick and buttons (`platform/Touch.h`, Windows / Linux / Android, a test)
+  - [ ] libhanahanu: the OpenGL ES path against the GPU guides (the gaps listed in its README)
   - [ ] Touch controls in play: the game repos' `source/<game>_touch_ui/` art at the preview's places, only in play
         without a story dialog, fading in, fading out at a dialog and at mission success
   - [ ] Touchscreen a Configure Controls device: drag each control, Size, Opacity, Reset; no remapping

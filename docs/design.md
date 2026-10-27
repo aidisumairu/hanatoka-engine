@@ -201,7 +201,8 @@ with a gamepad (listed as a device in Options); **touch doesn't play** (no touch
 OPENGLESGUIDES*.md, ADRENOGPUGUIDE.md, MALIGPUGUIDE.md, VULKANGUIDESSAMSUNG.md). Implemented without a device; the
 user's test session follows with the phone on USB debugging.
 
-**libhanahanu (general, Hanuka can use it)**
+**libhanahanu (general, Hanuka can use it)**: items 1–5 built 2026-10-27 (README.md "Android: where it stands"; the
+touch router on every SDL touchscreen, Windows and Linux too, user: tested on the Steam Deck's screen), item 6 next.
 
 1. **Orientation**: landscape and reverse landscape (`SDL_HINT_ORIENTATIONS` `LandscapeLeft LandscapeRight` before the
    window, beside the manifest's `sensorLandscape`: SDL's activity sets its own orientation from the hint).

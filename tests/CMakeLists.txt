@@ -8,6 +8,7 @@ add_executable(hanatoka_tests
 	framework/Test.h
 	framework/TestMain.cpp
 	app/GameFolderTests.cpp
+	app/TouchTests.cpp
 	audio/MixerTests.cpp
 	audio/TestWav.h
 	airstrike/ApkTests.cpp
