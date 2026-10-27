@@ -219,14 +219,15 @@ namespace hanatoka::app
 		}
 		if (event.type == SDL_EVENT_DROP_FILE && !mGameStarted && !mVersions.empty() && nullptr != event.drop.data)
 			setUpFrom(platform::pathFromUtf8(event.drop.data), true);
-		// The touch controls take their fingers; while one is shown, the mouse SDL makes from fingers stays out of the input
-		// (it would steer and fire; a release still passes, so no button stays down)
+		// The touch controls take their fingers, the rest are their free events (the game's menus); the mouse SDL makes
+		// from fingers stays out of the game's input (the dev UI above still reads it; a release passes, so no button
+		// stays down)
 		int width = 0, height = 0;
 		SDL_GetWindowSize(mWindow.getSdlWindow(), &width, &height);
 		mTouch.handleEvent(event, float(width), float(height));
 		const bool touchMouse = (event.type == SDL_EVENT_MOUSE_MOTION && event.motion.which == SDL_TOUCH_MOUSEID)
 			|| (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN && event.button.which == SDL_TOUCH_MOUSEID);
-		if (touchMouse && mTouch.isAnyEnabled())
+		if (touchMouse)
 			return;
 		mInput.handleEvent(event);
 	}

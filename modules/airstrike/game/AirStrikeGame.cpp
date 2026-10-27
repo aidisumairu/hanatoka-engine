@@ -344,6 +344,13 @@ namespace hanatoka::airstrike
 		mPrepareShown = false;
 		if (mIntro.isRunning() && runIntro(context))
 			return;
+		if (!mMenus.isOpen())
+		{
+			// (a finger down as the menus closed: theirs no more)
+			mMenuFinger.reset();
+			mFingerDrags = false;
+			mMenus.touchCancel();
+		}
 		if (nullptr != context.mInput && mMenus.isOpen())
 			runMenus(*context.mInput, context.mImage->getWidth(), context.mImage->getHeight());
 		else if (nullptr != context.mInput)
@@ -511,6 +518,13 @@ namespace hanatoka::airstrike
 				pressed = pressed || (down && !mIntroPadsHeld[size_t(code)]);
 				mIntroPadsHeld[size_t(code)] = down;
 			}
+			// (a finger too)
+			if (nullptr != context.mTouch)
+			{
+				const std::vector<platform::TouchEvent>& fingers = context.mTouch->getFreeEvents();
+				pressed = pressed || std::any_of(fingers.begin(), fingers.end(),
+					[](const platform::TouchEvent& event) { return event.mKind == platform::TouchEventKind::Down; });
+			}
 			if (pressed)
 				mIntro.speedUp();
 		}
@@ -600,7 +614,8 @@ namespace hanatoka::airstrike
 	{
 		// The mouse over the window into the 2D layer's 800 × 600 (the original: × 800 / the display's width, both axes;
 		// here over the layer's 4:3 in the image)
-		if (float x = 0.0f, y = 0.0f; mouseInImage(input, imageWidth, imageHeight, x, y))
+		// (Hanatoka's: with a mouse, and not while a finger is down; else a phone's still mouse would keep its item lit)
+		if (float x = 0.0f, y = 0.0f; input.hasMouse() && !mMenus.isTouching() && mouseInImage(input, imageWidth, imageHeight, x, y))
 		{
 			const Rect2D area = layer2DRect(imageWidth, imageHeight);
 			menuAction(mMenus.mouseMoved(int((x - float(area.mX)) * SCREEN_2D_WIDTH / float(area.mWidth)),
@@ -616,23 +631,75 @@ namespace hanatoka::airstrike
 		// Presses as the window's key-down messages, every key as its virtual key and the buttons as 200 … (shortcut: no
 		// key repeat); the left button's release ends a slider's drag
 		const std::array<bool, 256> held = heldKeys(input);
-		// (Hanatoka's) Configure Controls' edit view: the left button (a finger, as SDL's mouse) on a touch control drags it,
-		// kept once let go; elsewhere it's the menu's
-		if (const bool left = held[size_t(Menus::MOUSE_LEFT)]; nullptr != mTouch && mMenus.editingTouch())
+		// (Hanatoka's) Configure Controls' edit view: the left button or a finger on a touch control drags it (window
+		// units), kept once let go; elsewhere it's the menu's
+		const auto drag = [this](float x, float y, bool letGo)
+		{
+			const int control = mTouchPlay.grabbed();
+			const std::array<float, 2> offset = mTouchPlay.dragOffset(x, y);
+			mOptions.mTouchOffsets[size_t(control)] = offset;
+			mMenus.setTouchOffset(size_t(control), offset);
+			if (letGo)
+			{
+				mTouchPlay.release();
+				menuAction(Menus::Action::OptionsChanged);
+			}
+		};
+		if (const bool left = held[size_t(Menus::MOUSE_LEFT)]; nullptr != mTouch && mMenus.editingTouch() && !mFingerDrags)
 		{
 			if (left && !mMenuKeysHeld[size_t(Menus::MOUSE_LEFT)])
 				mTouchPlay.grab(*mTouch, input.getMouseX(), input.getMouseY());
-			if (const int control = mTouchPlay.grabbed(); control >= 0)
+			if (mTouchPlay.grabbed() >= 0)
 			{
-				const std::array<float, 2> offset = mTouchPlay.dragOffset(input.getMouseX(), input.getMouseY());
-				mOptions.mTouchOffsets[size_t(control)] = offset;
-				mMenus.setTouchOffset(size_t(control), offset);
-				if (!left)
-				{
-					mTouchPlay.release();
-					menuAction(Menus::Action::OptionsChanged);
-				}
+				drag(input.getMouseX(), input.getMouseY(), !left);
 				mMenuKeysHeld[size_t(Menus::MOUSE_LEFT)] = left;
+			}
+		}
+		// (Hanatoka's, user 2026-10-27: menus by touch) the fingers on no touch control, one at a time, to the menus in the
+		// 2D layer's space; in the edit view a finger landing on a control drags it instead
+		if (nullptr != mTouch)
+		{
+			const TouchPlay::ToLayer toLayer = touchToLayer(imageWidth, imageHeight);
+			for (const platform::TouchEvent& event : mTouch->getFreeEvents())
+			{
+				const int x = int(event.mX * toLayer.mScaleX + toLayer.mOffsetX), y = int(event.mY * toLayer.mScaleY + toLayer.mOffsetY);
+				const bool mine = mMenuFinger == event.mFinger;
+				switch (event.mKind)
+				{
+				case platform::TouchEventKind::Down:
+					if (mMenuFinger)
+						break;
+					mMenuFinger = event.mFinger;
+					mFingerDrags = mMenus.editingTouch() && mTouchPlay.grab(*mTouch, event.mX, event.mY);
+					if (!mFingerDrags)
+						menuAction(mMenus.touchDown(x, y));
+					break;
+				case platform::TouchEventKind::Move:
+					if (mine && mFingerDrags)
+						drag(event.mX, event.mY, false);
+					else if (mine)
+						menuAction(mMenus.touchMoved(x, y));
+					break;
+				case platform::TouchEventKind::Up:
+					if (mine && mFingerDrags)
+						drag(event.mX, event.mY, true);
+					else if (mine)
+						menuAction(mMenus.touchUp(x, y));
+					if (mine)
+						mMenuFinger.reset();
+					mFingerDrags = mFingerDrags && !mine;
+					break;
+				case platform::TouchEventKind::Cancel:
+					if (mFingerDrags && mTouchPlay.grabbed() >= 0)
+					{
+						mTouchPlay.release();
+						menuAction(Menus::Action::OptionsChanged);
+					}
+					mMenus.touchCancel();
+					mMenuFinger.reset();
+					mFingerDrags = false;
+					break;
+				}
 			}
 		}
 		for (size_t key = 1; key < held.size(); ++key)

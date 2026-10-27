@@ -303,6 +303,15 @@ namespace hanatoka::airstrike
 		// Options' General rows, the first row shown moved by WHEEL_ROWS a notch (clamped; the selection left alone)
 		static constexpr int WHEEL_ROWS = 3;
 		void wheel(int notches);
+		// A finger (Hanatoka's, user 2026-10-27: menus by touch; the game's free fingers, one at a time) in the 800 × 600
+		// space: a tap (lifted on the item it landed on, not swiped) clicks it; a slider follows the finger from its
+		// down; a swipe up or down over a list or the scrolled rows scrolls them a row a row's height. Touch never leaves
+		// the keys' highlight (cleared after; not while a binding row captures)
+		Action touchDown(int x, int y);
+		Action touchMoved(int x, int y);
+		Action touchUp(int x, int y);
+		void touchCancel()									{ mFinger = {}; }
+		bool isTouching() const								{ return mFinger.mDown; }
 		Action keyDown(int key);
 		// A typed character (WM_CHAR, 0x4110a0): to the top menu's focused text field (0x427860)
 		void charTyped(char c);
@@ -545,6 +554,18 @@ namespace hanatoka::airstrike
 		std::vector<Menu*> mStack;					// 0x2112698 (at most 16)
 		float mClock = 0.0f;						// 0x2111ef4
 		float mBackdropClock = 0.0f;				// 0x2219184
+		void scrollRows(int step);					// the wheel's and a swipe's, over what is under the mouse's place
+		// The finger: down, where it landed, its item and menu, a slider dragged, swiping and the rows scrolled so far
+		struct Finger
+		{
+			bool mDown = false;
+			int mX = 0, mY = 0;
+			int mItem = -1;
+			const Menu* mMenu = nullptr;
+			bool mSlider = false, mSwiping = false;
+			int mRows = 0;
+		};
+		Finger mFinger;
 		int mMouseX = 0, mMouseY = 0;				// 0x5432a4 / 0x5432a8
 
 		const Progress* mProgress = nullptr;

@@ -1167,7 +1167,25 @@ a 3440 × 1440 window, pillarboxed). **Not checked by me**: Options, the wheel a
    keyboard always reported). Checked: Windows Debug clean, 163 tests (the fallback rule, the phone's device list, no
    cursor), the three games built, the Android tree compiled clean. **Not checked**: on the phone (Mouse & Keyboard
    gone from the list there, the cursor gone, a USB / Bluetooth mouse or keyboard plugged in and out).
-   **Next**: (f) menus by touch (swipe scroll, sliders by drag, no highlight from touch).
+   **(f) built (2026-10-28, the user to test)**: the menus read fingers. libhanahanu's `TouchControls` keeps the
+   fingers that land on no control (or with none enabled) as the frame's **free events** (`getFreeEvents`: down, move,
+   up, cancel, in order; cleared at `endFrame`); the application now leaves the mouse SDL makes from fingers out of the
+   game's input always (the dev UI before it still reads it: ImGui by touch kept). The game follows one free finger
+   (`mMenuFinger`) into `Menus::touchDown` / `touchMoved` / `touchUp` in the 800 × 600 space: a **tap** (lifted on the
+   item it landed on, not swiped) is a click there, the item focused only for it, then **no highlight left** on any open
+   menu (not while a binding row captures); a **slider follows the finger** from where it lands (no knob to hit); a
+   **swipe** up or down past 10 pixels over a list or General's rows scrolls them a row each 20 (`scrollRows`, the
+   wheel's too). The menus' mouse feed only with a mouse, and not while a finger is down (a phone's still mouse kept an
+   item lit). The edit view's drag takes a finger too; the intros skip on a finger's down (the finger-made mouse did
+   that before). Checked: Windows Debug clean, 164 tests (free events; tap, slider, swipe, no highlight), the three games
+   built, II run 600 frames on d3d12 (the mouse path), the Android tree compiled clean. **Not checked**: real fingers.
+   **The phone test: the user's own** (user, 2026-10-28: no testing session of mine).
+   **Release packages of the three games, every platform (2026-10-28, user)**: Windows zips (`build/msvc/package/`,
+   ~6.8 MB each), Linux AppImages (WSL: `~/hanatoka-build/<game>/package/`, ~9.3 MB; AirStrike 3D's and Gulf Thunder's
+   trees configured there as II's), Android APKs (`build/android/package/`, 12.7–13.5 MB, **debug-key signed**: no
+   `HANATOKA_KEYSTORE`). No warnings. Fixed: II's APK came out 27 MB, Gradle's incremental packaging having rewritten
+   the old APK in place again and again (its entries 13.5 MB); the `apk` target now removes the last APK first. **Next**: the web build (H7;
+   Emscripten isn't installed; resvg needs Rust's `wasm32-unknown-emscripten`).
 
 **Weapon Switching's Press to Switch for all three switches** (user, 2026-10-26, the user to test): Switch Missiles
 and Switch Item now one per press too, as Switch Weapon (AirStrikeGame's key rows 1, 3, 5). Checked: Debug build

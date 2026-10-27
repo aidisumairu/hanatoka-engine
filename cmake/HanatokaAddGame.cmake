@@ -179,8 +179,10 @@ function(hanatoka_package_android target name)
 		set(gradle "${dir}/gradlew")
 	endif()
 	set(apk "${CMAKE_BINARY_DIR}/package/${name}-${PROJECT_VERSION}-android-${ANDROID_ABI}.apk")
+	# (the last APK removed first: Gradle's incremental packaging rewrites it in place, leaving the old entries' space)
 	add_custom_target(apk
 		COMMAND ${CMAKE_COMMAND} -E copy "$<TARGET_FILE:${target}>" "${dir}/jniLibs/${ANDROID_ABI}/libmain.so"
+		COMMAND ${CMAKE_COMMAND} -E rm -f "${dir}/build/outputs/apk/release/${name}-release.apk"
 		COMMAND "${gradle}" --no-daemon assembleRelease
 		COMMAND ${CMAKE_COMMAND} -E copy "${dir}/build/outputs/apk/release/${name}-release.apk" "${apk}"
 		WORKING_DIRECTORY "${dir}"

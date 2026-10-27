@@ -185,8 +185,8 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
         tests)
   - [x] Mouse & Keyboard / Keyboard listed only when connected, no cursor without a mouse (System Cursor kept)
         (2026-10-28; an unplugged device falls back to Touchscreen; tests)
-  - [ ] Menus by touch: swipe scrolls (missions, Options), sliders dragged, no highlight from touch
-  - [ ] Tested on the user's phone in its own session (USB debugging)
+  - [x] Menus by touch: swipe scrolls (missions, Options), sliders dragged, no highlight from touch (2026-10-28; tests)
+  - [ ] Tested on the user's phone: **by the user themselves** (2026-10-28), no testing session of mine
 - [ ] Web build, client side only (user, 2026-10-20; design.md, "Web build"): Emscripten, WebGL2 on the OpenGL
       backend's ES 3.0 path, the main loop as a per-frame callback, the player's game folder picked in the browser on
       every visit and read there (nothing uploaded or kept, nothing of the game served), settings and saves in the

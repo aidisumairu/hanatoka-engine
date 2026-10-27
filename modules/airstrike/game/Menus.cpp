@@ -105,7 +105,8 @@ namespace hanatoka::airstrike
 		constexpr int VSYNC_ID = 14, TEXTURE_FILTER_ID = 15, SCREEN_FILTER_ID = 16, SCREEN_SHADER_ID = 17, SYSTEM_CURSOR_ID = 18,
 			SHOW_FPS_ID = 19, RENDER_SCALE_ID = 21, RENDERER_ID = 40, RESOLUTION_ID = 41, FRAME_RATE_ID = 42, FULLSCREEN_ID = 43, SOUND3D_ID = 44,
 			SCROLLER_ID = 45, MOUSE_MOVEMENT_ID = 22, WEAPON_SWITCH_ID = 23, ASPECT_RATIO_ID = 24;
-		constexpr int ROW_HEIGHT = 20, GENERAL_ROWS_SHOWN = 12;	// (General's rows from y 200: to 420 shown, in the panel)
+		constexpr int ROW_HEIGHT = 20, GENERAL_ROWS_SHOWN = 12;
+		constexpr int TOUCH_SLOP = 10;			// (Hanatoka's) a finger moved this far up or down: a swipe, not a tap	// (General's rows from y 200: to 420 shown, in the panel)
 
 		constexpr int DEVICE_ROW = 20;			// Configure Controls' Device (an id past the rows' table: Backspace there does nothing)
 		// Its Touchscreen rows (Hanatoka's): Size (50 … 150 %), Opacity (20 … 100 %), Edit Layout; a value's index × 10 + the
@@ -1991,10 +1992,15 @@ namespace hanatoka::airstrike
 	{
 		// Over a list (its box: the start-game menus' missions) its first row shown, over the scrolled rows or their
 		// scroller the rows: WHEEL_ROWS a notch, up for a positive count, clamped; the selection stays
-		if (mStack.empty() || notches == 0)
+		scrollRows(-notches * WHEEL_ROWS);
+	}
+
+	void Menus::scrollRows(int step)
+	{
+		// (the wheel's and a swipe's: what is under the mouse's place, step rows on)
+		if (mStack.empty() || step == 0)
 			return;
 		Menu& menu = *mStack.back();
-		const int step = -notches * WHEEL_ROWS;
 		for (Item& item : menu.mItems)
 		{
 			const bool over = item.mLeft <= mMouseX && mMouseX <= item.mRight && item.mTop <= mMouseY && mMouseY <= item.mBottom;
@@ -2015,6 +2021,76 @@ namespace hanatoka::airstrike
 				updateFocus();
 			}
 		}
+	}
+
+	Menus::Action Menus::touchDown(int x, int y)
+	{
+		// The finger's item; a slider set under it and dragged from now on
+		mFinger = {};
+		if (mStack.empty())
+			return Action::None;
+		Menu& menu = *mStack.back();
+		mMouseX = x;
+		mMouseY = y;
+		mFinger = { true, x, y, itemAtMouse(menu), &menu };
+		if (mFinger.mItem < 0 || menu.mItems[size_t(mFinger.mItem)].mType != 7)
+			return Action::None;
+		mFinger.mSlider = true;
+		setFocus(menu, mFinger.mItem);
+		return touchMoved(x, y);
+	}
+
+	Menus::Action Menus::touchMoved(int x, int y)
+	{
+		// A slider follows the finger (anywhere: no knob to hit, no letting go off it); else past TOUCH_SLOP up or down it's
+		// a swipe, scrolling what it started on a row each ROW_HEIGHT
+		if (!mFinger.mDown || mStack.empty() || mStack.back() != mFinger.mMenu)
+			return Action::None;
+		Menu& menu = *mStack.back();
+		if (mFinger.mSlider)
+		{
+			Item& slider = menu.mItems[size_t(mFinger.mItem)];
+			sliderKey(slider, MOUSE_LEFT, x);
+			slider.mDragged = false;
+			return activate(menu, slider);
+		}
+		if (!mFinger.mSwiping && std::abs(y - mFinger.mY) <= TOUCH_SLOP)
+			return Action::None;
+		mFinger.mSwiping = true;
+		const int rows = (mFinger.mY - y) / ROW_HEIGHT;
+		mMouseX = mFinger.mX;
+		mMouseY = mFinger.mY;
+		scrollRows(rows - mFinger.mRows);
+		mFinger.mRows = rows;
+		return Action::None;
+	}
+
+	Menus::Action Menus::touchUp(int x, int y)
+	{
+		// A tap (not a swipe, lifted on the item it landed on, or on none): a click there, the item focused only for it;
+		// then no highlight left (but a binding row's capture, which works on its focus)
+		const Finger finger = mFinger;
+		mFinger = {};
+		if (!finger.mDown || mStack.empty() || mStack.back() != finger.mMenu)
+			return Action::None;
+		Menu& menu = *mStack.back();
+		mMouseX = x;
+		mMouseY = y;
+		Action action = Action::None;
+		if (!finger.mSlider && !finger.mSwiping && itemAtMouse(menu) == finger.mItem)
+		{
+			setFocus(menu, finger.mItem);
+			action = keyDown(MOUSE_LEFT);
+		}
+		if (!mCapturing)
+		{
+			for (Menu* open : mStack)
+			{
+				setFocus(*open, -1);
+				open->mHovered = -1;
+			}
+		}
+		return action;
 	}
 
 	void Menus::cyclerKey(Item& item, int key)

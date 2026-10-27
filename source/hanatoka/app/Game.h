@@ -43,7 +43,7 @@ namespace hanatoka::app
 		double mSeconds = 0.0;						// since the last frame (dev mode's speed applied)
 		const platform::Input* mInput = nullptr;	// null while the dev UI has the keyboard
 		// The on-screen touch controls, in window coordinates: the game adds its layout and enables what it shows (fingers
-		// routed by the application; the mouse SDL makes from a finger left out while a control is enabled)
+		// routed by the application; the fingers on no control its free events; the mouse SDL makes from a finger left out)
 		platform::TouchControls* mTouch = nullptr;
 		Framebuffer* mImage = nullptr;				// the game draws its image (kept between frames)
 		// Or draws it in 3D (hanatoka/gpu/Renderer.h): null where the backend has no renderer. Its textures are gone

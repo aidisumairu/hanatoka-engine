@@ -342,6 +342,34 @@ HANATOKA_TEST(menus_options_slider_and_apply)
 	HANATOKA_CHECK(f.mMenus.options().mResolution == 1);
 }
 
+HANATOKA_TEST(menus_by_touch)
+{
+	Fixture f;
+	openOptions(f);
+	// A slider follows the finger from where it lands (no knob to hit): Sound Volume (y 420) to its middle, then its end
+	HANATOKA_CHECK(f.mMenus.touchDown(420, 425) == Menus::Action::OptionsChanged);
+	HANATOKA_CHECK(f.mMenus.touchMoved(472, 425) == Menus::Action::OptionsChanged);
+	HANATOKA_CHECK(std::abs(f.mMenus.options().mSfxVolume - 0.5f) < 1e-5f);
+	f.mMenus.touchMoved(700, 300);
+	HANATOKA_CHECK_EQUAL(f.mMenus.options().mSfxVolume, 1.0f);
+	f.mMenus.touchUp(700, 300);
+	// A swipe up over General's rows: two rows scrolled, no click (Render Scale, the fourth row at y 260, now at y 220)
+	HANATOKA_CHECK(f.mMenus.touchDown(390, 265) == Menus::Action::None);
+	f.mMenus.touchMoved(390, 260);								// within the slop: still a tap
+	f.mMenus.touchMoved(390, 225);								// two rows
+	HANATOKA_CHECK(f.mMenus.touchUp(390, 225) == Menus::Action::None);
+	HANATOKA_CHECK(f.mMenus.options().mRenderScale == 100);
+	// A tap there clicks Render Scale (100 % round to 50 %); nothing left highlighted, so Return then does nothing
+	f.mMenus.touchDown(390, 225);
+	HANATOKA_CHECK(f.mMenus.touchUp(390, 225) == Menus::Action::OptionsChanged);
+	HANATOKA_CHECK(f.mMenus.options().mRenderScale == 50);
+	HANATOKA_CHECK(f.mMenus.keyDown(Menus::KEY_RETURN) == Menus::Action::None);
+	// Lifted off the item it landed on: nothing
+	f.mMenus.touchDown(390, 225);
+	HANATOKA_CHECK(f.mMenus.touchUp(100, 100) == Menus::Action::None);
+	HANATOKA_CHECK(f.mMenus.options().mRenderScale == 50 && !f.mMenus.isTouching());
+}
+
 HANATOKA_TEST(menus_options_general_scrolls)
 {
 	// General's 17 rows (user decisions 2026-10-26), 12 shown from y 200: Up from the first row focuses the last, Show FPS,

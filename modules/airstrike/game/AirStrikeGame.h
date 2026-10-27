@@ -166,6 +166,8 @@ namespace hanatoka::airstrike
 		std::array<float, 4> mTriggerPhase = {};
 		std::array<float, 2 * Menus::BINDINGS> mSwitchHeld = {};	// per player and binding: Hold to Scroll's time to its next step
 		std::vector<std::string> mPadNames;			// the gamepads connected, as the menus have them
+		std::optional<uint64> mMenuFinger;			// the finger the menus follow (the touch router's free events)
+		bool mFingerDrags = false;					// ... dragging a touch control in the edit view
 		std::array<std::string, 2> mDevicesNow = { "Mouse", "Keyboard" };	// each player's device in use (updateDevices)
 		Progress::Score mEndScore;					// the ended game's player 1 score and rank, for the name entry		// per player, Primary and Missile Attack: Trigger Fire Rate's pulse
 		Menus::Options mOptions;

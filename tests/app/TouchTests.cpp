@@ -56,6 +56,16 @@ HANATOKA_TEST(touch_controls_route_fingers_by_id)
 	HANATOKA_CHECK(!touch.handleEvent(event, 800.0f, 600.0f));
 	HANATOKA_CHECK(!touch.isAnyHeld());
 	HANATOKA_CHECK_EQUAL(touch.getControl(stick).mStickX, 0.0f);
+
+	// The fingers on no control are the frame's free events, in order (finger 1's down went with the endFrame above)
+	const std::vector<platform::TouchEvent>& free = touch.getFreeEvents();
+	HANATOKA_CHECK(free.size() == 1 && free[0].mKind == platform::TouchEventKind::Cancel);
+	touch.endFrame();
+	HANATOKA_CHECK(touch.getFreeEvents().empty());
+	HANATOKA_CHECK(!touch.fingerDown(1, 300.0f, 100.0f));
+	HANATOKA_CHECK(!touch.fingerUp(1, 320.0f, 130.0f));
+	HANATOKA_CHECK(free.size() == 2 && free[0].mKind == platform::TouchEventKind::Down && free[0].mFinger == 1
+		&& free[0].mX == 300.0f && free[1].mKind == platform::TouchEventKind::Up && free[1].mY == 130.0f);
 }
 
 HANATOKA_TEST(touch_unit_keeps_the_48_dp_floor)
