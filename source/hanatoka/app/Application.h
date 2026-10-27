@@ -29,6 +29,7 @@
 #include "hanahanu/platform/AudioOutput.h"
 #include "hanahanu/platform/FileDialog.h"
 #include "hanahanu/platform/Input.h"
+#include "hanahanu/platform/Touch.h"
 #include "hanahanu/platform/Window.h"
 
 #include <filesystem>
@@ -83,6 +84,7 @@ namespace hanatoka::app
 		std::filesystem::path mUserDataPath;
 		platform::Window mWindow;
 		platform::Input mInput;
+		platform::TouchControls mTouch;			// the game's on-screen controls (its layout; FrameContext::mTouch)
 		platform::AudioOutput mAudio;
 		platform::FileDialog mDialog;
 		std::unique_ptr<dev::DevMode> mDevMode;

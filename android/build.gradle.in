@@ -48,6 +48,7 @@ android {
         release {
             minifyEnabled false
             signingConfig keystore ? signingConfigs.release : signingConfigs.debug
+            debuggable !keystore        // a test build (the debug key): run-as reads its log.txt
         }
     }
     lint {

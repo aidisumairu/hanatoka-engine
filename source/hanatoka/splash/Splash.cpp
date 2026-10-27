@@ -2,25 +2,15 @@
 
 #include "hanatoka/audio/Mixer.h"
 #include "hanatoka/gpu/Renderer.h"
+#include "hanatoka/svg/Svg.h"
 #include "hanahanu/core/Log.h"
 
 #include <algorithm>
 #include <cmath>
-#include <cstring>
 #include <span>
 #include <string>
+#include <string_view>
 
-#define NANOSVG_IMPLEMENTATION
-#define NANOSVGRAST_IMPLEMENTATION
-#ifdef _MSC_VER
-	#pragma warning(push, 0)
-	#pragma warning(disable: 4702)		// (nanosvg's own code)
-#endif
-#include <nanosvg.h>
-#include <nanosvgrast.h>
-#ifdef _MSC_VER
-	#pragma warning(pop)
-#endif
 
 
 namespace hanatoka::embedded
@@ -61,33 +51,28 @@ namespace hanatoka::splash
 		}
 	}
 
-	struct Splash::Svg
+	Splash::Splash()
 	{
-		NSVGimage* mImage = nullptr;
-		std::vector<NSVGshape*> mShapes;				// per layer
-		~Svg()											{ nsvgDelete(mImage); }
-	};
-
-	Splash::Splash() : mSvg(std::make_unique<Svg>())
-	{
+		// Each layer its own SVG: the logo's <svg> element with that path alone
 		const std::span<const uint8_t> logo = embedded::splashLogo();
-		std::string text(reinterpret_cast<const char*>(logo.data()), logo.size());		// (nsvgParse writes into it)
-		mSvg->mImage = nsvgParse(text.data(), "px", 96.0f);
-		if (nullptr != mSvg->mImage)
+		const std::string_view text(reinterpret_cast<const char*>(logo.data()), logo.size());
+		const size_t svgStart = text.find("<svg"), svgEnd = text.find('>', svgStart);
+		for (const LayerDef& def : LAYER)
 		{
-			for (const LayerDef& def : LAYER)
-			{
-				NSVGshape* found = nullptr;
-				for (NSVGshape* shape = mSvg->mImage->shapes; nullptr != shape && nullptr == found; shape = shape->next)
-					found = (0 == std::strcmp(shape->id, def.mId)) ? shape : nullptr;
-				if (nullptr == found)
-					break;
-				// nanosvg's coordinates start at the view box's corner: back to logo units
-				Shape s;
-				s.mBounds = { found->bounds[0] + VIEW_X, found->bounds[1] + VIEW_Y, found->bounds[2] + VIEW_X, found->bounds[3] + VIEW_Y };
-				mShapes.push_back(s);
-				mSvg->mShapes.push_back(found);
-			}
+			constexpr size_t NONE = std::string_view::npos;
+			const size_t at = (svgEnd == NONE) ? NONE : text.find("id=\"" + std::string(def.mId) + "\"");
+			const size_t start = (at == NONE) ? NONE : text.rfind('<', at);
+			const size_t end = (start == NONE) ? NONE : text.find("/>", at);
+			if (end == NONE)
+				break;
+			Shape s;
+			s.mSvg = std::string(text.substr(svgStart, svgEnd + 1 - svgStart)) + std::string(text.substr(start, end + 2 - start)) + "</svg>";
+			// resvg's coordinates start at the view box's corner: back to logo units
+			const std::optional<std::array<float, 4>> bounds = svgBounds(std::span(reinterpret_cast<const uint8*>(s.mSvg.data()), s.mSvg.size()));
+			if (!bounds)
+				break;
+			s.mBounds = { (*bounds)[0] + VIEW_X, (*bounds)[1] + VIEW_Y, (*bounds)[2] + VIEW_X, (*bounds)[3] + VIEW_Y };
+			mShapes.push_back(std::move(s));
 		}
 		if (mShapes.size() != LAYERS)
 		{
@@ -174,33 +159,21 @@ namespace hanatoka::splash
 		mGeneration = platform::gpu::getGeneration();
 		mScale = scale;
 
-		// Each layer alone (its shape the image's only one for the call), white with the coverage as alpha
-		NSVGrasterizer* rasterizer = nsvgCreateRasterizer();
-		std::vector<uint8> rgba;
-		std::vector<uint32> texels;
-		for (size_t i = 0; i < mShapes.size() && nullptr != rasterizer; ++i)
+		// Each layer's own SVG, white with the coverage as alpha
+		for (Shape& shape : mShapes)
 		{
-			Shape& shape = mShapes[i];
 			const int width = int(std::ceil((shape.mBounds[2] - shape.mBounds[0]) * scale)) + 2 * PADDING;
 			const int height = int(std::ceil((shape.mBounds[3] - shape.mBounds[1]) * scale)) + 2 * PADDING;
-			rgba.assign(size_t(width) * size_t(height) * 4, 0);
-			NSVGshape* svgShape = mSvg->mShapes[i];
-			NSVGimage single = *mSvg->mImage;
-			single.shapes = svgShape;
-			NSVGshape* const next = svgShape->next;
-			svgShape->next = nullptr;
-			nsvgRasterize(rasterizer, &single, -(shape.mBounds[0] - VIEW_X) * scale + PADDING, -(shape.mBounds[1] - VIEW_Y) * scale + PADDING,
-				scale, rgba.data(), width, height, width * 4);
-			svgShape->next = next;
+			std::vector<uint32> texels = rasterizeSvg(std::span(reinterpret_cast<const uint8*>(shape.mSvg.data()), shape.mSvg.size()),
+				width, height, scale, -(shape.mBounds[0] - VIEW_X) * scale + PADDING, -(shape.mBounds[1] - VIEW_Y) * scale + PADDING);
 			texels.resize(size_t(width) * size_t(height));
-			for (size_t t = 0; t < texels.size(); ++t)
-				texels[t] = (uint32(rgba[t * 4 + 3]) << 24) | 0xffffffu;
+			for (uint32& texel : texels)
+				texel |= 0xffffffu;
 			shape.mTexture = renderer.createTexture(width, height, texels.data(), false);
 			const float pad = float(PADDING) / scale;
 			shape.mQuad = { shape.mBounds[0] - pad, shape.mBounds[1] - pad, shape.mBounds[0] - pad + float(width) / scale,
 				shape.mBounds[1] - pad + float(height) / scale };
 		}
-		nsvgDeleteRasterizer(rasterizer);
 	}
 
 	void Splash::release(Renderer& renderer)

@@ -13,6 +13,7 @@
 #include "hanatoka/Hanahanu.h"
 #include "hanahanu/core/Framebuffer.h"
 #include "hanahanu/platform/Input.h"
+#include "hanahanu/platform/Touch.h"
 #include "hanatoka/gpu/Renderer.h"
 
 #include <filesystem>
@@ -41,6 +42,9 @@ namespace hanatoka::app
 		uint64 mFrameNumber = 0;					// frames run since start, from 0
 		double mSeconds = 0.0;						// since the last frame (dev mode's speed applied)
 		const platform::Input* mInput = nullptr;	// null while the dev UI has the keyboard
+		// The on-screen touch controls, in window coordinates: the game adds its layout and enables what it shows (fingers
+		// routed by the application; the mouse SDL makes from a finger left out while a control is enabled)
+		platform::TouchControls* mTouch = nullptr;
 		Framebuffer* mImage = nullptr;				// the game draws its image (kept between frames)
 		// Or draws it in 3D (hanatoka/gpu/Renderer.h): null where the backend has no renderer. Its textures are gone
 		// when the generation changes (the backend switched: platform::gpu::getGeneration)

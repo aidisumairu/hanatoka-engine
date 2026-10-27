@@ -28,12 +28,14 @@
 #include "airstrike/game/LevelRenderer.h"
 #include "airstrike/game/Menus.h"
 #include "airstrike/game/Sound.h"
+#include "airstrike/game/TouchPlay.h"
 #include "airstrike/game/World.h"
 #include "airstrike/world/Terrain.h"
 #include "hanatoka/app/Game.h"
 
 #include <array>
 #include <memory>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -63,6 +65,9 @@ namespace hanatoka::airstrike
 		// decision 2026-10-24), with the SHA-1 their addresses are for (the look's); the setup takes the text into
 		// dataexe.bin and refuses a missing or other copy (user, 2026-10-25)
 		app::GameFile mExecutable;
+		// (Hanatoka's) the touch controls' art, the game repo's SVGs (hanatoka_embed_touch_art: TouchArt's order, each
+		// normal then pressed); empty: no touch controls
+		std::vector<std::span<const uint8>> mTouchArt;
 	};
 
 	class AirStrikeGame : public app::Game
@@ -113,6 +118,8 @@ namespace hanatoka::airstrike
 		void runMenus(const platform::Input& input, int imageWidth, int imageHeight);	// the image: the presentation's rectangle
 		// The mouse over the presentation's rectangle into the image's pixels (x right, y down; outside it past its edges)
 		bool mouseInImage(const platform::Input& input, int imageWidth, int imageHeight, float& x, float& y) const;
+		// The touch controls' window coordinates into the 2D layer's 800 × 600 (as mouseInImage, then the layer's rectangle)
+		TouchPlay::ToLayer touchToLayer(int imageWidth, int imageHeight) const;
 		bool runIntro(app::FrameContext& context);		// false once the intros are over (the frame then the menus')
 		void runSound(app::FrameContext& context);		// the sound's frame and this frame's samples
 		void menuAction(Menus::Action action);
@@ -180,6 +187,8 @@ namespace hanatoka::airstrike
 		uint32 mJingle = 0;							// the splash's jingle's voice
 		std::array<bool, 256> mIntroKeysHeld = {};
 		std::array<bool, Menus::PAD_CODES> mIntroPadsHeld = {};
+		TouchPlay mTouchPlay;
+		platform::TouchControls* mTouch = nullptr;	// this frame's (FrameContext::mTouch)
 		float mWheelRest = 0.0f;					// the wheel's part of a notch carried over (precise wheels, touchpads)
 		// Show FPS's counter (II's 0x40a9e0, AirStrike 3D's in 0x40e0d0): the frames counted over half a second of frame
 		// time, twice that shown

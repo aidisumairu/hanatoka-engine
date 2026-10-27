@@ -2,7 +2,7 @@
 *	Hanatoka's splash, every game's (the user's branding; docs/design.md, "Hanatoka's splash"): the logo's animation from the user's
 *	Remotion project (hanatoka-splash: src/animation.ts, src/logo.ts) drawn natively, with its jingle. The logo is rigid
 *	layers (the "0", the "1", four flower pieces, one per letter of HANATOKA and ENGINE), each a texture rasterised from
-*	its SVG path (assets/splash/logo.svg, nanosvg) at the image's size, drawn as a quad with an opacity and a scale / turn /
+*	its SVG path (assets/splash/logo.svg, resvg: hanatoka::svg) at the image's size, drawn as a quad with an opacity and a scale / turn /
 *	offset about its pivot, on the purple #9E7BBF. The timeline is Remotion's at 30 fps, evaluated at fractional frames
 *	(smooth at any frame rate): its springs and clamped interpolations as the project's.
 *
@@ -22,6 +22,7 @@
 
 #include <array>
 #include <memory>
+#include <string>
 #include <vector>
 
 
@@ -74,13 +75,12 @@ namespace hanatoka::splash
 			std::array<float, 4> mBounds = {};			// logo units: x0, y0, x1, y1
 			uint32 mTexture = 0;						// gpu::TextureId
 			std::array<float, 4> mQuad = {};			// the texture's rectangle in logo units (bounds and padding)
+			std::string mSvg;							// the logo's <svg> with this layer's path alone
 		};
 
 		void makeTextures(gpu::Renderer& renderer, float scale);
 
 	private:
-		struct Svg;
-		std::unique_ptr<Svg> mSvg;
 		std::vector<Shape> mShapes;						// in the LAYER table's order; empty: the logo couldn't parse
 		std::shared_ptr<const audio::PcmSound> mJingle;
 		const gpu::Renderer* mRenderer = nullptr;		// the textures' renderer, its generation and their scale

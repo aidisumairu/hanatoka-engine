@@ -5,5 +5,6 @@
 add_subdirectory(audio)
 add_subdirectory(zip)
 add_subdirectory(gpu)
+add_subdirectory(svg)
 add_subdirectory(splash)
 add_subdirectory(app)

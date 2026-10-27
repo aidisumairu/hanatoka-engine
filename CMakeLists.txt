@@ -40,7 +40,7 @@ include(HanatokaCompilerOptions)
 include(HanatokaAddGame)
 include(HanatokaOpenMpt)
 include(HanatokaZlib)
-include(HanatokaNanoSvg)
+include(HanatokaResvg)
 include(HanatokaEmbed)
 
 # Executables of the top-level build in one folder (tools, test runner)

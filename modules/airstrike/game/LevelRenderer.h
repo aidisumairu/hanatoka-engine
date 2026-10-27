@@ -62,6 +62,8 @@ namespace hanatoka::airstrike
 		void setBrightness(float brightness)			{ mBrightness = brightness; }
 		// The 2D layer's texels sampled nearest (Hanatoka's: Options' Screen Filter Nearest) instead of the original's linear
 		void setNearest2D(bool nearest)					{ mNearest2D = nearest; }
+		// The touch controls' SVGs (AirStrikeTitle::mTouchArt, HudTexture::TouchArt's order): drawn rasterised at their size
+		void setTouchArt(std::vector<std::span<const uint8>> art)	{ mTouchArt = std::move(art); }
 
 	private:
 		struct NormalAxes
@@ -120,6 +122,7 @@ namespace hanatoka::airstrike
 			const std::array<int, 4>& viewport);
 		void drawBrightness(gpu::Renderer& renderer, int width, int height);
 		const TileSheet& hudTexture(gpu::Renderer& renderer, HudTexture texture);
+		const TileSheet& touchTexture(gpu::Renderer& renderer, HudTexture texture, int pixels);	// remade when the size changes
 		void setBlend(gpu::Renderer& renderer, gpu::DrawState& state, BlendMode blend);
 		const std::vector<gpu::Vertex>& modelVertices(const Model& model);
 
@@ -151,6 +154,7 @@ namespace hanatoka::airstrike
 		std::vector<std::vector<TileBatch>> mChunkTiles;		// per chunk
 		std::map<std::string, gpu::TextureId> mSkins;			// by name; NO_TEXTURE if it can't load
 		std::map<HudTexture, TileSheet> mHudTextures;
+		std::vector<std::span<const uint8>> mTouchArt;
 		std::map<const Shadow*, gpu::TextureId> mShadowTextures;	// the level's shadow maps; NO_TEXTURE if none
 		std::map<const Model*, ModelCache> mModels;
 	};

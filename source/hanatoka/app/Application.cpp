@@ -219,6 +219,15 @@ namespace hanatoka::app
 		}
 		if (event.type == SDL_EVENT_DROP_FILE && !mGameStarted && !mVersions.empty() && nullptr != event.drop.data)
 			setUpFrom(platform::pathFromUtf8(event.drop.data), true);
+		// The touch controls take their fingers; while one is shown, the mouse SDL makes from fingers stays out of the input
+		// (it would steer and fire; a release still passes, so no button stays down)
+		int width = 0, height = 0;
+		SDL_GetWindowSize(mWindow.getSdlWindow(), &width, &height);
+		mTouch.handleEvent(event, float(width), float(height));
+		const bool touchMouse = (event.type == SDL_EVENT_MOUSE_MOTION && event.motion.which == SDL_TOUCH_MOUSEID)
+			|| (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN && event.button.which == SDL_TOUCH_MOUSEID);
+		if (touchMouse && mTouch.isAnyEnabled())
+			return;
 		mInput.handleEvent(event);
 	}
 
@@ -390,6 +399,7 @@ namespace hanatoka::app
 			context.mSeconds = gameSeconds;
 			// (-framestep runs are checks: the player's live input left out so two runs match)
 			context.mInput = (mFrameStep > 0.0 || (mDevMode && mDevMode->wantsKeyboard())) ? nullptr : &mInput;
+			context.mTouch = (nullptr != context.mInput) ? &mTouch : nullptr;
 			context.mImage = &mImage;
 			context.mRenderer = gpu::getRenderer(mWindow.getBackend());
 			mAudioSamples.clear();
@@ -405,6 +415,7 @@ namespace hanatoka::app
 			mParts.mAudioMs = context.mAudioMs + double(SDL_GetTicksNS() - audioStart) / 1e6;
 		}
 		mInput.endFrame();
+		mTouch.endFrame();
 		const double gameMs = double(SDL_GetTicksNS() - start) / 1e6;
 		const uint64 audioStart = SDL_GetTicksNS();
 		if (mAudio.isOpen())

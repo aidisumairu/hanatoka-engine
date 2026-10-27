@@ -283,6 +283,21 @@ namespace hanatoka::airstrike
 			mWindow = mApplication->getWindow().getSdlWindow();
 			mCursorCaptured = false;
 		}
+		// The touch controls (on a touchscreen, the title having their art): laid out in the window's safe area, shown in
+		// play only (no menu, dialog, pause, loading or intro; not at the level's end or the game over)
+		mTouch = context.mTouch;
+		if (nullptr != mTouch && nullptr != mApplication && nullptr != mWindow)
+		{
+			int windowWidth = 0, windowHeight = 0, safeX = 0, safeY = 0, safeWidth = 0, safeHeight = 0;
+			SDL_GetWindowSize(mWindow, &windowWidth, &windowHeight);
+			mApplication->getWindow().getSafeArea(safeX, safeY, safeWidth, safeHeight);
+			mTouchPlay.layout(*mTouch, float(windowWidth), float(windowHeight),
+				{ float(safeX), float(safeY), float(safeWidth), float(safeHeight) }, mApplication->getWindow().getContentScale());
+			const bool inPlay = !mTitle.mTouchArt.empty() && context.mInput->hasTouchscreen() && !mMenus.isOpen() && !mPaused
+				&& !mPauseMenu && !mLevelPending && !mIntro.isRunning() && !mWorld->level()->mIntermission && !mWorld->gameOver()
+				&& !mWorld->levelEnded();
+			mTouchPlay.update(*mTouch, inPlay, float(std::min(context.mSeconds, 0.1)));
+		}
 		// The image at the window's resolution (user, 2026-10-26: the 3D drawn at the chosen Resolution, as the originals
 		// drew at their video mode; fullscreen the display's): the largest 4:3 in the window's pixels (the originals' and
 		// the 2D layer's shape: a wider window pillarboxed), the renderer's target and depth remade at its next beginFrame
@@ -334,8 +349,10 @@ namespace hanatoka::airstrike
 			// motion since the last frame as the offset (y up). Steering with the cursor (AirStrike 3D's): the mouse over
 			// the image, the window holding it (not relative, so the System Cursor setting can show the system's)
 			mWorld->setCursorOffset(context.mInput->getMouseDeltaX(), -context.mInput->getMouseDeltaY());
-			if (float x = 0.0f, y = 0.0f; mWorld->cursorSteering()
-				&& mouseInImage(*context.mInput, context.mImage->getWidth(), context.mImage->getHeight(), x, y))
+			// (the touch controls shown: the cursor doesn't steer)
+			if (float x = 0.0f, y = 0.0f; mTouchPlay.isShown())
+				mWorld->setCursor(-1.0f, -1.0f);
+			else if (mWorld->cursorSteering() && mouseInImage(*context.mInput, context.mImage->getWidth(), context.mImage->getHeight(), x, y))
 				mWorld->setCursor(x, y);
 		}
 		// The cursor captured while the game has the input and a player to steer (the dev UI keeps it otherwise)
@@ -388,6 +405,12 @@ namespace hanatoka::airstrike
 		mMenuLayer.clear();
 		menuAction(mMenus.frame(float(std::min(context.mSeconds, 0.1)), mMenuLayer));
 		mQuads = mHud.quads();
+		if (nullptr != mTouch && mTouchPlay.isShown())
+		{
+			Layer2D touch;
+			mTouchPlay.addQuads(touch, *mTouch, touchToLayer(width, height));
+			mQuads.insert(mQuads.end(), touch.quads().begin(), touch.quads().end());
+		}
 		// Show FPS (config.ini's [Debug] ShowFPS), white at (20, 200): II's HUD_DrawStats (0x40aa40, in G_Frame after the
 		// HUD and the fade) "FPS: %3i"; AirStrike 3D's (0x40e0d0, the scene's, not a preview's) "FPS:" and the count at
 		// (150, 200). Counted only while shown: per frame, the rate set every half second of frame time to twice the frames
@@ -550,6 +573,25 @@ namespace hanatoka::airstrike
 		return true;
 	}
 
+	TouchPlay::ToLayer AirStrikeGame::touchToLayer(int imageWidth, int imageHeight) const
+	{
+		int pixelsWide = 0, pixelsHigh = 0;
+		if (nullptr == mWindow || nullptr == mApplication || imageWidth <= 0 || imageHeight <= 0
+			|| !SDL_GetWindowSizeInPixels(mWindow, &pixelsWide, &pixelsHigh) || pixelsWide <= 0 || pixelsHigh <= 0)
+			return {};
+		const platform::gpu::Rect rect = platform::gpu::computeGameRect(pixelsWide, pixelsHigh, imageWidth, imageHeight,
+			mApplication->getWindow().getPresentation());
+		const Rect2D area = layer2DRect(imageWidth, imageHeight);
+		if (rect.mWidth <= 0.0f || rect.mHeight <= 0.0f || area.mWidth <= 0 || area.mHeight <= 0)
+			return {};
+		// window → the window's pixels → the image's → the layer's
+		const float density = std::max(SDL_GetWindowPixelDensity(mWindow), 0.01f);
+		const float toImageX = float(imageWidth) / rect.mWidth, toImageY = float(imageHeight) / rect.mHeight;
+		const float toLayerX = SCREEN_2D_WIDTH / float(area.mWidth), toLayerY = SCREEN_2D_HEIGHT / float(area.mHeight);
+		return { density * toImageX * toLayerX, (-rect.mX * toImageX - float(area.mX)) * toLayerX,
+			density * toImageY * toLayerY, (-rect.mY * toImageY - float(area.mY)) * toLayerY };
+	}
+
 	void AirStrikeGame::runMenus(const platform::Input& input, int imageWidth, int imageHeight)
 	{
 		// The mouse over the window into the 2D layer's 800 × 600 (the original: × 800 / the display's width, both axes;
@@ -706,6 +748,9 @@ namespace hanatoka::airstrike
 			mOptions = mMenus.options();
 			applyOptions();
 			saveOptions();
+			// (written now: a phone's app is killed in the background rather than quit, and never reaches the exit's save)
+			if (nullptr != mApplication)
+				mApplication->saveSettings();
 			break;
 		case Menus::Action::ApplyDisplay:
 			mOptions = mMenus.options();
@@ -916,6 +961,7 @@ namespace hanatoka::airstrike
 		mWorld->setDifficulty(difficulty);
 		mWorld->startLevel(*level, mMap, mTerrain, helicopters);
 		mRenderer = std::make_unique<LevelRenderer>(mFiles, mTitle.mEngine);
+		mRenderer->setTouchArt(mTitle.mTouchArt);
 		mRenderer->setLevel(*level, mMap, mTerrain);
 		mRenderer->setBrightness(mOptions.mBrightness);
 		mRenderer->setNearest2D(mOptions.mScreenFilter == int(platform::FilterMode::Nearest));
@@ -963,6 +1009,7 @@ namespace hanatoka::airstrike
 			PlayerAction::MISSILE, PlayerAction::NEXT_MISSILE, PlayerAction::POWER_UP, PlayerAction::NEXT_POWER_UP,
 			PlayerAction::AHEAD, PlayerAction::BACK, PlayerAction::LEFT, PlayerAction::RIGHT };
 		constexpr size_t MOVE_ROWS = 6;
+		static_assert(TouchPlay::ROWS == Menus::BINDINGS);
 		const std::array<bool, 256> held = heldKeys(input);
 		const std::vector<platform::GamepadState>& pads = input.getGamepads();
 		const size_t players = mWorld->multiplayer() ? 2 : 1;
@@ -979,6 +1026,9 @@ namespace hanatoka::airstrike
 			const bool mouse = device == Menus::DEVICE_MOUSE;
 			std::array<float, Menus::BINDINGS> depth = {};
 			std::array<bool, Menus::BINDINGS> trigger = {};
+			// (Hanatoka's touch controls: player 1's rows, as a gamepad's)
+			if (player == 0 && nullptr != mTouch)
+				depth = mTouchPlay.depths(*mTouch);
 			if (nullptr != pad)
 			{
 				for (size_t row = 0; row < Menus::BINDINGS; ++row)
@@ -1064,7 +1114,7 @@ namespace hanatoka::airstrike
 		bool start = false;
 		for (const platform::GamepadState& pad : pads)
 			start = start || pad.mButtons[SDL_GAMEPAD_BUTTON_START];
-		const bool startPressed = start && !mPadsHeld[size_t(Menus::PAD_START)];
+		const bool startPressed = (start && !mPadsHeld[size_t(Menus::PAD_START)]) || (nullptr != mTouch && mTouchPlay.pausePressed(*mTouch));
 		mPadsHeld[size_t(Menus::PAD_START)] = start;
 		if ((pressedOnce(0x1b) || startPressed) && mTitle.mMenus)
 		{

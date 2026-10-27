@@ -48,7 +48,8 @@ Milestones: [TASKS.md](TASKS.md). Session state and next steps: [CHECKPOINT.md](
 
 CMake 3.28+ and a C++20 compiler (Visual Studio 2022 on Windows). libhanahanu comes as the `libhanahanu` submodule
 (`git submodule update --init`) or the sibling checkout `../libhanahanu`. Its `deps/` folder needs the libraries listed
-in libhanahanu's README. The rest is fetched at configure time.
+in libhanahanu's README. **Rust** (rustup, cargo on the PATH) for resvg, the SVG renderer; for Android also
+`rustup target add aarch64-linux-android`. The rest is fetched at configure time (resvg's crates by cargo).
 
 ```
 cmake --preset msvc                    # or: linux
@@ -91,13 +92,15 @@ packages):
 | [libopenmpt](https://lib.openmpt.org) | 0.7.13 | the sequels' MO3 tracker music | BSD-3-Clause (OpenMPT Devs) |
 | [minimp3](https://github.com/lieff/minimp3), [stb_vorbis](https://github.com/nothings/stb) | bundled with libopenmpt | MO3's compressed samples | CC0 (lieff); public domain or MIT (Sean Barrett) |
 | [zlib](https://zlib.net) | 1.3.1 | the data setup's zips | zlib (Jean-loup Gailly and Mark Adler) |
-| [nanosvg](https://github.com/memononen/nanosvg) | commit 239e102 | Hanatoka's splash (its logo's layers rasterised) | zlib (Mikko Mononen) |
+| [resvg](https://github.com/linebender/resvg) | 0.48.1 | SVG rendering: the splash's logo, the touch controls' art (its crates' notices in the packages) | Apache-2.0 or MIT (the resvg authors) |
+| [Corrosion](https://github.com/corrosion-rs/corrosion) | 0.6.1 | builds resvg's Rust crate from CMake (build only) | MIT (the Corrosion developers) |
 | [Vulkan headers](https://github.com/KhronosGroup/Vulkan-Headers) | Vulkan SDK 1.4 | the Vulkan backend (through libhanahanu) | Apache-2.0 or MIT (The Khronos Group) |
 | [VulkanMemoryAllocator](https://github.com/GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator) | 3.4.0 | Vulkan memory (through libhanahanu) | MIT (Advanced Micro Devices) |
 | [D3D12MemoryAllocator](https://github.com/GPUOpen-LibrariesAndSDKs/D3D12MemoryAllocator) | 3.2.0 | Direct3D 12 memory (through libhanahanu) | MIT (Advanced Micro Devices) |
 | [DirectX 12 Agility SDK](https://devblogs.microsoft.com/directx/directx12agility/) | 1.619.6 | the Direct3D 12 runtime shipped beside the game (through libhanahanu) | Microsoft's DirectX SDK license |
 
-Build tools: the Windows SDK's FXC and DXC (Direct3D shaders), the Vulkan SDK's glslangValidator (optional, SPIR-V).
+Build tools: the Windows SDK's FXC and DXC (Direct3D shaders), the Vulkan SDK's glslangValidator (optional, SPIR-V), Rust
+(cargo, for resvg).
 
 ## License
 

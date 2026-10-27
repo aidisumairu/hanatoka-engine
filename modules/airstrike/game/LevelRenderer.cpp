@@ -8,6 +8,7 @@
 #include "airstrike/game/View.h"
 #include "airstrike/game/World.h"
 #include "hanatoka/Hanahanu.h"
+#include "hanatoka/svg/Svg.h"
 #include "hanahanu/core/Log.h"
 #include "hanahanu/platform/gpu/GpuBackend.h"
 
@@ -670,6 +671,23 @@ namespace hanatoka::airstrike
 		return it->second;
 	}
 
+	const LevelRenderer::TileSheet& LevelRenderer::touchTexture(Renderer& renderer, HudTexture texture, int pixels)
+	{
+		pixels = std::clamp(pixels, 1, 4096);
+		TileSheet& sheet = mHudTextures[texture];
+		if (sheet.mWidth == uint32(pixels))
+			return sheet;
+		if (sheet.mTexture != NO_TEXTURE)
+			renderer.destroyTexture(sheet.mTexture);
+		sheet = {};
+		sheet.mWidth = sheet.mHeight = uint32(pixels);			// (also when it fails: not tried again at this size)
+		const size_t art = size_t(texture) - size_t(HudTexture::TouchArt);
+		if (const std::vector<uint32> texels = (art < mTouchArt.size()) ? rasterizeSvg(mTouchArt[art], pixels, pixels) : std::vector<uint32>();
+			!texels.empty())
+			sheet.mTexture = renderer.createTexture(pixels, pixels, texels.data(), false);
+		return sheet;
+	}
+
 	void LevelRenderer::draw2D(Renderer& renderer, std::span<const Quad2D> quads, int width, int height)
 	{
 		// R_Setup2D (0x430880): the viewport the whole screen, an orthographic projection of 800 × 600 with y down
@@ -707,7 +725,10 @@ namespace hanatoka::airstrike
 			}
 			else
 			{
-				const TileSheet& sheet = hudTexture(renderer, quad.mTexture);
+				// (the touch controls' SVGs at their size in the image's pixels)
+				const TileSheet& sheet = isTouchArt(quad.mTexture)
+					? touchTexture(renderer, quad.mTexture, int(std::lround(std::abs(w) * float(area.mWidth) / SCREEN_2D_WIDTH)))
+					: hudTexture(renderer, quad.mTexture);
 				setSkinStage(stage, sheet.mTexture);
 				if (quad.mTextureSize && sheet.mWidth > 0 && sheet.mHeight > 0)
 				{

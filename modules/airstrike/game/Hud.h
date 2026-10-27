@@ -47,7 +47,9 @@ namespace hanatoka::airstrike
 		LoadingComics, LoadingComicsEnd = LoadingComics + 26,
 		DivoGamesLogo,								// (the intros' built-in page: gfx\logo.tga)
 		// AirStrike 3D II's intro comic's pieces (introComic), in IntroPageStory1 … 4's order
-		IntroComic, IntroComicEnd = IntroComic + 42 };
+		IntroComic, IntroComicEnd = IntroComic + 42,
+		// (Hanatoka's) the touch controls' art, the game repo's SVGs (AirStrikeTitle::mTouchArt): touchArt()
+		TouchArt, TouchArtEnd = TouchArt + 18 };
 
 	// The intro comic's piece i (0 … 41): gfx\ui\comix\intro\Frame#<name>.tga, Story1's eight (1_<row>_<column>), Story2's
 	// eight, Story3's sixteen, Story4's ten (0x40f1e0, 0x40f280, 0x40f310, 0x4100b0)
@@ -57,6 +59,11 @@ namespace hanatoka::airstrike
 	// gfx\ui\comix\loading<comic + 1>_<column + 1>_<row + 1> (0x40acc0); Gulf Thunder's (comic −1) row 0 … 1, column
 	// 0 … 3, loading1_<row>_<column> (0x40ac20)
 	HudTexture loadingComic(int comic, int column, int row);
+
+	// The touch controls' art in AirStrikeTitle::mTouchArt's order (hanatoka_embed_touch_art), each normal then pressed
+	enum class TouchArt : uint8 { StickBase, StickKnob, Fire, Missile, Item, SwitchWeapon, SwitchMissile, SwitchItem, Pause, Count };
+	inline HudTexture touchArt(TouchArt art, bool pressed)	{ return HudTexture(uint8(HudTexture::TouchArt) + uint8(art) * 2 + (pressed ? 1 : 0)); }
+	inline bool isTouchArt(HudTexture texture)		{ return texture >= HudTexture::TouchArt && texture < HudTexture::TouchArtEnd; }
 
 	struct HudTextureFile
 	{

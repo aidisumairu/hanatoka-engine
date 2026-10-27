@@ -1086,7 +1086,55 @@ a 3440 × 1440 window, pillarboxed). **Not checked by me**: Options, the wheel a
    GPUs don't store it). Checked: Windows Debug clean, the tests pass, the Android tree compiled clean, II on desktop
    OpenGL 4.6 (debug context) draws the splash and intros, no GL errors. **Not checked**: on a device (the GPU time line
    on the phone, the debug output there).
-   **Next**: (c) the touch controls in play.
+   **(c) built (2026-10-27, the user to test)**: the touch controls in play (`TouchPlay`, modules/airstrike/game): the
+   game repos' **SVGs** (`hanatoka_embed_touch_art` in cmake/HanatokaEmbed.cmake, `AirStrikeTitle::mTouchArt`, one CMake
+   line and two in each Main.cpp) at preview_ingame.png's places in the safe area (scaled by its height, the smallest
+   button ≥ 48 dp), drawn on the 2D layer (`HudTexture::TouchArt`, rasterised by `LevelRenderer::touchTexture` at their
+   size in the image's pixels, again when it changes), pressed art while held, the knob on the stick. The stick and
+   buttons feed player 1's rows as a gamepad's (`depths`: AirStrike 3D's 8 directions from half depth), pause opens the
+   pause menu (as Start); shown only in play (no menu, dialog, pause, loading, intro, level end, game over) on a
+   touchscreen, faded 0.25 s, opacity 0.8. The application routes fingers (`Application::mTouch`, `FrameContext::mTouch`;
+   libhanahanu's new `TouchControls::isAnyEnabled`) and leaves out SDL's mouse made from fingers while a control is shown
+   (a release still passes); the cursor doesn't steer then. **resvg replaces nanosvg** (user decision, 2026-10-27: the
+   SVGs' glows, scratched metal and clipping; librsvg considered and dropped): cmake/HanatokaResvg.cmake (resvg 0.48.1,
+   Corrosion 0.6.1, the C API crate as a static library, no default features), hanatoka::svg (`rasterizeSvg`,
+   `svgBounds`), the splash's layers each their own SVG; the packages' notices list resvg's 29 crates (their license
+   files from cargo's registry at configure time). **Rust is now a build requirement** (installed by the user on Windows,
+   by me in WSL Ubuntu with rustup; `aarch64-linux-android` added on Windows). Checked: Windows Debug clean, 160 tests
+   (TouchPlay's layout / rows / fade, an SVG rasterised); the three games built Debug; II's mission 1 with the controls
+   forced on (a temporary edit, removed) drawn at the preview's places with resvg's full look; the splash drawn by resvg;
+   Linux (WSL, GCC) clean and the tests pass; Android compiled clean (Rust target aarch64-linux-android). **Not
+   checked**: real fingers (no touchscreen here), the fade, the APK on the phone. **To note for the web build**: resvg
+   needs Rust's `wasm32-unknown-emscripten` target there. **Side effect fixed**: an `-renderer=opengl` check run saved
+   OpenGL into II's settings.json; set back to d3d12 (the Windows default).
+   **Phone test session (2026-10-27, by adb on the user's vivo I2501: Android 16, Adreno 840, 3168 × 1440, 60 / 90 / 120 /
+   144 Hz)**: AirStrike 3D II's APK set up from a zip of the original install (the set-up copy has `dataexe.bin`, not the
+   exe: refused, correctly), the intros, menus and mission 1 played. **GLES**: OpenGL ES 3.2, tier floor, no GL
+   warnings. **FPS limit**: was stuck at 60 because `Window::applyFrameRate` looked `ANativeWindow_setFrameRate*` up with
+   `dlsym(RTLD_DEFAULT)`, which never finds libandroid.so's symbols; now from `dlopen("libandroid.so")`: with a 144 cap
+   the display went to 120 Hz (vivo chose 120, not 144) and the menu measured 119.9 fps (SurfaceFlinger timestats). One
+   later reading in play gave 64 fps, not explained yet (pause menu, heat or load; the phone disconnected before a
+   recheck). **Touch controls**: shown after the radio talk at the preview's places with resvg's full look; the stick
+   (pressed art, knob at the rim, the helicopter moved), fire (shots, score), missile (pressed), pause (the pause menu,
+   controls hidden) all work. **Fixed meanwhile**: options were only written at exit, which an Android app never reaches
+   (killed in the background): `OptionsChanged` now writes settings.json too; libhanahanu's log goes to logcat on Android
+   (tag `hanahanu`; vivo throttles this app's logcat, so); a debug-key APK is debuggable (`debuggable !keystore`:
+   `adb shell run-as org.hanatoka.airstrike3dii cat files/log.txt`). Seen for (e) / (f): the mouse cursor drawn without a
+   mouse; a quick adb tap (shorter than a frame) only moves the menus' highlight, a 120 ms press activates (real fingers
+   do; the stray Options press was the user's own finger). The phone dropped off USB twice (adb restarted once).
+   **The 64 fps explained and fixed (2026-10-28, on the phone)**: OpenGL ES ran at the floor tier, so the GL renderer
+   re-uploaded its vertices with `glBufferData` per draw; the dev mode's frame times (Performance, Save frame times) put
+   it at render 28 ms of CPU a frame against update 0.1 ms and GPU 12 ms in the heavy intro2 (35 fps; Render Scale 50 %
+   and V-Sync off changed nothing; Vulkan drew the same menu at 213 fps). libhanahanu now reads `EXT_buffer_storage`
+   on ES (`glBufferStorageEXT`; base-vertex draws core in 3.2 or EXT / OES): the persistent ring, tier mid: intro2
+   uncapped 35 → 264 fps (CPU 21.8 → 2.1 ms, GPU 12.3 → 2.3 ms); in mission 1 with Fire held 92 fps, the display's
+   full 90 Hz. The phone itself also lowers its refresh rate when hot (thermal status 3 after a long session: 120 →
+   90 Hz, not ours). **Found on the way, not fixed**: on Vulkan the image is drawn rotated 90° on the phone (the
+   swapchain set up for the panel's portrait orientation: pre-rotation / currentTransform to handle in libhanahanu's
+   vulkan backend); the dev mode works on Android (`"DevMode": true` in settings.json) but its windows take the
+   touches (fine for testing). `simpleperf` needs `security.perf_harden 0` on the phone (the user's call, not set).
+   **Next**: the Vulkan rotation on Android; (d) Touchscreen in Configure Controls (drag, Size, Opacity, Reset), then (e),
+   (f).
 
 **Weapon Switching's Press to Switch for all three switches** (user, 2026-10-26, the user to test): Switch Missiles
 and Switch Item now one per press too, as Switch Weapon (AirStrikeGame's key rows 1, 3, 5). Checked: Debug build

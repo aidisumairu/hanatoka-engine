@@ -83,7 +83,9 @@ add_library(hanatoka_airstrike_game STATIC
 	game/DevPanels.cpp
 	game/DevPanels.h
 	game/LevelRenderer.cpp
-	game/LevelRenderer.h)
+	game/LevelRenderer.h
+	game/TouchPlay.cpp
+	game/TouchPlay.h)
 add_library(hanatoka::airstrike_game ALIAS hanatoka_airstrike_game)
 hanatoka_target_options(hanatoka_airstrike_game)
-target_link_libraries(hanatoka_airstrike_game PUBLIC hanatoka::airstrike hanatoka::app hanatoka::splash)
+target_link_libraries(hanatoka_airstrike_game PUBLIC hanatoka::airstrike hanatoka::app hanatoka::splash hanatoka::svg)
