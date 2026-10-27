@@ -120,12 +120,16 @@ namespace hanatoka::airstrike
 		bool mouseInImage(const platform::Input& input, int imageWidth, int imageHeight, float& x, float& y) const;
 		// The touch controls' window coordinates into the 2D layer's 800 × 600 (as mouseInImage, then the layer's rectangle)
 		TouchPlay::ToLayer touchToLayer(int imageWidth, int imageHeight) const;
-		// The touch controls' player: player 1 alone; in 2 Players the one whose device is Touchscreen (−1: none)
+		// The devices present to the menus, each player's device in use (mDevicesNow), the mouse's player; true on a
+		// touchscreen with the title's touch art
+		bool updateDevices(const platform::Input& input);
+		// The touch controls' player (user, 2026-10-28): player 1 alone; in 2 Players the one whose device in use is
+		// Touchscreen (−1: none)
 		int touchPlayer() const
 		{
 			if (!mWorld->multiplayer())
 				return 0;
-			return (mOptions.mDevices[0] == Menus::DEVICE_TOUCH) ? 0 : (mOptions.mDevices[1] == Menus::DEVICE_TOUCH) ? 1 : -1;
+			return (mDevicesNow[0] == Menus::DEVICE_TOUCH) ? 0 : (mDevicesNow[1] == Menus::DEVICE_TOUCH) ? 1 : -1;
 		}
 		bool runIntro(app::FrameContext& context);		// false once the intros are over (the frame then the menus')
 		void runSound(app::FrameContext& context);		// the sound's frame and this frame's samples
@@ -162,6 +166,7 @@ namespace hanatoka::airstrike
 		std::array<float, 4> mTriggerPhase = {};
 		std::array<float, 2 * Menus::BINDINGS> mSwitchHeld = {};	// per player and binding: Hold to Scroll's time to its next step
 		std::vector<std::string> mPadNames;			// the gamepads connected, as the menus have them
+		std::array<std::string, 2> mDevicesNow = { "Mouse", "Keyboard" };	// each player's device in use (updateDevices)
 		Progress::Score mEndScore;					// the ended game's player 1 score and rank, for the name entry		// per player, Primary and Missile Attack: Trigger Fire Rate's pulse
 		Menus::Options mOptions;
 		// The pause (0x543298) and its menu (0x54329b: no HUD meanwhile); the level running and how it started, for the

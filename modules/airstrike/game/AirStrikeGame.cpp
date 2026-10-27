@@ -287,10 +287,9 @@ namespace hanatoka::airstrike
 		// play only (no menu, dialog, pause, loading or intro; not at the level's end or the game over) and for a player
 		// (touchPlayer); Configure Controls' edit view shows them too, not pressed. The player's size, opacity and places
 		mTouch = context.mTouch;
+		const bool touchscreen = nullptr != context.mInput && updateDevices(*context.mInput);
 		if (nullptr != mTouch && nullptr != mApplication && nullptr != mWindow)
 		{
-			const bool touchscreen = !mTitle.mTouchArt.empty() && context.mInput->hasTouchscreen();
-			mMenus.setTouchscreen(touchscreen);
 			int windowWidth = 0, windowHeight = 0, safeX = 0, safeY = 0, safeWidth = 0, safeHeight = 0;
 			SDL_GetWindowSize(mWindow, &windowWidth, &windowHeight);
 			mApplication->getWindow().getSafeArea(safeX, safeY, safeWidth, safeHeight);
@@ -1039,7 +1038,7 @@ namespace hanatoka::airstrike
 		const size_t players = mWorld->multiplayer() ? 2 : 1;
 		for (size_t player = 0; player < players; ++player)
 		{
-			const std::string& device = mOptions.mDevices[player];
+			const std::string& device = mDevicesNow[player];
 			const platform::GamepadState* pad = nullptr;
 			if (Menus::isPadDevice(device))
 			{
@@ -1259,8 +1258,22 @@ namespace hanatoka::airstrike
 			mWorld->setAnalogMovement(mOptions.mAnalogMovement);
 			// (Mouse Movement: changed in the menus, so the window's mouse mode follows at the next capture)
 			mWorld->setCursorSteering((mTitle.mEngine == EngineVersion::AirStrike3D) == (mOptions.mMouseMovement == 0));
-			mWorld->setMousePlayer((mOptions.mDevices[0] == Menus::DEVICE_MOUSE) ? 0 : (mOptions.mDevices[1] == Menus::DEVICE_MOUSE) ? 1 : -1);
 		}
+	}
+
+	bool AirStrikeGame::updateDevices(const platform::Input& input)
+	{
+		// (Hanatoka's, user 2026-10-27: only what is connected) the devices present to the menus; each player's device in
+		// use (Menus::devicesInUse; the settings keep the chosen one); the mouse's player
+		const bool touchscreen = !mTitle.mTouchArt.empty() && input.hasTouchscreen();
+		mMenus.setDevicesPresent(input.hasMouse(), input.hasKeyboard(), touchscreen);
+		std::vector<std::string> padNames;
+		for (const platform::GamepadState& pad : input.getGamepads())
+			padNames.push_back(pad.mName);
+		mDevicesNow = Menus::devicesInUse(mOptions.mDevices, input.hasMouse(), input.hasKeyboard(), touchscreen, padNames);
+		if (mWorld)
+			mWorld->setMousePlayer((mDevicesNow[0] == Menus::DEVICE_MOUSE) ? 0 : (mDevicesNow[1] == Menus::DEVICE_MOUSE) ? 1 : -1);
+		return touchscreen;
 	}
 
 	void AirStrikeGame::saveOptions()

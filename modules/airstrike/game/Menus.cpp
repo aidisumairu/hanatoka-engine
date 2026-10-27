@@ -447,6 +447,25 @@ namespace hanatoka::airstrike
 		}
 	}
 
+	std::array<std::string, 2> Menus::devicesInUse(const std::array<std::string, 2>& chosen, bool mouse, bool keyboard,
+		bool touchscreen, const std::vector<std::string>& pads)
+	{
+		std::array<std::string, 2> inUse;
+		for (size_t player = 0; player < 2; ++player)
+		{
+			const std::string& device = chosen[player];
+			const bool present = (device == DEVICE_KEYBOARD) ? keyboard : (device == DEVICE_MOUSE) ? mouse
+				: (device == DEVICE_TOUCH) ? touchscreen : std::find(pads.begin(), pads.end(), device) != pads.end();
+			inUse[player] = (present || !touchscreen) ? device : std::string(DEVICE_TOUCH);
+		}
+		if (inUse[0] == DEVICE_TOUCH && inUse[1] == DEVICE_TOUCH)
+		{
+			const size_t back = (chosen[1] == DEVICE_TOUCH) ? 0 : 1;
+			inUse[back] = chosen[back];
+		}
+		return inUse;
+	}
+
 	void Menus::writeOptions(const Options& options, JsonValue& game)
 	{
 		game["Brightness"] = double(options.mBrightness);
@@ -2251,10 +2270,14 @@ namespace hanatoka::airstrike
 				push(mTouchLayout);
 			else if (item.mId == DEVICE_ROW)
 			{
-				// (Hanatoka's) the next device: Keyboard, Mouse & Keyboard, Touchscreen (on one), the gamepads connected (the
+				// (Hanatoka's) the next device of those present: Keyboard, Mouse & Keyboard, Touchscreen, the gamepads (the
 				// player's own while unplugged), past the other player's mouse, touchscreen or gamepad; Mouse & Keyboard puts
 				// the mouse's buttons on this player's attacks
-				std::vector<std::string> devices = { DEVICE_KEYBOARD, DEVICE_MOUSE };
+				std::vector<std::string> devices;
+				if (mKeyboard)
+					devices.push_back(DEVICE_KEYBOARD);
+				if (mMouse)
+					devices.push_back(DEVICE_MOUSE);
 				if (mTouchscreen)
 					devices.push_back(DEVICE_TOUCH);
 				devices.insert(devices.end(), mPadNames.begin(), mPadNames.end());
@@ -2613,8 +2636,8 @@ namespace hanatoka::airstrike
 		}
 
 		// The drawn cursor (the system cursor setting 0x49f904 off; on, UI_Frame shows the OS's and draws none): white,
-		// menu\cursor_1 blended then cursor_2 added
-		if (mOptions.mSystemCursor)
+		// menu\cursor_1 blended then cursor_2 added. (Hanatoka's: none without a mouse)
+		if (mOptions.mSystemCursor || !mMouse)
 			return action;
 		layer.setColor(0xffffffu, false);
 		layer.addPicture(HudTexture::Cursor1, mMouseX - 4, mMouseY - 2, BlendMode::Alpha);

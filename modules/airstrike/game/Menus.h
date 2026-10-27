@@ -229,8 +229,19 @@ namespace hanatoka::airstrike
 		void setOptions(const Options& options)				{ mOptions = options; }
 		// The gamepads connected, by name (Configure Controls' Device values)
 		void setPadNames(std::vector<std::string> names)	{ mPadNames = std::move(names); }
-		// A touchscreen with the title's touch art: Touchscreen among Configure Controls' devices
-		void setTouchscreen(bool touchscreen)				{ mTouchscreen = touchscreen; }
+		// The devices present (Hanatoka's, user 2026-10-27: only what is connected): Configure Controls offers Mouse &
+		// Keyboard with a mouse, Keyboard with a physical keyboard, Touchscreen on one with the title's touch art (a
+		// player's own kept while it's unplugged); no drawn cursor without a mouse
+		// Each player's device in use: the chosen one, or Touchscreen while that's unplugged (one player's: the one who chose
+		// it, else player 1)
+		static std::array<std::string, 2> devicesInUse(const std::array<std::string, 2>& chosen, bool mouse, bool keyboard,
+			bool touchscreen, const std::vector<std::string>& pads);
+		void setDevicesPresent(bool mouse, bool keyboard, bool touchscreen)
+		{
+			mMouse = mouse;
+			mKeyboard = keyboard;
+			mTouchscreen = touchscreen;
+		}
 		// (Hanatoka's) the touch controls' edit view open (Configure Controls' Edit Layout): the game shows the controls and
 		// drags them (setTouchOffset; OptionsChanged once let go), its Reset and Done buttons over them
 		bool editingTouch() const							{ return !mStack.empty() && mStack.back()->mKind == Kind::TouchLayout; }
@@ -553,7 +564,7 @@ namespace hanatoka::airstrike
 		std::array<std::array<int, 2>, BINDINGS> mShownBindings = {};
 		int mControlsSet = 0;						// 0x21108ac
 		std::vector<std::string> mPadNames;
-		bool mTouchscreen = false;
+		bool mMouse = true, mKeyboard = true, mTouchscreen = false;
 		bool mCapturing = false;					// 0x221915e
 		double mTimeMs = 0.0;						// 0x49f91c: the clock the capture's marker blinks by
 	};

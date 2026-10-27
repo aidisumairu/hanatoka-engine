@@ -445,7 +445,7 @@ HANATOKA_TEST(menus_touchscreen_device)
 	Menus::Options options = testOptions();
 	options.mDevices = { "Mouse", "Keyboard" };
 	f.mMenus.setOptions(options);
-	f.mMenus.setTouchscreen(true);
+	f.mMenus.setDevicesPresent(true, true, true);
 	f.mMenus.mouseMoved(400, 335);
 	f.mMenus.leftClick();
 	f.mMenus.frame(0.5f, f.mLayer);
@@ -473,11 +473,37 @@ HANATOKA_TEST(menus_touchscreen_device)
 	f.mMenus.keyDown(Menus::KEY_ESCAPE);
 	HANATOKA_CHECK(!f.mMenus.editingTouch() && f.mMenus.isOpen());
 	// Without a touchscreen it's kept while chosen, then not offered: Touchscreen → Keyboard
-	f.mMenus.setTouchscreen(false);
+	f.mMenus.setDevicesPresent(true, true, false);
 	f.mMenus.frame(0.5f, f.mLayer);
 	f.mMenus.mouseMoved(400, 530);
 	f.mMenus.leftClick();
 	HANATOKA_CHECK(f.mMenus.options().mDevices[0] == Menus::DEVICE_KEYBOARD);
+	// A phone (no mouse or keyboard): Keyboard kept while chosen → Touchscreen, which stays (nothing else present); the
+	// menus' cursor not drawn
+	f.mMenus.setDevicesPresent(false, false, true);
+	f.mMenus.leftClick();
+	HANATOKA_CHECK(f.mMenus.options().mDevices[0] == Menus::DEVICE_TOUCH);
+	f.mMenus.frame(0.5f, f.mLayer);
+	f.mMenus.leftClick();
+	HANATOKA_CHECK(f.mMenus.options().mDevices[0] == Menus::DEVICE_TOUCH);
+	f.mLayer.clear();
+	f.mMenus.frame(0.5f, f.mLayer);
+	HANATOKA_CHECK(std::none_of(f.mLayer.quads().begin(), f.mLayer.quads().end(),
+		[](const Quad2D& quad) { return quad.mTexture == HudTexture::Cursor1; }));
+}
+
+HANATOKA_TEST(menus_devices_in_use_fall_back_to_the_touchscreen)
+{
+	using Devices = std::array<std::string, 2>;
+	const std::vector<std::string> pads = { "Pad" };
+	// Everything present: as chosen; on a desktop without a touchscreen an unplugged pad stays chosen
+	HANATOKA_CHECK((Menus::devicesInUse({ "Mouse", "Pad" }, true, true, true, pads) == Devices { "Mouse", "Pad" }));
+	HANATOKA_CHECK((Menus::devicesInUse({ "Mouse", "Gone" }, true, true, false, pads) == Devices { "Mouse", "Gone" }));
+	// A phone: the mouse unplugged → Touchscreen; both unplugged → player 1's, player 2 keeping its own
+	HANATOKA_CHECK((Menus::devicesInUse({ "Mouse", "Pad" }, false, false, true, pads) == Devices { "Touchscreen", "Pad" }));
+	HANATOKA_CHECK((Menus::devicesInUse({ "Mouse", "Keyboard" }, false, false, true, pads) == Devices { "Touchscreen", "Keyboard" }));
+	// Player 2 chose it: player 1's unplugged device stays
+	HANATOKA_CHECK((Menus::devicesInUse({ "Gone", "Touchscreen" }, false, false, true, pads) == Devices { "Gone", "Touchscreen" }));
 }
 
 HANATOKA_TEST(menus_options_tabs)

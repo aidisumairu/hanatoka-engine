@@ -1150,13 +1150,24 @@ a 3440 × 1440 window, pillarboxed). **Not checked by me**: Options, the wheel a
    (`Kind::TouchLayout`) shows the controls over the game, not pressed (`TouchPlay::update`'s `live`), a finger (SDL's
    mouse from it) drags one (`TouchPlay::grab` / `dragOffset`, its centre kept in the safe area), saved when let go;
    **Reset** puts places, size and opacity back; Done or Escape returns. settings.json "Game": `TouchSize`,
-   `TouchOpacity`, `TouchPlaces` (each control's move in preview_ingame.png's pixels: the same on any screen). **My
-   choice, to confirm**: the controls play player 1 in one-player games whatever the device (as before); in 2 Players
+   `TouchOpacity`, `TouchPlaces` (each control's move in preview_ingame.png's pixels: the same on any screen). **The
+   user's rule (2026-10-28)**: the controls play player 1 in one-player games whatever the device (as before); in 2 Players
    only the player whose device is Touchscreen (none: hidden). Checked: Windows Debug clean, 162 tests (the round trip,
    a layout / drag test, the page and edit view by mouse), the three games built; the Android tree compiled clean (a
    nested struct's `= {}` default argument dropped again for Clang). **Not checked**: the page and edit view seen or
    used with a finger (no touchscreen here).
-   **Next**: (e) devices by what is connected, then (f) menus by touch.
+   **(e) built (2026-10-28, the user to test)**: `AirStrikeGame::updateDevices` each frame gives the menus the devices
+   present (`Menus::setDevicesPresent`: libhanahanu's `Input::hasMouse` / `hasKeyboard` / `hasTouchscreen`): Device
+   offers Keyboard with a physical keyboard, Mouse & Keyboard with a mouse, Touchscreen on one (a player's own kept while
+   unplugged, as the gamepads'); no drawn menu cursor without a mouse (System Cursor kept). Each player's device **in
+   use** (`Menus::devicesInUse`, `mDevicesNow`): the chosen one, or Touchscreen while it's unplugged and a touchscreen is
+   there (one player: the one who chose Touchscreen, else player 1); settings.json keeps the chosen one, so a mouse or
+   pad plugged back takes over again. readKeys, the touch controls' player and the mouse's player
+   (`World::setMousePlayer`, now set each frame, not in applyOptions) read it. The desktops are unchanged (a mouse and
+   keyboard always reported). Checked: Windows Debug clean, 163 tests (the fallback rule, the phone's device list, no
+   cursor), the three games built, the Android tree compiled clean. **Not checked**: on the phone (Mouse & Keyboard
+   gone from the list there, the cursor gone, a USB / Bluetooth mouse or keyboard plugged in and out).
+   **Next**: (f) menus by touch (swipe scroll, sliders by drag, no highlight from touch).
 
 **Weapon Switching's Press to Switch for all three switches** (user, 2026-10-26, the user to test): Switch Missiles
 and Switch Item now one per press too, as Switch Weapon (AirStrikeGame's key rows 1, 3, 5). Checked: Debug build
