@@ -1133,8 +1133,17 @@ a 3440 × 1440 window, pillarboxed). **Not checked by me**: Options, the wheel a
    swapchain set up for the panel's portrait orientation: pre-rotation / currentTransform to handle in libhanahanu's
    vulkan backend); the dev mode works on Android (`"DevMode": true` in settings.json) but its windows take the
    touches (fine for testing). `simpleperf` needs `security.perf_harden 0` on the phone (the user's call, not set).
-   **Next**: the Vulkan rotation on Android; (d) Touchscreen in Configure Controls (drag, Size, Opacity, Reset), then (e),
-   (f).
+   **The Vulkan rotation fixed (2026-10-28, seen on the phone)**: libhanahanu's vulkan backend does pre-rotation
+   (`preTransform = currentTransform` was already set, but nothing was drawn turned): the swapchain the panel's way round
+   (`mExtent`), the window's size kept as `mOutput` (the remake check, the game rectangle), `mRotation` from
+   currentTransform; the present quad turns its uv (`vulkan_quad.vert` reads the rotation from the present's push
+   constants, now VERTEX | FRAGMENT; the CRT mask's column the window's x), ImGui's draw lists turned before its backend
+   draws them, `readOutput` turned back. SPIR-V headers regenerated. Checked: Windows Debug clean, 160 tests; II's APK on
+   the phone with Vulkan and the dev mode: the splash and the dev windows upright, 112 fps (target 120); the phone's
+   settings set back (opengl, DevMode off). **Not checked**: reverse landscape (the 270 / 90 swap at a turn), a
+   screenshot (`readOutput`) and the CRT shader on the phone, touching the dev windows under Vulkan; desktop Vulkan
+   not rerun (rotation 0 is the old path).
+   **Next**: (d) Touchscreen in Configure Controls (drag, Size, Opacity, Reset), then (e), (f).
 
 **Weapon Switching's Press to Switch for all three switches** (user, 2026-10-26, the user to test): Switch Missiles
 and Switch Item now one per press too, as Switch Weapon (AirStrikeGame's key rows 1, 3, 5). Checked: Debug build

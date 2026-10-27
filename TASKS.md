@@ -180,6 +180,7 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
   - [x] Touch controls in play: the game repos' `source/<game>_touch_ui/` art at the preview's places, only in play
         without a story dialog, fading in, fading out at a dialog and at mission success (2026-10-27: from the SVGs by
         resvg, which replaced nanosvg; a test)
+  - [x] libhanahanu: Vulkan pre-rotation (the present quad, ImGui and screenshots turned by currentTransform; 2026-10-28)
   - [ ] Touchscreen a Configure Controls device: drag each control, Size, Opacity, Reset; no remapping
   - [ ] Mouse & Keyboard / Keyboard listed only when connected, no cursor without a mouse (System Cursor kept)
   - [ ] Menus by touch: swipe scrolls (missions, Options), sliders dragged, no highlight from touch
