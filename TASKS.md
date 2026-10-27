@@ -164,11 +164,10 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
 - [x] Windows package (2026-10-26; design.md "Packages"): `hanatoka_package_game()`, a CPack zip per game repo with
       the executable, `D3D12\D3D12Core.dll`, LICENSE.txt and THIRD_PARTY_NOTICES.txt
 - [x] Linux builds (2026-10-26; GCC 15 in WSL Ubuntu 26.04: clean, 154 tests pass, the games run) and the AppImage
-      (design.md "Packages": CPack's AppImage generator in `hanatoka_package_game()`; the AppDir checked, the
-      AppImage itself not made yet: `appimagetool` not installed)
-- [ ] Android packages (each game repo packages its game); the player points it at their installed copy; the third-party notices in each package
-      (SDL3, Dear ImGui, libopenmpt with minimp3 and stb_vorbis, zlib; the backends' SDKs: the Agility SDK, D3D12MA,
-      VMA, the Vulkan headers)
+      (design.md "Packages": CPack's AppImage generator in `hanatoka_package_game()`; II's AppImage made and run)
+- [x] Android packages (2026-10-26; arm64-v8a only, user; design.md "Packages"): the `android` preset and the `apk`
+      target, an APK per game repo with the notices as assets; the player picks a zip of their copy (not run on a
+      device yet: the user to test)
 - [ ] Web build, client side only (user, 2026-10-20; design.md, "Web build"): Emscripten, WebGL2 on the OpenGL
       backend's ES 3.0 path, the main loop as a per-frame callback, the player's game folder picked in the browser on
       every visit and read there (nothing uploaded or kept, nothing of the game served), settings and saves in the

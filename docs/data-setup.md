@@ -49,7 +49,8 @@ what extracts). A game that names no executable gets an empty file.
 
 1. **Source**: the game folder **or a zip file**: a message box asks which (Game folder... / Zip file... / Quit), then
    the folder or file dialog (filtered to `.zip`); or either dropped on the window; or `-setup=<path>` (no dialogs:
-   a failure exits with code 1).
+   a failure exits with code 1). **Android**: a zip only (Zip file... / Quit; SDL has no folder dialog there): the
+   picked `content://` file is copied to `<user data>/picked.zip` (`SDL_CopyFile`), set up from, then deleted.
 2. **Find the game's root** in it: the folder (or the zip's directory) holding the game's `data` folder and executable,
    at any depth (zips often wrap everything in one top folder).
 3. **Identify the version** by the data files' SHA-1 (`identifyGameVersion`, over a folder or the zip's entries);

@@ -249,13 +249,21 @@ namespace hanatoka::app
 
 	void Application::askForGame()
 	{
-		// (SDL's dialogs pick a folder or a file, not either)
+		// (SDL's dialogs pick a folder or a file, not either; Android's has no folder dialog: a zip of the game only)
+#if defined(__ANDROID__)
+		const SDL_MessageBoxButtonData buttons[] = {
+			{ SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT, 2, "Zip file..." },
+			{ SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT, 0, "Quit" } };
+		const std::string message = "Hanatoka plays " + mInfo.mName + " from a copy of the game's data in its own folder, made "
+			"once from your installed game.\n\nCopy a zip file of the game's installation folder to this device, then choose it.";
+#else
 		const SDL_MessageBoxButtonData buttons[] = {
 			{ SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT, 1, "Game folder..." },
 			{ 0, 2, "Zip file..." },
 			{ SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT, 0, "Quit" } };
 		const std::string message = "Hanatoka plays " + mInfo.mName + " from a copy of the game's data in its own folder, made "
 			"once from your installed game.\n\nChoose the folder the game is installed in, or a zip file of it.";
+#endif
 		const SDL_MessageBoxData box = { SDL_MESSAGEBOX_INFORMATION | SDL_MESSAGEBOX_BUTTONS_LEFT_TO_RIGHT, mWindow.getSdlWindow(),
 			mInfo.mName.c_str(), message.c_str(), int(std::size(buttons)), buttons, nullptr };
 		int choice = 0;
@@ -275,6 +283,25 @@ namespace hanatoka::app
 	{
 		if (mGameStarted)
 			return true;
+#if defined(__ANDROID__)
+		// Android's file dialog gives a content:// URI, which only SDL's streams open: the zip copied into the user folder first
+		if (const std::string uri = platform::pathToUtf8(source); uri.starts_with("content://"))
+		{
+			const std::filesystem::path copy = mUserDataPath / "picked.zip";
+			bool done = SDL_CopyFile(uri.c_str(), platform::pathToUtf8(copy).c_str());
+			if (!done)
+			{
+				HANAHANU_LOG_WARNING("The chosen file couldn't be read: {}", SDL_GetError());
+				if (interactive)
+					platform::showErrorMessage(mInfo.mName, "The chosen file couldn't be read.");
+			}
+			else
+				done = setUpFrom(copy, interactive);
+			std::error_code ignored;
+			std::filesystem::remove(copy, ignored);
+			return done;
+		}
+#endif
 		GameDataSetup setup;
 		setup.mSource = source;
 		setup.mUserData = mUserDataPath;

@@ -41,6 +41,8 @@ function(hanatoka_add_game target)
 	endif()
 	if (ARG_OUTPUT_NAME AND NOT ANDROID)
 		set_target_properties(${target} PROPERTIES OUTPUT_NAME ${ARG_OUTPUT_NAME})
+	elseif (ARG_OUTPUT_NAME)
+		set_target_properties(${target} PROPERTIES HANATOKA_OUTPUT_NAME ${ARG_OUTPUT_NAME})		# (the APK's name)
 	endif()
 	if (MSVC)
 		# The static runtime as Hanatoka's libraries (the game's own folder may not set it)
@@ -85,13 +87,24 @@ endfunction()
 #	patchelf on the PATH), the executable in bin/ with a .desktop entry and the icon (the game repo's assets/icon.png,
 #	else Hanatoka's). Nothing of the game: the player's installed copy is set up at the first start. Only the "game"
 #	component, so the fetched libraries' own install rules stay out.
+#
+#	Android: no CPack; a Gradle project in build/<preset>/android-package (android/build.gradle.in: SDL's Java activity,
+#	Hanatoka's, the licenses as the APK's assets, the icon) and the target `apk` (`cmake --build <build> --target apk`),
+#	which puts libmain.so in it, runs Gradle and copies the APK to package/<name>-<version>-android-<abi>.apk.
 
 function(hanatoka_package_game target)
 	get_target_property(name ${target} OUTPUT_NAME)
+	if (ANDROID)
+		get_target_property(name ${target} HANATOKA_OUTPUT_NAME)		# (OUTPUT_NAME is "main" there)
+	endif()
 	if (NOT name)
 		set(name ${target})
 	endif()
 	string(TOLOWER "${CMAKE_SYSTEM_NAME}" system)
+	if (ANDROID)
+		hanatoka_package_android(${target} ${name})
+		return()
+	endif()
 	set(bin .)
 	if (system STREQUAL "linux")
 		set(bin bin)
@@ -123,4 +136,55 @@ function(hanatoka_package_game target)
 	set(CPACK_INSTALL_CMAKE_PROJECTS "${CMAKE_BINARY_DIR};${PROJECT_NAME};game;/")
 	set(CPACK_PACKAGE_DIRECTORY "${CMAKE_BINARY_DIR}/package")
 	include(CPack)
+endfunction()
+
+#	hanatoka_package_android(<target> <name>): hanatoka_package_game's Android part (see there)
+
+set(HANATOKA_ANDROID_DIR "${CMAKE_CURRENT_LIST_DIR}/../android" CACHE INTERNAL "Hanatoka's Android files")
+
+function(hanatoka_package_android target name)
+	FetchContent_GetProperties(SDL3 SOURCE_DIR sdlDir)
+	if (NOT EXISTS "${sdlDir}/android-project/app/src/main/java")
+		message(FATAL_ERROR "hanatoka_package_game(${target}): SDL's Java sources aren't at ${sdlDir} (the fetched SDL3 only)")
+	endif()
+	set(dir "${CMAKE_BINARY_DIR}/android-package")
+	cmake_path(ABSOLUTE_PATH HANATOKA_ANDROID_DIR NORMALIZE OUTPUT_VARIABLE HANATOKA_ANDROID)
+	set(SDL_JAVA "${sdlDir}/android-project/app/src/main/java")
+	string(REPLACE "-" "" APP_ID "org.hanatoka.${name}")
+	set(LABEL "${PROJECT_DESCRIPTION}")
+	set(VERSION "${PROJECT_VERSION}")
+	math(EXPR VERSION_CODE "${PROJECT_VERSION_MAJOR} * 10000 + ${PROJECT_VERSION_MINOR} * 100 + ${PROJECT_VERSION_PATCH}")
+	string(REGEX REPLACE "^android-" "" MIN_SDK "${ANDROID_PLATFORM}")
+	cmake_path(GET CMAKE_ANDROID_NDK FILENAME NDK_VERSION)		# (<sdk>/ndk/<full version>)
+	configure_file("${HANATOKA_ANDROID}/build.gradle.in" "${dir}/build.gradle" @ONLY)
+	file(CONFIGURE OUTPUT "${dir}/settings.gradle" CONTENT "rootProject.name = '${name}'\n")
+	file(CONFIGURE OUTPUT "${dir}/gradle.properties" CONTENT "org.gradle.jvmargs=-Xmx2048m\n")
+	cmake_path(GET CMAKE_ANDROID_NDK PARENT_PATH sdk)		# (<sdk>/ndk/<version>)
+	cmake_path(GET sdk PARENT_PATH sdk)
+	file(CONFIGURE OUTPUT "${dir}/local.properties" CONTENT "sdk.dir=${sdk}\n")
+	file(COPY "${sdlDir}/android-project/gradlew" "${sdlDir}/android-project/gradlew.bat" "${sdlDir}/android-project/gradle"
+		DESTINATION "${dir}")
+
+	set(icon "${CMAKE_CURRENT_SOURCE_DIR}/assets/icon.png")
+	if (NOT EXISTS "${icon}")
+		set(icon "${HANATOKA_ANDROID}/../assets/hanatoka.png")
+	endif()
+	configure_file("${icon}" "${dir}/res/mipmap/ic_launcher.png" COPYONLY)
+	configure_file("${CMAKE_CURRENT_SOURCE_DIR}/LICENSE" "${dir}/assets/LICENSE.txt" COPYONLY)
+	hanahanu_write_notices("${dir}/assets/THIRD_PARTY_NOTICES.txt")
+
+	if (CMAKE_HOST_WIN32)
+		set(gradle "${dir}/gradlew.bat")
+	else()
+		set(gradle "${dir}/gradlew")
+	endif()
+	set(apk "${CMAKE_BINARY_DIR}/package/${name}-${PROJECT_VERSION}-android-${ANDROID_ABI}.apk")
+	add_custom_target(apk
+		COMMAND ${CMAKE_COMMAND} -E copy "$<TARGET_FILE:${target}>" "${dir}/jniLibs/${ANDROID_ABI}/libmain.so"
+		COMMAND "${gradle}" --no-daemon assembleRelease
+		COMMAND ${CMAKE_COMMAND} -E copy "${dir}/build/outputs/apk/release/${name}-release.apk" "${apk}"
+		WORKING_DIRECTORY "${dir}"
+		DEPENDS ${target}
+		USES_TERMINAL
+		COMMENT "Packaging ${apk}")
 endfunction()

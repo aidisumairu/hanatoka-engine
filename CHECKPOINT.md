@@ -141,6 +141,8 @@ Start here each session. Then [docs/design.md](docs/design.md), [TASKS.md](TASKS
 - **Widescreen: General's Aspect Ratio, under Resolution** (user, 2026-10-26): 4:3 (default), 16:9, Auto (the window's
   whole width); built: the 3D view widens, the menus and pictures stay 4:3 in the middle; **the HUD (and the FPS
   counter) anchored to the image's edges, AirStrike 3D's and Gulf Thunder's menu bars across it** (user, the same day).
+- **Android: arm64-v8a only** (user, 2026-10-26): no x86_64 build, no emulator testing; the setup takes a zip only
+  there (SDL has no Android folder dialog).
 - **Hanatoka's splash: nanosvg** (user, 2026-10-26) for its layers, rasterised at run time (not pre-rendered PNGs).
 - **Game repos use hanatoka-engine as a git submodule**; **dev mode in every build, off by default**; **all the
   proposed third-party libraries allowed** (SDL3, Dear ImGui, Vulkan SDK, libopenmpt, stb_image or libjpeg / libpng,
@@ -1014,9 +1016,23 @@ a 3440 × 1440 window, pillarboxed). **Not checked by me**: Options, the wheel a
    conditionals cast. Checked: Linux Debug clean, 154 tests pass; II built (Debug, Release) and run in WSLg on Vulkan
    (llvmpipe), the first-start setup into `~/.local/share/Hanatoka/airstrike3d-ii`; the AppDir from `cmake --install
    --component game` (bin, .desktop validated, icon, licenses) runs, the executable needs only libc / libm (glibc 2.43
-   floor). Windows unchanged (Debug clean, tests, the three games, II's zip). **Not made**: the `.AppImage` file itself:
-   `appimagetool` isn't in Ubuntu's archive and downloading it was blocked (the user to install it in WSL's
-   `~/.local/bin` from github.com/AppImage/appimagetool, then cpack). **Next**: the AppImage made, Android, the web build.
+   floor). Windows unchanged (Debug clean, tests, the three games, II's zip). **The AppImage made** (the user installed
+   `appimagetool` as WSL's `~/.local/bin/appimagetool`, a file, not a folder): `~/hanatoka-build/airstrike3d-ii/package/
+   airstrike3d-ii-0.1.0-linux-x64.AppImage` (7 MB), started in WSLg (Vulkan, the set-up data mounted).
+   **Android done (2026-10-26, the user to test on an arm64 device; design.md "Packages")**: the `android` preset
+   (arm64-v8a, API 26+, `ANDROID_NDK_HOME`, Ninja on the PATH: Visual Studio's
+   `Common7/IDE/CommonExtensions/Microsoft/CMake/Ninja`) in the engine and the three game repos; Hanatoka's
+   `android/` (Gradle template, manifest, `HanatokaActivity`); `hanatoka_package_game()` writes the Gradle project and
+   the `apk` target (`cmake --build --preset android-release --target apk` -> `build/android/package/<game>-0.1.0-android-
+   arm64-v8a.apk`, ~10 MB, debug-signed unless `HANATOKA_KEYSTORE` is set). The first start's box offers only Zip
+   file... there; the picked `content://` zip copied in by `SDL_CopyFile` (`Application::setUpFrom`). Two Clang warnings
+   fixed (World.cpp's unused `FAR_PLANE`, ScriptFileTests' braces). Checked: the engine and its tests compiled for
+   Android without warnings (SDL's own deprecation aside), the three APKs built, `libmain.so` exports `SDL_main`,
+   `JNI_OnLoad` and SDL's natives; Windows Debug clean, the tests pass. **Not checked**: run on a device (the user;
+   the emulator is x86_64 and not wanted), the zip picker and setup there, GLES on real drivers, touch input. Gradle
+   needs `JAVA_HOME` (JDK 17+; Adoptium 21 here). Game repos' `hanatoka` submodules are stale: configure with
+   `-DHANATOKA_DIR=E:/Code/hanatoka-engine -DHANAHANU_DIR=E:/Code/libhanahanu` as the msvc trees. **Next**: the web
+   build (Emscripten isn't installed).
 
 **Weapon Switching's Press to Switch for all three switches** (user, 2026-10-26, the user to test): Switch Missiles
 and Switch Item now one per press too, as Switch Weapon (AirStrikeGame's key rows 1, 3, 5). Checked: Debug build

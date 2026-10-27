@@ -38,7 +38,7 @@ namespace hanatoka::airstrike
 			CAMERA_SCROLL_CELL = 7, CAMERA_FACTOR_CELL = 9, CAMERA_FOV_CELL = 14, CAMERA_NEAR_CELL = 21, CAMERA_FAR_CELL = 22;
 		// The view record (camera + 0x28): the viewport (ints), the field of view, the view's position and angles
 		constexpr uint32 VIEW_VIEWPORT_CELL = 10, VIEW_POSITION_CELL = 15, VIEW_ANGLES_CELL = 18;
-		constexpr float FAR_PLANE = 2000.0f, FOG_FAR_PLANE_MIN = 1000.0f;
+		constexpr float FOG_FAR_PLANE_MIN = 1000.0f;
 
 		// The activation zone (G_InActivationZone 0x40c000)
 		constexpr float MAP_WIDTH = 1280.0f;

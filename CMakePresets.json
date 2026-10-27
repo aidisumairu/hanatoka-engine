@@ -21,6 +21,18 @@
         "lhs": "${hostSystemName}",
         "rhs": "Linux"
       }
+    },
+    {
+      "name": "android",
+      "displayName": "Android arm64-v8a, Ninja (the NDK at ANDROID_NDK_HOME, Ninja on the PATH)",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/android",
+      "toolchainFile": "$env{ANDROID_NDK_HOME}/build/cmake/android.toolchain.cmake",
+      "cacheVariables": {
+        "ANDROID_ABI": "arm64-v8a",
+        "ANDROID_PLATFORM": "android-26",
+        "CMAKE_BUILD_TYPE": "Release"
+      }
     }
   ],
   "buildPresets": [
@@ -43,6 +55,10 @@
       "name": "linux-release",
       "configurePreset": "linux",
       "configuration": "Release"
+    },
+    {
+      "name": "android-release",
+      "configurePreset": "android"
     }
   ],
   "testPresets": [

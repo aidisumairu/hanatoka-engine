@@ -58,6 +58,7 @@
 | Mouse Movement, Weapon Switching | **Enhancements in all three** (user, 2026-10-26): **Mouse Movement** Original / the other games' (AirStrike 3D: the cursor the helicopter follows; the sequels: the mouse's motion moving it), the cursor mode's cursor the game's `mc_cur.tga` or, System Cursor on, the system's; **Weapon Switching** Hold to Scroll (the originals') / Press to Switch (one per press; the weapon, missiles and item switches alike, user 2026-10-26) |
 | Dev viewers | **All formats, images and models included** (user, 2026-10-26): one "Files" dev panel (every loose file and archive entry, a viewer by magic then extension); images and models on libhanahanu's existing dev-panel textures (`ImageTexture`, all six backends), the models drawn with ImGui's textured triangles sorted far to near |
 | Platform defaults (H7) | At the first start (user, 2026-10-26): **Windows** Direct3D 12 (then 11, then OpenGL), Fullscreen on, Aspect Ratio 16:9; **Linux** an AppImage only, Vulkan (then OpenGL), Fullscreen on, Aspect Ratio 16:9; **Android** no Fullscreen or Resolution row (always the phone's screen at its full resolution), Aspect Ratio Auto, OpenGL ES; the rest as on Windows |
+| Android package (H7) | **arm64-v8a only** (user, 2026-10-26: no x86_64 build, no emulator testing); an APK per game repo, the player's copy set up from **a zip only** (SDL has no folder dialog on Android; the picked `content://` file copied into the user folder by `SDL_CopyFile`, then the usual setup) |
 | Web build's test hosting | **GitHub Pages** (user, 2026-10-26): static files only, which the web plan already needs (single-threaded, so no cross-origin isolation headers, which Pages can't send) |
 | Name | **hanatoka-engine** (user, 2026-10-18) |
 | License | MIT, by aidisumairu (as Hanuka) |
@@ -172,7 +173,18 @@ THIRD_PARTY_NOTICES.txt. SDL3 is built in and opens X11 / Wayland, the GL and Vu
 run time, and the C++ runtime is linked statically (`-static-libstdc++ -static-libgcc`), so the executable needs only
 glibc; its floor is the build machine's (Ubuntu 26.04: glibc 2.43). Shortcut: an older distribution's build (a
 container) lowers it when players need that. The user folder is SDL's pref path (`~/.local/share/Hanatoka/<game>`), as
-the AppImage is read-only. Next: Android, the web build.
+the AppImage is read-only.
+
+**Android: an APK** (2026-10-26; arm64-v8a only, user): the `android` preset (the NDK at `ANDROID_NDK_HOME`, Ninja on
+the PATH, API 26 and up) builds the game as `libmain.so` with SDL built in; `hanatoka_package_game()` there writes a
+Gradle project into `build/android/android-package` (Hanatoka's `android/`: `build.gradle.in`, `AndroidManifest.xml`,
+`HanatokaActivity`, an `SDLActivity` loading only `main`; SDL's Java from the fetched SDL source, its Gradle wrapper and
+AGP 8.7.3; compileSdk / targetSdk 35; landscape; OpenGL ES 3.0 required) and `cmake --build --preset android-release
+--target apk` makes `build/android/package/<game>-<version>-android-arm64-v8a.apk`: the library, the icon, LICENSE.txt
+and THIRD_PARTY_NOTICES.txt as assets. Signed with the keystore in `HANATOKA_KEYSTORE` (`HANATOKA_KEYSTORE_PASSWORD`,
+`HANATOKA_KEY_ALIAS`, `HANATOKA_KEY_PASSWORD`), else the debug key (for testing only). The app id is
+`org.hanatoka.<game without dashes>`. The first start asks for a zip of the game (no folder dialog on Android), copied
+in from the picked `content://` file, then set up as on the desktop. Next: the web build.
 
 ## Web build (plan, H7)
 

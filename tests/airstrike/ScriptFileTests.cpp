@@ -111,18 +111,18 @@ HANATOKA_TEST(Script_Listing)
 	HANATOKA_CHECK(has("  0006  jmp   goto L_0003"));
 
 	// Engine variables and pointers
-	script.mCode[0] = { 17, 0x22, -1, 1, 0 };
+	script.mCode[0] = { 17, 0x22, { -1, 1, 0 } };
 	HANATOKA_CHECK_EQUAL(disassembleInstruction(script, 0), "*self = *s1");
-	script.mCode[0] = { 18, 0, 2, 3, 1 };
+	script.mCode[0] = { 18, 0, { 2, 3, 1 } };
 	HANATOKA_CHECK_EQUAL(disassembleInstruction(script, 0), "s1 = index(s2, 3)");
-	script.mCode[0] = { 26, 0x02, 0, 4, 0 };
+	script.mCode[0] = { 26, 0x02, { 0, 4, 0 } };
 	HANATOKA_CHECK_EQUAL(disassembleInstruction(script, 0), "if !*s0 goto L_0004");
 
 	// Raw integers in immediates (denormal float bits): string offsets show their string
 	script.mStrings = { 'h', 'i', 0, 'y', 'o', 0 };
-	script.mCode[0] = { 17, 0x10, 0, 3, 0 };
+	script.mCode[0] = { 17, 0x10, { 0, 3, 0 } };
 	HANATOKA_CHECK_EQUAL(disassembleInstruction(script, 0), "s0 = #3 \"yo\"");
-	script.mCode[0] = { 17, 0x10, 0, 1, 0 };
+	script.mCode[0] = { 17, 0x10, { 0, 1, 0 } };
 	HANATOKA_CHECK_EQUAL(disassembleInstruction(script, 0), "s0 = #1");
 }
 
