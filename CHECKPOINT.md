@@ -1143,7 +1143,20 @@ a 3440 × 1440 window, pillarboxed). **Not checked by me**: Options, the wheel a
    settings set back (opengl, DevMode off). **Not checked**: reverse landscape (the 270 / 90 swap at a turn), a
    screenshot (`readOutput`) and the CRT shader on the phone, touching the dev windows under Vulkan; desktop Vulkan
    not rerun (rotation 0 is the old path).
-   **Next**: (d) Touchscreen in Configure Controls (drag, Size, Opacity, Reset), then (e), (f).
+   **(d) built (2026-10-28, the user to test)**: Touchscreen is a Configure Controls device (`Menus::DEVICE_TOUCH`,
+   offered after Mouse & Keyboard while the window has a touchscreen and the title its art: `Menus::setTouchscreen`;
+   one player's, as a gamepad). Its page hides the binding rows and shows **Size** (50 … 150 %, the whole layout from
+   the safe area's edges; the 48 dp floor still holds), **Opacity** (20 … 100 %) and **Edit Layout**: the edit view
+   (`Kind::TouchLayout`) shows the controls over the game, not pressed (`TouchPlay::update`'s `live`), a finger (SDL's
+   mouse from it) drags one (`TouchPlay::grab` / `dragOffset`, its centre kept in the safe area), saved when let go;
+   **Reset** puts places, size and opacity back; Done or Escape returns. settings.json "Game": `TouchSize`,
+   `TouchOpacity`, `TouchPlaces` (each control's move in preview_ingame.png's pixels: the same on any screen). **My
+   choice, to confirm**: the controls play player 1 in one-player games whatever the device (as before); in 2 Players
+   only the player whose device is Touchscreen (none: hidden). Checked: Windows Debug clean, 162 tests (the round trip,
+   a layout / drag test, the page and edit view by mouse), the three games built; the Android tree compiled clean (a
+   nested struct's `= {}` default argument dropped again for Clang). **Not checked**: the page and edit view seen or
+   used with a finger (no touchscreen here).
+   **Next**: (e) devices by what is connected, then (f) menus by touch.
 
 **Weapon Switching's Press to Switch for all three switches** (user, 2026-10-26, the user to test): Switch Missiles
 and Switch Item now one per press too, as Switch Weapon (AirStrikeGame's key rows 1, 3, 5). Checked: Debug build

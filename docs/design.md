@@ -232,7 +232,7 @@ touch router on every SDL touchscreen, Windows and Linux too, user: tested on th
    the three switches, pause → the pause menu. Shown only in play with no story dialog; a fade in at the start of play
    and after a dialog, a fade out at a dialog and at mission success; not shown in 2 Players for the player on another
    device.
-3. **Touchscreen in Configure Controls** (Android): a device beside the gamepads; its page has no binding rows but an
+3. **Touchscreen in Configure Controls** (**built 2026-10-28**; on any touchscreen with the art): a device beside the gamepads; its page has no binding rows but an
    edit view of the controls over the game (drag each one; Reset), **Size** and **Opacity**; settings.json keeps them.
 4. **Devices by what is connected** (Android): Mouse & Keyboard only with a mouse, Keyboard only with a physical
    keyboard, the cursor hidden without a mouse (System Cursor kept); a device unplugged falls back to Touchscreen.

@@ -120,6 +120,13 @@ namespace hanatoka::airstrike
 		bool mouseInImage(const platform::Input& input, int imageWidth, int imageHeight, float& x, float& y) const;
 		// The touch controls' window coordinates into the 2D layer's 800 × 600 (as mouseInImage, then the layer's rectangle)
 		TouchPlay::ToLayer touchToLayer(int imageWidth, int imageHeight) const;
+		// The touch controls' player: player 1 alone; in 2 Players the one whose device is Touchscreen (−1: none)
+		int touchPlayer() const
+		{
+			if (!mWorld->multiplayer())
+				return 0;
+			return (mOptions.mDevices[0] == Menus::DEVICE_TOUCH) ? 0 : (mOptions.mDevices[1] == Menus::DEVICE_TOUCH) ? 1 : -1;
+		}
 		bool runIntro(app::FrameContext& context);		// false once the intros are over (the frame then the menus')
 		void runSound(app::FrameContext& context);		// the sound's frame and this frame's samples
 		void menuAction(Menus::Action action);

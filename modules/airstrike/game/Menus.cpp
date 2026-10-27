@@ -11,6 +11,7 @@
 #include <format>
 #include <optional>
 #include <span>
+#include <tuple>
 
 
 namespace hanatoka::airstrike
@@ -107,6 +108,17 @@ namespace hanatoka::airstrike
 		constexpr int ROW_HEIGHT = 20, GENERAL_ROWS_SHOWN = 12;	// (General's rows from y 200: to 420 shown, in the panel)
 
 		constexpr int DEVICE_ROW = 20;			// Configure Controls' Device (an id past the rows' table: Backspace there does nothing)
+		// Its Touchscreen rows (Hanatoka's): Size (50 … 150 %), Opacity (20 … 100 %), Edit Layout; a value's index × 10 + the
+		// first
+		constexpr int TOUCH_SIZE_ID = 25, TOUCH_OPACITY_ID = 26, TOUCH_EDIT_ID = 27;
+		constexpr int TOUCH_SIZE_FIRST = 50, TOUCH_OPACITY_FIRST = 20;
+		std::vector<std::string> percents(int first, int last)
+		{
+			std::vector<std::string> values;
+			for (int percent = first; percent <= last; percent += 10)
+				values.push_back(std::to_string(percent) + "%");
+			return values;
+		}
 		constexpr const char* TABS[] = { "General", "Enhancements", "Controls" };
 		constexpr int TAB_ID = 30;				// the tabs' items: 30 … 32
 		constexpr int OPTIONS_X = 190, OPTIONS_Y = 165, OPTIONS_WIDTH = 420, OPTIONS_HEIGHT = 320;	// the tabs' panel
@@ -265,6 +277,18 @@ namespace hanatoka::airstrike
 		mInformation.mKind = Kind::Information;
 		mTalk.mKind = Kind::Talk;
 		mHint.mKind = Kind::Hint;
+		// (Hanatoka's) the touch controls' edit view: Reset (2) and Done (1) in the middle, the controls round them
+		mTouchLayout.mKind = Kind::TouchLayout;
+		for (const auto& [id, text, x] : { std::tuple(2, " Reset ", 340), std::tuple(1, " Done ", 460) })
+		{
+			Item& button = mTouchLayout.mItems.emplace_back();
+			button.mId = id;
+			button.mFlags = CENTRED;
+			button.mLabel = text;
+			button.mX = x;
+			button.mY = 300;
+			setUpButton(button);
+		}
 	}
 
 	void Menus::buildConfirmLabels()
@@ -408,6 +432,19 @@ namespace hanatoka::airstrike
 		options.mAnalogMovement = game.getBool("AnalogMovement", false);
 		options.mMouseMovement = int(std::clamp<int64>(game.getInt("MouseMovement", 0), 0, 1));
 		options.mWeaponSwitchPress = game.getBool("WeaponSwitchPress", false);
+		options.mTouchSize = int(std::clamp<int64>(game.getInt("TouchSize", 100), 50, 150)) / 10 * 10;
+		options.mTouchOpacity = int(std::clamp<int64>(game.getInt("TouchOpacity", 80), 20, 100)) / 10 * 10;
+		options.mTouchOffsets = {};
+		if (const JsonValue* places = game.find("TouchPlaces"); nullptr != places && places->isArray()
+			&& places->getArray().size() == TOUCH_CONTROLS)
+		{
+			for (size_t i = 0; i < TOUCH_CONTROLS; ++i)
+			{
+				const JsonValue& place = places->getArray()[i];
+				if (place.isArray() && place.getArray().size() == 2)
+					options.mTouchOffsets[i] = { float(place.getArray()[0].asNumber()), float(place.getArray()[1].asNumber()) };
+			}
+		}
 	}
 
 	void Menus::writeOptions(const Options& options, JsonValue& game)
@@ -432,6 +469,17 @@ namespace hanatoka::airstrike
 		game["AnalogMovement"] = options.mAnalogMovement;
 		game["MouseMovement"] = int64(options.mMouseMovement);
 		game["WeaponSwitchPress"] = options.mWeaponSwitchPress;
+		game["TouchSize"] = int64(options.mTouchSize);
+		game["TouchOpacity"] = int64(options.mTouchOpacity);
+		JsonValue places = JsonValue::makeArray();
+		for (const std::array<float, 2>& offset : options.mTouchOffsets)
+		{
+			JsonValue place = JsonValue::makeArray();
+			place.push(double(offset[0]));
+			place.push(double(offset[1]));
+			places.push(place);
+		}
+		game["TouchPlaces"] = places;
 		static constexpr const char* SECTIONS[] = { "Controls", "Controls2", "PadControls", "PadControls2" };
 		for (size_t set = 0; set < 4; ++set)
 		{
@@ -2189,12 +2237,26 @@ namespace hanatoka::airstrike
 				mShownBindings = shownSet();
 				updateControlRows();
 			}
+			else if (item.mId == TOUCH_SIZE_ID)
+			{
+				mOptions.mTouchSize = item.mValue * 10 + TOUCH_SIZE_FIRST;
+				return Action::OptionsChanged;
+			}
+			else if (item.mId == TOUCH_OPACITY_ID)
+			{
+				mOptions.mTouchOpacity = item.mValue * 10 + TOUCH_OPACITY_FIRST;
+				return Action::OptionsChanged;
+			}
+			else if (item.mId == TOUCH_EDIT_ID)
+				push(mTouchLayout);
 			else if (item.mId == DEVICE_ROW)
 			{
-				// (Hanatoka's) the next device: Keyboard, Mouse & Keyboard, the gamepads connected (the player's own while
-				// unplugged), past the other player's mouse or gamepad; Mouse & Keyboard puts the mouse's buttons on this
-				// player's attacks
+				// (Hanatoka's) the next device: Keyboard, Mouse & Keyboard, Touchscreen (on one), the gamepads connected (the
+				// player's own while unplugged), past the other player's mouse, touchscreen or gamepad; Mouse & Keyboard puts
+				// the mouse's buttons on this player's attacks
 				std::vector<std::string> devices = { DEVICE_KEYBOARD, DEVICE_MOUSE };
+				if (mTouchscreen)
+					devices.push_back(DEVICE_TOUCH);
 				devices.insert(devices.end(), mPadNames.begin(), mPadNames.end());
 				std::string& device = mOptions.mDevices[size_t(mControlsSet)];
 				if (std::find(devices.begin(), devices.end(), device) == devices.end())
@@ -2208,6 +2270,21 @@ namespace hanatoka::airstrike
 				if (device == DEVICE_MOUSE)
 					bindMouseButtons(mControlsSet);
 				mShownBindings = shownSet();
+				updateControlRows();
+				return Action::OptionsChanged;
+			}
+			return Action::None;
+		case Kind::TouchLayout:
+			// (Hanatoka's) Done (1) closes the edit view (the places already kept); Reset (2) puts the controls back: their
+			// places, size and opacity
+			if (item.mId == 1)
+				pop();
+			else if (item.mId == 2)
+			{
+				const Options defaults;
+				mOptions.mTouchSize = defaults.mTouchSize;
+				mOptions.mTouchOpacity = defaults.mTouchOpacity;
+				mOptions.mTouchOffsets = defaults.mTouchOffsets;
 				updateControlRows();
 				return Action::OptionsChanged;
 			}
@@ -2387,6 +2464,10 @@ namespace hanatoka::airstrike
 				drawItems(menu, seconds, layer);
 				break;
 			}
+			case Kind::TouchLayout:
+				layer.addText("Drag a control to move it", 400, 260, mHighlightColor, Layer2D::TEXT_CENTRED);
+				drawItems(menu, seconds, layer);
+				break;
 			default:
 				drawItems(menu, seconds, layer);
 				break;
@@ -2523,6 +2604,12 @@ namespace hanatoka::airstrike
 			drawItems(menu, seconds, layer);
 			break;
 		}
+		case Kind::TouchLayout:
+			// (Hanatoka's) the edit view: a hint over its buttons, the touch controls (the game's) round them
+			layer.setColor(1.0f, 1.0f, 1.0f, 1.0f);
+			layer.addText("Drag a control to move it", 400, 260, mHighlightColor, Layer2D::TEXT_CENTRED);
+			drawItems(menu, seconds, layer);
+			break;
 		}
 
 		// The drawn cursor (the system cursor setting 0x49f904 off; on, UI_Frame shows the OS's and draws none): white,
@@ -3110,6 +3197,28 @@ namespace hanatoka::airstrike
 			row.mBottom = y + 18;
 			y += 20;
 		}
+		// (Hanatoka's) Touchscreen's rows in the binding rows' place, shown for it alone
+		const int touchY = isAirStrike3D() ? 220 : 230;
+		for (const auto& [id, text, values] : { std::tuple(TOUCH_SIZE_ID, "Size:", percents(TOUCH_SIZE_FIRST, 150)),
+			std::tuple(TOUCH_OPACITY_ID, "Opacity:", percents(TOUCH_OPACITY_FIRST, 100)) })
+		{
+			Item& item = menu.mItems.emplace_back();
+			item.mType = 6;
+			item.mId = id;
+			item.mFlags = 0x2100;
+			item.mLabel = text;
+			item.mX = 400;
+			item.mY = touchY + ((id == TOUCH_SIZE_ID) ? 0 : 20);
+			item.mValues = values;
+			setUpCycler(item);
+		}
+		Item& edit = menu.mItems.emplace_back();
+		edit.mId = TOUCH_EDIT_ID;
+		edit.mFlags = CENTRED;
+		edit.mLabel = " Edit Layout ";
+		edit.mX = 400;
+		edit.mY = touchY + 60;
+		setUpButton(edit);
 		Item& device = menu.mItems.emplace_back();
 		device.mId = DEVICE_ROW;
 		device.mFlags = CENTRED;
@@ -3133,12 +3242,19 @@ namespace hanatoka::airstrike
 				setUpButton(item);
 				item.mSlide = slide;
 			}
-			else if (item.mBindingRow && CONTROL_ROWS[size_t(item.mId)].mSlot >= 7)
+			else if (item.mBindingRow || item.mId == TOUCH_SIZE_ID || item.mId == TOUCH_OPACITY_ID || item.mId == TOUCH_EDIT_ID)
 			{
-				if (device == DEVICE_MOUSE)
+				const bool shown = item.mBindingRow
+					? device != DEVICE_TOUCH && !(device == DEVICE_MOUSE && CONTROL_ROWS[size_t(item.mId)].mSlot >= 7)
+					: device == DEVICE_TOUCH;
+				if (!shown)
 					item.mFlags |= HIDDEN | DISABLED;
 				else if (item.mFlags & HIDDEN)
 					item.mFlags &= ~(HIDDEN | DISABLED);
+				if (item.mId == TOUCH_SIZE_ID)
+					item.mValue = (mOptions.mTouchSize - TOUCH_SIZE_FIRST) / 10;
+				else if (item.mId == TOUCH_OPACITY_ID)
+					item.mValue = (mOptions.mTouchOpacity - TOUCH_OPACITY_FIRST) / 10;
 			}
 		}
 	}

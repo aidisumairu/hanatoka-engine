@@ -439,6 +439,47 @@ HANATOKA_TEST(menus_gamepad)
 	HANATOKA_CHECK(f.mMenus.padDown(Menus::PAD_RIGHT) == Menus::Action::OptionsChanged);
 }
 
+HANATOKA_TEST(menus_touchscreen_device)
+{
+	Fixture f;
+	Menus::Options options = testOptions();
+	options.mDevices = { "Mouse", "Keyboard" };
+	f.mMenus.setOptions(options);
+	f.mMenus.setTouchscreen(true);
+	f.mMenus.mouseMoved(400, 335);
+	f.mMenus.leftClick();
+	f.mMenus.frame(0.5f, f.mLayer);
+	f.mMenus.mouseMoved(0, 0);
+	f.mMenus.keyDown(Menus::KEY_LEFT);						// the Controls tab
+	f.mMenus.frame(0.5f, f.mLayer);
+	// Device: Mouse & Keyboard → Touchscreen, its rows in the binding rows' place: Size (y 230) a step up, Edit Layout
+	f.mMenus.mouseMoved(400, 530);
+	HANATOKA_CHECK(f.mMenus.leftClick() == Menus::Action::OptionsChanged);
+	HANATOKA_CHECK(f.mMenus.options().mDevices[0] == Menus::DEVICE_TOUCH);
+	f.mMenus.frame(0.5f, f.mLayer);
+	f.mMenus.mouseMoved(390, 235);
+	HANATOKA_CHECK(f.mMenus.keyDown(Menus::KEY_RIGHT) == Menus::Action::OptionsChanged);
+	HANATOKA_CHECK_EQUAL(f.mMenus.options().mTouchSize, 110);
+	f.mMenus.mouseMoved(400, 300);
+	f.mMenus.leftClick();
+	HANATOKA_CHECK(f.mMenus.editingTouch());
+	// The edit view: a place kept, Reset puts everything back, Escape returns to the page
+	f.mMenus.setTouchOffset(1, { 5.0f, 5.0f });
+	f.mMenus.frame(0.5f, f.mLayer);
+	f.mMenus.mouseMoved(340, 310);
+	HANATOKA_CHECK(f.mMenus.leftClick() == Menus::Action::OptionsChanged);
+	HANATOKA_CHECK_EQUAL(f.mMenus.options().mTouchSize, 100);
+	HANATOKA_CHECK((f.mMenus.options().mTouchOffsets[1] == std::array<float, 2> {}));
+	f.mMenus.keyDown(Menus::KEY_ESCAPE);
+	HANATOKA_CHECK(!f.mMenus.editingTouch() && f.mMenus.isOpen());
+	// Without a touchscreen it's kept while chosen, then not offered: Touchscreen → Keyboard
+	f.mMenus.setTouchscreen(false);
+	f.mMenus.frame(0.5f, f.mLayer);
+	f.mMenus.mouseMoved(400, 530);
+	f.mMenus.leftClick();
+	HANATOKA_CHECK(f.mMenus.options().mDevices[0] == Menus::DEVICE_KEYBOARD);
+}
+
 HANATOKA_TEST(menus_options_tabs)
 {
 	Fixture f;
@@ -1130,6 +1171,9 @@ HANATOKA_TEST(menus_options_survive_settings_round_trip)
 	options.mAnalogMovement = true;
 	options.mMouseMovement = 1;
 	options.mWeaponSwitchPress = true;
+	options.mTouchSize = 130;
+	options.mTouchOpacity = 40;
+	options.mTouchOffsets[1] = { -20.5f, 12.0f };
 	JsonValue game = JsonValue::makeObject();
 	Menus::writeOptions(options, game);
 	JsonValue parsed;
@@ -1151,6 +1195,9 @@ HANATOKA_TEST(menus_options_survive_settings_round_trip)
 	HANATOKA_CHECK_EQUAL(back.mTriggerFire, 3);
 	HANATOKA_CHECK(!back.mMirroredPanels && back.mAnalogMovement && back.mWeaponSwitchPress);
 	HANATOKA_CHECK_EQUAL(back.mMouseMovement, 1);
+	HANATOKA_CHECK_EQUAL(back.mTouchSize, 130);
+	HANATOKA_CHECK_EQUAL(back.mTouchOpacity, 40);
+	HANATOKA_CHECK(back.mTouchOffsets == options.mTouchOffsets);
 
 	// Out of range clamped, Render Scale to its tens, one device for both players: player 2 back to the keyboard
 	JsonValue odd = JsonValue::makeObject();

@@ -284,19 +284,24 @@ namespace hanatoka::airstrike
 			mCursorCaptured = false;
 		}
 		// The touch controls (on a touchscreen, the title having their art): laid out in the window's safe area, shown in
-		// play only (no menu, dialog, pause, loading or intro; not at the level's end or the game over)
+		// play only (no menu, dialog, pause, loading or intro; not at the level's end or the game over) and for a player
+		// (touchPlayer); Configure Controls' edit view shows them too, not pressed. The player's size, opacity and places
 		mTouch = context.mTouch;
 		if (nullptr != mTouch && nullptr != mApplication && nullptr != mWindow)
 		{
+			const bool touchscreen = !mTitle.mTouchArt.empty() && context.mInput->hasTouchscreen();
+			mMenus.setTouchscreen(touchscreen);
 			int windowWidth = 0, windowHeight = 0, safeX = 0, safeY = 0, safeWidth = 0, safeHeight = 0;
 			SDL_GetWindowSize(mWindow, &windowWidth, &windowHeight);
 			mApplication->getWindow().getSafeArea(safeX, safeY, safeWidth, safeHeight);
+			static_assert(Menus::TOUCH_CONTROLS == TouchPlay::COUNT);
 			mTouchPlay.layout(*mTouch, float(windowWidth), float(windowHeight),
-				{ float(safeX), float(safeY), float(safeWidth), float(safeHeight) }, mApplication->getWindow().getContentScale());
-			const bool inPlay = !mTitle.mTouchArt.empty() && context.mInput->hasTouchscreen() && !mMenus.isOpen() && !mPaused
-				&& !mPauseMenu && !mLevelPending && !mIntro.isRunning() && !mWorld->level()->mIntermission && !mWorld->gameOver()
-				&& !mWorld->levelEnded();
-			mTouchPlay.update(*mTouch, inPlay, float(std::min(context.mSeconds, 0.1)));
+				{ float(safeX), float(safeY), float(safeWidth), float(safeHeight) }, mApplication->getWindow().getContentScale(),
+				{ float(mOptions.mTouchSize) / 100.0f, float(mOptions.mTouchOpacity) / 100.0f, mOptions.mTouchOffsets });
+			const bool inPlay = touchscreen && touchPlayer() >= 0 && !mMenus.isOpen() && !mPaused && !mPauseMenu && !mLevelPending
+				&& !mIntro.isRunning() && !mWorld->level()->mIntermission && !mWorld->gameOver() && !mWorld->levelEnded();
+			const bool editing = touchscreen && mMenus.editingTouch();
+			mTouchPlay.update(*mTouch, inPlay || editing, float(std::min(context.mSeconds, 0.1)), !editing);
 		}
 		// The image at the window's resolution (user, 2026-10-26: the 3D drawn at the chosen Resolution, as the originals
 		// drew at their video mode; fullscreen the display's): the largest 4:3 in the window's pixels (the originals' and
@@ -612,6 +617,25 @@ namespace hanatoka::airstrike
 		// Presses as the window's key-down messages, every key as its virtual key and the buttons as 200 … (shortcut: no
 		// key repeat); the left button's release ends a slider's drag
 		const std::array<bool, 256> held = heldKeys(input);
+		// (Hanatoka's) Configure Controls' edit view: the left button (a finger, as SDL's mouse) on a touch control drags it,
+		// kept once let go; elsewhere it's the menu's
+		if (const bool left = held[size_t(Menus::MOUSE_LEFT)]; nullptr != mTouch && mMenus.editingTouch())
+		{
+			if (left && !mMenuKeysHeld[size_t(Menus::MOUSE_LEFT)])
+				mTouchPlay.grab(*mTouch, input.getMouseX(), input.getMouseY());
+			if (const int control = mTouchPlay.grabbed(); control >= 0)
+			{
+				const std::array<float, 2> offset = mTouchPlay.dragOffset(input.getMouseX(), input.getMouseY());
+				mOptions.mTouchOffsets[size_t(control)] = offset;
+				mMenus.setTouchOffset(size_t(control), offset);
+				if (!left)
+				{
+					mTouchPlay.release();
+					menuAction(Menus::Action::OptionsChanged);
+				}
+				mMenuKeysHeld[size_t(Menus::MOUSE_LEFT)] = left;
+			}
+		}
 		for (size_t key = 1; key < held.size(); ++key)
 		{
 			const bool pressed = held[key] && !mMenuKeysHeld[key];
@@ -1026,8 +1050,8 @@ namespace hanatoka::airstrike
 			const bool mouse = device == Menus::DEVICE_MOUSE;
 			std::array<float, Menus::BINDINGS> depth = {};
 			std::array<bool, Menus::BINDINGS> trigger = {};
-			// (Hanatoka's touch controls: player 1's rows, as a gamepad's)
-			if (player == 0 && nullptr != mTouch)
+			// (Hanatoka's touch controls: their player's rows, as a gamepad's)
+			if (int(player) == touchPlayer() && nullptr != mTouch)
 				depth = mTouchPlay.depths(*mTouch);
 			if (nullptr != pad)
 			{

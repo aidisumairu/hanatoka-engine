@@ -34,22 +34,31 @@ namespace hanatoka::airstrike
 			TouchArt::Item, TouchArt::SwitchWeapon, TouchArt::SwitchMissile, TouchArt::SwitchItem, TouchArt::Pause };
 	}
 
-	void TouchPlay::layout(platform::TouchControls& touch, float width, float height, const SafeArea& safe, float contentScale)
+	void TouchPlay::layout(platform::TouchControls& touch, float width, float height, const SafeArea& safe, float contentScale,
+		const Custom& custom)
 	{
 		const std::array<float, 6> layoutFor = { width, height, safe.mX, safe.mY, safe.mWidth, safe.mHeight };
-		if (laidOut(touch) && layoutFor == mFor)
+		const bool same = laidOut(touch) && layoutFor == mFor && custom.mSize == mCustom.mSize && custom.mOffsets == mCustom.mOffsets;
+		mCustom = custom;
+		if (same)
 			return;
 		mFor = layoutFor;
 		touch.clear();
-		// The preview's scale at the safe area's height, the smallest button never under half the touch unit (48 dp)
-		const float scale = std::max(safe.mHeight / PREVIEW_HEIGHT,
+		// The preview's scale at the safe area's height times the player's size (the whole layout from the safe area's
+		// edges), the smallest button never under half the touch unit (48 dp)
+		const float scale = std::max(safe.mHeight / PREVIEW_HEIGHT * custom.mSize,
 			platform::touchUnit(std::min(width, height), contentScale) * 0.5f / SMALLEST_RADIUS);
+		mScale = scale;
 		for (int i = 0; i < COUNT; ++i)
 		{
 			const Place& place = PLACES[size_t(i)];
-			const float x = (place.mX == CENTRED) ? safe.mX + safe.mWidth * 0.5f
+			const float placeX = (place.mX == CENTRED) ? safe.mX + safe.mWidth * 0.5f
 				: (place.mX > 0.0f) ? safe.mX + place.mX * scale : safe.mX + safe.mWidth + place.mX * scale;
-			const float y = (place.mY > 0.0f) ? safe.mY + place.mY * scale : safe.mY + safe.mHeight + place.mY * scale;
+			const float placeY = (place.mY > 0.0f) ? safe.mY + place.mY * scale : safe.mY + safe.mHeight + place.mY * scale;
+			mPlace[size_t(i)] = { placeX, placeY };
+			// (moved, kept in the safe area: a smaller screen than the one it was placed on)
+			const float x = std::clamp(placeX + custom.mOffsets[size_t(i)][0] * scale, safe.mX, safe.mX + safe.mWidth);
+			const float y = std::clamp(placeY + custom.mOffsets[size_t(i)][1] * scale, safe.mY, safe.mY + safe.mHeight);
 			const int index = (i == Stick) ? touch.addStick(x, y, place.mRadius * scale) : touch.addButton(x, y, place.mRadius * scale);
 			platform::TouchControl& control = touch.getControl(index);
 			control.mHitScale = place.mHitScale;
@@ -59,12 +68,44 @@ namespace hanatoka::airstrike
 		mKnob = KNOB_IMAGE * scale;
 	}
 
-	void TouchPlay::update(platform::TouchControls& touch, bool shown, float seconds)
+	void TouchPlay::update(platform::TouchControls& touch, bool shown, float seconds, bool live)
 	{
-		mShown = shown;
+		mShown = shown && live;
 		for (int i = 0; i < touch.getCount(); ++i)
-			touch.getControl(i).mEnabled = shown;
+			touch.getControl(i).mEnabled = mShown;
 		mFade = std::clamp(mFade + (shown ? seconds : -seconds) / FADE, 0.0f, 1.0f);
+		if (live)
+			mGrab = -1;
+	}
+
+	bool TouchPlay::grab(const platform::TouchControls& touch, float x, float y)
+	{
+		// The nearest centre with (x, y) inside its art's circle
+		mGrab = -1;
+		float nearest = 0.0f;
+		for (int i = 0; laidOut(touch) && i < COUNT; ++i)
+		{
+			const platform::TouchControl& control = touch.getControl(i);
+			const float dx = x - control.mX, dy = y - control.mY;
+			const float distance = std::sqrt(dx * dx + dy * dy);
+			if (distance <= mImage[size_t(i)] * 0.5f && (mGrab < 0 || distance < nearest))
+			{
+				mGrab = i;
+				nearest = distance;
+				mGrabX = dx;
+				mGrabY = dy;
+			}
+		}
+		return mGrab >= 0;
+	}
+
+	std::array<float, 2> TouchPlay::dragOffset(float x, float y) const
+	{
+		if (mGrab < 0)
+			return {};
+		const float centreX = std::clamp(x - mGrabX, mFor[2], mFor[2] + mFor[4]);
+		const float centreY = std::clamp(y - mGrabY, mFor[3], mFor[3] + mFor[5]);
+		return { (centreX - mPlace[size_t(mGrab)][0]) / mScale, (centreY - mPlace[size_t(mGrab)][1]) / mScale };
 	}
 
 	std::array<float, TouchPlay::ROWS> TouchPlay::depths(const platform::TouchControls& touch) const
@@ -97,7 +138,7 @@ namespace hanatoka::airstrike
 	{
 		if (mFade <= 0.0f || !laidOut(touch))
 			return;
-		layer.setColor(1.0f, 1.0f, 1.0f, mFade * OPACITY);
+		layer.setColor(1.0f, 1.0f, 1.0f, mFade * mCustom.mOpacity);
 		const auto add = [&](HudTexture texture, float x, float y, float size)
 		{
 			// (the art's pixels top row first: the whole rectangle upright)

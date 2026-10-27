@@ -18,7 +18,7 @@ HANATOKA_TEST(touch_play_maps_controls_to_rows)
 {
 	platform::TouchControls touch;
 	TouchPlay play;
-	play.layout(touch, 1280.0f, 720.0f, { 0.0f, 0.0f, 1280.0f, 720.0f }, 1.0f);
+	play.layout(touch, 1280.0f, 720.0f, { 0.0f, 0.0f, 1280.0f, 720.0f }, 1.0f, {});
 	HANATOKA_CHECK_EQUAL(touch.getCount(), int(TouchPlay::COUNT));
 	play.update(touch, true, 0.1f);
 	const float scale = 720.0f / 721.0f;
@@ -39,7 +39,7 @@ HANATOKA_TEST(touch_play_maps_controls_to_rows)
 	HANATOKA_CHECK_EQUAL(depth[6], 0.0f);
 
 	// The same layout kept (the fingers too); hidden: everything released
-	play.layout(touch, 1280.0f, 720.0f, { 0.0f, 0.0f, 1280.0f, 720.0f }, 1.0f);
+	play.layout(touch, 1280.0f, 720.0f, { 0.0f, 0.0f, 1280.0f, 720.0f }, 1.0f, {});
 	HANATOKA_CHECK(touch.getControl(TouchPlay::Fire).mHeld);
 	play.update(touch, false, 0.1f);
 	touch.endFrame();
@@ -62,7 +62,7 @@ HANATOKA_TEST(touch_play_fades_its_records)
 {
 	platform::TouchControls touch;
 	TouchPlay play;
-	play.layout(touch, 1280.0f, 720.0f, { 40.0f, 0.0f, 1200.0f, 720.0f }, 1.0f);
+	play.layout(touch, 1280.0f, 720.0f, { 40.0f, 0.0f, 1200.0f, 720.0f }, 1.0f, {});
 	Layer2D layer;
 	play.addQuads(layer, touch, {});
 	HANATOKA_CHECK(layer.quads().empty());						// not shown yet
@@ -75,6 +75,38 @@ HANATOKA_TEST(touch_play_fades_its_records)
 	const platform::TouchControl& stick = touch.getControl(TouchPlay::Stick);
 	HANATOKA_CHECK(std::abs(base.mX + base.mWidth * 0.5f - (stick.mX * 0.5f + 10.0f)) < 1e-3f);	// centred, mapped
 	HANATOKA_CHECK(stick.mX > 40.0f);										// inside the safe area
+}
+
+HANATOKA_TEST(touch_play_takes_the_players_layout)
+{
+	platform::TouchControls touch;
+	TouchPlay play;
+	const TouchPlay::SafeArea safe = { 0.0f, 0.0f, 1280.0f, 720.0f };
+	const float scale = 720.0f / 721.0f;
+	TouchPlay::Custom custom;
+	custom.mSize = 1.5f;
+	custom.mOffsets[TouchPlay::Fire] = { -100.0f, 0.0f };
+	play.layout(touch, 1280.0f, 720.0f, safe, 1.0f, custom);
+	// Fire from the corner at 1.5 × the preview's scale, moved 100 of its pixels left
+	const platform::TouchControl& fire = touch.getControl(TouchPlay::Fire);
+	HANATOKA_CHECK(std::abs(fire.mX - (1280.0f - 205.0f * scale * 1.5f)) < 0.01f);
+
+	// The edit view: shown but not pressed; Fire grabbed off its centre and dragged, kept in the safe area
+	play.update(touch, true, 0.1f, false);
+	HANATOKA_CHECK(!touch.isAnyEnabled());
+	HANATOKA_CHECK(!play.grab(touch, 640.0f, 360.0f));
+	HANATOKA_CHECK(play.grab(touch, fire.mX + 10.0f, fire.mY));
+	HANATOKA_CHECK_EQUAL(play.grabbed(), int(TouchPlay::Fire));
+	const std::array<float, 2> moved = play.dragOffset(fire.mX + 10.0f - 30.0f * scale * 1.5f, fire.mY);
+	HANATOKA_CHECK(std::abs(moved[0] + 130.0f) < 0.01f && std::abs(moved[1]) < 0.01f);
+	const std::array<float, 2> past = play.dragOffset(5000.0f, 5000.0f);
+	custom.mOffsets[TouchPlay::Fire] = past;
+	play.layout(touch, 1280.0f, 720.0f, safe, 1.0f, custom);
+	HANATOKA_CHECK(std::abs(touch.getControl(TouchPlay::Fire).mX - 1280.0f) < 0.01f);
+	HANATOKA_CHECK(std::abs(touch.getControl(TouchPlay::Fire).mY - 720.0f) < 0.01f);
+	// Back in play: the grab dropped
+	play.update(touch, true, 0.1f);
+	HANATOKA_CHECK_EQUAL(play.grabbed(), -1);
 }
 
 HANATOKA_TEST(svg_rasterised_at_a_size)

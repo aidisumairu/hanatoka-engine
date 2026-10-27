@@ -107,7 +107,12 @@ namespace hanatoka::airstrike
 		enum class PadStyle { Xbox, PlayStation, Nintendo };	// a gamepad's buttons named as on these (Options' Button Labels)
 		static constexpr const char* DEVICE_KEYBOARD = "Keyboard";
 		static constexpr const char* DEVICE_MOUSE = "Mouse";
-		static bool isPadDevice(const std::string& device)	{ return device != DEVICE_KEYBOARD && device != DEVICE_MOUSE; }
+		static constexpr const char* DEVICE_TOUCH = "Touchscreen";	// (Hanatoka's touch controls: no bindings)
+		static bool isPadDevice(const std::string& device)
+		{
+			return device != DEVICE_KEYBOARD && device != DEVICE_MOUSE && device != DEVICE_TOUCH;
+		}
+		static constexpr size_t TOUCH_CONTROLS = 8;	// TouchPlay::COUNT
 		// Aspect Ratio at the first start (user, 2026-10-26): 16:9 on Windows and Linux, Auto on Android, 4:3 elsewhere
 #if defined(__ANDROID__)
 		static constexpr int DEFAULT_ASPECT_RATIO = 2;
@@ -170,6 +175,11 @@ namespace hanatoka::airstrike
 			bool mAnalogMovement = false;
 			int mMouseMovement = 0;
 			bool mWeaponSwitchPress = false;
+			// The touch controls (Configure Controls' Touchscreen): their size (50 … 150 %) and opacity (20 … 100 %), each
+			// one's place moved from its own (in preview_ingame.png's pixels, TouchPlay::Custom)
+			int mTouchSize = 100;
+			int mTouchOpacity = 80;
+			std::array<std::array<float, 2>, TOUCH_CONTROLS> mTouchOffsets = {};
 		};
 
 		// A helicopter as Choose Helicopter shows it: its name (0x49cbec) and its definition's speed and health (the
@@ -219,6 +229,12 @@ namespace hanatoka::airstrike
 		void setOptions(const Options& options)				{ mOptions = options; }
 		// The gamepads connected, by name (Configure Controls' Device values)
 		void setPadNames(std::vector<std::string> names)	{ mPadNames = std::move(names); }
+		// A touchscreen with the title's touch art: Touchscreen among Configure Controls' devices
+		void setTouchscreen(bool touchscreen)				{ mTouchscreen = touchscreen; }
+		// (Hanatoka's) the touch controls' edit view open (Configure Controls' Edit Layout): the game shows the controls and
+		// drags them (setTouchOffset; OptionsChanged once let go), its Reset and Done buttons over them
+		bool editingTouch() const							{ return !mStack.empty() && mStack.back()->mKind == Kind::TouchLayout; }
+		void setTouchOffset(size_t control, const std::array<float, 2>& offset)	{ mOptions.mTouchOffsets[control] = offset; }
 		const Options& options() const						{ return mOptions; }
 		// The options in settings.json's "Game" (config.ini's names and defaults, Hanatoka's own beside them): read,
 		// each value clamped and a missing one its default (the display rows left alone: the window's), and written back
@@ -298,7 +314,7 @@ namespace hanatoka::airstrike
 		// the quit confirmation (0x2111390), the start-game menu (0x21137a0), Choose Helicopter (0x2111f90), the credits
 		// (0x2110e48), the top scores (0x21141c8), …, the information (0x21121e8), the radio talk (0x21104d0)
 		enum class Kind : uint8 { Main, QuitConfirm, StartGame, ChooseHelicopter, Credits, TopScores, Options, Controls, Pause,
-			MissionComplete, GameOver, GameDone, Information, Talk, NameEntry, Enhancements, Hint };
+			MissionComplete, GameOver, GameDone, Information, Talk, NameEntry, Enhancements, Hint, TouchLayout };
 
 		struct Item
 		{
@@ -404,7 +420,9 @@ namespace hanatoka::airstrike
 		void showTab(int tab);						// the stack's top replaced by that tab's menu
 		int currentTab() const;						// −1 when the top isn't an Options tab
 		void drawTabs(const Menu& menu, Layer2D& layer) const;
-		void updateControlRows();					// the device button's label, the movement rows hidden for Mouse & Keyboard
+		// The device button's label, the movement rows hidden for Mouse & Keyboard, the binding rows for Touchscreen (its
+		// Size, Opacity and Edit Layout shown instead)
+		void updateControlRows();
 		static int nextKeyFocus(const Menu& menu, int from, int step);	// the next item keys and the pad may focus, or −1
 		void setFocus(Menu& menu, int index);
 		void updateOptions(Menu& menu);				// 0x42c560: Apply shown only when a display row changed
@@ -492,6 +510,7 @@ namespace hanatoka::airstrike
 		Menu mEnhancements;
 		Menu mInformation;
 		Menu mTalk;
+		Menu mTouchLayout;							// (Hanatoka's) the touch controls' edit view: Reset, Done
 		Menu mHint;									// (0x2113bc8; AirStrike 3D 0x1fdaa80)
 		std::vector<std::string> mHintLines;
 		std::array<int, 4> mHintBox = {};			// x, y, width, height (0x2112564, 0x2112694, 0x21125fc, 0x21121e4)
@@ -534,6 +553,7 @@ namespace hanatoka::airstrike
 		std::array<std::array<int, 2>, BINDINGS> mShownBindings = {};
 		int mControlsSet = 0;						// 0x21108ac
 		std::vector<std::string> mPadNames;
+		bool mTouchscreen = false;
 		bool mCapturing = false;					// 0x221915e
 		double mTimeMs = 0.0;						// 0x49f91c: the clock the capture's marker blinks by
 	};
