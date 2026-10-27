@@ -1,4 +1,4 @@
-# Checkpoint — 2026-10-26 (formats, entities, the script interpreter, H2, the world, the level's end, H4: the level drawn, the HUD, D3D12MA, the frame rate cap, the dev mode, the render hitches, Vulkan's pipeline cache, the backends' modern paths, the starting upgrades, the menus, AirStrike 3D's start-game menu, its other menus, the game data setup, the pipelines prepared, the live renderer switch, the intros, the tutorial tip, AirStrike 3D's water, the backends' modern paths, the launcher's options)
+# Checkpoint — 2026-10-27 (the Android block planned; formats, entities, the script interpreter, H2, the world, the level's end, H4: the level drawn, the HUD, D3D12MA, the frame rate cap, the dev mode, the render hitches, Vulkan's pipeline cache, the backends' modern paths, the starting upgrades, the menus, AirStrike 3D's start-game menu, its other menus, the game data setup, the pipelines prepared, the live renderer switch, the intros, the tutorial tip, AirStrike 3D's water, the backends' modern paths, the launcher's options)
 
 Start here each session. Then [docs/design.md](docs/design.md), [TASKS.md](TASKS.md) and
 [docs/reverse-engineering.md](docs/reverse-engineering.md).
@@ -143,6 +143,15 @@ Start here each session. Then [docs/design.md](docs/design.md), [TASKS.md](TASKS
   counter) anchored to the image's edges, AirStrike 3D's and Gulf Thunder's menu bars across it** (user, the same day).
 - **Android: arm64-v8a only** (user, 2026-10-26): no x86_64 build, no emulator testing; the setup takes a zip only
   there (SDL has no Android folder dialog).
+- **The Android block before the web build** (user, 2026-10-27; design.md "Android (H7)"): **zips in any folder
+  layout** (each file matched by its SHA-1, copied to its right path); **landscape and reverse landscape only**;
+  **libhanahanu's docs/android guides followed, the general parts built in libhanahanu** (Hanuka can use them; the
+  earlier arm64-only APK and OpenGL ES first stand over the guides' AAB / x86_64 / Vulkan defaults); **touch controls**
+  from the game repos' layouts, only in play without a story dialog, fading in, fading out at a dialog and mission
+  success; **Touchscreen a Configure Controls device**: drag each control, Size and Opacity, no remapping; **Mouse &
+  Keyboard / Keyboard only when connected**, no cursor without a mouse (System Cursor kept); **menus by touch**: swipe
+  scrolls lists, sliders dragged, no highlight from touch; **testing in its own session** with the phone on USB
+  debugging.
 - **Hanatoka's splash: nanosvg** (user, 2026-10-26) for its layers, rasterised at run time (not pre-rendered PNGs).
 - **Game repos use hanatoka-engine as a git submodule**; **dev mode in every build, off by default**; **all the
   proposed third-party libraries allowed** (SDL3, Dear ImGui, Vulkan SDK, libopenmpt, stb_image or libjpeg / libpng,
@@ -1031,8 +1040,22 @@ a 3440 × 1440 window, pillarboxed). **Not checked by me**: Options, the wheel a
    `JNI_OnLoad` and SDL's natives; Windows Debug clean, the tests pass. **Not checked**: run on a device (the user;
    the emulator is x86_64 and not wanted), the zip picker and setup there, GLES on real drivers, touch input. Gradle
    needs `JAVA_HOME` (JDK 17+; Adoptium 21 here). Game repos' `hanatoka` submodules are stale: configure with
-   `-DHANATOKA_DIR=E:/Code/hanatoka-engine -DHANAHANU_DIR=E:/Code/libhanahanu` as the msvc trees. **Next**: the web
-   build (Emscripten isn't installed).
+   `-DHANATOKA_DIR=E:/Code/hanatoka-engine -DHANAHANU_DIR=E:/Code/libhanahanu` as the msvc trees. **Tested by the
+   user on their phone** (2026-10-27): starts, sets up from a zip, plays with a gamepad (listed as a device in
+   Options); **touch doesn't play**, and **an FPS limit above 60 stays at 60** on the 144 Hz screen. **Next: the
+   Android block** (item 5), then the web build (Emscripten isn't installed).
+
+5. **The Android block, before the web build** (user, 2026-10-27; planned, nothing built yet: design.md "Android
+   (H7)", data-setup.md "Zips in any layout", TASKS H7). In order: (a) the zip setup in any folder layout, files
+   matched by SHA-1 (all platforms); (b) libhanahanu's Android parts from its `docs/android/` guides (the user's
+   reference: SCREENGUIDE, TOUCHCONTROLSGUIDE, the GPU guides): landscape / reverse landscape only, the safe area, the
+   refresh rate for the FPS limit, the input devices present, the touch router / stick / buttons, the GLES path checked
+   against the guides; (c) the touch controls in play from the game repos' `source/<game>_touch_ui/` (untracked there
+   yet: the user's art, PNGs and SVGs with their generator; the same layout in all three); (d) Touchscreen in
+   Configure Controls (drag, Size, Opacity, Reset); (e) the device list and cursor by what is connected; (f) the menus
+   by touch (swipe scroll, sliders, no highlight from touch: the user saw a highlighted option change when touching
+   elsewhere). **Testing is its own session** (user): the phone on USB debugging then; this block is built and
+   checked on Windows (and the Android build compiling) only.
 
 **Weapon Switching's Press to Switch for all three switches** (user, 2026-10-26, the user to test): Switch Missiles
 and Switch Item now one per press too, as Switch Weapon (AirStrikeGame's key rows 1, 3, 5). Checked: Debug build

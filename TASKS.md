@@ -167,7 +167,20 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
       (design.md "Packages": CPack's AppImage generator in `hanatoka_package_game()`; II's AppImage made and run)
 - [x] Android packages (2026-10-26; arm64-v8a only, user; design.md "Packages"): the `android` preset and the `apk`
       target, an APK per game repo with the notices as assets; the player picks a zip of their copy (not run on a
-      device yet: the user to test)
+      device yet: the user to test). **Tested by the user** (2026-10-27): starts, sets up from a zip, plays with a
+      gamepad; touch doesn't play, the FPS limit stays 60 on a 144 Hz phone (the Android block below)
+- [ ] The Android block, before the web build (user, 2026-10-27; design.md "Android (H7)"):
+  - [ ] The zip setup in any folder layout, files matched by SHA-1 (all platforms; data-setup.md): the versions' file
+        lists, the tool command that prints them, the hash match, a test
+  - [ ] libhanahanu: landscape and reverse landscape only; the safe area; the refresh rate the FPS limit asks for
+        (60 on a 144 Hz phone now); the input devices present (mouse, physical keyboard, touch, hot-plug); the touch
+        router, stick and buttons (docs/android/TOUCHCONTROLSGUIDE.md); the OpenGL ES path against the GPU guides
+  - [ ] Touch controls in play: the game repos' `source/<game>_touch_ui/` art at the preview's places, only in play
+        without a story dialog, fading in, fading out at a dialog and at mission success
+  - [ ] Touchscreen a Configure Controls device: drag each control, Size, Opacity, Reset; no remapping
+  - [ ] Mouse & Keyboard / Keyboard listed only when connected, no cursor without a mouse (System Cursor kept)
+  - [ ] Menus by touch: swipe scrolls (missions, Options), sliders dragged, no highlight from touch
+  - [ ] Tested on the user's phone in its own session (USB debugging)
 - [ ] Web build, client side only (user, 2026-10-20; design.md, "Web build"): Emscripten, WebGL2 on the OpenGL
       backend's ES 3.0 path, the main loop as a per-frame callback, the player's game folder picked in the browser on
       every visit and read there (nothing uploaded or kept, nothing of the game served), settings and saves in the

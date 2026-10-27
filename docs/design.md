@@ -59,6 +59,13 @@
 | Dev viewers | **All formats, images and models included** (user, 2026-10-26): one "Files" dev panel (every loose file and archive entry, a viewer by magic then extension); images and models on libhanahanu's existing dev-panel textures (`ImageTexture`, all six backends), the models drawn with ImGui's textured triangles sorted far to near |
 | Platform defaults (H7) | At the first start (user, 2026-10-26): **Windows** Direct3D 12 (then 11, then OpenGL), Fullscreen on, Aspect Ratio 16:9; **Linux** an AppImage only, Vulkan (then OpenGL), Fullscreen on, Aspect Ratio 16:9; **Android** no Fullscreen or Resolution row (always the phone's screen at its full resolution), Aspect Ratio Auto, OpenGL ES; the rest as on Windows |
 | Android package (H7) | **arm64-v8a only** (user, 2026-10-26: no x86_64 build, no emulator testing); an APK per game repo, the player's copy set up from **a zip only** (SDL has no folder dialog on Android; the picked `content://` file copied into the user folder by `SDL_CopyFile`, then the usual setup) |
+| Zip layout | **Any folder structure** (user, 2026-10-27): a zip whose files aren't under the game's own folders (flat, renamed or nested folders) still sets up: each file matched by its SHA-1 against the version's file list and copied to its right path in `data/` (the copy's structure as now); [data-setup.md](data-setup.md), "Zips in any layout" |
+| Android before the web build | **An Android block first** (user, 2026-10-27, after the first device test: the game runs and plays with a gamepad; touch doesn't play, the FPS limit stays 60 on a 144 Hz phone): section "Android (H7)"; **its testing a separate session** with the phone on USB debugging, not part of the implementation |
+| Android orientation | **Landscape and reverse landscape only** (user, 2026-10-27) |
+| Android practice | **libhanahanu's docs/android guides** (user, 2026-10-27: screens, touch controls, the GPU vendors' and OpenGL ES / Vulkan practice) followed; the general parts (orientation, insets, refresh rate, input-device detection, the touch router, stick and buttons) **built in libhanahanu** (useful to Hanuka too), the games' layouts and drawing in Hanatoka. Earlier user decisions win over the guides' defaults: arm64-v8a APKs only (the guides: an AAB with x86_64), OpenGL ES first (the guides: Vulkan where available) |
+| Touch controls | **The game repos' layouts and art** (user, 2026-10-27: `source/<game>_touch_ui/`, the same layout in all three: the stick bottom left; fire, missile, item and their three switches on an arc bottom right; pause top middle); **shown only in play without a story dialog**, fading in, fading out at a dialog and at mission success; **Touchscreen a Configure Controls device** on Android, no remapping: its page moves each control by dragging, with **Size and Opacity** rows (user, 2026-10-27) |
+| Android's input devices | **Only what is connected** (user, 2026-10-27): no mouse, no cursor (System Cursor kept as an option); Configure Controls lists Mouse & Keyboard only with a mouse and Keyboard only with a physical keyboard |
+| Menus by touch | **Lists scroll by swiping** (the missions, Options), **sliders by dragging**, and **no highlight from touch**: a touch acts only on what is under the finger (user, 2026-10-27: a highlighted option changed when the screen was touched elsewhere) |
 | Web build's test hosting | **GitHub Pages** (user, 2026-10-26): static files only, which the web plan already needs (single-threaded, so no cross-origin isolation headers, which Pages can't send) |
 | Name | **hanatoka-engine** (user, 2026-10-18) |
 | License | MIT, by aidisumairu (as Hanuka) |
@@ -184,7 +191,51 @@ AGP 8.7.3; compileSdk / targetSdk 35; landscape; OpenGL ES 3.0 required) and `cm
 and THIRD_PARTY_NOTICES.txt as assets. Signed with the keystore in `HANATOKA_KEYSTORE` (`HANATOKA_KEYSTORE_PASSWORD`,
 `HANATOKA_KEY_ALIAS`, `HANATOKA_KEY_PASSWORD`), else the debug key (for testing only). The app id is
 `org.hanatoka.<game without dashes>`. The first start asks for a zip of the game (no folder dialog on Android), copied
-in from the picked `content://` file, then set up as on the desktop. Next: the web build.
+in from the picked `content://` file, then set up as on the desktop. Next: the Android block (next section), then the web build.
+
+## Android (H7, plan, user 2026-10-27)
+
+Before the web build. The first device test (user, 2026-10-27): the APK starts, the zip setup works, the game plays
+with a gamepad (listed as a device in Options); **touch doesn't play** (no touch controls yet) and **an FPS limit above
+60 stays at 60** on a 144 Hz phone. References: libhanahanu's `docs/android/` (SCREENGUIDE.md, TOUCHCONTROLSGUIDE.md,
+OPENGLESGUIDES*.md, ADRENOGPUGUIDE.md, MALIGPUGUIDE.md, VULKANGUIDESSAMSUNG.md). Implemented without a device; the
+user's test session follows with the phone on USB debugging.
+
+**libhanahanu (general, Hanuka can use it)**
+
+1. **Orientation**: landscape and reverse landscape (`SDL_HINT_ORIENTATIONS` `LandscapeLeft LandscapeRight` before the
+   window, beside the manifest's `sensorLandscape`: SDL's activity sets its own orientation from the hint).
+2. **Screen**: the safe area (`SDL_GetWindowSafeArea`: cutouts, gesture bars) for the touch layout, re-read on every
+   resize; immersive fullscreen and `LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES` checked in the activity; the
+   manifest's `configChanges` already keep the activity (and the GL context) through rotations and keyboards.
+3. **Refresh rate**: asking the display for the rate the FPS limit wants (the panel's modes from SDL; on Android the
+   surface's frame rate / preferred display mode, else the vsynced swap holds 60). The cause confirmed on the device.
+4. **Input devices present**: mouse, physical keyboard (not the on-screen one), touchscreen, gamepads, kept current
+   on hot-plug (SDL's added / removed events), for the engines' device lists and cursor.
+5. **Touch input**: SDL's touch-to-mouse events off (`SDL_HINT_TOUCH_MOUSE_EVENTS`), fingers read by id; a touch router
+   (a finger owns the control it landed on until it lifts; everything released on cancel, pause and focus loss), a
+   fixed virtual stick (clamped to its radius, a dead zone with the output rescaled, reset on release, tracking past
+   the rim), buttons (hit area larger than the art, held while the thumb drifts off), a layout unit from the short edge
+   (never under 48 dp) inside the safe area; the result an action state the engine maps. Drawing stays in the engines.
+6. **GPU guides against the OpenGL ES path**: the gaps listed in README.md's "where they stand" and closed where small
+   (e.g. `glInvalidateFramebuffer`, the program binary cache, `KHR_debug` in Debug builds).
+
+**Hanatoka (the AirStrike module, the game repos)**
+
+1. **The zip setup in any layout** (all platforms): [data-setup.md](data-setup.md).
+2. **Touch controls in play**: each game repo's `source/<game>_touch_ui/png/` art (normal and pressed) embedded in its
+   executable (cmake/HanatokaEmbed.cmake), drawn on the 2D layer at the preview's places (`preview_ingame.png`): stick →
+   movement as the gamepad's left stick (AirStrike 3D: 8 directions unless Analog Movement), fire held, missile, item,
+   the three switches, pause → the pause menu. Shown only in play with no story dialog; a fade in at the start of play
+   and after a dialog, a fade out at a dialog and at mission success; not shown in 2 Players for the player on another
+   device.
+3. **Touchscreen in Configure Controls** (Android): a device beside the gamepads; its page has no binding rows but an
+   edit view of the controls over the game (drag each one; Reset), **Size** and **Opacity**; settings.json keeps them.
+4. **Devices by what is connected** (Android): Mouse & Keyboard only with a mouse, Keyboard only with a physical
+   keyboard, the cursor hidden without a mouse (System Cursor kept); a device unplugged falls back to Touchscreen.
+5. **Menus by touch**: swipe scrolls the mission list and Options' General, a slider follows the finger, a tap
+   activates what it lands on only; touch never sets or uses the keys' / pad's highlight.
+6. **The FPS limit above 60** on Android (libhanahanu item 3).
 
 ## Web build (plan, H7)
 
