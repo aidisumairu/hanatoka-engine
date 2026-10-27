@@ -1077,7 +1077,16 @@ a 3440 × 1440 window, pillarboxed). **Not checked by me**: Options, the wheel a
    touchscreen mode**), Android. Touch-to-mouse stays on until Hanatoka's menus read fingers ((f)). Checked: Windows
    Debug clean, 157 tests (a touch router test, the 48 dp floor); Linux (WSL, GCC) clean, 157 pass; Android compiled
    clean (a vexing parse fixed). **Not checked**: anything on a device (frame rate switch, device list, touch).
-   **Next**: the GLES path against the GPU guides (libhanahanu README's gaps), then (c) the touch controls in play.
+   **The GLES path checked against the GPU guides (2026-10-27)**; libhanahanu README "Android" lists what follows and
+   the gaps left on purpose (the ES tier is the floor: per-draw `glBufferData`, no `EXT_buffer_storage` ring; `highp`
+   shaders; no program binary cache; no `KHR_no_error`; the alpha test's `discard`). Fixed: on ES, KHR_debug's
+   functions by their KHR names below ES 3.2 and timer queries only with `EXT_disjoint_timer_query` (its EXT functions,
+   a disjoint frame dropped; before, `glBeginQuery(GL_TIME_ELAPSED)` was invalid on ES 3.0 each frame);
+   `GlFunctions::InvalidateFramebuffer` (optional), Hanatoka's GL renderer invalidates its depth at `endFrame` (tile
+   GPUs don't store it). Checked: Windows Debug clean, the tests pass, the Android tree compiled clean, II on desktop
+   OpenGL 4.6 (debug context) draws the splash and intros, no GL errors. **Not checked**: on a device (the GPU time line
+   on the phone, the debug output there).
+   **Next**: (c) the touch controls in play.
 
 **Weapon Switching's Press to Switch for all three switches** (user, 2026-10-26, the user to test): Switch Missiles
 and Switch Item now one per press too, as Switch Weapon (AirStrikeGame's key rows 1, 3, 5). Checked: Debug build

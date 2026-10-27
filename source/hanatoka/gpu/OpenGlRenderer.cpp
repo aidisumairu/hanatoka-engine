@@ -786,6 +786,13 @@ void main()
 		gl.Disable(GL_CULL_FACE);
 		gl.Disable(GL_BLEND);
 		gl.Disable(GL_POLYGON_OFFSET_FILL);
+		// The depth isn't needed after the frame: a tile-based GPU (OpenGL ES) then neither stores nor reloads it
+		// (docs/android/OPENGLESGUIDESSAMSUNG.md 9)
+		if (nullptr != gl.InvalidateFramebuffer)
+		{
+			const GLenum depth = GL_DEPTH_ATTACHMENT;
+			gl.InvalidateFramebuffer(GL_FRAMEBUFFER, 1, &depth);
+		}
 		gl.BindFramebuffer(GL_FRAMEBUFFER, 0);
 		mInFrame = false;
 		mBackend.setGameTexture(mColor, mWidth, mHeight);
