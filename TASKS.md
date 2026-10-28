@@ -16,8 +16,8 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
       `hanatoka_add_game`, `hanatoka_package_game`, README, LICENSE by aidisumairu, `.gitignore` keeping game files out)
 - [ ] The module `modules/pizzapanic/` in hanatoka-engine (library, tool `hanatoka-pizzapanic`, tests), beside
       `modules/airstrike/`
-- [ ] Open questions for the user (design.md): the data setup's files (which are the game's data: `Maps/`,
-      `Graphics/`, `TileSets/`, `Audio/`, `wordlist.txt`), the trial (`Maps/Trial`: full version only, as AirStrike?)
+- [x] Open questions answered (user, 2026-10-28; design.md): the data is `Maps/`, `Graphics/`, `TileSets/`, `Audio/`,
+      `wordlist.txt`; full version only (`Maps/Trial` never shown); the repo private
 
 ## P1 — Inventory
 - [ ] Executable facts: `docs/games/pizza-panic.md` (sections, compiler / runtime, imports: DirectDraw, FMOD 3,

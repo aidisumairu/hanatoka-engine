@@ -16,8 +16,8 @@ are in docs/design.md's decisions table. Feedback on the AirStrike games is work
   of 2026-10-18): the first start copies the game's data folder (from its installed folder or a zip of it) into
   Hanatoka's user folder (`data/`, `dataexe.bin`, `manifest.json`); the game plays from that copy.
 - **Our own code**, written from the reverse engineering; decompiler output is a reading aid only. MIT.
-- **Don't commit unless asked**; at the end of each session give the commit message for each changed repo (the user
-  commits).
+- **Commit and push after each task** (user, 2026-10-28, replacing "don't commit unless asked"), in every changed
+  repo; no attribution lines (no Co-Authored-By).
 - **Credit the user as "aidisumairu"** in licenses, credits and docs.
 - **Record user decisions** here and in docs/design.md's decisions table.
 - **The user tests themselves**: say what to test.
@@ -25,6 +25,9 @@ are in docs/design.md's decisions table. Feedback on the AirStrike games is work
   against this checkout and `E:\Code\libhanahanu`), never a scratchpad build, so the user can run what was checked.
 - Before reporting back once there is code: Debug build without warnings and the tests passing.
 - **A sequel very different from its predecessor is its own module** (user, 2026-10-28).
+- **Pizza Panic: data = `Maps/`, `Graphics/`, `TileSets/`, `Audio/`, `wordlist.txt`** (not the executable, `fmod.dll`
+  or the ReadMe); **full version only** (no trial screen or logic, `Maps/Trial` never shown); **its repo private**
+  (`aidisumairu/hanatoka-pizza-panic`) (user, 2026-10-28).
 
 ## The candidates
 

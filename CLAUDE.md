@@ -23,8 +23,8 @@ Short form of the standing rules (details in CHECKPOINT.md):
   is loaded from that copy.
 - Our engine code is our own, written from the reverse engineering (names, behaviour, formats documented in docs/);
   decompiler output is a reading aid only and is never pasted into the source.
-- Don't commit unless asked. At the end of each session, give the commit message for each changed repo (the user
-  commits).
+- **Commit and push after each task** (user, 2026-10-28), in every changed repo; no attribution lines (no
+  Co-Authored-By). Commit messages cover only that task's changes.
 - MIT; credit the user as "aidisumairu" in licenses, credits and docs.
 - Record user decisions in CHECKPOINT.md and the decisions table in docs/design.md.
 - Before reporting back (once there is code): Debug build without warnings and the tests passing.
