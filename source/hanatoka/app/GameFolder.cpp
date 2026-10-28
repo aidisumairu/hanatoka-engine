@@ -162,7 +162,8 @@ namespace hanatoka::app
 		}
 
 		// What is copied: each source file and its path in data/ (by the structure: everything under the game's data
-		// folder, archives and loose files, each path as the source has it)
+		// folder, archives and loose files, each path as the source has it; and the version's listed data files, for a
+		// game without a data folder: Pizza Panic's Maps/, Graphics/, ...)
 		std::vector<std::pair<const Source::File*, std::string>> copies;
 		const std::string missingExecutable = std::format("The game's executable, {}, isn't in {}: {} takes the game's "
 			"text from it. Choose the folder the game is installed in (or a zip of all of it).", setup.mExecutable.mPath,
@@ -171,9 +172,12 @@ namespace hanatoka::app
 		if (nullptr != version && (setup.mExecutable.mPath.empty() || nullptr != executable))
 		{
 			HANAHANU_LOG_INFO("{} {} found in {}{}", setup.mGameName, version->mName, sourceName, root.empty() ? "" : " under " + root);
+			std::set<std::string> listed;
+			for (const GameFile& file : version->mDataFiles)
+				listed.insert(lower(file.mPath));
 			for (const auto& [path, file] : files)
 			{
-				if (path.starts_with("data/"))
+				if (path.starts_with("data/") || listed.contains(path))
 					copies.emplace_back(file, file->mPath.substr(root.size()));
 			}
 		}

@@ -18,6 +18,8 @@ asks for the game again, whatever the per-user folder holds):
 - **The game's data files, as the engine reads them**: the `.apk` archives and the loose files under the game's `data`
   folder (the loose ones override the archives, as now). Their relative paths are kept (`data/pak0.apk`,
   `data/gfx/ui/comix/…`), so `FileSystem` mounts `<user data>/data` as it mounts the game folder now.
+- **A game without a data folder** (Pizza Panic: `Maps/`, `Graphics/`, `TileSets/`, `Audio/`, `wordlist.txt` at its
+  top; user, 2026-10-28): its version's file list (`mDataFiles`) says what is copied, each file at its listed path.
 - **Not copied**: the executable, DLLs (`bass.dll`), `config.ini`, `game.bin` (the progress is `progress.json`), the
   manual, icons, URLs, uninstallers.
 - **`dataexe.bin`**: what Hanatoka reads from the executable today (`Menus::readExecutableText`: AirStrike 3D II's and

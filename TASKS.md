@@ -14,8 +14,9 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
 ## P0 — Repo and plans
 - [ ] The game repo `hanatoka-pizza-panic` (as the AirStrike repos: hanatoka-engine and libhanahanu as submodules,
       `hanatoka_add_game`, `hanatoka_package_game`, README, LICENSE by aidisumairu, `.gitignore` keeping game files out)
-- [ ] The module `modules/pizzapanic/` in hanatoka-engine (library, tool `hanatoka-pizzapanic`, tests), beside
-      `modules/airstrike/`
+- [x] The module `modules/pizzapanic/` in hanatoka-engine (2026-10-28): `PizzaPanicGame` (the data set up, a stand-in
+      picture), the tool `hanatoka-pizzapanic files`; the setup copies a version's listed files when the game has no
+      `data/` folder (a test), beside `modules/airstrike/`
 - [x] Open questions answered (user, 2026-10-28; design.md): the data is `Maps/`, `Graphics/`, `TileSets/`, `Audio/`,
       `wordlist.txt`; full version only (`Maps/Trial` never shown); the repo private
 

@@ -114,6 +114,31 @@ HANATOKA_TEST(game_data_setup_copies_the_data_folder)
 	HANATOKA_CHECK(nullptr == app::checkGameData(folder.mPath / "nothing", game.mVersions, error));
 }
 
+HANATOKA_TEST(game_data_setup_copies_the_listed_files_without_a_data_folder)
+{
+	TempFolder folder;
+	const std::string level = folder.write("Game/Maps/Level01", "a level");
+	const std::string words = folder.write("Game/wordlist.txt", "the text");
+	folder.write("Game/Game.exe", "the executable's bytes");
+	folder.write("Game/ReadMe.html", "not game data");
+	const std::vector<app::GameVersion> versions = { { "1.02", { { "Maps/Level01", level } },
+		{ { "Maps/Level01", level, 7 }, { "wordlist.txt", words, 8 } } } };
+	app::GameDataSetup setup;
+	setup.mSource = folder.mPath / "Game";
+	setup.mUserData = folder.mPath / "user";
+	setup.mGameName = "Test Game";
+	setup.mVersions = &versions;
+	std::string error;
+	const app::GameVersion* version = app::setUpGameData(setup, error);
+	HANATOKA_CHECK_EQUAL(version ? version->mName : error, std::string("1.02"));
+	const std::filesystem::path data = folder.mPath / "user" / "data";
+	HANATOKA_CHECK_EQUAL(text(file::readBinary(data / "Maps" / "Level01")), std::string("a level"));
+	HANATOKA_CHECK_EQUAL(text(file::readBinary(data / "wordlist.txt")), std::string("the text"));
+	HANATOKA_CHECK(!std::filesystem::exists(data / "Game.exe"));
+	HANATOKA_CHECK(!std::filesystem::exists(data / "ReadMe.html"));
+	HANATOKA_CHECK(nullptr != app::checkGameData(data, versions, error));
+}
+
 HANATOKA_TEST(game_data_setup_reads_a_zip_with_the_game_nested)
 {
 	TempFolder folder;
