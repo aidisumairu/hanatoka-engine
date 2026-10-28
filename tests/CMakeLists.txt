@@ -38,7 +38,9 @@ add_executable(hanatoka_tests
 	airstrike/WorldTests.cpp
 	pizzapanic/GfxImageTests.cpp
 	pizzapanic/MapFileTests.cpp
+	pizzapanic/MapViewTests.cpp
 	pizzapanic/SettingsFileTests.cpp
+	pizzapanic/TimeStepTests.cpp
 	pizzapanic/WordListTests.cpp
 	splash/SplashTests.cpp)
 hanatoka_target_options(hanatoka_tests)

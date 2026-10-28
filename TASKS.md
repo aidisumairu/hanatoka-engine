@@ -51,11 +51,14 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
       and the music's tunes played, the word list)
 
 ## P3 — Engine skeleton for the game
-- [ ] The game's executable on the engine core (window, the GPU backends' 2D path, audio, input, settings.json, the
-      first-start data setup), the original's resolution scaled to the window
-- [ ] The main loop with the original's time step
+- [x] The game's executable on the engine core (window, the GPU backends' 2D path, audio, input, settings.json, the
+      first-start data setup), the original's resolution scaled to the window (2026-10-29: hanatoka::app's, 640 × 480)
+- [x] The main loop with the original's time step (2026-10-29: `TimeStep`, 4 ms ticks as `Sys_TimeStep`, a test; the
+      map switch from `Loading` or `-map=<name>`; the map's layers drawn at their saved scroll (`drawLayer`, shared with
+      the Files panel, a test); the volumes from settings.bin or its defaults)
 
 ## P4 — First playable level
+- [ ] The views (`View_DrawAll`): what each draws, where the game's update runs, who sets the pending map
 - [ ] Level01 drawn (tiles, layers, sprites and their animation)
 - [ ] The player, customers and pizzas, coins, the enemies of the first levels, the original's rules as read
 - [ ] The HUD, the level's end (score, coins, retry)

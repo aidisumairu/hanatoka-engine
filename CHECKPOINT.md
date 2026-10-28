@@ -1,4 +1,4 @@
-# Checkpoint — 2026-10-28 (Pizza Panic: P0, P1 and P2 done; next P3, the engine skeleton)
+# Checkpoint — 2026-10-29 (Pizza Panic: P0 to P3 done; next P4, the first playable level)
 
 Start here each session. Then [docs/design.md](docs/design.md), [TASKS.md](TASKS.md) and
 [docs/reverse-engineering.md](docs/reverse-engineering.md).
@@ -88,12 +88,21 @@ an effect and the music (tune slider, Play), `wordlist.txt`. A `settings.bin` fr
 `%PROGRAMDATA%\Arcade Lab\Pizza Panic\` after playing it) would let `hanatoka-pizzapanic settings` check the reader on a
 real file.
 
-Open (P4/P5): the layers' four floats (origin, scroll factors?), the maps' header value (the tune?), the objects'
+Open (P4/P5): the maps' header value (the tune?), the objects'
 values, the tile sets' frame value (collision?), the settings' profile and level values, tune 0 (silent).
 
-1. **P3**: the game on the engine core: the 640 × 480 picture scaled to the window, the frame loop with the 4 ms
-   ticks (`Sys_TimeStep`), the map switch (`Map_ApplyPending`, `Map_Load`) starting at `Loading`, the views
-   (`View_DrawAll`), sound and music volumes from settings.bin's defaults.
+**P3 done (2026-10-29)**: the game's frame as `Game_Frame`: `TimeStep` (4 ms ticks, at most 32, the rest carried, a
+stall or a clock going back repeats the last step; a test), the map switch (`applyPendingMap`: starts at `Loading`, or
+`-map=<name>`; a map that doesn't load leaves the last one), the map's layers drawn at their saved scroll (`drawLayer`
+in `game/MapView.h`, shared with the Files panel; a test), the effects' and music's volumes from settings.bin in the user
+folder or the defaults (× 12 / 255, × 7 / 256 as FMOD's). The layers' four floats are their saved scroll (x, y) and
+scroll factors (x, y): each layer's saved scroll is Main's times its factors (Level01 BG1: 29 × 1, 192 × 0.25). `Loading` has no layers, so the default start is black.
+
+**To test (the user)**: `pizzapanic.exe -map=Level01` (the street, its parallax backgrounds as saved), `-map=Map` (the
+world map), no option (black: `Loading`), `-dev -devopen=Files` still draws maps; log.txt says "Map … layers".
+
+1. **P4**: the views (`View_DrawAll`): what each view's function draws (Loading's screen, the title), where the
+   update runs, who sets the pending map (0x915204); then Level01 with its camera, sprites and objects.
 
 Known so far (first look, 2026-10-28): `PizzaPanic.exe` 311 KB, not packed, linked 2007-01-30, imports DirectDraw,
 FMOD 3 (`fmod.dll` beside it), winmm; data loose: `Maps/` (72: Level01-47 without 38-40, Race51-69, the menus),

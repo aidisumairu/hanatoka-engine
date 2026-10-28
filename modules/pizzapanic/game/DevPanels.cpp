@@ -3,6 +3,7 @@
 */
 
 #include "pizzapanic/game/DevPanels.h"
+#include "pizzapanic/game/MapView.h"
 #include "pizzapanic/formats/GfxImage.h"
 #include "pizzapanic/formats/MapFile.h"
 #include "pizzapanic/formats/Sound.h"
@@ -31,7 +32,6 @@ namespace hanatoka::pizzapanic
 
 	namespace
 	{
-		constexpr int TILE_SIZE = 32;
 		constexpr int MAX_PICTURE = 8192;		// per side, for the dev texture
 
 		enum class ViewKind { Lines, Image, Sound, Music };
@@ -114,8 +114,8 @@ namespace hanatoka::pizzapanic
 			int height = 0;
 			for (const MapLayer& layer : map.mLayers)
 			{
-				width = std::max(width, int(layer.mWidth) * TILE_SIZE);
-				height = std::max(height, int(layer.mHeight) * TILE_SIZE);
+				width = std::max(width, int(layer.mWidth) * MAP_TILE_SIZE);
+				height = std::max(height, int(layer.mHeight) * MAP_TILE_SIZE);
 			}
 			width = std::clamp(width, 1, MAX_PICTURE);
 			height = std::clamp(height, 1, MAX_PICTURE);
@@ -128,37 +128,8 @@ namespace hanatoka::pizzapanic
 			}
 			for (const MapLayer& layer : map.mLayers)
 			{
-				const GfxImage* tiles = tileSet(state, folder, layer.mTileSet);
-				if (nullptr == tiles)
-					continue;
-				for (uint32 ty = 0; ty < layer.mHeight; ++ty)
-				{
-					for (uint32 tx = 0; tx < layer.mWidth; ++tx)
-					{
-						const uint16 tile = layer.mTiles[size_t(ty) * layer.mWidth + tx];
-						if (tile == 0 || tile >= tiles->mFrames.size())
-							continue;
-						const GfxFrame& frame = tiles->mFrames[tile];
-						for (int y = 0; y < frame.mHeight; ++y)
-						{
-							const int outY = int(ty) * TILE_SIZE + y;
-							const int inY = frame.mY + y;
-							if (outY >= height || inY < 0 || inY >= int(tiles->mHeight))
-								continue;
-							uint32* row = state.mImage.getRow(outY);
-							for (int x = 0; x < frame.mWidth; ++x)
-							{
-								const int outX = int(tx) * TILE_SIZE + x;
-								const int inX = frame.mX + x;
-								if (outX >= width || inX < 0 || inX >= int(tiles->mWidth))
-									continue;
-								const uint8* in = &tiles->mPixels[(size_t(inY) * tiles->mWidth + size_t(inX)) * 4];
-								if (in[3] != 0)
-									row[outX] = (uint32(in[0]) << 16) | (uint32(in[1]) << 8) | in[2];
-							}
-						}
-					}
-				}
+				if (const GfxImage* tiles = tileSet(state, folder, layer.mTileSet))
+					drawLayer(state.mImage, layer, *tiles, 0, 0);
 			}
 		}
 

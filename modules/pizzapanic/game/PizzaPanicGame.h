@@ -2,9 +2,11 @@
 *	Pizza Panic on hanatoka::app: the game repo describes its title (name, supported versions by their files' SHA-1) and
 *	runs PizzaPanicGame.
 *
-*	P0: the first start sets up the data (Maps/, Graphics/, TileSets/, Audio/, wordlist.txt; no executable: the user,
-*	2026-10-28), later starts play from that copy; a stand-in picture until the game (P3-P5). The dev mode's Files panel
-*	(DevPanels.h) views the formats and plays the sounds through the game's mixer.
+*	The first start sets up the data (Maps/, Graphics/, TileSets/, Audio/, wordlist.txt; no executable: the user,
+*	2026-10-28), later starts play from that copy. The frame as the original's `Game_Frame`: the time step in 4 ms ticks
+*	(TimeStep.h), the pending map switched to (from `Loading`, or `-map=<name>`), the map's layers drawn; the volumes
+*	from settings.bin (the user folder's, else the defaults). The dev mode's Files panel (DevPanels.h) views the formats
+*	and plays the sounds through the game's mixer.
 *
 *	  int main(int argc, char* argv[])
 *	  {
@@ -15,10 +17,17 @@
 
 #pragma once
 
+#include "pizzapanic/formats/GfxImage.h"
+#include "pizzapanic/formats/MapFile.h"
+#include "pizzapanic/formats/SettingsFile.h"
+#include "pizzapanic/game/TimeStep.h"
 #include "hanatoka/app/Game.h"
 #include "hanatoka/audio/Mixer.h"
 #include "hanatoka/audio/ModulePlayer.h"
 
+#include <map>
+#include <memory>
+#include <string>
 #include <vector>
 
 
@@ -43,7 +52,21 @@ namespace hanatoka::pizzapanic
 		void runFrame(app::FrameContext& context) override;
 
 	private:
+		void applyPendingMap();
+		const GfxImage* tileSet(const std::string& path);		// loaded once; null: doesn't load
+
+	private:
 		PizzaPanicTitle mTitle;
+		std::filesystem::path mGameFolder;
+		TimeStep mTimeStep;
+		double mClockMs = 0.0;						// the game's clock: the frames' time summed
+		uint32 mTicks = 0;							// this frame's step (the update's, P4)
+		std::string mPendingMap;					// empty: none
+		std::string mMapName;
+		MapFile mMap;
+		std::map<std::string, std::unique_ptr<GfxImage>> mTileSets;		// by path
+		float mMusicGain = 1.0f;
+		float mEffectsGain = 1.0f;
 		audio::Mixer mMixer;
 		audio::ModulePlayer mMusic;
 		std::vector<float> mAudioBuffer;

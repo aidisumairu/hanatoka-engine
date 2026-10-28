@@ -27,8 +27,9 @@ Little-endian dwords, floats and zero-terminated strings, no alignment.
 **A layer** (0x6b0 bytes in memory): a dword (skipped), two dwords (−1 and 0 in every layer), the tile set's path
 (`TileSets/Tiles.gfx`, loaded with `Img_Load`), the width and height in tiles, four floats, two dwords (0 or −1, 0),
 then width × height 16-bit tile numbers, row by row (frames of the tile set, [gfx.md](gfx.md); 0 is the empty tile).
-The four floats look like an origin and the scroll factors (`BG1` 29, 48, 1, 0.25; `BG2` 7.25, 192, 0.25, 1; `Main`
-29, 192, 1, 1): parallax backgrounds behind the `Back` / `Main` / `Front` layers (to read with the drawing, P4).
+The four floats are the layer's scroll when saved (x, y) and its scroll factors (x, y): each layer's saved scroll is
+`Main`'s times its factors (`BG1` 29, 48, 1, 0.25; `BG2` 7.25, 192, 0.25, 1; `Main` 29, 192, 1, 1), parallax
+backgrounds behind the `Back` / `Main` / `Front` layers (from the data; the camera's code to read, P4).
 Tiles are 32 × 32; Level01's `Main` is 150 × 21 tiles. The menus have one layer `Untitled` 20 × 15 without a tile set
 (the full-screen picture is drawn by the menu's code).
 
