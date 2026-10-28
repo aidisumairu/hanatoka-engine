@@ -100,10 +100,11 @@ focus). `UI_Frame`'s drawn cursor (system cursor setting 0x49f904 off): white, `
 
 **The version and copyright** (0x42b8c0 after the items; AirStrike 3D 0x429ec0, Gulf Thunder 0x42a180, the same):
 Settings.xml's `Info` ([../formats/settings-xml.md](../formats/settings-xml.md)), the version at (20, 580), the copyright
-right-aligned at (780, 580), grey 0x808080. Hanatoka's (user decision, 2026-10-25): under the version "Hanatoka v0.1.0"
+right-aligned at (780, 580), grey 0x808080. Hanatoka's (user decision, 2026-10-25): under the version "Hanatoka v1.0.0"
 (the engine's) and "Hanatoka <the game's name> v<its repo's version>", under the copyright "2026 aidisumairu"
 (AirStrike 3D's copyright "Copyright 2003-2007 DivoGames" instead of its file's GameTonic line, user decision); each
-column 16 apart, its last line at 580 (`Menus::setInfoText`, `drawInfoText`).
+column 16 apart, its last line at 580 (`Menus::setInfoText`, `drawInfoText`); with a wider image (Aspect Ratio)
+the version column at its bottom left corner and the copyright at its bottom right (user, 2026-10-28).
 
 ## The dialog panel (0x426ae0)
 

@@ -56,7 +56,7 @@ Start here each session. Then [docs/design.md](docs/design.md), [TASKS.md](TASKS
 - **The libraries GRAPHICS_BACKENDS.md names are in libhanahanu** (user, 2026-10-23, extracted at its root): the DirectX
   12 Agility SDK 1.619.6 (used: `hanahanu_use_agility` in `hanatoka_add_game`), D3D12MemoryAllocator 3.2.0,
   VulkanMemoryAllocator 3.4.0, volk 1.4.350 (not used yet).
-- **A web build, client side only** (user, 2026-10-20): WebAssembly (Emscripten), WebGL2 on the OpenGL backend's ES
+- **The web build dropped entirely** (user, 2026-10-28). Was: **a web build, client side only** (user, 2026-10-20): WebAssembly (Emscripten), WebGL2 on the OpenGL backend's ES
   3.0 path, the player's game folder read in the browser and never uploaded (plan: docs/design.md, "Web build"; H7).
   The game folder is picked again on every visit (no copy in the browser's storage); where it's hosted is discussed
   after the main platforms are done (user, 2026-10-20).
@@ -1184,8 +1184,22 @@ a 3440 × 1440 window, pillarboxed). **Not checked by me**: Options, the wheel a
    ~6.8 MB each), Linux AppImages (WSL: `~/hanatoka-build/<game>/package/`, ~9.3 MB; AirStrike 3D's and Gulf Thunder's
    trees configured there as II's), Android APKs (`build/android/package/`, 12.7–13.5 MB, **debug-key signed**: no
    `HANATOKA_KEYSTORE`). No warnings. Fixed: II's APK came out 27 MB, Gradle's incremental packaging having rewritten
-   the old APK in place again and again (its entries 13.5 MB); the `apk` target now removes the last APK first. **Next**: the web build (H7;
-   Emscripten isn't installed; resvg needs Rust's `wasm32-unknown-emscripten`).
+   the old APK in place again and again (its entries 13.5 MB); the `apk` target now removes the last APK first.
+   **The user tested everything: all good** (2026-10-28, on the phone themselves). **The web build dropped entirely**
+   (user). **Portable mode by the folder** (user, 2026-10-28): no `-portable`; a `user` folder next to the executable,
+   when there, is the user folder (`Application::startup`; the log's "User folder:" line says which), and with no data in
+   it the first start asks for the game again even when `%APPDATA%` has it set up. Checked: II run with no folder (played
+   from `%APPDATA%`) and with an empty `user` folder (asked for the game). The old `-portable` test runs' `user` folders
+   next to the Debug / Release executables (engine, three games) renamed `user.portable-test-old` (they'd now take
+   over; II's and Gulf Thunder's hold set-up data).
+   **The main menu's version and copyright lines anchored** (user, 2026-10-28): at a wider image's bottom left and right
+   corners (`Menus::drawInfoText`, `Anchor::Left` / `Right`).
+   **1.0.0** (user, 2026-10-28): libhanahanu, Hanatoka Engine and the three games set to version 1.0.0 (their CMake
+   `project()`, the games' `mInfo.mVersion`); the engine's `libhanahanu` submodule and the games' `hanatoka` submodules to
+   be pinned to the `v1.0.0` tags, then each repo tagged and released (the user runs the commands). The release files,
+   rebuilt at 1.0.0 with no warnings, gathered per game in `<game repo>/build/release/`: the Windows zip, the Linux
+   AppImage (from WSL), the Android APK (**debug-key signed**). Checked: Debug clean, 164 tests, `-version` of II's Release
+   build "AirStrike 3D II 1.0.0 (Hanatoka Engine 1.0.0)". **Not checked**: the anchored lines seen in a wide window.
 
 **Weapon Switching's Press to Switch for all three switches** (user, 2026-10-26, the user to test): Switch Missiles
 and Switch Item now one per press too, as Switch Weapon (AirStrikeGame's key rows 1, 3, 5). Checked: Debug build

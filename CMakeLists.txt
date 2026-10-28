@@ -11,7 +11,7 @@
 cmake_minimum_required(VERSION 3.28)
 
 project(HanatokaEngine
-	VERSION 0.1.0
+	VERSION 1.0.0
 	DESCRIPTION "Engine for native rebuilds of Windows XP-era PC games"
 	LANGUAGES C CXX)
 

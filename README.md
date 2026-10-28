@@ -40,7 +40,7 @@ options live in each game's own menus. Decisions are in [docs/design.md](docs/de
   `dataexe.bin`) and copies the data folder into the user folder ([docs/data-setup.md](docs/data-setup.md)).
 - **The dev mode** (`-dev`, F1): frame times, the renderer, world and entity panels, time control.
 - **Still to come**: checks against the original running in Windows Sandbox, the remaining script built-ins,
-  widescreen, the Linux, Android and web builds, packages.
+  widescreen, the Linux and Android builds, packages.
 
 Milestones: [TASKS.md](TASKS.md). Session state and next steps: [CHECKPOINT.md](CHECKPOINT.md).
 
@@ -60,8 +60,8 @@ build/msvc/bin/Debug/hanatoka-airstrike pack <game folder> <game.zip>   # a zip 
 build/msvc/bin/Debug/hanatoka-test-game -dev                             # the empty test game (F1 dev windows)
 ```
 
-The games are built in their own repos. A game takes `-setup=<folder or zip>` (set the data up again), `-portable`
-(the user folder next to the executable), `-dev` and `-renderer=<name>`.
+The games are built in their own repos. A game takes `-setup=<folder or zip>` (set the data up again), `-dev` and
+`-renderer=<name>`; a `user` folder made next to the executable makes it portable (the user folder there).
 
 ## Documentation
 

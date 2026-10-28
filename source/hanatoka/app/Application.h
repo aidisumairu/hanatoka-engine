@@ -13,9 +13,8 @@
 *		-setup=<path>         the game data set up (again) from this game folder or zip, then the game (no dialogs)
 *		-frames=<n>           quit after n frames (smoke tests)
 *		-windowshot=<file>    with -frames: the window as a PNG after the last frame (checks)
-*		-portable             the user data in a `user` folder next to the executable
 *		-version              prints the version and quits
-*	Always: F11 / Alt+Enter fullscreen.
+*	Always: F11 / Alt+Enter fullscreen. Portable: a `user` folder made next to the executable is the user folder.
 */
 
 #pragma once

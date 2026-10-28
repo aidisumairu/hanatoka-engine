@@ -13,7 +13,7 @@
 | Repos | **hanatoka-engine is the engine core, each game has its own repo** (user, 2026-10-18), so other games can follow: the core is game-agnostic; the AirStrike engine (what the three games share) is a **module in hanatoka-engine** next to the core (user, 2026-10-18); the game repos are **hanatoka-airstrike3d**, **hanatoka-airstrike3d-ii** and **hanatoka-airstrike3d-gulf-thunder** (user, 2026-10-18): per-game version lists, differences, enhancements and packaging, on the engine |
 | Graphics backends | **OpenGL and Vulkan** (user, 2026-10-18); **plus Direct3D 11 for the Windows build** (user, 2026-10-19): a third backend on Windows only, beside OpenGL and Vulkan (part of the Windows SDK, no new dependency); **and Direct3D 12** (user, 2026-10-23, with the Direct3D 11 work); both in libhanahanu. **Windows starts with Direct3D 12**, falling back to Direct3D 11 then OpenGL (user, 2026-10-23); Direct3D 12 on the **Agility SDK** (retail 1.619.6, in libhanahanu) |
 | GPU backend design | **libhanahanu's docs/GRAPHICS_BACKENDS.md, the must reference** (user, 2026-10-23: version floors and targets, capability tiers, offline shaders, debug layers, per-API practice; its gaps in libhanahanu's README) **and docs/gpu_backend_design.md** (user, 2026-10-23): measure first; shaders and pipelines made before they're needed and cached; no needless CPU-GPU waits; explicit lifetimes; creation and waits observable; the APIs' differences kept. Applies to the backends and to the 3D renderer's extensions on them |
-| Platforms | **Windows, Linux and Android** (user, 2026-10-18); **plus the web, client side only** (user, 2026-10-20): the engine compiled to WebAssembly, run in the player's browser on their own game files, which never leave their machine, picked again on every visit (section "Web build") |
+| Platforms | **Windows, Linux and Android** (user, 2026-10-18); **the web build dropped entirely** (user, 2026-10-28; it was planned client side only, user 2026-10-20: the engine compiled to WebAssembly, run in the player's browser on their own game files, which never leave their machine, picked again on every visit: section "Web build", kept as a record) |
 | Display | **Windowed and borderless fullscreen only, 32-bit colour only** (user, 2026-10-18): no exclusive fullscreen and no display mode changes (the originals' resolution, refresh rate, `ForceFullscreen` and colour depth choices are not rebuilt); on Android the game always fills the screen |
 | Widescreen | **An enhancement that doesn't stretch the UI** (user, 2026-10-18): the 3D view widens to the window's aspect (the same vertical view, more to the sides), while the HUD, menus and full-screen images keep their original proportions (proposal: HUD elements anchored to their screen edges, menus and full-screen images centred at 4:3). Off by default like every enhancement |
 | Separate engine | **Hanatoka is its own engine, not part of Hanuka** (user, 2026-10-18, following the recommendation): Hanuka's core is translating console CPU code onto a frame-based hardware model, which doesn't fit compiled x86 Windows programs; what fits is shared (below) |
@@ -67,7 +67,8 @@
 | Android's input devices | **Only what is connected** (user, 2026-10-27): no mouse, no cursor (System Cursor kept as an option); Configure Controls lists Mouse & Keyboard only with a mouse and Keyboard only with a physical keyboard |
 | Menus by touch | **Lists scroll by swiping** (the missions, Options), **sliders by dragging**, and **no highlight from touch**: a touch acts only on what is under the finger (user, 2026-10-27: a highlighted option changed when the screen was touched elsewhere) |
 | SVG rendering | **resvg** (user, 2026-10-27), **nanosvg removed**: the touch controls are drawn from the game repos' SVGs (not their PNGs) at their size on screen, and their filters (the glows' blurs, the scratched metal's feTurbulence, clipping) need a full renderer; nanosvg skips them. resvg 0.48.1 (Rust: its C API crate built by Corrosion in every preset, Rust needed on Windows, Linux and for Android's target) over librsvg (the same Rust plus the GLib / Cairo / Pango stack, not workable for Android). hanatoka::svg (`rasterizeSvg`, `svgBounds`) is the one path: the splash and the touch art; the packages' notices list resvg's crates (cargo tree at configure time) |
-| Web build's test hosting | **GitHub Pages** (user, 2026-10-26): static files only, which the web plan already needs (single-threaded, so no cross-origin isolation headers, which Pages can't send) |
+| Portable mode | **A `user` folder next to the executable makes it portable** (user, 2026-10-28), no `-portable` flag: when the folder is there it is the user folder, and with no game data in it the first start asks for the game again, even when the per-user folder has it set up (not on Android; an AppImage's folder is read-only) |
+| Web build's test hosting | (dropped with the web build, user 2026-10-28) **GitHub Pages** (user, 2026-10-26): static files only, which the web plan already needs (single-threaded, so no cross-origin isolation headers, which Pages can't send) |
 | Name | **hanatoka-engine** (user, 2026-10-18) |
 | License | MIT, by aidisumairu (as Hanuka) |
 
@@ -155,8 +156,8 @@ engines use; Hanatoka finds it as its `libhanahanu` submodule, else the sibling 
    repos carry, as Hanuka's ROM checksums). The executable must be there and be the known one, or the setup refuses.
 3. The game's data folder is copied into the user data folder as `data/` (with `dataexe.bin`, the executable's text,
    and `manifest.json`); every later start checks the manifest and plays from there, never from the game's folder.
-   Save data, settings and logs go to the user data folder too (as Hanuka: `%APPDATA%\Hanatoka\<game>`, portable
-   mode with a `user` folder next to the executable).
+   Save data, settings and logs go to the user data folder too (as Hanuka: `%APPDATA%\Hanatoka\<game>`; portable
+   mode when a `user` folder is next to the executable, user 2026-10-28).
 4. Copy-protected or CD-based installs: what the game reads from the disc (CD audio, data files left on the disc)
    comes from a folder the player provides (a copy of the disc's files, CD audio as files); to decide per game. The
    AirStrike games need none of this: everything is in the install folder, and their CD check is off.
@@ -192,7 +193,7 @@ AGP 8.7.3; compileSdk / targetSdk 35; landscape; OpenGL ES 3.0 required) and `cm
 and THIRD_PARTY_NOTICES.txt as assets. Signed with the keystore in `HANATOKA_KEYSTORE` (`HANATOKA_KEYSTORE_PASSWORD`,
 `HANATOKA_KEY_ALIAS`, `HANATOKA_KEY_PASSWORD`), else the debug key (for testing only). The app id is
 `org.hanatoka.<game without dashes>`. The first start asks for a zip of the game (no folder dialog on Android), copied
-in from the picked `content://` file, then set up as on the desktop. Next: the Android block (next section), then the web build.
+in from the picked `content://` file, then set up as on the desktop. Then the Android block (next section; done 2026-10-28).
 
 ## Android (H7, plan, user 2026-10-27)
 
@@ -240,7 +241,7 @@ touch router on every SDL touchscreen, Windows and Linux too, user: tested on th
    activates what it lands on only; touch never sets or uses the keys' / pad's highlight.
 6. **The FPS limit above 60** on Android (libhanahanu item 3).
 
-## Web build (plan, H7)
+## Web build (dropped, user 2026-10-28; the plan kept as a record)
 
 Possible with what is already chosen; client side only, no server beyond static files (user, 2026-10-20).
 

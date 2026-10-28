@@ -3113,8 +3113,12 @@ namespace hanatoka::airstrike
 				y += LINE;
 			}
 		};
+		// (Hanatoka's, user 2026-10-28: at a wider image's bottom left and right corners)
+		layer.setAnchor(Anchor::Left);
 		column(mVersionLines, 20, 0);
+		layer.setAnchor(Anchor::Right);
 		column(mCopyrightLines, 780, Layer2D::TEXT_RIGHT);
+		layer.setAnchor(Anchor::Centre);
 	}
 
 	void Menus::buildEnhancements()

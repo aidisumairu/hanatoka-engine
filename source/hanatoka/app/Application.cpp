@@ -89,8 +89,12 @@ namespace hanatoka::app
 		if (!platform::initialize())
 			return false;
 
-		const bool portable = mCommandLine.has("portable") && platform::supportsPortableMode();
-		mUserDataPath = portable ? platform::getBasePath() / "user" : platform::getUserDataPath(mInfo.mOrganization, mInfo.mFolderName);
+		// Portable mode (user, 2026-10-28): a `user` folder next to the executable, when there, is the user folder (its own
+		// setup: the game data asked for into it even when the per-user folder has some); else the per-user folder
+		const std::filesystem::path portableFolder = platform::getBasePath() / "user";
+		std::error_code error;
+		const bool portable = platform::supportsPortableMode() && std::filesystem::is_directory(portableFolder, error);
+		mUserDataPath = portable ? portableFolder : platform::getUserDataPath(mInfo.mOrganization, mInfo.mFolderName);
 		if (!mUserDataPath.empty())
 		{
 			std::filesystem::create_directories(mUserDataPath);
@@ -98,6 +102,7 @@ namespace hanatoka::app
 		}
 		HANAHANU_LOG_INFO("{} {} on Hanatoka Engine {}, {} (SDL {})", mInfo.mName, mInfo.mVersion, HANATOKA_VERSION_STRING,
 			platform::getPlatformName(), platform::getSdlVersion());
+		HANAHANU_LOG_INFO("User folder: {}{}", platform::pathToUtf8(mUserDataPath), portable ? " (portable: next to the executable)" : "");
 		if (!mUserDataPath.empty())
 			mSettings.load(mUserDataPath / "settings.json");
 

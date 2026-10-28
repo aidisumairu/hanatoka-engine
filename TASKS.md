@@ -169,7 +169,7 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
       target, an APK per game repo with the notices as assets; the player picks a zip of their copy (not run on a
       device yet: the user to test). **Tested by the user** (2026-10-27): starts, sets up from a zip, plays with a
       gamepad; touch doesn't play, the FPS limit stays 60 on a 144 Hz phone (the Android block below)
-- [ ] The Android block, before the web build (user, 2026-10-27; design.md "Android (H7)"):
+- [x] The Android block (user, 2026-10-27; design.md "Android (H7)"):
   - [x] The zip setup in any folder layout, files matched by SHA-1 (all platforms; data-setup.md): the versions' file
         lists, the tool command that prints them, the hash match, a test (2026-10-27)
   - [x] libhanahanu (2026-10-27): landscape and reverse landscape only; the safe area; the refresh rate the FPS limit
@@ -186,8 +186,9 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
   - [x] Mouse & Keyboard / Keyboard listed only when connected, no cursor without a mouse (System Cursor kept)
         (2026-10-28; an unplugged device falls back to Touchscreen; tests)
   - [x] Menus by touch: swipe scrolls (missions, Options), sliders dragged, no highlight from touch (2026-10-28; tests)
-  - [ ] Tested on the user's phone: **by the user themselves** (2026-10-28), no testing session of mine
-- [ ] Web build, client side only (user, 2026-10-20; design.md, "Web build"): Emscripten, WebGL2 on the OpenGL
+  - [x] Tested on the user's phone: **by the user themselves** (2026-10-28), no testing session of mine: **all good**
+- [x] Portable mode by a `user` folder next to the executable, no `-portable` (user, 2026-10-28)
+- ~~Web build~~ **dropped entirely** (user, 2026-10-28). Was: client side only (user, 2026-10-20; design.md, "Web build"): Emscripten, WebGL2 on the OpenGL
       backend's ES 3.0 path, the main loop as a per-frame callback, the player's game folder picked in the browser on
       every visit and read there (nothing uploaded or kept, nothing of the game served), settings and saves in the
       browser's storage; static files, tested on GitHub Pages (user, 2026-10-26)

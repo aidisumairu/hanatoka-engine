@@ -12,7 +12,8 @@ the player's own, copied on their machine, never shipped or committed.
 ## What a game's `data` folder holds
 
 Per game, `<user data>/data/` (`<user data>`: `platform::getUserDataPath`, or the `user` folder next to the executable
-in portable mode, `platform::supportsPortableMode`):
+when there is one: portable mode, user 2026-10-28, `platform::supportsPortableMode`; with no data in it the first start
+asks for the game again, whatever the per-user folder holds):
 
 - **The game's data files, as the engine reads them**: the `.apk` archives and the loose files under the game's `data`
   folder (the loose ones override the archives, as now). Their relative paths are kept (`data/pak0.apk`,
