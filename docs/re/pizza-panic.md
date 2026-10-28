@@ -166,6 +166,35 @@ DirectDraw 1 (`IDirectDraw`, `IDirectDrawSurface`); the game always draws into a
 | 0x4010b0 | `Music_Play` | A tune 0-14 → the order of `PP-RetroBlast.oxm` it starts at: 0→0, 1→80, 2→16, 3→100, 4→48, 5→64, 6→9, 7→12, 8→36, 9→88, 10→72, 11→1, 12→3, 13→5, 14→7. The song is loaded once (looping) and then only the order changes; the same tune again does nothing |
 | 0x401210 | `Music_Stop` | Frees the song |
 
+### Objects
+
+A type's function gets (object, message): 0 made (`Obj_Create`), 1 a tick (`Obj_UpdateAll`), 2 drawn (`Obj_DrawAll`,
+after the object's frame). The object's own values from +0xc8 on are the type's. Extra frames are of the sheet
+`g_spritesSheet` (`Sprites.gfx`), drawn by their top left unless said otherwise.
+
+| Address | Our name | What it does |
+|---|---|---|
+| 0x402360 | `Obj_InUpdateRange` | The object's x inside `g_updateMin` … `g_updateMax` (exclusive) |
+| 0x4257c0 | `Obj_Animate` | (object, first, count, speed): the frame (+0x84) put back to the first when outside first … first + count, moved on by speed, round; −1 when it went round |
+| 0x421d80 | `Obj_SetBox` | (object, left, top, width, height, lists): the collision box from the position (+0xb4 … +0xc0) and the lists it joins by bits (+0xb0): 1 0x9149f4 (count 0x9135ec), 2 0x915258, 4 0x94038c, 8 0x93fb18, 16 0x9141d8; another list set leaves the old ones first (0x421bd0) |
+| 0x421e50 | `Obj_FindOverlap` | The next object of list 1 (the player's) whose box overlaps the object's (strictly), from the first when the second argument is set (the place kept at 0x9141d0) |
+| 0x41e090 | `Sys_Random` | A random number in [0, 1): a lagged Fibonacci generator (17 pairs of dwords at 0x9129b8, rotations 13 and 5) made into a double's mantissa |
+| 0x420640 | `Math_CatmullRom` | (p0, p1, p2, p3, t): 0.5 × (2 p1 + (p2 − p0) t + (2 p0 − 5 p1 + 4 p2 − p3) t² + (3 p1 − p0 − 3 p2 + p3) t³) |
+| 0x4205c0 | `Math_Distance` | The distance between two points |
+| 0x422e90 | `Obj_MoveAlongPath` | (object, speed, keep side): the map object's path (`Map_BuildPath`) at the object's place on it (+0x78, in segments): x and y by `Math_CatmullRom` on the segment's four control points; the side (+8) turned to the motion (moving right −1) unless the third argument (then the motion's angle to +0x88, 0x4205f0); the place moved by speed / length × segments, round |
+| 0x4020e0 | `Map_TileCentre` | A map pixel's tile's centre: 16 − 32 × trunc(v × −1/32) |
+| 0x423430 | `Map_TileSolid` | Main's working tile at a map pixel (inside the layer, else 0): its tile set frame's tenth CTBL dword (+0x24; 0 not solid) |
+| 0x4022b0 | `Snd_KeepNearest` | (slot, distance): keeps the smallest distance this tick for a looping sound (0x8fc690 + slot × 4; the fire posts' slot 8) |
+| 0x40ed30 | `Hamster_Func` | `AnimDecor_Hamster`: hides its own frame; only inside the update range: the hamster's x runs 5 … 45 at ±0.15 (frame 46 one way, 47 back), a fast bob sin(+0xd8, + 0.06 a tick) × 1.5 and a slow one sin(+0xdc, + 0.002) × 3; drawn: 45 (the cage), 48 at +32, +10, the hamster at +x, +17 + both bobs while the slow one is below 2, then 44 over them |
+| 0x40ebc0 | `Fish_Func` | `AnimDecor_Fish`: its place kept; speeds 0.03 … 0.09 across and 0.01 … 0.03 down at random, turned back (new random speeds, across 0.03 … 0.08) past ±13 across, below +10, above −6; frame 49 moving left, 50 right |
+| 0x40eb90 | `Parrot_Func` | `AnimDecor_Parrot`: frames 42-43 at 0.03 a tick |
+| 0x406920 | `LookingEyes_Func` | Two pupils looking at `g_player`: 0.02 of the distance, kept within −2 … +1 (left), −1 … +2 (right), −2 … +1 (down); drawn: frame 54 at x − 7 + trunc(left), and at x + 3 + trunc(right), y − 1 + down |
+| 0x4066e0 | `Chili_Func` | The chili: bobs sin(+0xcc + 1.5, + 0.02 a tick) × 10 round its place; box −30, −30, 60 × 60 (list 2); a ring of 10 stars (frame 182, centred) at radius 50, angle (a + 0.2 n) × π, a turning 0.001 a tick, drawn inside the update range. Touched by the player (`Obj_FindOverlap`): 0x90817c set, the first time a sound (0x437840) and text 50 shown (0x4035c0, 1000, 400); then for 700 ticks it blinks (shown when tick & 31 > 16), the ring spins faster (+ 0.00002 a tick) and its radius shrinks then grows (speed −0.52, + 0.005 a tick); after that `_EnemySmoke` and gone (0x90b1b8 set) |
+| 0x408c10 | `Exit_Func` | The exit: box 0, −50 to its path's first point's x (else 65) × 50 (list 2). Once every drop-off is done (0x911dd4 0; level 1 also needs 0x911de0 > 5): the arrow's target (0x911e90 / 0x911e94) its place, text 5 shown the first time; touched: 0x8fc6fc set (the level ends); its frame 36 ↔ 37 every 32 ticks |
+| 0x407300 | `DropOffPoint_Func` | A customer (by the type's frame: 38, 39, 51, 52, 53, 55, 56, 148): made, counts 0x911dd4 + 1, 0x911ddc + 3, a profile value + 5; a box per look; a random face 0-9 (+0xc8) with its eyes' places. A tick: the current customer (its first int = 0x911de8) shown, the arrow's target its place; touched, after 450 ticks `_DeliveredPizza`, then `_Reciept`, a sound by face, the next one; the eyes look at the player (+0xd4 … +0xdc). Drawn (2): body, face, eyes; message 1024: the speech bubble (frames 11, 13). To read with the player |
+| 0x409ed0 | `WaterDrop_Func` | `_WaterDrop`: made 0 … 40 pixels to a random side, 0.2 … 0.4 a tick that way; falls 0.02 a tick faster each tick; gone 50 pixels below the screen |
+| 0x40a300 | `FirePost_Func` | A fire hydrant: its speed the map object's first float (+0x58); box −40, −10, 80 × 10 (list 16); the ground (+0xc8) the first solid tile down from its place (32-pixel steps, up to 2000 below), its centre + 22. A tick: `Obj_MoveAlongPath` at 0.9 × speed (the jet's top); closer to `g_player` than the screen's width: frames 86-87 at 0.03, a `_WaterDrop` at +5 below when tick & 63 is 63 or at random (> 0.995), `Snd_KeepNearest` slot 8. Drawn: 83 at x − 20, ground − 106; clipped to the screen's rows down to ground − 106: the jet, frame + 2 at x − 9, y, frame + 4 at x − 4, y + 37 / 143 / 249; then 221 or 222 (tick & 31 > 16) at x − 7, ground − 108 |
+
 ### Globals
 
 | Address | Our name | What it holds |
@@ -198,3 +227,6 @@ DirectDraw 1 (`IDirectDraw`, `IDirectDrawSurface`); the game always draws into a
 | 0x9141cc | `g_mainLayer` | The layer the camera stays in (`Main`) |
 | 0x93fb00 | `g_objectLayer` | The objects are drawn after this layer (the last) |
 | 0x437800 | `g_song` | The music (`PP-RetroBlast.oxm`) |
+| 0x8fc638 | `g_spritesSheet` | `Graphics/Sprites.gfx`: the sheet the types' functions draw their extra frames from |
+| 0x911e38 | `g_updateMin` | A level's update range (`Game_Tick`): the camera's x (not below 0, not past Main's width less 20 tiles: then the width − 640) − 128 |
+| 0x8fc6bc | `g_updateMax` | The same + 768 |

@@ -5,7 +5,7 @@
 *	The first start sets up the data (Maps/, Graphics/, TileSets/, Audio/, wordlist.txt; no executable: the user,
 *	2026-10-28), later starts play from that copy. The frame as the original's `Game_Frame`: the time step in 4 ms ticks
 *	(TimeStep.h), the pending map switched to (from `Loading`, or `-map=<name>`), the map's layers drawn by the
-*	camera (MapView.h) and the objects over them, each with its first frame (ObjectTypes.h); the volumes from
+*	camera (MapView.h) and the objects over them, run tick by tick (Objects.h); the volumes from
 *	settings.bin (the user folder's, else the defaults). The dev mode's Files panel (DevPanels.h) views the formats and
 *	plays the sounds through the game's mixer.
 *
@@ -22,6 +22,7 @@
 #include "pizzapanic/formats/MapFile.h"
 #include "pizzapanic/formats/SettingsFile.h"
 #include "pizzapanic/game/MapView.h"
+#include "pizzapanic/game/Objects.h"
 #include "pizzapanic/game/TimeStep.h"
 #include "hanatoka/app/Game.h"
 #include "hanatoka/audio/Mixer.h"
@@ -64,13 +65,14 @@ namespace hanatoka::pizzapanic
 		std::filesystem::path mGameFolder;
 		TimeStep mTimeStep;
 		double mClockMs = 0.0;						// the game's clock: the frames' time summed
-		uint32 mTicks = 0;							// this frame's step (the update's, P4)
+		uint32 mTicks = 0;							// this frame's step
 		std::string mPendingMap;					// empty: none
 		std::string mMapName;
 		MapFile mMap;
 		float mCameraX = 0.0f;						// the view's top left in the map (Camera_Set keeps it in Main)
 		float mCameraY = 0.0f;
-		std::vector<MapSprite> mSprites;			// the map's objects in drawing order
+		ObjectWorld mObjects;
+		ObjectWorld::SheetLoader mSheets;			// loadGfx
 		std::map<std::string, std::unique_ptr<GfxImage>> mImages;		// tile sets and sheets, by path
 		float mMusicGain = 1.0f;
 		float mEffectsGain = 1.0f;

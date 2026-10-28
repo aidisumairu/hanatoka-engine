@@ -63,7 +63,9 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
 - [ ] Level01 drawn: the layers by the camera, wrapping, tiles by their frame flags (2026-10-29, `clampScroll`,
       `drawLayer`, a test; the camera on the skater as placed until the player runs); the objects' sprites (2026-10-29:
       the 175 types, the draw list, the decors' cells, `Obj_DrawFrame` with mirroring, two tests, the tool's `render`);
-      their animation
+      the objects run (2026-10-29: `ObjectWorld` as `Obj_Create` / `Obj_UpdateAll` / `Obj_DrawAll`, the ambient types
+      of Level01: hamster, fish, parrot, eyes, chili, fire post with its path and water drops; three tests); the
+      player-dependent types (Exit, DropOffPoint, Chili taken) with the player
 - [ ] The player, customers and pizzas, coins, the enemies of the first levels, the original's rules as read
 - [ ] The HUD, the level's end (score, coins, retry)
 - [ ] Sound effects and music

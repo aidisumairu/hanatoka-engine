@@ -144,7 +144,7 @@ namespace hanatoka::pizzapanic
 	}
 
 	void drawSprite(Framebuffer& image, const GfxImage& sheet, int frameNumber, float x, float y, float originX, float originY,
-		bool mirrored, int cameraX, int cameraY)
+		bool mirrored, int cameraX, int cameraY, int clipBottom)
 	{
 		if (frameNumber < 0 || frameNumber >= int(sheet.mFrames.size()))
 			return;
@@ -162,7 +162,7 @@ namespace hanatoka::pizzapanic
 		const int x0 = std::max({ 0, -left, flip ? frame.mWidth - sheetX1 : sheetX0 });
 		const int y0 = std::max({ 0, -top, -frame.mY });
 		const int x1 = std::min({ image.getWidth() - left, flip ? frame.mWidth - sheetX0 : sheetX1 });
-		const int y1 = std::min({ frame.mHeight, image.getHeight() - top, int(sheet.mHeight) - frame.mY });
+		const int y1 = std::min({ frame.mHeight, std::min(image.getHeight(), clipBottom) - top, int(sheet.mHeight) - frame.mY });
 		for (int py = y0; py < y1; ++py)
 		{
 			uint32* out = image.getRow(top + py) + left;

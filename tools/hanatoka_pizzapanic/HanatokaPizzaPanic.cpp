@@ -11,7 +11,7 @@
 *	  hanatoka-pizzapanic sounds <game folder>     every Ogg effect decoded; the music loaded, each tune rendered
 *	  hanatoka-pizzapanic maps <game folder>     every map (layers, objects by type), checked against the tile sets
 *	  hanatoka-pizzapanic map <game folder> <name> one map with every object
-*	  hanatoka-pizzapanic render <game folder> <name> <out.png> [x y]   the map as the game draws it (layers, objects)
+*	  hanatoka-pizzapanic render <game folder> <name> <out.png> [x y]   the map as the game draws it (layers, objects run for a second)
 *	                                             at 640 × 480, the camera's top left at x, y (default: on the skater)
 */
 
@@ -22,6 +22,7 @@
 #include "pizzapanic/formats/Sound.h"
 #include "pizzapanic/formats/WordList.h"
 #include "pizzapanic/game/MapView.h"
+#include "pizzapanic/game/Objects.h"
 #include "hanatoka/audio/Mixer.h"
 #include "hanatoka/audio/ModulePlayer.h"
 #include "hanahanu/core/ImageFile.h"
@@ -387,22 +388,20 @@ namespace
 			}
 		}
 		const bool level = std::string_view(name).starts_with("Level") || std::string_view(name).starts_with("Race");
-		size_t drawn = 0;
-		for (const MapSprite& sprite : listMapSprites(map, level, 640, 480))
-		{
-			const GfxImage* sheet = load(sprite.mType->mGfx);
-			if (sheet == nullptr || !isSpriteShown(sprite, int(x), int(y), 640, 480))
-				continue;
-			drawSprite(image, *sheet, sprite.mType->mFrame, sprite.mX, sprite.mY, sprite.mType->mOriginX,
-				sprite.mType->mOriginY, sprite.mMirrored, int(x), int(y));
-			++drawn;
-		}
+		// The objects made and run for a second (250 ticks), then drawn
+		const ObjectWorld::SheetLoader sheets = load;
+		ObjectWorld world;
+		world.begin(map, level, 640, 480, sheets);
+		for (int n = 0; n < 250; ++n)
+			world.tick(x, y);
+		world.draw(image, sheets, int(x), int(y));
+		const size_t drawn = world.getObjects().size();
 		if (!hanahanu::image::writePng(output, image))
 		{
 			printf("error: %s can't be written\n", output);
 			return 1;
 		}
-		printf("%s at %g, %g: %zu layers, %zu objects drawn\n", path.c_str(), x, y, map.mLayers.size(), drawn);
+		printf("%s at %g, %g: %zu layers, %zu objects after a second\n", path.c_str(), x, y, map.mLayers.size(), drawn);
 		return 0;
 	}
 }

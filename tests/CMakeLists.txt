@@ -39,6 +39,7 @@ add_executable(hanatoka_tests
 	pizzapanic/GfxImageTests.cpp
 	pizzapanic/MapFileTests.cpp
 	pizzapanic/MapViewTests.cpp
+	pizzapanic/ObjectsTests.cpp
 	pizzapanic/SettingsFileTests.cpp
 	pizzapanic/TimeStepTests.cpp
 	pizzapanic/WordListTests.cpp

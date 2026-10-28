@@ -1,4 +1,4 @@
-# Checkpoint — 2026-10-29 (Pizza Panic: P0 to P3 done; P4 under way: the layers and the objects drawn)
+# Checkpoint — 2026-10-29 (Pizza Panic: P0 to P3 done; P4 under way: the layers drawn, the objects run)
 
 Start here each session. Then [docs/design.md](docs/design.md), [TASKS.md](TASKS.md) and
 [docs/reverse-engineering.md](docs/reverse-engineering.md).
@@ -129,9 +129,27 @@ The tool's `render <folder> <map> <out.png> [x y]` draws a map as the game does 
 **To test (the user)**: `pizzapanic.exe -map=Level01`: the skater, the shop fronts' decors, the pickups on the roofs;
 `-map=Map`: the world map's buildings and markers; compare with the original's first screen of each.
 
-1. **P4 next**: what the types' functions do on creation (message 0) and per tick for Level01's types (Skater,
-   DropOffPoint, Chili, FirePost, Exit, LookingEyes, AnimDecor_*), their animation frames; then the player
-   (`g_player`, the skater's function 0x403e80) and `Game_Tick`'s state 0.
+**P4, the objects run (2026-10-29)**: `game/Objects.h` (`ObjectWorld`): the objects in one list in drawing order
+(`Obj_Insert`), made from the map (`_DrawDecors` first in a level, which now draws the decors), each tick run in that
+order (`Obj_UpdateAll`: what a tick makes before the current one waits a tick; the dead removed), drawn
+(`Obj_DrawAll`: the frame when visible, then the type's own drawing); the game runs its 4 ms ticks. The types'
+functions in `game/ObjectBehaviours.cpp`: Level01's ambient ones as read (docs/re "Objects"): `AnimDecor_Hamster`
+(the wheel cage), `_Fish`, `_Parrot`, `LookingEyes` (the bin's eyes follow the player), `Chili` (bobbing, its ring of
+stars; taking it waits for the player), `FirePost` (the hydrant on the ground below, its jet's top along the map
+object's path as a Catmull-Rom spline (`buildPath`, `catmullRom`), the jet clipped above it, `_WaterDrop`s near the
+player). The tile sets' frame value is the solid flag (`Map_TileSolid`). Read but not yet written: `Exit` (it opens
+once every drop-off is done), `DropOffPoint` (the customers). Shortcuts (marked in the code): `g_player` is the map's
+Skater as placed, our own random numbers, the collision lists not kept. `drawSprite` has a bottom clip; the tool's
+`render` runs the objects for a second. 20 functions and 3 globals named (183 in all, applied). Three tests (182).
+
+**To test (the user)**: `pizzapanic.exe -map=Level01`: the hamster running in its wheel, the three fish in the bowl
+(same screen); further right (no scrolling yet, so `hanatoka-pizzapanic render <data folder> Level01 out.png 1300 300`
+and `2650 0`, `4200 300`): the fire hydrant's jet rising and falling, the chili's turning ring, the eyes in the bin
+looking left. Compare with the original.
+
+1. **P4 next**: the player: the skater's function (0x403e80; `g_player`, its box in list 1), `Game_Tick`'s state 0
+   (the camera following, the level's updates 0x403600, 0x411580, 0x415dd0, 0x403a60, 0x416720, 0x402210), the
+   input; then the collisions (`Obj_FindOverlap`), `Chili` taken, `DropOffPoint` (deliveries), `Exit`.
 
 Known so far (first look, 2026-10-28): `PizzaPanic.exe` 311 KB, not packed, linked 2007-01-30, imports DirectDraw,
 FMOD 3 (`fmod.dll` beside it), winmm; data loose: `Maps/` (72: Level01-47 without 38-40, Race51-69, the menus),

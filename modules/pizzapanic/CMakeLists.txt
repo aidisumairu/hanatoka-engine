@@ -1,7 +1,7 @@
 #	hanatoka::pizzapanic: Arcade Lab's Pizza Panic engine (one game, its own module: docs/design.md "Pizza Panic"; the
 #	target is hanatoka_pizzapanic_core, as the game repo's executable is hanatoka_pizzapanic).
 #	The file formats (the `.gfx` images, the maps, the word list, settings.bin, the sound files) and the game's own rules
-#	that need no platform (the time step, drawing a map's layers), so the tests reach them.
+#	that need no platform (the time step, drawing a map's layers, the objects), so the tests reach them.
 
 add_library(hanatoka_pizzapanic_core STATIC
 	formats/GfxImage.cpp
@@ -15,6 +15,9 @@ add_library(hanatoka_pizzapanic_core STATIC
 	formats/WordList.h
 	game/MapView.cpp
 	game/MapView.h
+	game/ObjectBehaviours.cpp
+	game/Objects.cpp
+	game/Objects.h
 	game/ObjectTypes.cpp
 	game/ObjectTypes.h
 	game/TimeStep.cpp

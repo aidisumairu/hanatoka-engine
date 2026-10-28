@@ -49,7 +49,7 @@ Tiles are 32 × 32; Level01's `Main` is 150 × 21 tiles. The menus have one laye
 | x2, y2, a dword | Object version > 1: two floats and a dword (all 0 but one object's 0, 1, 0); the made object keeps them (+0x88, +0x8c, +0xc: the rotated draw's values? to read) |
 | Type | A name looked up in the registered types (`Game_RegisterTypes`; an unknown one gets the list's first); its `.gfx` loaded |
 | Points | A count, then x, y floats each: a path (lifts, fire posts, the exit) |
-| Three dwords | One (+0x30): how the path runs, 0 there and back (`Map_BuildPath`: the points, then back), −1 (99 objects) round a loop; then two (+0x40, +0x44, −1 when unused): the world map's `Level` objects chain through the first (0, 1, 2, …); an object whose second is ≥ 0 isn't made when the map begins |
+| Three dwords | One (+0x30): how the path runs, 0 there and back (`Map_BuildPath`: the points, then back), −1 (99 objects) round a loop (the objects move on it as a Catmull-Rom spline through their place and the points, `Obj_MoveAlongPath`); then two (+0x40, +0x44, −1 when unused): the world map's `Level` objects chain through the first (0, 1, 2, …); an object whose second is ≥ 0 isn't made when the map begins |
 | Optional | Object version > 0: a flags dword; bits 0-3 each add a dword (+0x48 …), bits 4-7 each add a float (+0x58 …), in that order. Drop-off points carry `7` (three dwords: 0 or 1, …), fire posts `16` (a float 0.7), the world map's levels `15` (a number first: 2, 3, 4, …) |
 
 After reading an object, its type's function is called with the message 3 (set up). 143 types appear in the data

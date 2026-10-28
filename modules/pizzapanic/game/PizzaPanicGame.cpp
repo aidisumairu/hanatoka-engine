@@ -25,6 +25,7 @@ namespace hanatoka::pizzapanic
 		HANAHANU_LOG_INFO("{} {}: the game's files in {}", mTitle.mInfo.mName, (nullptr != version) ? version->mName : "?",
 			platform::pathToUtf8(gameFolder));
 		mGameFolder = gameFolder;
+		mSheets = [this](const std::string& path) { return loadGfx(path); };
 
 		// Settings_Read: settings.bin in the user folder, else the defaults (the profiles named after text 21)
 		const std::optional<std::vector<uint8>> words = file::readBinary(gameFolder / "wordlist.txt");
@@ -70,7 +71,6 @@ namespace hanatoka::pizzapanic
 		mMapName = name;
 		// shortcut: a level by its name (Level*, Race*), until Fade_Update's states are read; only levels make _DrawDecors
 		const bool level = name.starts_with("Level") || name.starts_with("Race");
-		mSprites = listMapSprites(mMap, level, 640, 480);
 
 		// shortcut: the camera centred on the skater as placed, until the player runs (P4)
 		mCameraX = 0.0f;
@@ -84,6 +84,7 @@ namespace hanatoka::pizzapanic
 				break;
 			}
 		}
+		mObjects.begin(mMap, level, 640, 480, mSheets);
 		HANAHANU_LOG_INFO("Map {}: {} layers, {} objects", name, mMap.mLayers.size(), mMap.mObjects.size());
 	}
 
@@ -120,15 +121,8 @@ namespace hanatoka::pizzapanic
 				image.getWidth(), image.getHeight());
 			drawLayer(image, layer, *tiles, int(x), int(y));
 		}
-		// The objects after the last layer (g_objectLayer), each with its type's first frame until they run
-		for (const MapSprite& sprite : mSprites)
-		{
-			if (!isSpriteShown(sprite, int(cameraX), int(cameraY), image.getWidth(), image.getHeight()))
-				continue;
-			if (const GfxImage* sheet = loadGfx(sprite.mType->mGfx))
-				drawSprite(image, *sheet, sprite.mType->mFrame, sprite.mX, sprite.mY, sprite.mType->mOriginX,
-					sprite.mType->mOriginY, sprite.mMirrored, int(cameraX), int(cameraY));
-		}
+		// The objects after the last layer (g_objectLayer)
+		mObjects.draw(image, mSheets, int(cameraX), int(cameraY));
 	}
 
 	void PizzaPanicGame::runFrame(app::FrameContext& context)
@@ -137,6 +131,15 @@ namespace hanatoka::pizzapanic
 		mClockMs += context.mSeconds * 1000.0;
 		mTicks = mTimeStep.advance(int64(mClockMs));
 		applyPendingMap();
+
+		// Game_ViewDraw: the objects' ticks; shortcut: the camera stays where the map put it, until the player runs (P4)
+		if (!mMap.mLayers.empty())
+		{
+			const auto [cameraX, cameraY] = clampScroll(mMap.mLayers[findMainLayer(mMap)], mCameraX, mCameraY,
+				context.mImage->getWidth(), context.mImage->getHeight());
+			for (uint32 n = 0; n < mTicks; ++n)
+				mObjects.tick(cameraX, cameraY);
+		}
 
 		drawView(*context.mImage);
 
