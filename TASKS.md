@@ -34,8 +34,9 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
 ## P2 — Formats (each in `docs/formats/`, read by the module, a test on synthetic data)
 - [x] `.gfx` images and tile sets (2026-10-28, `docs/formats/gfx.md`, `GfxImage`: chunks, 8-bit palettes (one per frame
       in two sheets) or RGB565, the frame table, magenta keyed; all 51 files load; `hanatoka-pizzapanic gfx`)
-- [ ] Maps (`MRDTLVEL`: layers, tiles, objects, the menus' maps: Title, Map, Shop, Options, Profiles, Help, Loading,
-      End)
+- [x] Maps (2026-10-28, `docs/formats/maps.md`, `MapFile`: the layers on their tile sets, 16-bit tiles, the objects by
+      type with paths and optional values, the start; all 72 maps, menus included, read to the last byte; `hanatoka-pizzapanic
+      maps` / `map`)
 - [ ] `wordlist.txt` (the game's text, per language)
 - [ ] Sound: `.ogg` (the sound effects), `PP-RetroBlast.oxm` (Ogg-compressed XM music: libopenmpt)
 - [ ] Saves and settings (profiles, the high scores; where and how the original writes them)

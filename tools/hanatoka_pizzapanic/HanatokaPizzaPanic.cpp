@@ -6,10 +6,13 @@
 *	                                             zips in any layout matched by them
 *	  hanatoka-pizzapanic gfx <game folder> [out]   every .gfx image (size, bits, frames, warnings); with an output
 *	                                             folder, each as a PNG (keyed pixels magenta)
+*	  hanatoka-pizzapanic maps <game folder>       every map (layers, objects by type), checked against the tile sets
+*	  hanatoka-pizzapanic map <game folder> <name> one map with every object
 */
 
 #include "hanatoka/Hanahanu.h"
 #include "pizzapanic/formats/GfxImage.h"
+#include "pizzapanic/formats/MapFile.h"
 #include "hanahanu/core/ImageFile.h"
 #include "hanahanu/core/File.h"
 #include "hanahanu/core/Sha1.h"
@@ -17,6 +20,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <filesystem>
+#include <map>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -27,7 +31,9 @@ namespace
 	int usage()
 	{
 		printf("hanatoka-pizzapanic files <game folder>\n"
-			"hanatoka-pizzapanic gfx <game folder> [output folder]\n");
+			"hanatoka-pizzapanic gfx <game folder> [output folder]\n"
+			"hanatoka-pizzapanic maps <game folder>\n"
+			"hanatoka-pizzapanic map <game folder> <name>\n");
 		return 1;
 	}
 
@@ -131,6 +137,74 @@ namespace
 		printf("%zu of %zu images loaded\n", loaded, names.size());
 		return (loaded == names.size()) ? 0 : 1;
 	}
+
+	// Every map (layers, objects by type; tiles past their tile set's frames flagged), or one in full
+	int listMaps(const char* gameFolder, const char* oneMap)
+	{
+		using namespace hanatoka::pizzapanic;
+		const std::filesystem::path folder = std::filesystem::absolute(gameFolder);
+		const std::vector<std::string> names = (oneMap != nullptr) ? std::vector<std::string> { std::string("Maps/") + oneMap }
+			: listFolder(folder, "Maps", "");
+		std::map<std::string, size_t> tileSetFrames;		// by path, 0: doesn't load
+		std::map<std::string, size_t> types;
+		size_t loaded = 0;
+		for (const std::string& name : names)
+		{
+			const std::optional<std::vector<uint8>> data = hanatoka::file::readBinary(folder / name);
+			MapFile map;
+			std::string error;
+			if (!data || !parseMap(name, *data, map, error))
+			{
+				printf("  %-14s ERROR %s\n", name.c_str(), data ? error.c_str() : "can't be read");
+				continue;
+			}
+			++loaded;
+			printf("  %-14s v%d (%d), %zu layers, objects v%d: %zu, start %d / %d%s%s\n", name.c_str(), map.mVersion,
+				map.mHeaderValue, map.mLayers.size(), map.mObjectVersion, map.mObjects.size(), map.mStartObject,
+				map.mStartPoint, map.mPicture.empty() ? "" : ", picture ", map.mPicture.c_str());
+			for (const MapLayer& layer : map.mLayers)
+			{
+				if (!tileSetFrames.contains(layer.mTileSet))
+				{
+					const std::optional<std::vector<uint8>> tiles = hanatoka::file::readBinary(folder / layer.mTileSet);
+					GfxImage image;
+					tileSetFrames[layer.mTileSet] = (tiles && parseGfx(layer.mTileSet, *tiles, image, error)) ? image.mFrames.size() : 0;
+				}
+				const size_t frames = tileSetFrames[layer.mTileSet];
+				const uint16 highest = layer.mTiles.empty() ? 0 : *std::max_element(layer.mTiles.begin(), layer.mTiles.end());
+				printf("    layer %-6s %3ux%-3u %-24s %g %g %g %g (%d %d %d %d), tiles up to %u%s\n", layer.mName.c_str(),
+					layer.mWidth, layer.mHeight, layer.mTileSet.c_str(), layer.mValues[0], layer.mValues[1], layer.mValues[2],
+					layer.mValues[3], layer.mValueA, layer.mValueB, layer.mValueC, layer.mValueD, highest,
+					layer.mTileSet.empty() ? " (no tile set)" : (frames == 0) ? " (TILE SET DOESN'T LOAD)"
+						: (highest >= frames) ? " (PAST THE TILE SET!)" : "");
+			}
+			for (const MapObject& object : map.mObjects)
+			{
+				++types[object.mType];
+				if (oneMap == nullptr)
+					continue;
+				printf("    %-18s %7.1f %6.1f  %d  %g %g %d  %zu points  %d  links %d %d", object.mType.c_str(), object.mX,
+					object.mY, object.mValue, object.mX2, object.mY2, object.mValue2, object.mPoints.size(), object.mValue3,
+					object.mLinks[0], object.mLinks[1]);
+				for (int bit = 0; bit < 4; ++bit)
+				{
+					if ((object.mOptional & (1u << bit)) != 0)
+						printf("  i%d=%d", bit, object.mInts[bit]);
+				}
+				for (int bit = 0; bit < 4; ++bit)
+				{
+					if ((object.mOptional & (0x10u << bit)) != 0)
+						printf("  f%d=%g", bit, object.mFloats[bit]);
+				}
+				printf("\n");
+			}
+		}
+		printf("%zu of %zu maps loaded; %zu object types:", loaded, names.size(), types.size());
+		for (const auto& [type, count] : types)
+			printf(" %s %zu", type.c_str(), count);
+		printf("\n");
+		return (loaded == names.size()) ? 0 : 1;
+	}
 }
 
 
@@ -141,5 +215,9 @@ int main(int argc, char* argv[])
 		return listFiles(argv[2]);
 	if (command == "gfx" && (argc == 3 || argc == 4))
 		return listGfx(argv[2], (argc == 4) ? argv[3] : nullptr);
+	if (command == "maps" && argc == 3)
+		return listMaps(argv[2], nullptr);
+	if (command == "map" && argc == 4)
+		return listMaps(argv[2], argv[3]);
 	return usage();
 }

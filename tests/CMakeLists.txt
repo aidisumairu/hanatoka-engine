@@ -37,6 +37,7 @@ add_executable(hanatoka_tests
 	airstrike/ViewTests.cpp
 	airstrike/WorldTests.cpp
 	pizzapanic/GfxImageTests.cpp
+	pizzapanic/MapFileTests.cpp
 	splash/SplashTests.cpp)
 hanatoka_target_options(hanatoka_tests)
 target_include_directories(hanatoka_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
