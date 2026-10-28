@@ -29,4 +29,4 @@ note), six dwords (defaults 0, 0, 0, 0, 0, −1; total score, stars, coins, …:
 then 255 level slots of nine dwords each (stored level by level, the nine values together; defaults −1 for the first,
 0 for the others: best score, pickups, stars, …? P5), 128 dwords (default −1) and 100 dwords (default 0). That is
 (6 + 255 × 9 + 128 + 100) × 4 = 10,116 bytes after the name; a whole file of six default profiles ("PLAYER 1" …
-"PLAYER 6": text 21 of the word list and the number) is 60,786 bytes.
+"PLAYER 6": text 21 of the word list and the number) is 60,770 bytes.
