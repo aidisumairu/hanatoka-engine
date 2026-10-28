@@ -15,6 +15,8 @@ add_library(hanatoka_pizzapanic_core STATIC
 	formats/WordList.h
 	game/MapView.cpp
 	game/MapView.h
+	game/ObjectTypes.cpp
+	game/ObjectTypes.h
 	game/TimeStep.cpp
 	game/TimeStep.h)
 add_library(hanatoka::pizzapanic ALIAS hanatoka_pizzapanic_core)

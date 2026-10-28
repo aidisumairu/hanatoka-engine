@@ -1,6 +1,7 @@
 /*
 *	A map layer drawn: tiles at 32-pixel steps from the scroll, by their frame's flags (1 keyed, 2 opaque, 0 not drawn),
-*	clipped or wrapped; the scroll kept inside the layer; the Main layer found.
+*	clipped or wrapped; the scroll kept inside the layer; the Main layer found. A sprite placed by its origin, mirrored;
+*	the map's objects in drawing order, the decors by cell.
 */
 
 #include "framework/Test.h"
@@ -104,4 +105,106 @@ HANATOKA_TEST(MapView_ClampScroll)
 	HANATOKA_CHECK_EQUAL(findMainLayer(map), size_t(2));		// no Main: the last
 	map.mLayers[1].mName = "Main";
 	HANATOKA_CHECK_EQUAL(findMainLayer(map), size_t(1));
+}
+
+HANATOKA_TEST(MapView_DrawSprite)
+{
+	// An 8 × 4 sheet with a mirrored copy, red = 16 × x, green = 16 × y; frame 0: 4 × 2 at (2, 0), placed at (1, 1) of an
+	// 8 × 4 box; its pixel (3, 1) keyed
+	GfxImage sheet;
+	sheet.mWidth = 8;
+	sheet.mHeight = 4;
+	sheet.mFlags = 1;
+	sheet.mPixels.assign(8 * 4 * 4, 0);
+	for (uint32 n = 0; n < 8 * 4; ++n)
+	{
+		uint8* pixel = &sheet.mPixels[n * 4];
+		pixel[0] = uint8((n % 8) * 16);
+		pixel[1] = uint8((n / 8) * 16);
+		pixel[3] = (n == 8 + 3) ? 0 : 0xff;
+	}
+	sheet.mFrames = { { 2, 0, 4, 2, 1, 1, 8, 4, 0 } };
+	const uint32 background = 0x123456;
+	auto color = [](uint32 x, uint32 y) { return ((x * 16) << 16) | ((y * 16) << 8); };
+
+	// The origin (0.5, 0.5) of the full box at (25, 22) with the camera at (5, 2): x 20 − 4 + 1, y 20 − 2 + 1
+	Framebuffer image(40, 30);
+	image.fill(background);
+	drawSprite(image, sheet, 0, 25.9f, 22.0f, 0.5f, 0.5f, false, 5, 2);
+	HANATOKA_CHECK_EQUAL(image.getRow(19)[16], background);
+	HANATOKA_CHECK_EQUAL(image.getRow(19)[17], color(2, 0));
+	HANATOKA_CHECK_EQUAL(image.getRow(20)[20], color(5, 1));
+	HANATOKA_CHECK_EQUAL(image.getRow(20)[18], background);		// keyed
+	HANATOKA_CHECK_EQUAL(image.getRow(21)[17], background);
+
+	// Mirrored: the box flipped round the origin (x 20 − 4 − 1 − 4 + 8), the pixels reversed
+	image.fill(background);
+	drawSprite(image, sheet, 0, 25.0f, 22.0f, 0.5f, 0.5f, true, 5, 2);
+	HANATOKA_CHECK_EQUAL(image.getRow(19)[19], color(5, 0));
+	HANATOKA_CHECK_EQUAL(image.getRow(19)[22], color(2, 0));
+	HANATOKA_CHECK_EQUAL(image.getRow(20)[21], background);		// keyed (3, 1)
+
+	// A frame of flags bit 0 keeps its pixels; a sheet without a mirrored copy draws as unmirrored
+	sheet.mFrames[0].mFlags = 1;
+	image.fill(background);
+	drawSprite(image, sheet, 0, 25.0f, 22.0f, 0.5f, 0.5f, true, 5, 2);
+	HANATOKA_CHECK_EQUAL(image.getRow(19)[19], color(2, 0));
+	sheet.mFlags = 0;
+	image.fill(background);
+	drawSprite(image, sheet, 0, 25.0f, 22.0f, 0.5f, 0.5f, true, 5, 2);
+	HANATOKA_CHECK_EQUAL(image.getRow(19)[17], color(2, 0));
+
+	// Clipped at the image's edges, no frame past the table
+	image.fill(background);
+	drawSprite(image, sheet, 0, 2.0f, 1.0f, 0.5f, 0.5f, false, 0, 0);
+	HANATOKA_CHECK_EQUAL(image.getRow(0)[0], color(3, 0));
+	drawSprite(image, sheet, 1, 20.0f, 20.0f, 0.5f, 0.5f, false, 0, 0);
+	HANATOKA_CHECK_EQUAL(image.getRow(19)[17], background);
+}
+
+HANATOKA_TEST(MapView_ListMapSprites)
+{
+	HANATOKA_CHECK_EQUAL(findObjectType("MapObject27")->mFrame, 120);		// registered again: numbered
+	HANATOKA_CHECK_EQUAL(findObjectType("Leaves3")->mFrame, 129);
+	HANATOKA_CHECK_EQUAL(findObjectType("Decor49")->mFrame, 289);
+	HANATOKA_CHECK(findObjectType("Nothing") == nullptr);
+
+	MapFile map;
+	map.mLayers.resize(1);
+	map.mLayers[0].mName = "Main";
+	map.mLayers[0].mWidth = 40;										// 1280 × 480: two cells
+	map.mLayers[0].mHeight = 15;
+	auto add = [&](const char* type, float x, int32 link)
+	{
+		MapObject object;
+		object.mType = type;
+		object.mX = x;
+		object.mLinks[1] = link;
+		map.mObjects.push_back(object);
+	};
+	add("Cone", 1.0f, -1);
+	add("Decor0", 700.0f, -1);
+	add("DropOffPoint", 2.0f, -1);
+	add("Skater", 3.0f, -1);
+	add("Decor1", 10.0f, -1);
+	add("Cone", 4.0f, -1);
+	add("Cone", 5.0f, 0);												// a second link: not made
+	add("Decor2", 2000.0f, -1);											// outside the cells: dropped
+	add("Unknown", 6.0f, -1);
+
+	// Order 50: the drop-off point (made after _DrawDecors) then the decors by cell; 100: the last cone first; 200
+	const std::vector<MapSprite> sprites = listMapSprites(map, true, 640, 480);
+	const std::vector<std::pair<std::string, float>> expected { { "DropOffPoint", 2.0f }, { "Decor1", 10.0f },
+		{ "Decor0", 700.0f }, { "Cone", 4.0f }, { "Cone", 1.0f }, { "Skater", 3.0f } };
+	HANATOKA_CHECK_EQUAL(sprites.size(), expected.size());
+	for (size_t n = 0; n < std::min(sprites.size(), expected.size()); ++n)
+	{
+		HANATOKA_CHECK_EQUAL(sprites[n].mType->mName, expected[n].first);
+		HANATOKA_CHECK_EQUAL(sprites[n].mX, expected[n].second);
+	}
+	HANATOKA_CHECK(isSpriteShown(sprites[2], 0, 0, 640, 480));		// the next cell
+	HANATOKA_CHECK(isSpriteShown(sprites[3], 5000, 0, 640, 480));	// objects always
+
+	// Not a level: no decors
+	HANATOKA_CHECK_EQUAL(listMapSprites(map, false, 640, 480).size(), size_t(4));
 }

@@ -5,8 +5,9 @@
 *	The first start sets up the data (Maps/, Graphics/, TileSets/, Audio/, wordlist.txt; no executable: the user,
 *	2026-10-28), later starts play from that copy. The frame as the original's `Game_Frame`: the time step in 4 ms ticks
 *	(TimeStep.h), the pending map switched to (from `Loading`, or `-map=<name>`), the map's layers drawn by the
-*	camera (MapView.h); the volumes from settings.bin (the user folder's, else the defaults). The dev mode's Files panel
-*	(DevPanels.h) views the formats and plays the sounds through the game's mixer.
+*	camera (MapView.h) and the objects over them, each with its first frame (ObjectTypes.h); the volumes from
+*	settings.bin (the user folder's, else the defaults). The dev mode's Files panel (DevPanels.h) views the formats and
+*	plays the sounds through the game's mixer.
 *
 *	  int main(int argc, char* argv[])
 *	  {
@@ -20,6 +21,7 @@
 #include "pizzapanic/formats/GfxImage.h"
 #include "pizzapanic/formats/MapFile.h"
 #include "pizzapanic/formats/SettingsFile.h"
+#include "pizzapanic/game/MapView.h"
 #include "pizzapanic/game/TimeStep.h"
 #include "hanatoka/app/Game.h"
 #include "hanatoka/audio/Mixer.h"
@@ -55,7 +57,7 @@ namespace hanatoka::pizzapanic
 	private:
 		void applyPendingMap();
 		void drawView(Framebuffer& image);
-		const GfxImage* tileSet(const std::string& path);		// loaded once; null: doesn't load
+		const GfxImage* loadGfx(const std::string& path);		// loaded once; null: doesn't load (or empty)
 
 	private:
 		PizzaPanicTitle mTitle;
@@ -68,7 +70,8 @@ namespace hanatoka::pizzapanic
 		MapFile mMap;
 		float mCameraX = 0.0f;						// the view's top left in the map (Camera_Set keeps it in Main)
 		float mCameraY = 0.0f;
-		std::map<std::string, std::unique_ptr<GfxImage>> mTileSets;		// by path
+		std::vector<MapSprite> mSprites;			// the map's objects in drawing order
+		std::map<std::string, std::unique_ptr<GfxImage>> mImages;		// tile sets and sheets, by path
 		float mMusicGain = 1.0f;
 		float mEffectsGain = 1.0f;
 		audio::Mixer mMixer;

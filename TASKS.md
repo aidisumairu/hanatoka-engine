@@ -61,8 +61,9 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
 - [x] The views (2026-10-29): one full-screen view, `Game_ViewDraw` runs the ticks (`Obj_UpdateAll`, `Game_Tick`,
       `Camera_Set`) and draws the layers, objects and HUD; `Fade_Update` sets the pending map; 34 names (150 in all)
 - [ ] Level01 drawn: the layers by the camera, wrapping, tiles by their frame flags (2026-10-29, `clampScroll`,
-      `drawLayer`, a test; the camera on the skater as placed until the player runs); the objects' sprites and their
-      animation
+      `drawLayer`, a test; the camera on the skater as placed until the player runs); the objects' sprites (2026-10-29:
+      the 175 types, the draw list, the decors' cells, `Obj_DrawFrame` with mirroring, two tests, the tool's `render`);
+      their animation
 - [ ] The player, customers and pizzas, coins, the enemies of the first levels, the original's rules as read
 - [ ] The HUD, the level's end (score, coins, retry)
 - [ ] Sound effects and music

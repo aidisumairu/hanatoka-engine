@@ -49,13 +49,13 @@ namespace hanatoka::pizzapanic
 		std::string mType;							// a registered type: "Skater", "Cone", "Decor17", "Level", …
 		float mX = 0.0f;
 		float mY = 0.0f;
-		int32 mValue = 0;							// −1 on the skater, else 0
+		int32 mValue = 0;							// non-zero: drawn mirrored (−1 on the skater)
 		float mX2 = 0.0f;							// object version 2
 		float mY2 = 0.0f;
 		int32 mValue2 = 0;
 		std::vector<MapPoint> mPoints;				// a path (lifts, fire posts, the exit)
-		int32 mValue3 = 0;
-		std::array<int32, 2> mLinks { -1, -1 };		// object indices? (the world map's levels chain through the first)
+		int32 mValue3 = 0;							// the path: 0 there and back, else a loop
+		std::array<int32, 2> mLinks { -1, -1 };		// the world map's levels chain by the first; second ≥ 0: not made
 		uint32 mOptional = 0;						// which of mInts (bits 0-3) and mFloats (4-7) the file holds
 		std::array<int32, 4> mInts {};
 		std::array<float, 4> mFloats {};

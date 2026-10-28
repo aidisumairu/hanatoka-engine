@@ -68,6 +68,9 @@ namespace hanatoka::pizzapanic
 		}
 		mMap = std::move(map);
 		mMapName = name;
+		// shortcut: a level by its name (Level*, Race*), until Fade_Update's states are read; only levels make _DrawDecors
+		const bool level = name.starts_with("Level") || name.starts_with("Race");
+		mSprites = listMapSprites(mMap, level, 640, 480);
 
 		// shortcut: the camera centred on the skater as placed, until the player runs (P4)
 		mCameraX = 0.0f;
@@ -84,9 +87,9 @@ namespace hanatoka::pizzapanic
 		HANAHANU_LOG_INFO("Map {}: {} layers, {} objects", name, mMap.mLayers.size(), mMap.mObjects.size());
 	}
 
-	const GfxImage* PizzaPanicGame::tileSet(const std::string& path)
+	const GfxImage* PizzaPanicGame::loadGfx(const std::string& path)
 	{
-		auto [it, added] = mTileSets.try_emplace(path);
+		auto [it, added] = mImages.try_emplace(path);
 		if (added && !path.empty())
 		{
 			const std::optional<std::vector<uint8>> data = file::readBinary(mGameFolder / path);
@@ -95,7 +98,7 @@ namespace hanatoka::pizzapanic
 			if (data && parseGfx(path, *data, *image, error))
 				it->second = std::move(image);
 			else
-				HANAHANU_LOG_ERROR("Tile set {}: {}", path, data ? error : "missing");
+				HANAHANU_LOG_ERROR("Image {}: {}", path, data ? error : "missing");
 		}
 		return it->second.get();
 	}
@@ -110,12 +113,21 @@ namespace hanatoka::pizzapanic
 			image.getWidth(), image.getHeight());
 		for (const MapLayer& layer : mMap.mLayers)
 		{
-			const GfxImage* tiles = tileSet(layer.mTileSet);
+			const GfxImage* tiles = loadGfx(layer.mTileSet);
 			if (nullptr == tiles)
 				continue;
 			const auto [x, y] = clampScroll(layer, float(int(cameraX)) * layer.mValues[2], float(int(cameraY)) * layer.mValues[3],
 				image.getWidth(), image.getHeight());
 			drawLayer(image, layer, *tiles, int(x), int(y));
+		}
+		// The objects after the last layer (g_objectLayer), each with its type's first frame until they run
+		for (const MapSprite& sprite : mSprites)
+		{
+			if (!isSpriteShown(sprite, int(cameraX), int(cameraY), image.getWidth(), image.getHeight()))
+				continue;
+			if (const GfxImage* sheet = loadGfx(sprite.mType->mGfx))
+				drawSprite(image, *sheet, sprite.mType->mFrame, sprite.mX, sprite.mY, sprite.mType->mOriginX,
+					sprite.mType->mOriginY, sprite.mMirrored, int(cameraX), int(cameraY));
 		}
 	}
 

@@ -11,6 +11,8 @@
 *	  hanatoka-pizzapanic sounds <game folder>     every Ogg effect decoded; the music loaded, each tune rendered
 *	  hanatoka-pizzapanic maps <game folder>     every map (layers, objects by type), checked against the tile sets
 *	  hanatoka-pizzapanic map <game folder> <name> one map with every object
+*	  hanatoka-pizzapanic render <game folder> <name> <out.png> [x y]   the map as the game draws it (layers, objects)
+*	                                             at 640 × 480, the camera's top left at x, y (default: on the skater)
 */
 
 #include "hanatoka/Hanahanu.h"
@@ -19,6 +21,7 @@
 #include "pizzapanic/formats/SettingsFile.h"
 #include "pizzapanic/formats/Sound.h"
 #include "pizzapanic/formats/WordList.h"
+#include "pizzapanic/game/MapView.h"
 #include "hanatoka/audio/Mixer.h"
 #include "hanatoka/audio/ModulePlayer.h"
 #include "hanahanu/core/ImageFile.h"
@@ -45,7 +48,8 @@ namespace
 			"hanatoka-pizzapanic words <game folder>\n"
 			"hanatoka-pizzapanic settings <settings.bin>\n"
 			"hanatoka-pizzapanic maps <game folder>\n"
-			"hanatoka-pizzapanic map <game folder> <name>\n");
+			"hanatoka-pizzapanic map <game folder> <name>\n"
+			"hanatoka-pizzapanic render <game folder> <name> <out.png> [x y]\n");
 		return 1;
 	}
 
@@ -312,7 +316,94 @@ namespace
 		for (const auto& [type, count] : types)
 			printf(" %s %zu", type.c_str(), count);
 		printf("\n");
+		for (const auto& [type, count] : types)
+		{
+			if (findObjectType(type) == nullptr)
+				printf("  type %s not registered by the game (%zu objects)\n", type.c_str(), count);
+		}
 		return (loaded == names.size()) ? 0 : 1;
+	}
+
+	// A map drawn as the game's view: the layers by the camera, then the objects with their first frames
+	int renderMap(const char* gameFolder, const char* name, const char* output, const char* cameraX, const char* cameraY)
+	{
+		using namespace hanatoka::pizzapanic;
+		const std::filesystem::path folder = std::filesystem::absolute(gameFolder);
+		const std::string path = std::string("Maps/") + name;
+		const std::optional<std::vector<uint8>> data = hanatoka::file::readBinary(folder / path);
+		MapFile map;
+		std::string error;
+		if (!data || !parseMap(path, *data, map, error))
+		{
+			printf("error: %s: %s\n", path.c_str(), data ? error.c_str() : "can't be read");
+			return 1;
+		}
+		std::map<std::string, GfxImage> images;
+		auto load = [&](const std::string& file) -> const GfxImage*
+		{
+			auto [it, added] = images.try_emplace(file);
+			if (added)
+			{
+				const std::optional<std::vector<uint8>> bytes = hanatoka::file::readBinary(folder / file);
+				if (file.empty() || !bytes || !parseGfx(file, *bytes, it->second, error))
+					it->second.mFrames.clear();
+			}
+			return it->second.mFrames.empty() ? nullptr : &it->second;
+		};
+
+		float x = 0.0f;
+		float y = 0.0f;
+		if (cameraX != nullptr)
+		{
+			x = float(atof(cameraX));
+			y = float(atof(cameraY));
+		}
+		else
+		{
+			for (const MapObject& object : map.mObjects)
+			{
+				if (object.mType == "Skater")
+				{
+					x = object.mX - 320.0f;
+					y = object.mY - 240.0f;
+					break;
+				}
+			}
+		}
+		hanahanu::Framebuffer image(640, 480);
+		image.fill(0);
+		if (!map.mLayers.empty())
+		{
+			const auto [cx, cy] = clampScroll(map.mLayers[findMainLayer(map)], x, y, 640, 480);
+			x = cx;
+			y = cy;
+		}
+		for (const MapLayer& layer : map.mLayers)
+		{
+			if (const GfxImage* tiles = load(layer.mTileSet))
+			{
+				const auto [lx, ly] = clampScroll(layer, float(int(x)) * layer.mValues[2], float(int(y)) * layer.mValues[3], 640, 480);
+				drawLayer(image, layer, *tiles, int(lx), int(ly));
+			}
+		}
+		const bool level = std::string_view(name).starts_with("Level") || std::string_view(name).starts_with("Race");
+		size_t drawn = 0;
+		for (const MapSprite& sprite : listMapSprites(map, level, 640, 480))
+		{
+			const GfxImage* sheet = load(sprite.mType->mGfx);
+			if (sheet == nullptr || !isSpriteShown(sprite, int(x), int(y), 640, 480))
+				continue;
+			drawSprite(image, *sheet, sprite.mType->mFrame, sprite.mX, sprite.mY, sprite.mType->mOriginX,
+				sprite.mType->mOriginY, sprite.mMirrored, int(x), int(y));
+			++drawn;
+		}
+		if (!hanahanu::image::writePng(output, image))
+		{
+			printf("error: %s can't be written\n", output);
+			return 1;
+		}
+		printf("%s at %g, %g: %zu layers, %zu objects drawn\n", path.c_str(), x, y, map.mLayers.size(), drawn);
+		return 0;
 	}
 }
 
@@ -334,5 +425,7 @@ int main(int argc, char* argv[])
 		return listMaps(argv[2], nullptr);
 	if (command == "map" && argc == 4)
 		return listMaps(argv[2], argv[3]);
+	if (command == "render" && (argc == 5 || argc == 7))
+		return renderMap(argv[2], argv[3], argv[4], (argc == 7) ? argv[5] : nullptr, (argc == 7) ? argv[6] : nullptr);
 	return usage();
 }

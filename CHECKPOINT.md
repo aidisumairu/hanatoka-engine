@@ -1,4 +1,4 @@
-# Checkpoint — 2026-10-29 (Pizza Panic: P0 to P3 done; P4 under way: the views read, the layers drawn by the camera)
+# Checkpoint — 2026-10-29 (Pizza Panic: P0 to P3 done; P4 under way: the layers and the objects drawn)
 
 Start here each session. Then [docs/design.md](docs/design.md), [TASKS.md](TASKS.md) and
 [docs/reverse-engineering.md](docs/reverse-engineering.md).
@@ -116,8 +116,22 @@ centred on the map's `Skater` as placed (a shortcut until the player runs).
 their factors (not the saved scroll any more); `-map=Map`; `-dev -devopen=Files` maps (empty tiles of flags 0 now
 left out).
 
-1. **P4 next**: the objects: `Obj_RegisterType`'s types for Level01, `Map_Begin`'s object creation, `Obj_DrawAll`'s
-   frames (sprites from their `.gfx`, mirrored copies), then the player (`g_player`) and `Game_Tick`'s state 0.
+**P4, the objects drawn (2026-10-29)**: the game's 175 types (`Game_RegisterTypes`: sheet, first frame, origin as
+fractions of the frame's box, draw order, kind; repeated names numbered, MapObject1 …) in `game/ObjectTypes.cpp`, every
+type in the data registered; the map's objects made as `Map_Begin` does (second link −1; the draw list by order, the
+last made first among equals), a level's decors from screen-sized cells round the camera at `_DrawDecors`' place;
+each frame drawn as `Obj_DrawFrame` (origin rounded in the full box, the trimmed rectangle at its offset, mirrored from
+the sheet's mirrored copy by the map object's value) in `MapView.h` (two tests, 179 in all). The objects show their
+type's first frame (no update yet: what each type's function does on creation, e.g. hiding itself, is not read). A
+level is told by its name (`Level*`, `Race*`) until `Fade_Update`'s states are read. 10 names (160 in all, applied).
+The tool's `render <folder> <map> <out.png> [x y]` draws a map as the game does (checked: Level01, Map).
+
+**To test (the user)**: `pizzapanic.exe -map=Level01`: the skater, the shop fronts' decors, the pickups on the roofs;
+`-map=Map`: the world map's buildings and markers; compare with the original's first screen of each.
+
+1. **P4 next**: what the types' functions do on creation (message 0) and per tick for Level01's types (Skater,
+   DropOffPoint, Chili, FirePost, Exit, LookingEyes, AnimDecor_*), their animation frames; then the player
+   (`g_player`, the skater's function 0x403e80) and `Game_Tick`'s state 0.
 
 Known so far (first look, 2026-10-28): `PizzaPanic.exe` 311 KB, not packed, linked 2007-01-30, imports DirectDraw,
 FMOD 3 (`fmod.dll` beside it), winmm; data loose: `Maps/` (72: Level01-47 without 38-40, Race51-69, the menus),

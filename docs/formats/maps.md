@@ -45,13 +45,22 @@ Tiles are 32 × 32; Level01's `Main` is 150 × 21 tiles. The menus have one laye
 | Field | Content |
 |---|---|
 | x, y | Floats: the position (pixels in the map) |
-| A dword | −1 on the skater, else 0 |
-| x2, y2, a dword | Object version > 1: two floats and a dword (all 0 but one object's 0, 1, 0) |
+| A dword | Non-zero: drawn mirrored (−1 on the skater, else 0) |
+| x2, y2, a dword | Object version > 1: two floats and a dword (all 0 but one object's 0, 1, 0); the made object keeps them (+0x88, +0x8c, +0xc: the rotated draw's values? to read) |
 | Type | A name looked up in the registered types (`Game_RegisterTypes`; an unknown one gets the list's first); its `.gfx` loaded |
 | Points | A count, then x, y floats each: a path (lifts, fire posts, the exit) |
-| Three dwords | One (+0x30: 0, or −1 on 99 objects), then two (+0x40, +0x44, −1 when unused): object indices? The world map's `Level` objects chain through the first (0, 1, 2, …) |
+| Three dwords | One (+0x30): how the path runs, 0 there and back (`Map_BuildPath`: the points, then back), −1 (99 objects) round a loop; then two (+0x40, +0x44, −1 when unused): the world map's `Level` objects chain through the first (0, 1, 2, …); an object whose second is ≥ 0 isn't made when the map begins |
 | Optional | Object version > 0: a flags dword; bits 0-3 each add a dword (+0x48 …), bits 4-7 each add a float (+0x58 …), in that order. Drop-off points carry `7` (three dwords: 0 or 1, …), fire posts `16` (a float 0.7), the world map's levels `15` (a number first: 2, 3, 4, …) |
 
 After reading an object, its type's function is called with the message 3 (set up). 143 types appear in the data
 (Cone 214, Cat 210, Bird 102, …, the `Decor0`-`Decor49` decors, the world map's `MapObject*`), each registered with
-its update function and `.gfx` (re: `Obj_RegisterType`).
+its update function and `.gfx` (re: `Obj_RegisterType`; every name in the data is registered).
+
+**The map's start** (`Map_Begin`): a level first makes `_DrawDecors`, then each object (second link −1) is made
+(`Obj_Create`) from its type: the type's sheet, first frame, origin and draw order, the map object's position and mirror
+flag; the decors (`Decor0`-`Decor49`, kind 2) aren't objects but go into screen-sized cells over `Main`
+(`Decor_AddToCell`, in the map's order; outside the cells: dropped). The objects' list is kept by draw order, lowest
+first, a new object before those of its order (so the last made of an order is drawn first); `_DrawDecors` (order 50)
+draws the decors of the camera's cell and the eight round it, column by column. A frame is drawn with its full box's
+origin (fractions of the box, rounded) at the object's position: the trimmed rectangle at its offset; mirrored, from the
+sheet's mirrored copy, the box flipped round the origin (`Obj_DrawFrame`).
