@@ -45,7 +45,9 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
 - [x] Saves and settings (2026-10-28, `docs/formats/settings-bin.md`, `SettingsFile`: `settings.bin` in the user folder,
       the volumes, the display mode, six profiles with 255 level slots; read and written as the game does, the
       defaults; `hanatoka-pizzapanic settings`; the values' meanings with the profiles screen, P5)
-- [ ] The tool: list / dump every format; the dev mode's Files panel for them (as AirStrike's)
+- [x] The tool: list / dump every format (2026-10-28: `hanatoka-pizzapanic gfx`, `maps`, `map`, `words`, `sounds`,
+      `settings`); the dev mode's Files panel for them (`-devopen=Files`: images, maps drawn from their tile sets, effects
+      and the music's tunes played, the word list)
 
 ## P3 — Engine skeleton for the game
 - [ ] The game's executable on the engine core (window, the GPU backends' 2D path, audio, input, settings.json, the

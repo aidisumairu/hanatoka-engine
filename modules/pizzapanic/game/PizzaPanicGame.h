@@ -3,7 +3,8 @@
 *	runs PizzaPanicGame.
 *
 *	P0: the first start sets up the data (Maps/, Graphics/, TileSets/, Audio/, wordlist.txt; no executable: the user,
-*	2026-10-28), later starts play from that copy; a stand-in picture until the formats (P2) and the game (P3-P5).
+*	2026-10-28), later starts play from that copy; a stand-in picture until the game (P3-P5). The dev mode's Files panel
+*	(DevPanels.h) views the formats and plays the sounds through the game's mixer.
 *
 *	  int main(int argc, char* argv[])
 *	  {
@@ -15,6 +16,8 @@
 #pragma once
 
 #include "hanatoka/app/Game.h"
+#include "hanatoka/audio/Mixer.h"
+#include "hanatoka/audio/ModulePlayer.h"
 
 #include <vector>
 
@@ -41,6 +44,10 @@ namespace hanatoka::pizzapanic
 
 	private:
 		PizzaPanicTitle mTitle;
+		audio::Mixer mMixer;
+		audio::ModulePlayer mMusic;
+		std::vector<float> mAudioBuffer;
+		double mAudioFrames = 0.0;					// the frame's share of samples, the fraction carried over
 	};
 
 }

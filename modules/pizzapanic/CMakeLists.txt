@@ -1,7 +1,8 @@
-#	hanatoka::pizzapanic: Arcade Lab's Pizza Panic engine (one game, its own module: docs/design.md "Pizza Panic").
+#	hanatoka::pizzapanic: Arcade Lab's Pizza Panic engine (one game, its own module: docs/design.md "Pizza Panic"; the
+#	target is hanatoka_pizzapanic_core, as the game repo's executable is hanatoka_pizzapanic).
 #	So far the file formats: the `.gfx` images, the maps, the word list, settings.bin, the sound files.
 
-add_library(hanatoka_pizzapanic STATIC
+add_library(hanatoka_pizzapanic_core STATIC
 	formats/GfxImage.cpp
 	formats/GfxImage.h
 	formats/MapFile.cpp
@@ -11,14 +12,17 @@ add_library(hanatoka_pizzapanic STATIC
 	formats/Sound.h
 	formats/WordList.cpp
 	formats/WordList.h)
-add_library(hanatoka::pizzapanic ALIAS hanatoka_pizzapanic)
-hanatoka_target_options(hanatoka_pizzapanic)
-target_include_directories(hanatoka_pizzapanic PUBLIC "${PROJECT_SOURCE_DIR}/modules" "${PROJECT_SOURCE_DIR}/source")
-target_link_libraries(hanatoka_pizzapanic PUBLIC hanahanu::core)
+add_library(hanatoka::pizzapanic ALIAS hanatoka_pizzapanic_core)
+hanatoka_target_options(hanatoka_pizzapanic_core)
+target_include_directories(hanatoka_pizzapanic_core PUBLIC "${PROJECT_SOURCE_DIR}/modules" "${PROJECT_SOURCE_DIR}/source")
+target_link_libraries(hanatoka_pizzapanic_core PUBLIC hanahanu::core hanatoka::audio)
 
 #	hanatoka::pizzapanic_game: the game on hanatoka::app, what the game repo links; a separate library so the formats
-#	and the tool don't need the platform layer. P0 so far: its data set up from the player's copy, a stand-in picture.
+#	and the tool don't need the platform layer. So far: its data set up from the player's copy, a stand-in picture,
+#	the dev mode's Files panel.
 add_library(hanatoka_pizzapanic_game STATIC
+	game/DevPanels.cpp
+	game/DevPanels.h
 	game/PizzaPanicGame.cpp
 	game/PizzaPanicGame.h)
 add_library(hanatoka::pizzapanic_game ALIAS hanatoka_pizzapanic_game)
