@@ -12,8 +12,10 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
 - [x] **Decision** (user, 2026-10-28): **Pizza Panic** (Arcade Lab, v1.02), one game, one module
 
 ## P0 — Repo and plans
-- [ ] The game repo `hanatoka-pizza-panic` (as the AirStrike repos: hanatoka-engine and libhanahanu as submodules,
-      `hanatoka_add_game`, `hanatoka_package_game`, README, LICENSE by aidisumairu, `.gitignore` keeping game files out)
+- [x] The game repo `hanatoka-pizza-panic` (2026-10-28, private: `aidisumairu/hanatoka-pizza-panic`; as the AirStrike repos:
+      the `hanatoka` submodule, `hanatoka_add_game`, `hanatoka_package_game`, README, LICENSE by aidisumairu, `.gitignore`
+      keeping game files out; 1.02 by its 232 data files' SHA-1, `files-1.02.inc`). Checked: Debug build clean, 165 tests
+      pass, the first start sets up from the game folder (232 files, no executable) and a later start plays from the copy
 - [x] The module `modules/pizzapanic/` in hanatoka-engine (2026-10-28): `PizzaPanicGame` (the data set up, a stand-in
       picture), the tool `hanatoka-pizzapanic files`; the setup copies a version's listed files when the game has no
       `data/` folder (a test), beside `modules/airstrike/`

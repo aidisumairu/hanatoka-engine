@@ -1,4 +1,4 @@
-# Checkpoint — 2026-10-28 (the AirStrike module archived; Pizza Panic chosen, its tasks planned)
+# Checkpoint — 2026-10-28 (the AirStrike module archived; Pizza Panic chosen, P0 done: its repo, module and data setup)
 
 Start here each session. Then [docs/design.md](docs/design.md), [TASKS.md](TASKS.md) and
 [docs/reverse-engineering.md](docs/reverse-engineering.md).
@@ -47,10 +47,15 @@ strings, data files' magic; no Ghidra yet):
 
 **The next game: Pizza Panic** (user, 2026-10-28; Arcade Lab, v1.02, `games/Pizza Panic/`). Plan: TASKS.md P0 to P7.
 
-1. **P0**: the repo `E:\Code\hanatoka-pizza-panic` (as the AirStrike repos), the module `modules/pizzapanic/`; ask
-   the user the open questions (the data setup's files, the trial map `Maps/Trial`).
-2. **P1**: `docs/games/pizza-panic.md` inventory, the Ghidra project, first names in `docs/re/pizza-panic.md`.
-3. **P2**: the formats, `.gfx` and the `MRDTLVEL` maps first (they draw everything, menus included).
+**P0 done (2026-10-28, the user to test)**: the private repo `E:\Code\hanatoka-pizza-panic`
+(`aidisumairu/hanatoka-pizza-panic`, built in its `build\msvc` against this checkout and libhanahanu), the module
+`modules/pizzapanic/` (`PizzaPanicGame`: the data set up, a stand-in tomato-red picture at 800×600, a guess until P1),
+the tool `hanatoka-pizzapanic files`; the setup now also copies a version's listed files (a game without `data/`).
+To test: `pizzapanic.exe` asks for the game folder or a zip, sets up 232 files, shows the red picture; next start goes
+straight to it.
+
+1. **P1**: `docs/games/pizza-panic.md` inventory, the Ghidra project, first names in `docs/re/pizza-panic.md`.
+2. **P2**: the formats, `.gfx` and the `MRDTLVEL` maps first (they draw everything, menus included).
 
 Known so far (first look, 2026-10-28): `PizzaPanic.exe` 311 KB, not packed, linked 2007-01-30, imports DirectDraw,
 FMOD 3 (`fmod.dll` beside it), winmm; data loose: `Maps/` (72: Level01-47 without 38-40, Race51-69, the menus),
