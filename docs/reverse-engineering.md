@@ -31,7 +31,7 @@ How the games' executables are reverse engineered, and what may and may not end 
 
 ## Order of work (per game, then the shared engine)
 
-1. **Inventory** (TASKS.md H1): executable size and sections, compiler and runtime (MSVC version, Delphi, ...), C or
+1. **Inventory** (docs/archive/airstrike/TASKS.md H1): executable size and sections, compiler and runtime (MSVC version, Delphi, ...), C or
    C++ (RTTI, vtables), packer or copy protection, the imported DLLs and functions (DirectDraw / Direct3D version,
    DirectInput, DirectSound, DirectMusic, WinMM, MCI CD audio, BASS / FMOD / Miles, video codecs), the data files and
    their extensions. The three games' inventories side by side show how much engine they share.

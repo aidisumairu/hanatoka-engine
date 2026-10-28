@@ -71,6 +71,8 @@
 | Web build's test hosting | (dropped with the web build, user 2026-10-28) **GitHub Pages** (user, 2026-10-26): static files only, which the web plan already needs (single-threaded, so no cross-origin isolation headers, which Pages can't send) |
 | Name | **hanatoka-engine** (user, 2026-10-18) |
 | License | MIT, by aidisumairu (as Hanuka) |
+| The AirStrike module | **Done** (user, 2026-10-28); its checkpoint and tasks archived in docs/archive/airstrike/, feedback and enhancements worked from there |
+| Next games | **A sequel very different from its predecessor is its own module** (user, 2026-10-28); the next game from the user's Pizza Panic, Diner Dash series, Lemonade Tycoon 1 & 2: analysed (CHECKPOINT.md); **Pizza Panic next** (user, 2026-10-28), its own module `modules/pizzapanic/` and repo `hanatoka-pizza-panic` |
 
 ## Goals
 
@@ -90,7 +92,7 @@
 
 ## Two ways to rebuild an executable
 
-Which one is decided per game once the executables are inventoried (TASKS.md H1); both start with the same reverse
+Which one is decided per game once the executables are inventoried (docs/archive/airstrike/TASKS.md H1); both start with the same reverse
 engineering.
 
 1. **Reimplementation** (the usual route for PC games: OpenRCT2, OpenMW, Julius, the RSDK decompilations): the engine
