@@ -9,9 +9,9 @@ hanatoka_target_options(hanatoka_airstrike_tool)
 hanatoka_add_icon(hanatoka_airstrike_tool)
 target_link_libraries(hanatoka_airstrike_tool PRIVATE hanatoka::airstrike hanatoka::audio hanatoka::zip)
 
-# hanatoka-pizzapanic: Pizza Panic's files (the game repo's version list)
+# hanatoka-pizzapanic: Pizza Panic's files: the game repo's version list, every format listed and checked
 add_executable(hanatoka_pizzapanic_tool hanatoka_pizzapanic/HanatokaPizzaPanic.cpp)
 set_target_properties(hanatoka_pizzapanic_tool PROPERTIES OUTPUT_NAME hanatoka-pizzapanic)
 hanatoka_target_options(hanatoka_pizzapanic_tool)
 hanatoka_add_icon(hanatoka_pizzapanic_tool)
-target_link_libraries(hanatoka_pizzapanic_tool PRIVATE hanatoka::app)
+target_link_libraries(hanatoka_pizzapanic_tool PRIVATE hanatoka::app hanatoka::pizzapanic)

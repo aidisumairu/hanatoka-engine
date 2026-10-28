@@ -8,7 +8,6 @@ add_library(hanatoka_airstrike STATIC
 	Vector.h
 	formats/Apk.cpp
 	formats/Apk.h
-	formats/ByteReader.h
 	formats/Executable.cpp
 	formats/Executable.h
 	formats/FileSystem.cpp

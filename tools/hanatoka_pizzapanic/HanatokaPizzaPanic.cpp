@@ -4,9 +4,13 @@
 *	  hanatoka-pizzapanic files <game folder>    every data file (Maps/, Graphics/, TileSets/, Audio/, wordlist.txt) and
 *	                                             the executable (path, SHA-1, size) as the game repo's version list:
 *	                                             zips in any layout matched by them
+*	  hanatoka-pizzapanic gfx <game folder> [out]   every .gfx image (size, bits, frames, warnings); with an output
+*	                                             folder, each as a PNG (keyed pixels magenta)
 */
 
 #include "hanatoka/Hanahanu.h"
+#include "pizzapanic/formats/GfxImage.h"
+#include "hanahanu/core/ImageFile.h"
 #include "hanahanu/core/File.h"
 #include "hanahanu/core/Sha1.h"
 
@@ -22,7 +26,8 @@ namespace
 {
 	int usage()
 	{
-		printf("hanatoka-pizzapanic files <game folder>\n");
+		printf("hanatoka-pizzapanic files <game folder>\n"
+			"hanatoka-pizzapanic gfx <game folder> [output folder]\n");
 		return 1;
 	}
 
@@ -63,6 +68,69 @@ namespace
 		}
 		return 0;
 	}
+
+	// Every data file of a folder (Graphics/, Maps/, …) by its path relative to the game folder, sorted
+	std::vector<std::string> listFolder(const std::filesystem::path& folder, const char* name, std::string_view extension)
+	{
+		std::vector<std::string> names;
+		std::error_code error;
+		for (const std::filesystem::directory_entry& entry : std::filesystem::directory_iterator(folder / name, error))
+		{
+			if (entry.is_regular_file() && (extension.empty() || entry.path().extension() == extension))
+				names.push_back(std::filesystem::relative(entry.path(), folder).generic_string());
+		}
+		std::sort(names.begin(), names.end());
+		return names;
+	}
+
+	int listGfx(const char* gameFolder, const char* outputFolder)
+	{
+		using namespace hanatoka::pizzapanic;
+		const std::filesystem::path folder = std::filesystem::absolute(gameFolder);
+		std::vector<std::string> names = listFolder(folder, "Graphics", ".gfx");
+		const std::vector<std::string> tileSets = listFolder(folder, "TileSets", ".gfx");
+		names.insert(names.end(), tileSets.begin(), tileSets.end());
+		size_t loaded = 0;
+		for (const std::string& name : names)
+		{
+			const std::optional<std::vector<uint8>> data = hanatoka::file::readBinary(folder / name);
+			GfxImage image;
+			std::string error;
+			std::vector<std::string> warnings;
+			if (!data || !parseGfx(name, *data, image, error, &warnings))
+			{
+				printf("  %-26s ERROR %s\n", name.c_str(), data ? error.c_str() : "can't be read");
+				continue;
+			}
+			++loaded;
+			size_t keyed = 0;
+			for (size_t i = 3; i < image.mPixels.size(); i += 4)
+				keyed += (image.mPixels[i] == 0) ? 1 : 0;
+			printf("  %-26s %3ux%-3u %2u bits, %4zu frames, %u palettes, flags %u, info %d, key 0x%06x, %zu%% keyed\n",
+				name.c_str(), image.mWidth, image.mHeight, image.mBits, image.mFrames.size(), image.mPaletteCount,
+				image.mFlags, image.mInfoValue, image.mColorKey, keyed * 100 / std::max<size_t>(1, image.mPixels.size() / 4));
+			for (const std::string& warning : warnings)
+				printf("    warning: %s\n", warning.c_str());
+
+			if (outputFolder != nullptr)
+			{
+				hanahanu::Framebuffer picture(int(image.mWidth), int(image.mHeight));
+				uint32* out = picture.getPixels();
+				for (size_t i = 0; i < image.mPixels.size() / 4; ++i)
+				{
+					const uint8* in = &image.mPixels[i * 4];
+					out[i] = (in[3] == 0) ? 0xff00ff : ((uint32(in[0]) << 16) | (uint32(in[1]) << 8) | in[2]);
+				}
+				std::filesystem::path output = std::filesystem::path(outputFolder) / name;
+				output.replace_extension(".png");
+				std::filesystem::create_directories(output.parent_path());
+				if (!hanahanu::image::writePng(output, picture))
+					printf("    error: %s can't be written\n", output.string().c_str());
+			}
+		}
+		printf("%zu of %zu images loaded\n", loaded, names.size());
+		return (loaded == names.size()) ? 0 : 1;
+	}
 }
 
 
@@ -71,5 +139,7 @@ int main(int argc, char* argv[])
 	const std::string_view command = (argc > 1) ? argv[1] : "";
 	if (command == "files" && argc == 3)
 		return listFiles(argv[2]);
+	if (command == "gfx" && (argc == 3 || argc == 4))
+		return listGfx(argv[2], (argc == 4) ? argv[3] : nullptr);
 	return usage();
 }

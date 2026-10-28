@@ -32,7 +32,8 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
 - [ ] The `.gfx` and map loaders' insides (with P2)
 
 ## P2 — Formats (each in `docs/formats/`, read by the module, a test on synthetic data)
-- [ ] `.gfx` images and tile sets (`1XFGCSED` header: frames, pixel format, palette or RGB, transparency)
+- [x] `.gfx` images and tile sets (2026-10-28, `docs/formats/gfx.md`, `GfxImage`: chunks, 8-bit palettes (one per frame
+      in two sheets) or RGB565, the frame table, magenta keyed; all 51 files load; `hanatoka-pizzapanic gfx`)
 - [ ] Maps (`MRDTLVEL`: layers, tiles, objects, the menus' maps: Title, Map, Shop, Options, Profiles, Help, Loading,
       End)
 - [ ] `wordlist.txt` (the game's text, per language)

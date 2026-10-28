@@ -4,7 +4,7 @@
 */
 
 #include "airstrike/formats/TgaImage.h"
-#include "airstrike/formats/ByteReader.h"
+#include "hanatoka/ByteReader.h"
 
 #include <algorithm>
 #include <format>

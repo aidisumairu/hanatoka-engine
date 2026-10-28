@@ -29,13 +29,52 @@ Our names for functions and globals. Behaviour in our words; see
 | 0x418fa0 | `View_At` | The topmost view containing a point (searched from the 32nd down) |
 | 0x41bff0 | `Gfx_SetClip` | The clip rectangle (left, top, right, bottom; a negative one left as is), kept in the screen |
 | 0x41c050 | `Gfx_ResetClip` | The clip rectangle back to the whole screen |
-| 0x41ae40 | `Img_Load` | An image by name into one of 256 slots (0x91246c, 0x50-byte records; one already loaded is reused): its file entry, then 0x41ad90 loads it; "LoadImage(): Out of Images" when full |
+| 0x41ae40 | `Img_Load` | An image by name into one of 256 slots (0x91246c, 0x50-byte records; one already loaded is reused, `Img_Find`), then `Img_LoadFile`; "LoadImage(): Out of Images" when full |
 | 0x41b4f0 | `Img_ReloadAll` | `Img_Reload` for every loaded image with a surface |
-| 0x41b310 | `Img_Reload` | Writes an image's pixels into its surfaces again (converted to the screen's format, 0x41f2f0) and sets the colour key (magenta in the screen's format) |
+| 0x41b310 | `Img_Reload` | Writes an image's pixels into its surfaces again (`Img_ConvertPixels` to the screen's format) and sets the colour key (magenta in the screen's format); the second surface (+0x38) gets every frame mirrored (`Img_MirrorRect`) but those with the frame flag 1 |
 | 0x4178f0 | `Game_RegisterTypes` | Registers every object type (`Obj_RegisterType`: the skater, the map's objects, lifts, swings, the enemies with their `.gfx`, particles, coins, drop-off points, 50 decors `Decor%d`), the settings path (`settings.bin` in the user folder), loads `wordlist.txt` (0x4020a0), then 0x416240 |
 | 0x420e30 | `Obj_RegisterType` | A named object type (name, update function, `.gfx` path, first frame, origin x and y as floats, draw order, a kind 0 / 1 / 2): a 0x28-byte record hung on the name's entry (0x41b900); the `.gfx` loaded through 0x41f160 |
 | 0x420580 | `Sys_Log` | Appends one line to `log.txt` (opened and closed per call) |
-| 0x41ea20 | `Sys_FOpen` | `fopen` (0x427127) keeping a flag (0x913578) |
+| 0x41ea20 | `Sys_FOpen` | `fopen` (0x427127); its third argument (0x913578) makes the `File_Read*` calls byte-swap (big-endian: the ILBM loader only) |
+
+### Files and images
+
+The `File_*` readers take a `FILE*`, or the handle 0x101010 for an in-memory buffer (0x913570, position 0x913590).
+
+| Address | Our name | What it does |
+|---|---|---|
+| 0x41ea40 | `Sys_FClose` | `fclose` |
+| 0x41ee00 | `File_ReadU8` | One byte |
+| 0x41ee40 | `File_ReadU16` | A word (swapped when big-endian) |
+| 0x41eb10 | `File_ReadU32` | A dword (swapped when big-endian) |
+| 0x41eea0 | `File_ReadU32b` | The same, a second copy (the `VECT` keys) |
+| 0x41ec10 | `File_ReadI32` | A dword, never swapped |
+| 0x41eb80 | `File_ReadFloat` | A float (swapped when big-endian) |
+| 0x41ec50 | `File_ReadString` | A zero-terminated string (up to 255 characters), returned as a copy (`Str_Dup`) |
+| 0x41ed10 | `File_ReadStringTo` | A zero-terminated string into a buffer |
+| 0x41eda0 | `File_Read` | A number of bytes |
+| 0x41f0f0 | `File_Skip4` | Skips a dword |
+| 0x41f070 | `File_Skip` | Skips a number of bytes |
+| 0x41f120 | `Mem_Alloc` | `malloc` |
+| 0x41f130 | `Mem_Calloc` | Zeroed memory |
+| 0x41f160 | `Str_Dup` | A string's copy |
+| 0x41f170 | `Mem_Free` | Frees memory or a string |
+| 0x41b900 | `List_Add` | Adds a name to a name list (`this` in ECX: count at +4, 16-byte entries at +0x14); unique: a number appended (`%s%d`) while the name is taken |
+| 0x41ba40 | `List_Clear` | Empties a name list (the word list's) |
+| 0x41ac40 | `Img_Find` | The loaded image with a name (the 256 slots) |
+| 0x41ad90 | `Img_LoadFile` | Tries the loaders by their headers: BMP, ILBM, GFX, TGA; "Can't load image %s" |
+| 0x419e50 | `Img_TestBmp` | `BM` and 24 bits |
+| 0x419ef0 | `Img_LoadBmp` | A 24-bit BMP |
+| 0x41a030 | `Img_TestIlbm` | `FORM` … `ILBM` (opened big-endian) |
+| 0x41a0b0 | `Img_LoadIlbm` | An IFF ILBM |
+| 0x41a3b0 | `Img_TestGfx` | The first dword `GFX1` |
+| 0x41a410 | `Img_LoadGfx` | A `.gfx` (docs/formats/gfx.md): the chunks `INFO`, `IMGE`, `CMAP` (one, or one per frame), `CTBL`, `VECT` read, others skipped, until `ENDF`; "File contains no info / image / palette"; per-frame palettes turn the image into 24 bits |
+| 0x41aa80 | `Img_TestTga` | Type 2 or 10, 32 bits |
+| 0x41ab20 | `Img_LoadTga` | A TGA |
+| 0x41b0c0 | `Img_DoublePixels` | Doubles an image's pixels and its frames' coordinates (the INFO flag 2) |
+| 0x41af20 | `Img_MirrorRect` | Mirrors a rectangle of a surface left to right (15 / 16, 24, 32 bits): the mirrored copy of a sheet's frames |
+| 0x41f230 | `Gfx_MakeColor` | R, G, B in a pixel format (15, 16, 24 or 32 bits) |
+| 0x41f2f0 | `Img_ConvertPixels` | Pixels from one format to another (8 through a palette, 15, 16 = RGB565, 24 = R G B, 32) |
 
 ### DirectDraw
 

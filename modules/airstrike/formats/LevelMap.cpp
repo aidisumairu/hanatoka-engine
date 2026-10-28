@@ -3,7 +3,7 @@
 */
 
 #include "airstrike/formats/LevelMap.h"
-#include "airstrike/formats/ByteReader.h"
+#include "hanatoka/ByteReader.h"
 #include "airstrike/formats/FileSystem.h"
 
 #include <algorithm>

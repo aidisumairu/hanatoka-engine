@@ -1,5 +1,6 @@
 /*
-*	Little-endian reading from a file's bytes, for the binary formats (HMAP, MDL, TGA). has() before take() / u16() / …;
+*	Little-endian reading from a file's bytes, for the games' binary formats (AirStrike's HMAP, MDL, TGA; Pizza Panic's
+*	.gfx, maps). has() before take() / u16() / …;
 *	readPadded() is the lenient read: it copies what is left and zero-fills the rest, where the original's F_Read would
 *	leave its buffer as it was.
 */
@@ -14,7 +15,7 @@
 #include <vector>
 
 
-namespace hanatoka::airstrike
+namespace hanatoka
 {
 
 	class ByteReader
@@ -44,6 +45,18 @@ namespace hanatoka::airstrike
 		{
 			const char* chars = reinterpret_cast<const char*>(take(length));
 			return std::string(chars, std::find(chars, chars + length, '\0'));
+		}
+
+		// Up to and past the next zero (the whole rest when there is none); false when nothing is left
+		bool cString(std::string& value)
+		{
+			if (remaining() == 0)
+				return false;
+			const char* chars = reinterpret_cast<const char*>(mData.data() + mPosition);
+			const size_t length = size_t(std::find(chars, chars + remaining(), '\0') - chars);
+			value.assign(chars, length);
+			take(std::min(length + 1, remaining()));
+			return true;
 		}
 
 		// `count` bytes into `destination`, zeros past the end of the data; returns how many bytes were missing

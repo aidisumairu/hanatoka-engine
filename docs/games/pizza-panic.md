@@ -61,8 +61,7 @@ Arcade Lab, 2007 (v1.02). A 2D platformer: the player skates through the levels 
 
 ## First look at the data
 
-- `.gfx`: the `OFNI` chunk holds 0x20, the width (640 for every file: frames sit in a 640-wide sheet), the height, the
-  bits (8 for the sprites: a palette; 16 for the tile sets and pictures), a colour key (0xff00ff, magenta, for most),
-  and a flag (−1 on the animals' sheets: to read). P2.
+- `.gfx`: chunks (`INFO`, `IMGE`, `CMAP`, `CTBL`), 8-bit palette or 16-bit RGB565 pixels, a frame table, magenta
+  transparent: [../formats/gfx.md](../formats/gfx.md).
 - `Maps/*` (`MRDTLVEL`: the dwords `TDRM` `LEVL`): a version (2), layer records (`BG1`, a tile set path,
   sizes, floats), then 16-bit tiles. P2.
