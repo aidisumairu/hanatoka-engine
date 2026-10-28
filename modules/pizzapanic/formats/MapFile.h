@@ -32,9 +32,9 @@ namespace hanatoka::pizzapanic
 		std::string mTileSet;						// "TileSets/Tiles.gfx"
 		uint32 mWidth = 0;							// in tiles (32 × 32 pixels)
 		uint32 mHeight = 0;
-		std::array<float, 4> mValues {};			// origin and scroll factors? (BG1 29, 48, 1, 0.25; Main 29, 192, 1, 1)
-		int32 mValueC = 0;							// 0 or −1
-		int32 mValueD = 0;
+		std::array<float, 4> mValues {};			// the scroll when saved (x, y), the scroll factors (x, y): BG1 29, 48, 1, 0.25
+		int32 mWrapX = 0;							// non-zero: repeats left to right (no scroll limit)
+		int32 mWrapY = 0;							// non-zero: repeats top to bottom
 		std::vector<uint16> mTiles;					// row by row: frame numbers of the tile set, 0 empty
 	};
 

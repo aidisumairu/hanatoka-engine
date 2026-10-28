@@ -283,7 +283,7 @@ namespace
 				const uint16 highest = layer.mTiles.empty() ? 0 : *std::max_element(layer.mTiles.begin(), layer.mTiles.end());
 				printf("    layer %-6s %3ux%-3u %-24s %g %g %g %g (%d %d %d %d), tiles up to %u%s\n", layer.mName.c_str(),
 					layer.mWidth, layer.mHeight, layer.mTileSet.c_str(), layer.mValues[0], layer.mValues[1], layer.mValues[2],
-					layer.mValues[3], layer.mValueA, layer.mValueB, layer.mValueC, layer.mValueD, highest,
+					layer.mValues[3], layer.mValueA, layer.mValueB, layer.mWrapX, layer.mWrapY, highest,
 					layer.mTileSet.empty() ? " (no tile set)" : (frames == 0) ? " (TILE SET DOESN'T LOAD)"
 						: (highest >= frames) ? " (PAST THE TILE SET!)" : "");
 			}

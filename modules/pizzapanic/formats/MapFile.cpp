@@ -67,8 +67,8 @@ namespace hanatoka::pizzapanic
 			layer.mHeight = uint32(i32());
 			for (float& value : layer.mValues)
 				value = f32();
-			layer.mValueC = i32();
-			layer.mValueD = i32();
+			layer.mWrapX = i32();
+			layer.mWrapY = i32();
 			const uint64 tiles = uint64(layer.mWidth) * layer.mHeight;
 			if (truncated || !reader.has(tiles * 2))
 				return fail(std::format("layer '{}' cut short", layer.mName));

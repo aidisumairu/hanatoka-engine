@@ -209,7 +209,7 @@ namespace hanatoka::pizzapanic
 					for (const MapLayer& layer : map.mLayers)
 						state.mLines.push_back(std::format("layer {} {}x{} {} ({} {} {} {}) ({} {} {} {})", layer.mName, layer.mWidth,
 							layer.mHeight, layer.mTileSet, layer.mValues[0], layer.mValues[1], layer.mValues[2], layer.mValues[3],
-							layer.mValueA, layer.mValueB, layer.mValueC, layer.mValueD));
+							layer.mValueA, layer.mValueB, layer.mWrapX, layer.mWrapY));
 					for (size_t n = 0; n < map.mObjects.size(); ++n)
 					{
 						const MapObject& o = map.mObjects[n];

@@ -15,18 +15,41 @@ Our names for functions and globals. Behaviour in our words; see
 | 0x41e690 | `Sys_CreateWindow` | Registers the class, a caption + system-menu + minimise window sized to 640 × 480 client; full screen hides the cursor |
 | 0x41e190 | `Sys_Milliseconds` | The clock: `QueryPerformanceCounter` since the first call, in milliseconds; `timeGetTime` when there is no performance counter |
 | 0x426540 | `Game_Init` | (0x425590 first: clears the object pool, to name) 16 fixed colours in the screen's pixel format (0x41f230), lists the files under `TileSets/`, `Graphics/`, `Maps/` (0x41bbf0), the clip rectangle to the screen (0x419990), then `Map_LoadFirst` |
-| 0x4267e0 | `Game_Frame` | Times itself (`Sys_Milliseconds`); `Sys_TimeStep`; when `g_surfacesLost` `Dd_RestoreSurfaces` and `Img_ReloadAll`; `Map_ApplyPending`; `View_DrawAll` (the game's update runs from a view's function: to check); keeps the frame's and the last frame's duration (0x93faf8, 0x9141c4) |
+| 0x4267e0 | `Game_Frame` | Times itself (`Sys_Milliseconds`); `Sys_TimeStep`; when `g_surfacesLost` `Dd_RestoreSurfaces` and `Img_ReloadAll`; `Map_ApplyPending`; `View_DrawAll` (the game's update and drawing run from its one view's function, `Game_ViewDraw`); keeps the frame's and the last frame's duration (0x93faf8, 0x9141c4) |
 | 0x425b40 | `Sys_TimeStep` | The frame's time step in **ticks of 4 ms** (`g_ticks`): the milliseconds since the last step / 4; a step over 32 ticks (128 ms) or a clock going back reuses the last step and restarts the count; 0 ticks stays 0 (the last step remembered as 1); the leftover milliseconds carry over (the base advances by ticks × 4). A float path when 0x940b8c ≥ 1 (a speed factor? to read) |
-| 0x425640 | `Map_ApplyPending` | When a map change is pending (0x915204, a `Maps/` file list entry; who sets it: to find): makes it the list's current one, `Map_Load` by its name, `Map_Started`, clears the pending one |
+| 0x425640 | `Map_ApplyPending` | When a map change is pending (0x915204, a `Maps/` file list entry, set by `Map_SetPending` from `Fade_Update`): makes it the list's current one, `Map_Load` by its name, `Map_Started`, clears the pending one |
 | 0x426420 | `Map_LoadFirst` | 0x4259b0 (resets: 0x200 dwords at 0x91399c), finds the first map's name (0x940348, `Loading`) in the `Maps/` list (`FileList_Find`), else a fallback entry (0x9141b4); `Map_Load`, `Map_Started` |
 | 0x421260 | `Map_Load` | Clears the map's state; reads `Maps/<name>` (docs/formats/maps.md): `Map_Clear`, the dwords `MRDT` `LEVL`, a version, (version > 0) a dword (kept at 0x93fadc), a layer count, per layer a name (`List_Add` on the layer list) and a 0x6b0-byte layer (`Map_ReadLayer`); then `Map_ReadObjects`; version > 1: a picture name loaded with `Img_Load` (0x915a58; empty in every map) |
 | 0x4213f0 | `Map_Clear` | Frees the last map's layers, objects and state (0x423ba0, 0x4263f0, 0x420f20, 0x420860) |
 | 0x420890 | `Map_ReadLayer` | A layer: a dword skipped, two dwords (+0, +4), the tile set's path (`Img_Load`, +8), width and height in tiles (+0xc, +0x10), four floats (+0x20 … +0x2c), two dwords (+0x30, +0x34), width × height 16-bit tiles (+0x14) |
 | 0x420fa0 | `Map_ReadObjects` | A version and a count (0x9149d8), the objects (0x9135f0, 0x6c bytes each): x, y, a dword; (version > 1) two floats, a dword; the type by name (the type list 0x913974, unknown: its first) with its `.gfx`; a path's points; three dwords; (version > 0) a flags dword whose bits 0-3 / 4-7 add dwords / floats; the type's function called with 3. Then the start object (0x9135f8) and its current point |
+| 0x425680 | `Map_SetPending` | The pending map: the `Maps/` list's entry with a name (`FileList_Find`) |
+| 0x4239e0 | `Map_Begin` | A map's start: the main layer (`g_mainLayer`: the one named `Main`, else the last) and a working copy of its tiles; every tile set's frame remap (0x4c) reset to itself; the object layer the last (`Map_SetObjectLayer`); screen-sized cells over the main layer (0x423540); the camera at 0, 0; 0x416c40; the map's objects made (0x423890, 0x423e50) |
+| 0x4234e0 | `Map_SetObjectLayer` | `g_objectLayer`: the layer after which the objects are drawn |
+| 0x4207f0 | `Layer_Free` | Frees a layer, its tiles and their working copy; clears `g_mainLayer` when it was |
 | 0x4263a0 | `Map_Started` | 0x425b20 (clears the object pool, 0x425590, and more), zeroes 0x434a70 / 0x434a74 |
 | 0x41baa0 | `FileList_Find` | A file list (count at +4, 16-byte entries at +0x14, the name first): the entry whose name matches (0x41f1d0) |
 | 0x41bb50 | `FileList_SetCurrent` | Sets a file list's current index (+0xc) to an entry |
 | 0x419d70 | `View_DrawAll` | The 32 views (0x912104: function, visible, dirty, …, x, y, width, height): `View_InputBegin`; each visible view drawn by its function with the clip set to its rectangle (`Gfx_SetClip` / `Gfx_ResetClip`), its dirty flag cleared; the view 0x911ffc draws with 0x912870 cleared; `View_InputEnd` |
+| 0x419990 | `View_Open` | A view (`this`) at x, y, width, height, moved inside the screen; added to the 32 if not there (visible and dirty set), then `View_Raise` |
+| 0x419a80 | `View_Raise` | Moves a view to the top of the 32 |
+| 0x4264d0 | `GameView_Construct` | The game's view (`g_gameView`): the view's base (0x419940), its function table 0x43171c (draw: 0x4264f0 → `Game_ViewDraw`); built by the static initialiser 0x426490, opened full screen by `Game_Init` |
+| 0x425c80 | `Game_ViewDraw` | The game, per frame. Input: two players' 7 buttons (keys from the settings' tables, or a joystick 0x41df40 when 0x915250), held (0x915208) and pressed this frame (0x9149ec), the mouse's buttons. Then `g_ticks` ticks: running (`g_paused` 0) `Obj_UpdateAll`, the camera kept as the last one (0x913994), `Game_Tick`, `Camera_Set` (clamped), `g_tickCount` + 1, the pressed bits and the mouse delta cleared; paused: `Game_PausedTick`. Then the drawing: the map's picture (0x915a58) if any; the clip to the viewport (0x913980, 0x91397c, 0x9135e0 × 0x940344); without layers the objects (`Obj_SortGroup`, `Obj_DrawAll`); else every layer scrolled (`Layer_SetScroll`: the camera's integers times its factors, unless the layer's +0x1c is set) and gridded (`Layer_BuildGrid`), `Layers_Occlude`, then each layer drawn (`Layer_Draw`) and after `g_objectLayer`'s the objects with the screen's clip; the clip back; `Game_DrawHud` |
+| 0x4259e0 | `Camera_Set` | The camera (`g_cameraX`, `g_cameraY`, floats); with its third argument set, kept so the viewport stays inside `g_mainLayer` (not along a wrapping side) and not below 0; its integers (0x93fb08, 0x93fb0c) and their offset from the viewport (0x9141d4, 0x9141c8) |
+| 0x420990 | `Layer_SetScroll` | A layer's scroll (+0x20, +0x24), with the same limits as `Camera_Set` against the layer itself |
+| 0x420a70 | `Layer_BuildGrid` | The layer's visible tiles (23 × 18 frame pointers at +0x38, one tile of margin round the screen) from its scroll: wrapping sides (+0x30, +0x34) take the tile number modulo the size; tile 0 and those past the tile set left empty; the tile set's remap (+0x4c) applied |
+| 0x420bd0 | `Layers_Occlude` | From the top layer down: a tile under an opaque tile (frame flags 2) of a layer above, whose eight neighbours are opaque too, is dropped (a speed-up; the picture is the same) |
+| 0x420d40 | `Layer_Draw` | The grid's 21 × 16 tiles at −(scroll mod 32) by their frame's flags (frame +0x20, the CTBL's ninth dword): 2 `Gfx_BltOpaque`, 1 `Gfx_BltKeyed`, else nothing; a tile set without a surface made first (0x41b520) |
+| 0x41cca0 | `Gfx_BltOpaque` | `BltFast` of a surface's rectangle into the back surface, clipped, no colour key; restores lost surfaces |
+| 0x41cdd0 | `Gfx_BltKeyed` | The same with the source colour key (magenta) |
+| 0x416ff0 | `Game_Tick` | One tick of the game's state (`g_gameState`): 0, a level: (first tick) the `Subway` layer and `Tiles2.gfx` looked up; the camera follows `g_player` (x − width / 4, y − height / 2; other levels: x − width / 2 with an eased height), the update range round the camera (−128 … +768), the level's updates (0x403600, 0x411580, 0x415dd0, 0x403a60, 0x416720, 0x402210), every 16 ticks `Tiles2`'s animation (0x423270), the subway's scrolling and its sound; 1 (the world map: the camera on `g_player`), 2-6, 8, 9 (the menus) their own updates; every state then `Fade_Update` and 0x402980 |
+| 0x417600 | `Game_PausedTick` | Paused: states 0 and 1 run 0x415dd0 only, then `Fade_Update` |
+| 0x417620 | `Game_DrawHud` | Over the map: the state's overlay (level: the messages above the player, 0x403780, 0x4116f0, 0x416040; the world map and menus their own), the cursor in full screen, 0x4027d0, 0x402d90 |
+| 0x402390 | `Game_LeaveMap` | Starts the fade out to `g_nextMap` (`g_fadeState` 2); in a level keeps its result in the profile (stars by the score's thresholds, the best score); going to `Map` with every level done goes to `End` instead (tune 11) |
+| 0x402550 | `Fade_Update` | The fade: out (2) then in (1). At the end of the fade out: `Map_SetPending(g_nextMap)`, 0x433bd0 by the map's name (Title 5, Help 6 or 5, Options and Profiles 7, End 10, Shop kept, else 12: to read); at the end of the fade in the tune: the world map 1, a level `Race*` 4 else 2, 3, 9 in turn, state 7 14 / 8 / 13 |
+| 0x423fc0 | `Obj_UpdateAll` | Every live object (0x150-byte records from 0x915aa8, a list from 0x9151f8): its last position kept; delays counted down, else its type's function with 1; the dead removed (0x421bd0, 0x423dc0) |
+| 0x4240a0 | `Obj_SortGroup` | Keeps the objects of the draw group 0x434aa0 in order of y (+0x80) |
+| 0x4251f0 | `Obj_DrawAll` | Every object with its own clip (map or screen coordinates), its frame drawn (0x424860 / 0x4246a0 / 0x41cf00, or 0x424f50), then its type's function with 2 |
 | 0x419000 | `View_InputBegin` | Keeps the mouse buttons' last and current state (0x913544, 0x912874) and picks the view under the mouse (0x9121fc, `View_At`) unless one has captured the mouse (0x912444) |
 | 0x419070 | `View_InputEnd` | Keeps the mouse position as the last one |
 | 0x418fa0 | `View_At` | The topmost view containing a point (searched from the 32nd down) |
@@ -153,4 +176,15 @@ DirectDraw 1 (`IDirectDraw`, `IDirectDrawSurface`); the game always draws into a
 | 0x912894 | `g_ddraw` | The `IDirectDraw` |
 | 0x912e08 | `g_primary` | The primary surface |
 | 0x912c70 | `g_backBuffer` | The back surface the game draws into |
+| 0x915218 | `g_gameView` | The game's one view (full screen) |
+| 0x915204 | `g_pendingMap` | The map to switch to (`Map_ApplyPending`) |
+| 0x8fc720 | `g_nextMap` | The map name the fade switches to |
+| 0x911e50 | `g_fadeState` | 2 fading out, 1 fading in, 0 none |
+| 0x9032e0 | `g_gameState` | 0 a level, 1 the world map, 2-9 the menus (to name) |
+| 0x903338 | `g_player` | The player's object (position +0x7c, +0x80) |
+| 0x434a70 | `g_paused` | Non-zero: the ticks run `Game_PausedTick` |
+| 0x913988 | `g_tickCount` | Ticks since the map started |
+| 0x91398c | `g_cameraX` | The camera (float; 0x913990 its y) |
+| 0x9141cc | `g_mainLayer` | The layer the camera stays in (`Main`) |
+| 0x93fb00 | `g_objectLayer` | The objects are drawn after this layer (the last) |
 | 0x437800 | `g_song` | The music (`PP-RetroBlast.oxm`) |

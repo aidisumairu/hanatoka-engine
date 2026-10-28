@@ -36,8 +36,8 @@ namespace hanatoka::pizzapanic
 		int32 mOffsetY = 0;
 		int32 mFullWidth = 0;
 		int32 mFullHeight = 0;
-		uint32 mFlags = 0;							// bit 0: no mirrored copy (the sheet's INFO bit 0)
-		int32 mProperty = 0;						// tile sets: 0 or 2 (collision? P4)
+		uint32 mFlags = 0;							// sheets: bit 0, no mirrored copy; tile sets: 1 keyed, 2 opaque, else not drawn
+		int32 mProperty = 0;						// tile sets: 0, 2 or 7 (collision? P4)
 	};
 
 	struct GfxImage

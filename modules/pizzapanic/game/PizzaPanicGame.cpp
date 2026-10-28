@@ -68,6 +68,19 @@ namespace hanatoka::pizzapanic
 		}
 		mMap = std::move(map);
 		mMapName = name;
+
+		// shortcut: the camera centred on the skater as placed, until the player runs (P4)
+		mCameraX = 0.0f;
+		mCameraY = 0.0f;
+		for (const MapObject& object : mMap.mObjects)
+		{
+			if (object.mType == "Skater")
+			{
+				mCameraX = object.mX - 320.0f;
+				mCameraY = object.mY - 240.0f;
+				break;
+			}
+		}
 		HANAHANU_LOG_INFO("Map {}: {} layers, {} objects", name, mMap.mLayers.size(), mMap.mObjects.size());
 	}
 
@@ -87,6 +100,25 @@ namespace hanatoka::pizzapanic
 		return it->second.get();
 	}
 
+	void PizzaPanicGame::drawView(Framebuffer& image)
+	{
+		// Game_ViewDraw: the camera kept in the Main layer (Camera_Set), each layer scrolled to it times its factors
+		image.fill(0);
+		if (mMap.mLayers.empty())
+			return;
+		const auto [cameraX, cameraY] = clampScroll(mMap.mLayers[findMainLayer(mMap)], mCameraX, mCameraY,
+			image.getWidth(), image.getHeight());
+		for (const MapLayer& layer : mMap.mLayers)
+		{
+			const GfxImage* tiles = tileSet(layer.mTileSet);
+			if (nullptr == tiles)
+				continue;
+			const auto [x, y] = clampScroll(layer, float(int(cameraX)) * layer.mValues[2], float(int(cameraY)) * layer.mValues[3],
+				image.getWidth(), image.getHeight());
+			drawLayer(image, layer, *tiles, int(x), int(y));
+		}
+	}
+
 	void PizzaPanicGame::runFrame(app::FrameContext& context)
 	{
 		// Game_Frame: the time step in 4 ms ticks, the map switch, the views drawn
@@ -94,14 +126,7 @@ namespace hanatoka::pizzapanic
 		mTicks = mTimeStep.advance(int64(mClockMs));
 		applyPendingMap();
 
-		// shortcut: the map's layers at their saved scroll, until the views and the camera are read (P4)
-		Framebuffer& image = *context.mImage;
-		image.fill(0);
-		for (const MapLayer& layer : mMap.mLayers)
-		{
-			if (const GfxImage* tiles = tileSet(layer.mTileSet))
-				drawLayer(image, layer, *tiles, -int(layer.mValues[0]), -int(layer.mValues[1]));
-		}
+		drawView(*context.mImage);
 
 		if (nullptr != context.mAudio)
 		{

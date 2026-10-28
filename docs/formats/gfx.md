@@ -38,8 +38,8 @@ file without `INFO` or `IMGE`.
 
 **Frames** (`CTBL`, ten dwords each): x, y, width, height of the rectangle in the sheet; x and y offset of the
 rectangle in the sprite's full box; the full box's width and height (trimmed sprites keep their place: Dog's frames are
-~82 × 58 rectangles of a 112 × 72 box); flags (bit 0: no mirrored copy); a value (the tile sets: 2 for most tiles, 0
-for some: their collision kind? P4). The tile sets' frames are 32 × 32 tiles in rows of 20; frame 0 of `Tiles.gfx` is
+~82 × 58 rectangles of a 112 × 72 box); flags (the sheets: bit 0, no mirrored copy; the tile sets: how the tile is drawn, 2 opaque, 1 keyed, 0 not at all,
+`Layer_Draw`); a value (the tile sets: 0, 2 or 7: their collision kind? P4). The tile sets' frames are 32 × 32 tiles in rows of 20; frame 0 of `Tiles.gfx` is
 all zero (the empty tile).
 
 ## Transparency and conversion

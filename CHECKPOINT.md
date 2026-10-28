@@ -1,4 +1,4 @@
-# Checkpoint — 2026-10-29 (Pizza Panic: P0 to P3 done; next P4, the first playable level)
+# Checkpoint — 2026-10-29 (Pizza Panic: P0 to P3 done; P4 under way: the views read, the layers drawn by the camera)
 
 Start here each session. Then [docs/design.md](docs/design.md), [TASKS.md](TASKS.md) and
 [docs/reverse-engineering.md](docs/reverse-engineering.md).
@@ -101,8 +101,23 @@ scroll factors (x, y): each layer's saved scroll is Main's times its factors (Le
 **To test (the user)**: `pizzapanic.exe -map=Level01` (the street, its parallax backgrounds as saved), `-map=Map` (the
 world map), no option (black: `Loading`), `-dev -devopen=Files` still draws maps; log.txt says "Map … layers".
 
-1. **P4**: the views (`View_DrawAll`): what each view's function draws (Loading's screen, the title), where the
-   update runs, who sets the pending map (0x915204); then Level01 with its camera, sprites and objects.
+**P4, the views (2026-10-29)**: the game has one full-screen view (`g_gameView`) whose function `Game_ViewDraw`
+(0x425c80) is the game: the input, then per tick `Obj_UpdateAll`, `Game_Tick` (by `g_gameState`: 0 a level, 1 the
+world map, 2-9 the menus; the level's camera follows `g_player` at x − 160, y − 240) and `Camera_Set`; then the
+drawing: each layer scrolled to the camera × its factors (kept inside, unless it wraps: the layer's two dwords are
+wrap x / y), tiles by their frame's CTBL flags (2 opaque, 1 keyed, 0 none), the objects after the last layer,
+`Game_DrawHud`. The pending map is set by `Fade_Update` when a fade out ends (`Game_LeaveMap` starts it, keeping a
+level's result); the fade in picks the tune. 34 names in docs/re (150 in all, applied to the Ghidra project).
+
+In the game: `clampScroll`, `drawLayer` (scroll, wrap, frame flags), `findMainLayer` (MapView.h, a test); the camera
+centred on the map's `Skater` as placed (a shortcut until the player runs).
+
+**To test (the user)**: `pizzapanic.exe -map=Level01`: the street round the skater's start, the backgrounds scrolled by
+their factors (not the saved scroll any more); `-map=Map`; `-dev -devopen=Files` maps (empty tiles of flags 0 now
+left out).
+
+1. **P4 next**: the objects: `Obj_RegisterType`'s types for Level01, `Map_Begin`'s object creation, `Obj_DrawAll`'s
+   frames (sprites from their `.gfx`, mirrored copies), then the player (`g_player`) and `Game_Tick`'s state 0.
 
 Known so far (first look, 2026-10-28): `PizzaPanic.exe` 311 KB, not packed, linked 2007-01-30, imports DirectDraw,
 FMOD 3 (`fmod.dll` beside it), winmm; data loose: `Maps/` (72: Level01-47 without 38-40, Race51-69, the menus),
