@@ -1,4 +1,4 @@
-# Checkpoint — 2026-10-28 (the AirStrike module archived; Pizza Panic chosen, P0 done; P1: the inventory and the names)
+# Checkpoint — 2026-10-28 (Pizza Panic: P0, P1 and P2 done; next P3, the engine skeleton)
 
 Start here each session. Then [docs/design.md](docs/design.md), [TASKS.md](TASKS.md) and
 [docs/reverse-engineering.md](docs/reverse-engineering.md).
@@ -66,8 +66,34 @@ rectangles with draw functions), DirectDraw (full screen flip / windowed blit, r
 tunes as start orders of the one `.oxm`). Applied to the Ghidra project. Open: who sets the pending map (0x915204),
 where the game's update runs (from a view's function?), `Sys_TimeStep`'s float path.
 
-1. **P2**: the formats, `.gfx` (IFF-like chunks: `GFX1` `DESC`, `INFO`, `IMGE`, a palette for 8 bits) and the
-   `MRDTLVEL` maps first (they draw everything, menus included); their loaders named on the way.
+**P2 done (2026-10-28)**: every format read by the module `hanatoka::pizzapanic` (target `hanatoka_pizzapanic_core`),
+documented in `docs/formats/`, checked on all of 1.02's files with the tool, a test each on synthetic data (174 tests):
+
+- `.gfx` ([gfx.md](docs/formats/gfx.md), `GfxImage`): chunks `INFO` `IMGE` `CMAP` `CTBL`; 8-bit palette (one per frame in
+  `MapSprites`, `Sprites`) or RGB565; frames (rectangle, offset in a full box, flags, a value); magenta keyed. 51 files.
+- Maps ([maps.md](docs/formats/maps.md), `MapFile`): layers on tile sets (32 × 32 tiles, 16-bit), objects by type name
+  (143 types) with paths and optional values, the start. 72 maps read to the last byte.
+- `wordlist.txt` ([wordlist.md](docs/formats/wordlist.md)): the second of each quoted pair, by number (165 texts).
+- Sound ([sound.md](docs/formats/sound.md)): 106 mono Ogg effects (hanatoka::audio's new `decodeOggVorbis`), the
+  `.oxm` music through libopenmpt, its 15 tunes as start orders (`ModulePlayer::setOrder`).
+- `settings.bin` ([settings-bin.md](docs/formats/settings-bin.md), `SettingsFile`): volumes, display mode, six profiles
+  with 255 level slots each; read, written and defaulted as the game does (no original file to check yet).
+- The tool `hanatoka-pizzapanic`: `gfx [out]` (PNGs), `maps`, `map <name>`, `words`, `sounds`, `settings <file>`.
+- The dev mode's Files panel (`pizzapanic.exe -dev -devopen=Files`): images, maps drawn from their tile sets, effects
+  and tunes played (the game now mixes audio), the word list.
+- `ByteReader` moved to the engine core (`hanatoka/ByteReader.h`), shared by both modules.
+
+**To test (the user)**: `pizzapanic.exe -dev -devopen=Files`: pick a `.gfx` (Title, Dog, Tiles), a map (Level01, Map),
+an effect and the music (tune slider, Play), `wordlist.txt`. A `settings.bin` from the original (in
+`%PROGRAMDATA%\Arcade Lab\Pizza Panic\` after playing it) would let `hanatoka-pizzapanic settings` check the reader on a
+real file.
+
+Open (P4/P5): the layers' four floats (origin, scroll factors?), the maps' header value (the tune?), the objects'
+values, the tile sets' frame value (collision?), the settings' profile and level values, tune 0 (silent).
+
+1. **P3**: the game on the engine core: the 640 × 480 picture scaled to the window, the frame loop with the 4 ms
+   ticks (`Sys_TimeStep`), the map switch (`Map_ApplyPending`, `Map_Load`) starting at `Loading`, the views
+   (`View_DrawAll`), sound and music volumes from settings.bin's defaults.
 
 Known so far (first look, 2026-10-28): `PizzaPanic.exe` 311 KB, not packed, linked 2007-01-30, imports DirectDraw,
 FMOD 3 (`fmod.dll` beside it), winmm; data loose: `Maps/` (72: Level01-47 without 38-40, Race51-69, the menus),

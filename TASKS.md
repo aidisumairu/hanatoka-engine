@@ -29,7 +29,8 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
       and the frame loop, the start-up, the clock, the object type registry)
 - [x] More names (2026-10-28, 72 in all): the time step (4 ms ticks), the map switch and `Map_Load`, the views, the
       DirectDraw set-up and present, input, FMOD's calls and the music's tunes
-- [ ] The `.gfx` and map loaders' insides (with P2)
+- [x] The `.gfx` and map loaders' insides (with P2, 2026-10-28; 116 names in all: the file readers and writers, the
+      image loaders, the map's layers and objects, the word list, the settings; applied to the Ghidra project)
 
 ## P2 — Formats (each in `docs/formats/`, read by the module, a test on synthetic data)
 - [x] `.gfx` images and tile sets (2026-10-28, `docs/formats/gfx.md`, `GfxImage`: chunks, 8-bit palettes (one per frame
