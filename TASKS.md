@@ -37,7 +37,8 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
 - [x] Maps (2026-10-28, `docs/formats/maps.md`, `MapFile`: the layers on their tile sets, 16-bit tiles, the objects by
       type with paths and optional values, the start; all 72 maps, menus included, read to the last byte; `hanatoka-pizzapanic
       maps` / `map`)
-- [ ] `wordlist.txt` (the game's text, per language)
+- [x] `wordlist.txt` (2026-10-28, `docs/formats/wordlist.md`, `parseWordList`: the second of each quoted pair, by
+      number; 165 texts in 1.02; `hanatoka-pizzapanic words`)
 - [ ] Sound: `.ogg` (the sound effects), `PP-RetroBlast.oxm` (Ogg-compressed XM music: libopenmpt)
 - [ ] Saves and settings (profiles, the high scores; where and how the original writes them)
 - [ ] The tool: list / dump every format; the dev mode's Files panel for them (as AirStrike's)

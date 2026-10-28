@@ -64,6 +64,8 @@ The `File_*` readers take a `FILE*`, or the handle 0x101010 for an in-memory buf
 | 0x41f170 | `Mem_Free` | Frees memory or a string |
 | 0x41b900 | `List_Add` | Adds a name to a name list (`this` in ECX: count at +4, 16-byte entries at +0x14); unique: a number appended (`%s%d`) while the name is taken |
 | 0x41ba40 | `List_Clear` | Empties a name list (the word list's) |
+| 0x4020a0 | `Game_LoadWords` | `Words_Load` on the word list (`wordlist.txt`) |
+| 0x41bcd0 | `Words_Load` | A text file of quoted pairs (docs/formats/wordlist.md): every `"` opens or closes a string, every second one closed added to the list (`List_Add`) |
 | 0x41ac40 | `Img_Find` | The loaded image with a name (the 256 slots) |
 | 0x41ad90 | `Img_LoadFile` | Tries the loaders by their headers: BMP, ILBM, GFX, TGA; "Can't load image %s" |
 | 0x419e50 | `Img_TestBmp` | `BM` and 24 bits |

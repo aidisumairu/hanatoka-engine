@@ -6,13 +6,15 @@
 *	                                             zips in any layout matched by them
 *	  hanatoka-pizzapanic gfx <game folder> [out]   every .gfx image (size, bits, frames, warnings); with an output
 *	                                             folder, each as a PNG (keyed pixels magenta)
-*	  hanatoka-pizzapanic maps <game folder>       every map (layers, objects by type), checked against the tile sets
+*	  hanatoka-pizzapanic words <game folder>      wordlist.txt's texts by number
+*	  hanatoka-pizzapanic maps <game folder>     every map (layers, objects by type), checked against the tile sets
 *	  hanatoka-pizzapanic map <game folder> <name> one map with every object
 */
 
 #include "hanatoka/Hanahanu.h"
 #include "pizzapanic/formats/GfxImage.h"
 #include "pizzapanic/formats/MapFile.h"
+#include "pizzapanic/formats/WordList.h"
 #include "hanahanu/core/ImageFile.h"
 #include "hanahanu/core/File.h"
 #include "hanahanu/core/Sha1.h"
@@ -32,6 +34,7 @@ namespace
 	{
 		printf("hanatoka-pizzapanic files <game folder>\n"
 			"hanatoka-pizzapanic gfx <game folder> [output folder]\n"
+			"hanatoka-pizzapanic words <game folder>\n"
 			"hanatoka-pizzapanic maps <game folder>\n"
 			"hanatoka-pizzapanic map <game folder> <name>\n");
 		return 1;
@@ -138,6 +141,22 @@ namespace
 		return (loaded == names.size()) ? 0 : 1;
 	}
 
+	// The texts by number
+	int listWords(const char* gameFolder)
+	{
+		const std::optional<std::vector<uint8>> data = hanatoka::file::readBinary(std::filesystem::path(gameFolder) / "wordlist.txt");
+		if (!data)
+		{
+			printf("error: wordlist.txt can't be read\n");
+			return 1;
+		}
+		const std::vector<std::string> words = hanatoka::pizzapanic::parseWordList(*data);
+		for (size_t n = 0; n < words.size(); ++n)
+			printf("%3zu  %s\n", n, words[n].c_str());
+		printf("%zu texts\n", words.size());
+		return 0;
+	}
+
 	// Every map (layers, objects by type; tiles past their tile set's frames flagged), or one in full
 	int listMaps(const char* gameFolder, const char* oneMap)
 	{
@@ -215,6 +234,8 @@ int main(int argc, char* argv[])
 		return listFiles(argv[2]);
 	if (command == "gfx" && (argc == 3 || argc == 4))
 		return listGfx(argv[2], (argc == 4) ? argv[3] : nullptr);
+	if (command == "words" && argc == 3)
+		return listWords(argv[2]);
 	if (command == "maps" && argc == 3)
 		return listMaps(argv[2], nullptr);
 	if (command == "map" && argc == 4)
