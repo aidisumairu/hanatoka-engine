@@ -124,6 +124,8 @@ HANATOKA_TEST(audio_module_player_loads_and_refuses)
 	std::string error;
 	HANATOKA_CHECK(player.load(mod, true, error));
 	HANATOKA_CHECK(player.isLoaded());
+	HANATOKA_CHECK_EQUAL(player.getOrderCount(), 1);
+	player.setOrder(0);
 	std::vector<float> out(256 * 2, 0.25f);
 	player.mixInto(out.data(), 256, 48000, 1.0f);
 	HANATOKA_CHECK_EQUAL(out[0], 0.25f);				// silence added
@@ -133,4 +135,15 @@ HANATOKA_TEST(audio_module_player_loads_and_refuses)
 	HANATOKA_CHECK(!player.load(junk, true, error));
 	HANATOKA_CHECK(!player.isLoaded());
 	HANATOKA_CHECK(!error.empty());
+}
+
+HANATOKA_TEST(audio_ogg_vorbis_refuses_other_data)
+{
+	// The decoding itself is stb_vorbis's, checked on the game's 106 effects (hanatoka-pizzapanic sounds)
+	PcmSound sound;
+	std::string error;
+	const std::vector<uint8> junk(100, 0x55);
+	HANATOKA_CHECK(!decodeOggVorbis(junk, sound, error));
+	HANATOKA_CHECK_EQUAL(error, "not an Ogg Vorbis stream");
+	HANATOKA_CHECK(!decodeOggVorbis(std::span<const uint8>(), sound, error));
 }

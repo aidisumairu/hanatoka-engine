@@ -2,7 +2,8 @@
 #	2026-10-19).
 #
 #	The pinned release's source package through FetchContent (checked by its SHA-256), built as a static library with
-#	its bundled minimp3 and stb_vorbis (MO3's compressed samples); no zlib, mpg123 or libvorbis. Nothing of it is in the
+#	its bundled minimp3 and stb_vorbis (MO3's compressed samples, Pizza Panic's OXM music and Ogg sounds: its decode API
+#	kept for hanatoka::audio); no zlib, mpg123 or libvorbis. Nothing of it is in the
 #	repo. Result: the target hanatoka::openmpt (include: <libopenmpt/libopenmpt.hpp>).
 
 set(HANATOKA_OPENMPT_VERSION "0.7.13")
@@ -51,7 +52,7 @@ target_include_directories(hanatoka_openmpt PRIVATE "${openmpt_dir}/src" "${open
 	"${openmpt_dir}/include")
 target_include_directories(hanatoka_openmpt SYSTEM PUBLIC "${openmpt_dir}")
 target_compile_definitions(hanatoka_openmpt PRIVATE LIBOPENMPT_BUILD MPT_WITH_MINIMP3 MPT_WITH_STBVORBIS
-	STB_VORBIS_NO_PULLDATA_API STB_VORBIS_NO_STDIO UNICODE _UNICODE)
+	STB_VORBIS_NO_STDIO UNICODE _UNICODE)
 set_target_properties(hanatoka_openmpt PROPERTIES CXX_SCAN_FOR_MODULES OFF)
 if(MSVC)
 	target_compile_options(hanatoka_openmpt PRIVATE /W0 /bigobj /utf-8 /permissive- /Zc:preprocessor /Zc:__cplusplus)

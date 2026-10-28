@@ -1,5 +1,5 @@
 /*
-*	Sound for the games: PCM sounds (decoded from WAV) and a mixer of voices playing them, each at its own rate and gain,
+*	Sound for the games: PCM sounds (decoded from WAV or Ogg Vorbis) and a mixer of voices playing them, each at its own rate and gain,
 *	once or looped, resampled to the output rate. Game-agnostic: a game module keeps its originals' rules (how many
 *	voices a sound may have, volumes) on top and adds what the mixer renders to the frame's samples.
 *
@@ -36,6 +36,9 @@ namespace hanatoka::audio
 	// A RIFF WAVE file with PCM data (format tag 1; 8-bit unsigned or 16-bit signed, 1 or 2 channels); the data chunk
 	// is cut to whole frames. False with a message otherwise
 	bool decodeWav(std::span<const uint8> data, PcmSound& sound, std::string& error);
+
+	// An Ogg Vorbis stream (1 or 2 channels), decoded whole to 16 bits. False with a message otherwise
+	bool decodeOggVorbis(std::span<const uint8> data, PcmSound& sound, std::string& error);
 
 	// Interleaved float stereo (−1 … 1) to 16-bit, clamped, appended
 	void appendPcm16(std::vector<int16>& out, std::span<const float> stereo);

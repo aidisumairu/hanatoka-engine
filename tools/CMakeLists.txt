@@ -14,4 +14,4 @@ add_executable(hanatoka_pizzapanic_tool hanatoka_pizzapanic/HanatokaPizzaPanic.c
 set_target_properties(hanatoka_pizzapanic_tool PROPERTIES OUTPUT_NAME hanatoka-pizzapanic)
 hanatoka_target_options(hanatoka_pizzapanic_tool)
 hanatoka_add_icon(hanatoka_pizzapanic_tool)
-target_link_libraries(hanatoka_pizzapanic_tool PRIVATE hanatoka::app hanatoka::pizzapanic)
+target_link_libraries(hanatoka_pizzapanic_tool PRIVATE hanatoka::app hanatoka::audio hanatoka::pizzapanic)

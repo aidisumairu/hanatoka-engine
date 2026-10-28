@@ -39,7 +39,9 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
       maps` / `map`)
 - [x] `wordlist.txt` (2026-10-28, `docs/formats/wordlist.md`, `parseWordList`: the second of each quoted pair, by
       number; 165 texts in 1.02; `hanatoka-pizzapanic words`)
-- [ ] Sound: `.ogg` (the sound effects), `PP-RetroBlast.oxm` (Ogg-compressed XM music: libopenmpt)
+- [x] Sound (2026-10-28, `docs/formats/sound.md`): the 106 `.ogg` effects (hanatoka::audio's `decodeOggVorbis`, all
+      mono), `PP-RetroBlast.oxm` (XM with Ogg samples: libopenmpt, `ModulePlayer::setOrder` for the 15 tunes' start
+      orders); `hanatoka-pizzapanic sounds`
 - [ ] Saves and settings (profiles, the high scores; where and how the original writes them)
 - [ ] The tool: list / dump every format; the dev mode's Files panel for them (as AirStrike's)
 

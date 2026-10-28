@@ -7,6 +7,7 @@
 *	  hanatoka-pizzapanic gfx <game folder> [out]   every .gfx image (size, bits, frames, warnings); with an output
 *	                                             folder, each as a PNG (keyed pixels magenta)
 *	  hanatoka-pizzapanic words <game folder>      wordlist.txt's texts by number
+*	  hanatoka-pizzapanic sounds <game folder>     every Ogg effect decoded; the music loaded, each tune rendered
 *	  hanatoka-pizzapanic maps <game folder>     every map (layers, objects by type), checked against the tile sets
 *	  hanatoka-pizzapanic map <game folder> <name> one map with every object
 */
@@ -14,12 +15,16 @@
 #include "hanatoka/Hanahanu.h"
 #include "pizzapanic/formats/GfxImage.h"
 #include "pizzapanic/formats/MapFile.h"
+#include "pizzapanic/formats/Sound.h"
 #include "pizzapanic/formats/WordList.h"
+#include "hanatoka/audio/Mixer.h"
+#include "hanatoka/audio/ModulePlayer.h"
 #include "hanahanu/core/ImageFile.h"
 #include "hanahanu/core/File.h"
 #include "hanahanu/core/Sha1.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <filesystem>
 #include <map>
@@ -34,6 +39,7 @@ namespace
 	{
 		printf("hanatoka-pizzapanic files <game folder>\n"
 			"hanatoka-pizzapanic gfx <game folder> [output folder]\n"
+			"hanatoka-pizzapanic sounds <game folder>\n"
 			"hanatoka-pizzapanic words <game folder>\n"
 			"hanatoka-pizzapanic maps <game folder>\n"
 			"hanatoka-pizzapanic map <game folder> <name>\n");
@@ -141,6 +147,53 @@ namespace
 		return (loaded == names.size()) ? 0 : 1;
 	}
 
+	// Every effect decoded, the music loaded and each tune rendered for 2 seconds from its order
+	int listSounds(const char* gameFolder)
+	{
+		using namespace hanatoka;
+		const std::filesystem::path folder = std::filesystem::absolute(gameFolder);
+		size_t decoded = 0;
+		const std::vector<std::string> names = listFolder(folder, "Audio", ".ogg");
+		for (const std::string& name : names)
+		{
+			const std::optional<std::vector<uint8>> data = file::readBinary(folder / name);
+			audio::PcmSound sound;
+			std::string error;
+			if (!data || !audio::decodeOggVorbis(*data, sound, error))
+			{
+				printf("  %-34s ERROR %s\n", name.c_str(), data ? error.c_str() : "can't be read");
+				continue;
+			}
+			++decoded;
+			printf("  %-34s %5d Hz, %u channel(s), %6.2f s\n", name.c_str(), sound.mRate, sound.mChannels,
+				double(sound.frames()) / std::max(1, sound.mRate));
+		}
+		printf("%zu of %zu sounds decoded\n", decoded, names.size());
+
+		const std::optional<std::vector<uint8>> data = file::readBinary(folder / pizzapanic::MUSIC_FILE);
+		audio::ModulePlayer music;
+		std::string error;
+		if (!data || !music.load(*data, true, error))
+		{
+			printf("music: ERROR %s\n", data ? error.c_str() : "can't be read");
+			return 1;
+		}
+		printf("music: %d orders\n", music.getOrderCount());
+		for (size_t tune = 0; tune < pizzapanic::MUSIC_TUNE_ORDERS.size(); ++tune)
+		{
+			music.setOrder(pizzapanic::MUSIC_TUNE_ORDERS[tune]);
+			std::vector<float> stereo(44100 * 2 * 2, 0.0f);
+			music.mixInto(stereo.data(), stereo.size() / 2, 44100, 1.0f);
+			float peak = 0.0f;
+			for (float sample : stereo)
+				peak = std::max(peak, std::abs(sample));
+			// Tune 0 (order 0) renders silent: the game's "no music"?
+			printf("  tune %2zu (order %3d): peak %.2f%s\n", tune, pizzapanic::MUSIC_TUNE_ORDERS[tune], peak,
+				(peak == 0.0f) ? " (silent)" : "");
+		}
+		return (decoded == names.size()) ? 0 : 1;
+	}
+
 	// The texts by number
 	int listWords(const char* gameFolder)
 	{
@@ -234,6 +287,8 @@ int main(int argc, char* argv[])
 		return listFiles(argv[2]);
 	if (command == "gfx" && (argc == 3 || argc == 4))
 		return listGfx(argv[2], (argc == 4) ? argv[3] : nullptr);
+	if (command == "sounds" && argc == 3)
+		return listSounds(argv[2]);
 	if (command == "words" && argc == 3)
 		return listWords(argv[2]);
 	if (command == "maps" && argc == 3)

@@ -6,6 +6,7 @@ add_library(hanatoka_pizzapanic STATIC
 	formats/GfxImage.h
 	formats/MapFile.cpp
 	formats/MapFile.h
+	formats/Sound.h
 	formats/WordList.cpp
 	formats/WordList.h)
 add_library(hanatoka::pizzapanic ALIAS hanatoka_pizzapanic)

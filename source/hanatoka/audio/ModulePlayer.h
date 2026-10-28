@@ -32,6 +32,9 @@ namespace hanatoka::audio
 		bool load(std::span<const uint8> data, bool loop, std::string& error);
 		void unload();
 		bool isLoaded() const								{ return nullptr != mModule; }
+		// Jumps to an order's first row (FMOD's FMUSIC_SetOrder: one module holding several tunes)
+		void setOrder(int order);
+		int getOrderCount() const;
 
 		// Adds `frames` stereo frames at `rate` × gain into `stereo`; an unlooped module ends in silence
 		void mixInto(float* stereo, size_t frames, int rate, float gain);

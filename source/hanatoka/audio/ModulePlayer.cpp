@@ -35,6 +35,17 @@ namespace hanatoka::audio
 		mModule.reset();
 	}
 
+	void ModulePlayer::setOrder(int order)
+	{
+		if (nullptr != mModule)
+			mModule->set_position_order_row(order, 0);
+	}
+
+	int ModulePlayer::getOrderCount() const
+	{
+		return (nullptr != mModule) ? mModule->get_num_orders() : 0;
+	}
+
 	void ModulePlayer::mixInto(float* stereo, size_t frames, int rate, float gain)
 	{
 		if (nullptr == mModule || rate <= 0 || frames == 0)
