@@ -23,10 +23,12 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
       `wordlist.txt`; full version only (`Maps/Trial` never shown); the repo private
 
 ## P1 — Inventory
-- [ ] Executable facts: `docs/games/pizza-panic.md` (sections, compiler / runtime, imports: DirectDraw, FMOD 3,
-      winmm; resolution and colour depth; the data files and the version's SHA-1s)
-- [ ] Ghidra project (`E:\RE\hanatoka\`, outside the repo); first names in `docs/re/pizza-panic.md` (`WinMain`, the
-      main loop and its time step, the DirectDraw set-up, the file loaders, FMOD's calls); tools/ghidra/ rows
+- [x] Executable facts: `docs/games/pizza-panic.md` (2026-10-28: MSVC 6, C, not packed; DirectDraw, FMOD 3, GDI text;
+      **640×480 at 16 bits**; the user folder `%PROGRAMDATA%\Arcade Lab\Pizza Panic\`, `settings.bin`, `log.txt`)
+- [x] Ghidra project `E:\RE\hanatoka\pizza-panic` (2026-10-28); first names in `docs/re/pizza-panic.md` (`WinMain`
+      and the frame loop, the start-up, the clock, the object type registry)
+- [ ] More names: the frame's time step and the game state switch, the DirectDraw set-up and present, the `.gfx` and
+      map loaders, FMOD's calls (with P2)
 
 ## P2 — Formats (each in `docs/formats/`, read by the module, a test on synthetic data)
 - [ ] `.gfx` images and tile sets (`1XFGCSED` header: frames, pixel format, palette or RGB, transparency)

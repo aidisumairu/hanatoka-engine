@@ -1,4 +1,4 @@
-# Checkpoint — 2026-10-28 (the AirStrike module archived; Pizza Panic chosen, P0 done: its repo, module and data setup)
+# Checkpoint — 2026-10-28 (the AirStrike module archived; Pizza Panic chosen, P0 done; P1: the inventory and first names)
 
 Start here each session. Then [docs/design.md](docs/design.md), [TASKS.md](TASKS.md) and
 [docs/reverse-engineering.md](docs/reverse-engineering.md).
@@ -54,8 +54,15 @@ the tool `hanatoka-pizzapanic files`; the setup now also copies a version's list
 To test: `pizzapanic.exe` asks for the game folder or a zip, sets up 232 files, shows the red picture; next start goes
 straight to it.
 
-1. **P1**: `docs/games/pizza-panic.md` inventory, the Ghidra project, first names in `docs/re/pizza-panic.md`.
-2. **P2**: the formats, `.gfx` and the `MRDTLVEL` maps first (they draw everything, menus included).
+**P1 (2026-10-28)**: the inventory [docs/games/pizza-panic.md](docs/games/pizza-panic.md) (MSVC 6, C, not packed;
+DirectDraw, FMOD 3, GDI text; **640×480 at 16 bits**, so the game repo's picture is now 640×480; the user folder
+`%PROGRAMDATA%\Arcade Lab\Pizza Panic\` with `settings.bin` and `log.txt`), the Ghidra project
+`E:\RE\hanatoka\pizza-panic`, the first 22 names in [docs/re/pizza-panic.md](docs/re/pizza-panic.md) (`WinMain`
+and its loop: at least 4 ms per frame, the clock, the start-up, the object type registry).
+
+1. **P1, the rest**: the frame's time step and the game state switch, the DirectDraw set-up and present, FMOD's calls.
+2. **P2**: the formats, `.gfx` (IFF-like chunks: `GFX1` `DESC`, `INFO`, `IMGE`, a palette for 8 bits) and the
+   `MRDTLVEL` maps first (they draw everything, menus included); their loaders named on the way.
 
 Known so far (first look, 2026-10-28): `PizzaPanic.exe` 311 KB, not packed, linked 2007-01-30, imports DirectDraw,
 FMOD 3 (`fmod.dll` beside it), winmm; data loose: `Maps/` (72: Level01-47 without 38-40, Race51-69, the menus),
