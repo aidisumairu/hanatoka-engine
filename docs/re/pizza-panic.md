@@ -35,7 +35,7 @@ Our names for functions and globals. Behaviour in our words; see
 | 0x41ae40 | `Img_Load` | An image by name into one of 256 slots (0x91246c, 0x50-byte records; one already loaded is reused, `Img_Find`), then `Img_LoadFile`; "LoadImage(): Out of Images" when full |
 | 0x41b4f0 | `Img_ReloadAll` | `Img_Reload` for every loaded image with a surface |
 | 0x41b310 | `Img_Reload` | Writes an image's pixels into its surfaces again (`Img_ConvertPixels` to the screen's format) and sets the colour key (magenta in the screen's format); the second surface (+0x38) gets every frame mirrored (`Img_MirrorRect`) but those with the frame flag 1 |
-| 0x4178f0 | `Game_RegisterTypes` | Registers every object type (`Obj_RegisterType`: the skater, the map's objects, lifts, swings, the enemies with their `.gfx`, particles, coins, drop-off points, 50 decors `Decor%d`), the settings path (`settings.bin` in the user folder), loads `wordlist.txt` (0x4020a0), then 0x416240 |
+| 0x4178f0 | `Game_RegisterTypes` | Registers every object type (`Obj_RegisterType`: the skater, the map's objects, lifts, swings, the enemies with their `.gfx`, particles, coins, drop-off points, 50 decors `Decor%d`), the settings path (`settings.bin` in the user folder), loads `wordlist.txt` (`Game_LoadWords`), then `Settings_Read` |
 | 0x420e30 | `Obj_RegisterType` | A named object type (name, update function, `.gfx` path, first frame, origin x and y as floats, draw order, a kind 0 / 1 / 2): a 0x28-byte record hung on the name's entry (0x41b900); the `.gfx` loaded through 0x41f160 |
 | 0x420580 | `Sys_Log` | Appends one line to `log.txt` (opened and closed per call) |
 | 0x41ea20 | `Sys_FOpen` | `fopen` (0x427127); its third argument (0x913578) makes the `File_Read*` calls byte-swap (big-endian: the ILBM loader only) |
@@ -66,6 +66,13 @@ The `File_*` readers take a `FILE*`, or the handle 0x101010 for an in-memory buf
 | 0x41ba40 | `List_Clear` | Empties a name list (the word list's) |
 | 0x4020a0 | `Game_LoadWords` | `Words_Load` on the word list (`wordlist.txt`) |
 | 0x41bcd0 | `Words_Load` | A text file of quoted pairs (docs/formats/wordlist.md): every `"` opens or closes a string, every second one closed added to the list (`List_Add`) |
+| 0x4020b0 | `Words_Get` | Text *n* of the word list (the profiles' default name: text 21, "PLAYER") |
+| 0x41ef10 | `File_WriteU32` | A dword (swapped when big-endian) |
+| 0x41ef90 | `File_WriteI32` | A dword |
+| 0x41efe0 | `File_WriteString` | A string and its zero |
+| 0x416240 | `Settings_Read` | `settings.bin` (docs/formats/settings-bin.md): the music and effects volumes (0x433b84, 0x433b88), `g_fullscreen`, 0x915250, the trial time (0x433b8c), six profiles (names at 0x9035ac, 32 bytes each; six dwords, 255 × 9 per-level dwords, 128 and 100 dwords); missing: the defaults, every profile `Profile_Clear`ed; then the volumes set |
+| 0x4164b0 | `Settings_Write` | Writes the same, in the same order ("Couldn't Write Settings") |
+| 0x4160f0 | `Profile_Clear` | A profile's defaults: the name "%s %d" (text 21 and the number), the values 0 (the sixth −1), the first level table and the 128 table −1, the rest 0 |
 | 0x41ac40 | `Img_Find` | The loaded image with a name (the 256 slots) |
 | 0x41ad90 | `Img_LoadFile` | Tries the loaders by their headers: BMP, ILBM, GFX, TGA; "Can't load image %s" |
 | 0x419e50 | `Img_TestBmp` | `BM` and 24 bits |

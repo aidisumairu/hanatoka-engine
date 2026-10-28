@@ -42,7 +42,9 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
 - [x] Sound (2026-10-28, `docs/formats/sound.md`): the 106 `.ogg` effects (hanatoka::audio's `decodeOggVorbis`, all
       mono), `PP-RetroBlast.oxm` (XM with Ogg samples: libopenmpt, `ModulePlayer::setOrder` for the 15 tunes' start
       orders); `hanatoka-pizzapanic sounds`
-- [ ] Saves and settings (profiles, the high scores; where and how the original writes them)
+- [x] Saves and settings (2026-10-28, `docs/formats/settings-bin.md`, `SettingsFile`: `settings.bin` in the user folder,
+      the volumes, the display mode, six profiles with 255 level slots; read and written as the game does, the
+      defaults; `hanatoka-pizzapanic settings`; the values' meanings with the profiles screen, P5)
 - [ ] The tool: list / dump every format; the dev mode's Files panel for them (as AirStrike's)
 
 ## P3 — Engine skeleton for the game

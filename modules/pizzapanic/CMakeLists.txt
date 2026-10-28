@@ -1,11 +1,13 @@
 #	hanatoka::pizzapanic: Arcade Lab's Pizza Panic engine (one game, its own module: docs/design.md "Pizza Panic").
-#	So far the file formats: the `.gfx` images, the maps, the word list.
+#	So far the file formats: the `.gfx` images, the maps, the word list, settings.bin, the sound files.
 
 add_library(hanatoka_pizzapanic STATIC
 	formats/GfxImage.cpp
 	formats/GfxImage.h
 	formats/MapFile.cpp
 	formats/MapFile.h
+	formats/SettingsFile.cpp
+	formats/SettingsFile.h
 	formats/Sound.h
 	formats/WordList.cpp
 	formats/WordList.h)

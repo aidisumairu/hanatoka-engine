@@ -7,6 +7,7 @@
 *	  hanatoka-pizzapanic gfx <game folder> [out]   every .gfx image (size, bits, frames, warnings); with an output
 *	                                             folder, each as a PNG (keyed pixels magenta)
 *	  hanatoka-pizzapanic words <game folder>      wordlist.txt's texts by number
+*	  hanatoka-pizzapanic settings <settings.bin>  the original's settings and profiles
 *	  hanatoka-pizzapanic sounds <game folder>     every Ogg effect decoded; the music loaded, each tune rendered
 *	  hanatoka-pizzapanic maps <game folder>     every map (layers, objects by type), checked against the tile sets
 *	  hanatoka-pizzapanic map <game folder> <name> one map with every object
@@ -15,6 +16,7 @@
 #include "hanatoka/Hanahanu.h"
 #include "pizzapanic/formats/GfxImage.h"
 #include "pizzapanic/formats/MapFile.h"
+#include "pizzapanic/formats/SettingsFile.h"
 #include "pizzapanic/formats/Sound.h"
 #include "pizzapanic/formats/WordList.h"
 #include "hanatoka/audio/Mixer.h"
@@ -41,6 +43,7 @@ namespace
 			"hanatoka-pizzapanic gfx <game folder> [output folder]\n"
 			"hanatoka-pizzapanic sounds <game folder>\n"
 			"hanatoka-pizzapanic words <game folder>\n"
+			"hanatoka-pizzapanic settings <settings.bin>\n"
 			"hanatoka-pizzapanic maps <game folder>\n"
 			"hanatoka-pizzapanic map <game folder> <name>\n");
 		return 1;
@@ -194,6 +197,40 @@ namespace
 		return (decoded == names.size()) ? 0 : 1;
 	}
 
+	// A settings.bin's settings and profiles (the per-level tables: the levels with a value off its default)
+	int dumpSettings(const char* path)
+	{
+		using namespace hanatoka::pizzapanic;
+		const std::optional<std::vector<uint8>> data = hanatoka::file::readBinary(path);
+		SettingsFile settings;
+		std::string error;
+		if (!data || !parseSettingsFile(*data, settings, error))
+		{
+			printf("error: %s\n", data ? error.c_str() : "can't be read");
+			return 1;
+		}
+		printf("music %u, effects %u, full screen %d, value %d, trial time %u (%zu bytes)\n", settings.mMusicVolume,
+			settings.mEffectsVolume, settings.mFullscreen, settings.mValue, settings.mTrialTime, data->size());
+		for (const SettingsProfile& profile : settings.mProfiles)
+		{
+			printf("  '%s': %d %d %d %d %d %d\n", profile.mName.c_str(), profile.mValues[0], profile.mValues[1],
+				profile.mValues[2], profile.mValues[3], profile.mValues[4], profile.mValues[5]);
+			for (size_t level = 0; level < SETTINGS_LEVEL_SLOTS; ++level)
+			{
+				bool changed = (profile.mLevels[0][level] != -1);
+				for (size_t table = 1; table < SETTINGS_LEVEL_TABLES; ++table)
+					changed |= (profile.mLevels[table][level] != 0);
+				if (!changed)
+					continue;
+				printf("    level %3zu:", level);
+				for (const auto& table : profile.mLevels)
+					printf(" %d", table[level]);
+				printf("\n");
+			}
+		}
+		return 0;
+	}
+
 	// The texts by number
 	int listWords(const char* gameFolder)
 	{
@@ -289,6 +326,8 @@ int main(int argc, char* argv[])
 		return listGfx(argv[2], (argc == 4) ? argv[3] : nullptr);
 	if (command == "sounds" && argc == 3)
 		return listSounds(argv[2]);
+	if (command == "settings" && argc == 3)
+		return dumpSettings(argv[2]);
 	if (command == "words" && argc == 3)
 		return listWords(argv[2]);
 	if (command == "maps" && argc == 3)
