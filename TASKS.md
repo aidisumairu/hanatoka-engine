@@ -27,8 +27,9 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
       **640×480 at 16 bits**; the user folder `%PROGRAMDATA%\Arcade Lab\Pizza Panic\`, `settings.bin`, `log.txt`)
 - [x] Ghidra project `E:\RE\hanatoka\pizza-panic` (2026-10-28); first names in `docs/re/pizza-panic.md` (`WinMain`
       and the frame loop, the start-up, the clock, the object type registry)
-- [ ] More names: the frame's time step and the game state switch, the DirectDraw set-up and present, the `.gfx` and
-      map loaders, FMOD's calls (with P2)
+- [x] More names (2026-10-28, 72 in all): the time step (4 ms ticks), the map switch and `Map_Load`, the views, the
+      DirectDraw set-up and present, input, FMOD's calls and the music's tunes
+- [ ] The `.gfx` and map loaders' insides (with P2)
 
 ## P2 — Formats (each in `docs/formats/`, read by the module, a test on synthetic data)
 - [ ] `.gfx` images and tile sets (`1XFGCSED` header: frames, pixel format, palette or RGB, transparency)

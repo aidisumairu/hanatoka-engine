@@ -1,4 +1,4 @@
-# Checkpoint — 2026-10-28 (the AirStrike module archived; Pizza Panic chosen, P0 done; P1: the inventory and first names)
+# Checkpoint — 2026-10-28 (the AirStrike module archived; Pizza Panic chosen, P0 done; P1: the inventory and the names)
 
 Start here each session. Then [docs/design.md](docs/design.md), [TASKS.md](TASKS.md) and
 [docs/reverse-engineering.md](docs/reverse-engineering.md).
@@ -60,8 +60,13 @@ DirectDraw, FMOD 3, GDI text; **640×480 at 16 bits**, so the game repo's pictur
 `E:\RE\hanatoka\pizza-panic`, the first 22 names in [docs/re/pizza-panic.md](docs/re/pizza-panic.md) (`WinMain`
 and its loop: at least 4 ms per frame, the clock, the start-up, the object type registry).
 
-1. **P1, the rest**: the frame's time step and the game state switch, the DirectDraw set-up and present, FMOD's calls.
-2. **P2**: the formats, `.gfx` (IFF-like chunks: `GFX1` `DESC`, `INFO`, `IMGE`, a palette for 8 bits) and the
+**P1, more names (2026-10-28)**: 72 names now (+50): the time step (**4 ms ticks**, at most 32 per frame), the map
+switch (`Map_ApplyPending`, `Map_Load`: a map change is the state switch), the views (`View_DrawAll`: 32 clipped
+rectangles with draw functions), DirectDraw (full screen flip / windowed blit, restore), input, FMOD (`Snd_*`, the 15
+tunes as start orders of the one `.oxm`). Applied to the Ghidra project. Open: who sets the pending map (0x915204),
+where the game's update runs (from a view's function?), `Sys_TimeStep`'s float path.
+
+1. **P2**: the formats, `.gfx` (IFF-like chunks: `GFX1` `DESC`, `INFO`, `IMGE`, a palette for 8 bits) and the
    `MRDTLVEL` maps first (they draw everything, menus included); their loaders named on the way.
 
 Known so far (first look, 2026-10-28): `PizzaPanic.exe` 311 KB, not packed, linked 2007-01-30, imports DirectDraw,

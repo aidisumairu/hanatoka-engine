@@ -25,7 +25,14 @@ Arcade Lab, 2007 (v1.02). A 2D platformer: the player skates through the levels 
   `Shop.gfx`, … are 640×480, 16 bits), DirectDraw: full screen through `SetDisplayMode`, or a window (a clipper); the
   log names the pixel format's masks (565 or 555 handled: a 15-bit case).
 - **The frame loop**: messages, then one frame, then a sleep to at least 4 ms per frame (re: `WinMain`); the clock is
-  `QueryPerformanceCounter` in milliseconds (`timeGetTime` without one). The time step per frame: P1's next step.
+  `QueryPerformanceCounter` in milliseconds (`timeGetTime` without one). **The time step: ticks of 4 ms** (250 per second), the
+  milliseconds since the last frame / 4, the remainder carried over; a frame over 32 ticks (128 ms) repeats the last
+  step (re: `Sys_TimeStep`).
+- **Present**: full screen flips a two-surface chain; windowed blits the back surface onto the window. Lost surfaces
+  are restored and every image written again (re: `Dd_RestoreSurfaces`, `Img_ReloadAll`).
+- **Sound**: FMOD ≥ 3.71, 44,100 Hz, 64 channels; every effect loaded at start (16-bit mono, the `*Loop` ones
+  looping, some one voice at a time); the music is the one module `PP-RetroBlast.oxm`, its 15 tunes each a start order
+  (re: `Music_Play`).
 
 ## Imports
 
