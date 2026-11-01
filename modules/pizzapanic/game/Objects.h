@@ -273,6 +273,13 @@ namespace hanatoka::pizzapanic
 		// 0x4256a0: the object's box inside the view
 		bool isBoxInView(const GameObject& object) const;
 
+		// The object's map object's path (null: made by the game)
+		const ObjectPath* findPath(const GameObject& object) const;
+
+		// 0x9032e8: the drill's motion, given to the next _StoneParticle
+		float getStoneDrift() const						{ return mStoneDrift; }
+		void setStoneDrift(float drift)					{ mStoneDrift = drift; }
+
 		// 0x421d80: the collision box (from the position) and the lists it is in
 		static void setBox(GameObject& object, float left, float top, float width, float height, uint32 lists);
 
@@ -311,6 +318,7 @@ namespace hanatoka::pizzapanic
 		int32 mSmokePoints = -1;
 		bool mChiliTaken = false;
 		LevelState mLevelState;
+		float mStoneDrift = 0.0f;
 		std::array<Splash, MAX_SPLASHES> mSplashes {};
 		uint32 mNextSplash = 0;
 	};

@@ -406,6 +406,13 @@ namespace hanatoka::pizzapanic
 		}
 	}
 
+	const ObjectPath* ObjectWorld::findPath(const GameObject& object) const
+	{
+		if (nullptr == object.mMapObject || nullptr == mMap)
+			return nullptr;
+		return &mPaths[size_t(object.mMapObject - mMap->mObjects.data())];
+	}
+
 	bool ObjectWorld::isBoxInView(const GameObject& object) const
 	{
 		const auto& box = object.mBox;

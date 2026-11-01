@@ -13,6 +13,8 @@ add_library(hanatoka_pizzapanic_core STATIC
 	formats/Sound.h
 	formats/WordList.cpp
 	formats/WordList.h
+	game/Behaviours.h
+	game/LevelObjects.cpp
 	game/MapView.cpp
 	game/MapView.h
 	game/ObjectBehaviours.cpp

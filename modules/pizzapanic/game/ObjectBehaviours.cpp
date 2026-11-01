@@ -4,7 +4,7 @@
 *	frames a function draws itself are placed by their top left (origin 0, 0) unless said otherwise.
 */
 
-#include "pizzapanic/game/Objects.h"
+#include "pizzapanic/game/Behaviours.h"
 
 #include <algorithm>
 #include <cmath>
@@ -18,23 +18,7 @@ namespace hanatoka::pizzapanic
 
 	namespace
 	{
-		void drawFrame(const DrawContext& context, int frame, float x, float y, float originX = 0.0f, float originY = 0.0f,
-			int clipBottom = INT_MAX, const char* sheetPath = SPRITES_GFX, int clipTop = 0)
-		{
-			if (const GfxImage* sheet = context.mSheets(sheetPath))
-				drawSprite(context.mImage, *sheet, frame, x, y, originX, originY, false, context.mCameraX, context.mCameraY,
-					clipBottom, clipTop);
-		}
-
-		// The eased moves' curve (0x4061b0, 0x406ac0, 0x408820, Game_Tick): 0 … 1 over t 0 … 1, slow at both ends
-		float easeInOut(float t)
-		{
-			t = std::clamp(t, 0.0f, 1.0f);
-			return 1.0f - (float(std::sin(double(t) * 3.1415927 + 1.5707964)) + 1.0f) * 0.5f;
-		}
-
-		float sine(float value)		{ return float(std::sin(double(value))); }
-		float cosine(float value)	{ return float(std::cos(double(value))); }
+		using namespace behaviour;
 
 		// _DrawDecors (0x40eb70): hidden itself; draws the level's decors at its place in the list (order 50)
 		void drawDecorsCreate(ObjectWorld&, GameObject& object)		{ object.mVisible = false; }
@@ -210,9 +194,6 @@ namespace hanatoka::pizzapanic
 		// the screen's width) the top animates and drops water now and then (_WaterDrop); its sound's distance: P4
 		enum FirePost { FIREPOST_GROUND, FIREPOST_SPEED };
 
-		// 0x4020e0: a map pixel's tile's centre
-		float tileCentre(float value)	{ return float(16 - 32 * int(value * -0.03125f)); }
-
 		void firePostCreate(ObjectWorld& world, GameObject& object)
 		{
 			auto& v = object.mVars;
@@ -308,31 +289,6 @@ namespace hanatoka::pizzapanic
 			}
 		}
 
-		// 0x421870, 0x4218c0: text in a sheet's frames (System.gfx, 0x903308; its fonts from their first frame: 1, 225 …),
-		// a character's frame its code − 32 + first, each frame's rectangle at its offset, the next at its full width on
-		constexpr const char* SYSTEM_GFX = "Graphics/System.gfx";
-
-		int textWidth(const GfxImage& font, std::string_view text, int first)
-		{
-			int width = 0;
-			for (const char c : text)
-				if (const int frame = int(uint8(c)) - 32 + first; frame >= 0 && frame < int(font.mFrames.size()))
-					width += font.mFrames[size_t(frame)].mFullWidth;
-			return width;
-		}
-
-		void drawText(const DrawContext& context, const GfxImage& font, std::string_view text, float x, float y, int first)
-		{
-			for (const char c : text)
-			{
-				const int frame = int(uint8(c)) - 32 + first;
-				if (frame < 0 || frame >= int(font.mFrames.size()))
-					continue;
-				drawSprite(context.mImage, font, frame, x, y, 0.0f, 0.0f, false, context.mCameraX, context.mCameraY);
-				x += float(font.mFrames[size_t(frame)].mFullWidth);
-			}
-		}
-
 		// _ScorePopup (0x403ab0): the points of what was taken (the world's popup value, added to the score when made),
 		// rising half a pixel a tick for 200 ticks, then _Particles at its place. Not written: the game's flag (0x908194
 		// −1) that makes one hidden and not scored (no caller of it read yet)
@@ -411,19 +367,6 @@ namespace hanatoka::pizzapanic
 		constexpr float SKATER_BOX[] = { -20.0f, -71.0f, 40.0f, 72.0f };
 		constexpr float SKATER_DUCKING_BOX[] = { -20.0f, -54.0f, 40.0f, 55.0f };
 		constexpr uint32 JUMP_BUTTONS = BUTTON_UP | BUTTON_SHIFT | BUTTON_CONTROL | BUTTON_SPACE;
-
-		// 0x425850: the frame moved on by speed from first, held at the last (true when it got there)
-		bool animateOnce(GameObject& object, float first, float count, float speed)
-		{
-			const float end = first + count;
-			if (object.mFrame < first || object.mFrame >= end)
-				object.mFrame = first;
-			object.mFrame += speed;
-			if (object.mFrame < end)
-				return false;
-			object.mFrame = end - 0.01f;
-			return true;
-		}
 
 		// A wall or the view's edge: thrown back at least 0.15 a tick, no steering for 100 ticks
 		void skaterBounce(GameObject& object)
@@ -1336,23 +1279,6 @@ namespace hanatoka::pizzapanic
 			object.mY += object.mSpeedY;
 		}
 
-		// The enemies (list 4): landed on by the skater (+0x1c set) they lose a hit point (0x411c60: every type has 1),
-		// so they're gone in an _EnemySmoke with their points (with more, they'd flash 16 ticks, safe for 10). Shortcut:
-		// their sounds (a cry now and then, by distance; the hit)
-		bool enemyHit(ObjectWorld& world, GameObject& object, float& safe, int32 points, float smokeY)
-		{
-			if (safe > 0.0f)
-			{
-				safe -= 1.0f;
-				object.mDead = false;
-			}
-			if (!object.mDead || safe != 0.0f)
-				return false;
-			world.setSmokePoints(points);
-			world.create(*findObjectType("_EnemySmoke"), object.mX, object.mY + smokeY, false);
-			return true;
-		}
-
 		// Cat (0x40b990): walks between its place and its point (0.15 a tick), frames 0-19 at 0.1 inside the update
 		// range; 50 points. Box −22, −40, 44 × 40
 		enum Cat { CAT_SAFE };
@@ -1395,13 +1321,6 @@ namespace hanatoka::pizzapanic
 			object.mVars[FISHY_WAIT] = 50.0f;
 			object.mVars[FISHY_HOME_Y] = object.mY;
 			object.mVars[FISHY_HOME_X] = object.mX;
-		}
-
-		// 0x40e930: a _WaterSplash when the place is inside the view's columns
-		void splashInView(ObjectWorld& world, float x, float y)
-		{
-			if (x <= float(world.getViewWidth()) + world.getCameraX() && world.getCameraX() <= x)
-				world.create(*findObjectType("_WaterSplash"), x, y, false);
 		}
 
 		void jumpingFishTick(ObjectWorld& world, GameObject& object)
@@ -1615,14 +1534,16 @@ namespace hanatoka::pizzapanic
 
 	const Behaviour* findBehaviour(std::string_view typeName)
 	{
-		for (const Behaviour& behaviour : BEHAVIOURS)
-			if (typeName == behaviour.mName)
-				return &behaviour;
+		for (const std::span<const Behaviour> table : { std::span<const Behaviour>(BEHAVIOURS), behaviour::levelBehaviours() })
+			for (const Behaviour& behaviour : table)
+				if (typeName == behaviour.mName)
+					return &behaviour;
 		return nullptr;
 	}
 
 	void drawLevelHud(const ObjectWorld& world, Framebuffer& image, const ObjectWorld::SheetLoader& sheets, int cameraX, int cameraY)
 	{
+		using namespace behaviour;
 		const LevelState& level = world.getLevel();
 		const DrawContext context { image, sheets, cameraX, cameraY, world.getTickCount() };
 		for (const GameObject* object : { level.mRace ? nullptr : level.mCurrent, level.mPizza, level.mReceipt })
