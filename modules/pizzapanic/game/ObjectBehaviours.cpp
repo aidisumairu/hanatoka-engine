@@ -245,8 +245,235 @@ namespace hanatoka::pizzapanic
 				object.mDead = true;
 		}
 
+		// Skater (0x403e80): the player. The cursor keys lean (25 a tick, up to ±256: the speed's target is the lean / 256
+		// pixels a tick); past 128 (64 from a stop) the skater pushes off, else coasts to a stop; up or shift, control,
+		// space jump (held: higher), down ducks. Walls bounce it back (no steering for 100 ticks), as does the screen's
+		// edge; it lands on floors and platforms, riding them. Shortcuts, until their parts are read or written: the
+		// coins in the tiles (0x403c10), being hurt (list 4), the subway's fall and the place it comes back, a race's
+		// running start, the level's end (the exit, 0x911e1c), speed-ups (0x90fd58), the mouse (its steering and buttons),
+		// the sounds
+		enum Skater { SKATER_DUCKING, SKATER_JUMP_HOLD, SKATER_PUSHING, SKATER_PUSHES, SKATER_ON_GROUND, SKATER_LAST_FRAME,
+			SKATER_BUMPED, SKATER_LEAN, SKATER_STEERED = 13, SKATER_STOPPED };
+
+		constexpr float SKATER_BOX[] = { -20.0f, -71.0f, 40.0f, 72.0f };
+		constexpr float SKATER_DUCKING_BOX[] = { -20.0f, -54.0f, 40.0f, 55.0f };
+		constexpr uint32 JUMP_BUTTONS = BUTTON_UP | BUTTON_SHIFT | BUTTON_CONTROL | BUTTON_SPACE;
+
+		// 0x425850: the frame moved on by speed from first, held at the last (true when it got there)
+		bool animateOnce(GameObject& object, float first, float count, float speed)
+		{
+			const float end = first + count;
+			if (object.mFrame < first || object.mFrame >= end)
+				object.mFrame = first;
+			object.mFrame += speed;
+			if (object.mFrame < end)
+				return false;
+			object.mFrame = end - 0.01f;
+			return true;
+		}
+
+		// A wall or the view's edge: thrown back at least 0.15 a tick, no steering for 100 ticks
+		void skaterBounce(GameObject& object)
+		{
+			auto& v = object.mVars;
+			if (v[SKATER_BUMPED] != 0.0f)
+				return;
+			if (object.mSpeedX < 0.0f && object.mSpeedX > -0.15f)
+				object.mSpeedX = -0.15f;
+			if (object.mSpeedX > 0.0f && object.mSpeedX < 0.15f)
+				object.mSpeedX = 0.15f;
+			object.mSpeedX = -object.mSpeedX;
+			v[SKATER_BUMPED] = 100.0f;
+			v[SKATER_LEAN] = 0.0f;
+		}
+
+		void skaterCreate(ObjectWorld& world, GameObject& object)
+		{
+			world.setPlayer(&object);
+			ObjectWorld::setBox(object, SKATER_BOX[0], SKATER_BOX[1], SKATER_BOX[2], SKATER_BOX[3], 1);
+			world.setCamera(object.mX - float(world.getViewWidth() / 2), world.getCameraY());
+		}
+
+		void skaterTick(ObjectWorld& world, GameObject& object)
+		{
+			auto& v = object.mVars;
+			const uint32 held = world.getHeld();
+			const uint32 pressed = world.getPressed();
+			if (world.getTickCount() == 1)
+				world.setCamera(world.getCameraX(), object.mY - float(world.getViewHeight() / 2));
+			const float maxLean = 256.0f;
+			const float pushLean = (v[SKATER_STOPPED] != 0.0f) ? 64.0f : 128.0f;
+
+			// Riding: moved with the platform landed on last tick
+			if (const GameObject* platform = object.mRiding)
+			{
+				object.mX += platform->mX - platform->mLastX;
+				object.mY += platform->mY - platform->mLastY;
+			}
+			object.mRiding = nullptr;
+
+			// The lean: the keys push it 25 a tick, let go it falls back 25 a tick (to within ±25)
+			float lean = v[SKATER_LEAN];
+			if (held & BUTTON_LEFT)
+			{
+				v[SKATER_STEERED] = 1.0f;
+				lean -= 25.0f;
+			}
+			else if (held & BUTTON_RIGHT)
+			{
+				v[SKATER_STEERED] = 1.0f;
+				lean += 25.0f;
+			}
+			else if (v[SKATER_STEERED] != 0.0f)
+			{
+				if (lean < -25.0f)
+					lean += 25.0f;
+				else if (lean >= 26.0f)
+					lean -= 25.0f;
+			}
+			if (object.mSpeedX == 0.0f)
+				v[SKATER_STEERED] = 0.0f;
+			lean = std::clamp(lean, -maxLean, maxLean);
+			if (object.mSpeedX == 0.0f)
+			{
+				if (v[SKATER_STOPPED] == 0.0f)
+					lean = 0.0f;
+				v[SKATER_STOPPED] = 1.0f;
+			}
+			if (v[SKATER_STOPPED] != 0.0f && std::abs(lean) > 128.0f)
+				v[SKATER_STOPPED] = 0.0f;
+			v[SKATER_LEAN] = lean;
+
+			// The speed: towards lean / 256 (0.01 + 0.005 of that a tick) while leaning past pushLean, else slowing 0.008 a
+			// tick (stopped below 0.05 on the ground); none while bumped
+			if (v[SKATER_BUMPED] > 0.0f)
+				v[SKATER_BUMPED] -= 1.0f;
+			else if (lean < -pushLean || lean > pushLean)
+			{
+				const bool right = lean > 0.0f;
+				const float target = lean * 0.00390625f;
+				if (object.mSpeedX == 0.0f || (v[SKATER_ON_GROUND] != 0.0f && object.mMirrored != right))
+				{
+					v[SKATER_PUSHING] = 1.0f;
+					object.mFrame = 16.0f;
+				}
+				object.mMirrored = right;
+				if (right ? (object.mSpeedX < target) : (object.mSpeedX > target))
+					object.mSpeedX += target * 0.005f + (right ? 0.01f : -0.01f);
+			}
+			else
+			{
+				if (object.mSpeedX > 0.0f)
+					object.mSpeedX -= 0.008f;
+				else if (object.mSpeedX < 0.0f)
+					object.mSpeedX += 0.008f;
+				if (v[SKATER_ON_GROUND] != 0.0f && object.mSpeedX > -0.05f && object.mSpeedX < 0.05f)
+					object.mSpeedX = 0.0f;
+			}
+
+			// Ducking (down held): the box 17 pixels lower
+			if (!(held & BUTTON_DOWN))
+			{
+				v[SKATER_DUCKING] = 0.0f;
+				object.mBox = { SKATER_BOX[0], SKATER_BOX[1], SKATER_BOX[2], SKATER_BOX[3] };
+			}
+			else if (v[SKATER_DUCKING] == 0.0f)
+			{
+				v[SKATER_DUCKING] = 1.0f;
+				object.mFrame = 40.0f;
+				object.mBox = { SKATER_DUCKING_BOX[0], SKATER_DUCKING_BOX[1], SKATER_DUCKING_BOX[2], SKATER_DUCKING_BOX[3] };
+			}
+
+			// Moving: friction, gravity (0.02 a tick, falling at most 2 a tick), across then down
+			object.mSpeedX *= 0.988f;
+			if (object.mSpeedY < 2.0f)
+				object.mSpeedY += 0.02f;
+			object.mX += object.mSpeedX;
+			if (world.hitLeft(object) || object.mBox[0] + object.mX <= 0.0f)
+				skaterBounce(object);
+			const float viewRight = float(world.getViewWidth()) + world.getCameraX();
+			if (world.hitRight(object) || object.mBox[2] + object.mBox[0] + object.mX >= viewRight)
+				skaterBounce(object);
+			object.mY += object.mSpeedY;
+			if (world.hitCeiling(object))
+			{
+				object.mSpeedY = std::clamp(object.mSpeedY * -0.5f, 0.02f, 0.1f);
+				v[SKATER_JUMP_HOLD] = 0.0f;
+			}
+
+			// On the ground: stays, or jumps (1.2 a tick up; a platform's motion added)
+			bool onGround = false;
+			if (world.hitFloor(object, true))
+			{
+				object.mSpeedY = 0.0f;
+				if (v[SKATER_DUCKING] == 0.0f)
+				{
+					if (!(pressed & BUTTON_UP) && pressed < BUTTON_SHIFT)
+						onGround = true;
+					else
+					{
+						v[SKATER_JUMP_HOLD] = 80.0f;
+						object.mSpeedY = -1.2f;
+						if (const GameObject* platform = object.mRiding)
+							object.mSpeedX += platform->mX - platform->mLastX;
+					}
+				}
+			}
+
+			// A jump held: 1.4 a tick up for 40 ticks, then 1.6 for 40 more
+			if (v[SKATER_JUMP_HOLD] > 0.0f)
+			{
+				if (!(held & JUMP_BUTTONS))
+					v[SKATER_JUMP_HOLD] = 0.0f;
+				else
+				{
+					object.mSpeedY = (v[SKATER_JUMP_HOLD] >= 40.0f) ? -1.4f : -1.6f;
+					v[SKATER_JUMP_HOLD] -= 1.0f;
+				}
+			}
+
+			// The frames: 0-15 rolling, 16-27 pushing off, 28-32 going up, 34-36 coming down, 28-39 landing, 40-44
+			// ducking, 40-47 getting up
+			const float frame = object.mFrame;
+			if (v[SKATER_DUCKING] != 0.0f)
+				animateOnce(object, 40.0f, 5.0f, 0.12f);
+			else if (frame >= 40.0f && frame < 47.9f)
+				animateOnce(object, 40.0f, 8.0f, 0.12f);
+			else if (object.mSpeedY < 0.0f)
+				animateOnce(object, 28.0f, 5.0f, 0.08f);
+			else if (object.mSpeedY > 0.0f)
+			{
+				if (frame < 28.0f || frame >= 40.0f)
+					object.mFrame = 34.0f;
+				animateOnce(object, 28.0f, 9.0f, 0.08f);
+			}
+			else if (frame >= 28.0f && frame < 39.9f)
+				animateOnce(object, 28.0f, 12.0f, 0.12f);
+			else if (v[SKATER_PUSHING] == 0.0f)
+			{
+				ObjectWorld::animate(object, 0.0f, 16.0f, 0.08f);
+				// Rolling round three times with a key held: pushes off again
+				if (object.mSpeedX != 0.0f && object.mFrame < v[SKATER_LAST_FRAME] && ++v[SKATER_PUSHES] > 2.0f
+					&& (held & (BUTTON_LEFT | BUTTON_RIGHT)))
+					v[SKATER_PUSHING] = 1.0f;
+			}
+			else
+			{
+				ObjectWorld::animate(object, 16.0f, 12.0f, 0.12f);
+				if (object.mFrame < v[SKATER_LAST_FRAME])
+				{
+					v[SKATER_PUSHING] = 0.0f;
+					object.mFrame = 6.0f;
+				}
+				v[SKATER_PUSHES] = 0.0f;
+			}
+			v[SKATER_ON_GROUND] = onGround ? 1.0f : 0.0f;
+			v[SKATER_LAST_FRAME] = object.mFrame;
+		}
+
 		const Behaviour BEHAVIOURS[] = {
 			{ "_DrawDecors", drawDecorsCreate, nullptr, drawDecorsDraw },
+			{ "Skater", skaterCreate, skaterTick, nullptr },
 			{ "AnimDecor_Hamster", hamsterCreate, hamsterTick, hamsterDraw },
 			{ "AnimDecor_Fish", fishCreate, fishTick, nullptr },
 			{ "AnimDecor_Parrot", nullptr, parrotTick, nullptr },

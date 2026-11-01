@@ -392,8 +392,9 @@ namespace
 		const ObjectWorld::SheetLoader sheets = load;
 		ObjectWorld world;
 		world.begin(map, level, 640, 480, sheets);
+		world.setCamera(x, y, true);
 		for (int n = 0; n < 250; ++n)
-			world.tick(x, y);
+			world.tick();
 		world.draw(image, sheets, int(x), int(y));
 		const size_t drawn = world.getObjects().size();
 		if (!hanahanu::image::writePng(output, image))

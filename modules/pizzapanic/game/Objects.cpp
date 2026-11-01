@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <tuple>
 
 
 namespace hanatoka::pizzapanic
@@ -50,6 +51,10 @@ namespace hanatoka::pizzapanic
 		mMainTiles = (nullptr != mMainLayer) ? sheets(mMainLayer->mTileSet) : nullptr;
 		mPlayer = nullptr;
 		mTickCount = 0;
+		mPressed = 0;
+		mCameraX = 0.0f;
+		mCameraY = 0.0f;
+		mCameraFixed = false;
 		mUpdateMin = 0.0f;
 		mUpdateMax = 0.0f;
 		mPaths.clear();
@@ -68,9 +73,7 @@ namespace hanatoka::pizzapanic
 			const ObjectType* type = findObjectType(object.mType);
 			if (nullptr == type || type->mKind == ObjectKind::Decor || object.mLinks[1] >= 0)
 				continue;
-			const GameObject* made = create(*type, object.mX, object.mY, object.mValue != 0, &object);
-			if (nullptr != made && nullptr == mPlayer && object.mType == "Skater")
-				mPlayer = made;
+			create(*type, object.mX, object.mY, object.mValue != 0, &object);
 		}
 	}
 
@@ -96,33 +99,59 @@ namespace hanatoka::pizzapanic
 		return &made;
 	}
 
-	void ObjectWorld::tick(float cameraX, float cameraY)
+	void ObjectWorld::tick()
 	{
 		// Obj_UpdateAll: the next one taken first, so what a tick makes before it waits for the next tick
 		for (auto it = mObjects.begin(); it != mObjects.end();)
 		{
 			auto next = std::next(it);
+			it->mLastX = it->mX;
+			it->mLastY = it->mY;
+			it->mLastSpeedX = it->mSpeedX;
+			it->mLastSpeedY = it->mSpeedY;
 			if (nullptr != it->mBehaviour && nullptr != it->mBehaviour->mTick)
 				it->mBehaviour->mTick(*this, *it);
 			if (it->mDead)
 			{
+				for (GameObject& rider : mObjects)
+					if (rider.mRiding == &*it)
+						rider.mRiding = nullptr;
 				if (mPlayer == &*it)
 					mPlayer = nullptr;
 				mObjects.erase(it);
 			}
 			it = next;
 		}
-		// Game_Tick, a level: the update range from the camera kept in Main
-		mCameraY = cameraY;
+
+		// Game_Tick: the camera on the player (shortcut: a race's at x - 160 and a level's eased looks elsewhere,
+		// 0x911df4 / 0x911df8, not yet), then a level's update range from it
+		if (nullptr != mPlayer && !mCameraFixed)
+		{
+			mCameraX = mPlayer->mX - float(mViewWidth / 2);
+			mCameraY = mPlayer->mY - float(mViewHeight / 2);
+		}
 		if (mLevel && nullptr != mMainLayer)
 		{
-			float x = std::max(cameraX, 0.0f);
+			float x = std::max(mCameraX, 0.0f);
 			if (x > float((int(mMainLayer->mWidth) - 20) * MAP_TILE_SIZE))
 				x = float(mMainLayer->mWidth) * float(MAP_TILE_SIZE) - 640.0f;
 			mUpdateMin = x - 128.0f;
 			mUpdateMax = x + 768.0f;
 		}
+		// Camera_Set: kept in Main
+		if (nullptr != mMainLayer)
+			std::tie(mCameraX, mCameraY) = clampScroll(*mMainLayer, mCameraX, mCameraY, mViewWidth, mViewHeight);
+		mPressed = 0;
 		++mTickCount;
+	}
+
+	void ObjectWorld::setCamera(float x, float y, bool fixed)
+	{
+		if (mCameraFixed && !fixed)
+			return;
+		mCameraX = x;
+		mCameraY = y;
+		mCameraFixed = fixed;
 	}
 
 	void ObjectWorld::draw(Framebuffer& image, const SheetLoader& sheets, int cameraX, int cameraY) const
@@ -146,6 +175,137 @@ namespace hanatoka::pizzapanic
 				if (const GfxImage* sheet = context.mSheets(sprite.mType->mGfx))
 					drawSprite(context.mImage, *sheet, sprite.mType->mFrame, sprite.mX, sprite.mY, sprite.mType->mOriginX,
 						sprite.mType->mOriginY, sprite.mMirrored, context.mCameraX, context.mCameraY);
+	}
+
+	int32 ObjectWorld::tileSides(int column, int row) const
+	{
+		if (nullptr == mMainLayer || nullptr == mMainTiles || column < 0 || row < 0 || column >= int(mMainLayer->mWidth)
+			|| row >= int(mMainLayer->mHeight))
+			return 0;
+		const size_t tile = mMainLayer->mTiles[size_t(row) * mMainLayer->mWidth + size_t(column)];
+		return (tile < mMainTiles->mFrames.size()) ? mMainTiles->mFrames[tile].mProperty : 0;
+	}
+
+	// The four sweeps, as the game's: the tiles along the box's side every 32 pixels from its start, then its last
+	// pixel's; only when the box was clear of that tile column (row) before the tick and moved towards it. Tile indices
+	// by C's division (towards zero). The platforms (list 16) only stop a box from above: every object is made with
+	// sides 4 (Obj_Create) and no type changes them, so the game's checks of them for walls and ceilings never hit
+	// (left out)
+
+	bool ObjectWorld::hitLeft(GameObject& object) const
+	{
+		const auto& box = object.mBox;
+		const int column = int(object.mX + box[0]) / MAP_TILE_SIZE;
+		if (float(column * MAP_TILE_SIZE + 31) > object.mLastX + box[0] || object.mX >= object.mLastX)
+			return false;
+		const int top = int(object.mY + box[1]);
+		const int rows = int(box[3] + 32.0f - 1.0f) / MAP_TILE_SIZE;
+		const int last = int(object.mY + box[1] + box[3] - 1.0f) / MAP_TILE_SIZE;
+		for (int n = 0; n <= rows; ++n)
+		{
+			const int row = (n < rows) ? (top + n * MAP_TILE_SIZE) / MAP_TILE_SIZE : last;
+			if (tileSides(column, row) & SIDE_WALLS)
+			{
+				object.mX = float((column + 1) * MAP_TILE_SIZE - int(box[0]));
+				return true;
+			}
+		}
+		return false;
+	}
+
+	bool ObjectWorld::hitRight(GameObject& object) const
+	{
+		const auto& box = object.mBox;
+		const float right = box[2] + box[0];
+		const int column = int(object.mX + right) / MAP_TILE_SIZE;
+		if (object.mLastX + right > float(column * MAP_TILE_SIZE + 1) || object.mLastX >= object.mX)
+			return false;
+		const int top = int(object.mY + box[1]);
+		const int rows = int(box[3] + 32.0f - 1.0f) / MAP_TILE_SIZE;
+		const int last = int(object.mY + box[1] + box[3] - 1.0f) / MAP_TILE_SIZE;
+		for (int n = 0; n <= rows; ++n)
+		{
+			const int row = (n < rows) ? (top + n * MAP_TILE_SIZE) / MAP_TILE_SIZE : last;
+			if (tileSides(column, row) & SIDE_WALLS)
+			{
+				object.mX = float(column * MAP_TILE_SIZE - int(right));
+				return true;
+			}
+		}
+		return false;
+	}
+
+	bool ObjectWorld::hitCeiling(GameObject& object) const
+	{
+		const auto& box = object.mBox;
+		const int row = int(object.mY + box[1]) / MAP_TILE_SIZE;
+		if (float(row * MAP_TILE_SIZE + 31) > object.mLastY + box[1] || object.mY >= object.mLastY)
+			return false;
+		const int left = int(object.mX + box[0]);
+		const int columns = int(box[2] + 32.0f - 1.0f) / MAP_TILE_SIZE;
+		const int last = int(object.mX + box[0] + box[2] - 1.0f) / MAP_TILE_SIZE;
+		for (int n = 0; n <= columns; ++n)
+		{
+			const int column = (n < columns) ? (left + n * MAP_TILE_SIZE) / MAP_TILE_SIZE : last;
+			if (tileSides(column, row) & SIDE_CEILING)
+			{
+				object.mY = float((row + 1) * MAP_TILE_SIZE - int(box[1]));
+				return true;
+			}
+		}
+		return false;
+	}
+
+	bool ObjectWorld::hitFloor(GameObject& object, bool ride)
+	{
+		const auto& box = object.mBox;
+		const float bottom = box[3] + box[1];
+		const int row = int(object.mY + bottom) / MAP_TILE_SIZE;
+		const float rowTop = float(row * MAP_TILE_SIZE + 1);
+
+		// A platform whose top the box's bottom came down through: those at or above the tile row's top first, after
+		// the tiles those below it (shortcut: in drawing order, not the order they joined list 16)
+		const auto platform = [&](bool above) -> bool
+		{
+			for (GameObject& other : mObjects)
+			{
+				if (&other == &object || !(other.mBoxLists & 16) || !(other.mSides & SIDE_CEILING))
+					continue;
+				const float top = other.mBox[1] + other.mY;
+				if ((top <= rowTop) != above)
+					continue;
+				if (other.mX + other.mBox[0] < object.mX + box[2] + box[0] && object.mX + box[0] < other.mBox[2] + other.mX + other.mBox[0]
+					&& top < object.mY + bottom && object.mY + box[1] < other.mBox[3] + other.mBox[1] + other.mY
+					&& bottom + object.mLastY <= other.mLastY + other.mBox[1] + 0.01f)
+				{
+					object.mY = top - bottom;
+					if (ride)
+						object.mRiding = &other;
+					return true;
+				}
+			}
+			return false;
+		};
+		if (platform(true))
+			return true;
+		if (bottom + object.mLastY <= rowTop && object.mLastY < object.mY)
+		{
+			if (nullptr == mMainLayer || row < 0 || row >= int(mMainLayer->mHeight))
+				return false;
+			const int left = int(object.mX + box[0]);
+			const int columns = int(box[2] + 32.0f - 1.0f) / MAP_TILE_SIZE;
+			const int last = int(object.mX + box[0] + box[2] - 1.0f) / MAP_TILE_SIZE;
+			for (int n = 0; n <= columns; ++n)
+			{
+				const int column = (n < columns) ? (left + n * MAP_TILE_SIZE) / MAP_TILE_SIZE : last;
+				if (tileSides(column, row) & SIDE_FLOOR)
+				{
+					object.mY = float(row * MAP_TILE_SIZE - int(bottom));
+					return true;
+				}
+			}
+		}
+		return platform(false);
 	}
 
 	bool ObjectWorld::isTileSolid(float x, float y) const

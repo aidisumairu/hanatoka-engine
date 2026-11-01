@@ -13,7 +13,7 @@ Projects: `airstrike-3d-ii` (`AirStrike3D II.exe` 2.51), `airstrike-3d-ii-gulf-t
 2.71: the built-ins only so far), `airstrike-3d` (`AirStrike3D.orig.exe`, the January 2007 build) and
 `airstrike-3d-october` (`AirStrike3D.exe`, the October build, 2026-10-26); `pizza-panic` (`PizzaPanic.exe` 1.02, 2026-10-28). `docs/re/airstrike-3d.md` covers both
 AirStrike 3D builds: the rows tagged with a build hold in that build only, so give names.py the build's name
-(`January` / `October`) for those two projects. Last applied 2026-10-26 (the AirStrike four), 2026-10-29 (`pizza-panic`, 183 names).
+(`January` / `October`) for those two projects. Last applied 2026-10-26 (the AirStrike four), 2026-11-01 (`pizza-panic`, 212 names).
 
 Create a project (PowerShell; Ghidra 12.1, JDK 21):
 

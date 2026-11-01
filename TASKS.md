@@ -66,7 +66,9 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
       the objects run (2026-10-29: `ObjectWorld` as `Obj_Create` / `Obj_UpdateAll` / `Obj_DrawAll`, the ambient types
       of Level01: hamster, fish, parrot, eyes, chili, fire post with its path and water drops; three tests); the
       player-dependent types (Exit, DropOffPoint, Chili taken) with the player
-- [ ] The player, customers and pizzas, coins, the enemies of the first levels, the original's rules as read
+- [ ] The player (2026-11-01: `Skater_Func`'s movement: lean, push, coast, jump, duck, frames; the tile and platform
+      sweeps by the tiles' sides; the camera following; the keys as buttons; a test), customers and pizzas, coins, being
+      hurt, the subway, races, the enemies of the first levels, the original's rules as read
 - [ ] The HUD, the level's end (score, coins, retry)
 - [ ] Sound effects and music
 

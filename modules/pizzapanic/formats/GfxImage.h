@@ -37,7 +37,7 @@ namespace hanatoka::pizzapanic
 		int32 mFullWidth = 0;
 		int32 mFullHeight = 0;
 		uint32 mFlags = 0;							// sheets: bit 0, no mirrored copy; tile sets: 1 keyed, 2 opaque, else not drawn
-		int32 mProperty = 0;						// tile sets: non-zero solid (0x423430; 2 or 7: to read)
+		int32 mProperty = 0;						// tile sets: the sides it stops (bits): 1 walls, 2 floor (from above), 4 ceiling
 	};
 
 	struct GfxImage

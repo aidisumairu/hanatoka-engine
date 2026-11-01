@@ -1,4 +1,4 @@
-# Checkpoint — 2026-10-29 (Pizza Panic: P0 to P3 done; P4 under way: the layers drawn, the objects run)
+# Checkpoint — 2026-11-01 (Pizza Panic: P0 to P3 done; P4 under way: the layers drawn, the objects run, the skater moves)
 
 Start here each session. Then [docs/design.md](docs/design.md), [TASKS.md](TASKS.md) and
 [docs/reverse-engineering.md](docs/reverse-engineering.md).
@@ -147,9 +147,25 @@ Skater as placed, our own random numbers, the collision lists not kept. `drawSpr
 and `2650 0`, `4200 300`): the fire hydrant's jet rising and falling, the chili's turning ring, the eyes in the bin
 looking left. Compare with the original.
 
-1. **P4 next**: the player: the skater's function (0x403e80; `g_player`, its box in list 1), `Game_Tick`'s state 0
-   (the camera following, the level's updates 0x403600, 0x411580, 0x415dd0, 0x403a60, 0x416720, 0x402210), the
-   input; then the collisions (`Obj_FindOverlap`), `Chili` taken, `DropOffPoint` (deliveries), `Exit`.
+**P4, the skater (2026-11-01)**: `Skater_Func` (0x403e80) read whole and its movement written (`Skater` in
+`ObjectBehaviours.cpp`): the lean from the cursor keys (±25 a tick, ±256; past 128, or 64 from a stop, it pushes off
+towards lean / 256 a tick, else coasts 0.008 a tick), friction 0.988, gravity 0.02 to 2, the jump (up / shift / control /
+space: −1.2, held 80 ticks higher), ducking (down), its frames; the four sweeps against Main's tiles by their sides
+(the tile sets' CTBL value is bits: 1 walls, 2 floor, 4 ceiling; `Obj_HitLeft` … `Obj_HitFloor`) and the platforms
+(list 16: every object is made with sides 4, landed on from above, so the skater rides the fire posts' jets); walls and
+the view's edges bounce it back. `Game_Tick`'s camera follows the player (x − 320, y − 240; `Camera_Set` keeps it in
+Main), the buttons from the keyboard (`Game_ViewDraw`'s 7: held, pressed). The level's updates read and named
+(messages, the end panel, pause, cheats, the looping sounds). Shortcuts (in the code): coins in the tiles, being hurt,
+the subway's fall, races, the level's end, speed-ups, the mouse, the settings' keys, the sounds; the eased looks of the
+camera. 29 names (212, applied). A test (183 in all).
+
+**To test (the user)**: `pizzapanic.exe -map=Level01`: the cursor keys skate left and right (pushing off, coasting to a
+stop), up / space jump (higher while held), down ducks; the camera follows; the skater lands on the pavement and the
+shop roofs, bounces off walls, and rides a fire hydrant's jet up and down. Compare the feel with the original.
+
+1. **P4 next**: the coins (`Skater_TakeCoins`: tiles 300-311 in a working copy of Main, the effects 0x8fc844 /
+   0x90366c), `Chili` taken (`Obj_FindOverlap`), `DropOffPoint` (deliveries) and `Exit` (the level's end), being hurt
+   (list 4) and the first enemies, the subway's fall; then the HUD.
 
 Known so far (first look, 2026-10-28): `PizzaPanic.exe` 311 KB, not packed, linked 2007-01-30, imports DirectDraw,
 FMOD 3 (`fmod.dll` beside it), winmm; data loose: `Maps/` (72: Level01-47 without 38-40, Race51-69, the menus),

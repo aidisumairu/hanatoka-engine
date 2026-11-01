@@ -7,6 +7,7 @@
 #include "framework/Test.h"
 #include "pizzapanic/game/Objects.h"
 
+#include <algorithm>
 #include <cmath>
 
 
@@ -85,12 +86,14 @@ HANATOKA_TEST(Objects_World)
 	HANATOKA_CHECK((++it)->mType->mName == "Skater");
 	HANATOKA_CHECK(world.getPlayer() == &*it);
 
-	// 34 ticks: the parrot's frame 42 + 34 × 0.03; the eyes look left and up at the skater, clamped
+	// 34 ticks: the parrot's frame 42 + 34 × 0.03; the eyes look left and up at the skater, clamped (it falls, nothing
+	// below: 0.02 faster a tick; the eyes, before it in the list, saw it after 33)
 	for (int n = 0; n < 34; ++n)
-		world.tick(0.0f, 0.0f);
+		world.tick();
 	HANATOKA_CHECK_EQUAL(world.getTickCount(), 34u);
 	HANATOKA_CHECK_EQUAL(int(parrot.mFrame), 43);
-	HANATOKA_CHECK(near(eyes.mVars[0], -2.0f) && near(eyes.mVars[1], -1.0f) && near(eyes.mVars[2], -1.0f));
+	const float fallen = 50.0f + 0.02f * 33.0f * 34.0f / 2.0f;
+	HANATOKA_CHECK(near(eyes.mVars[0], -2.0f) && near(eyes.mVars[1], -1.0f) && near(eyes.mVars[2], (fallen - 100.0f) * 0.02f));
 }
 
 HANATOKA_TEST(Objects_AnimateAndPool)
@@ -113,6 +116,58 @@ HANATOKA_TEST(Objects_AnimateAndPool)
 
 	// The drops fall until 50 pixels below the screen: all gone
 	for (int n = 0; n < 1000; ++n)
-		world.tick(0.0f, 0.0f);
+		world.tick();
 	HANATOKA_CHECK(world.getObjects().empty());
+}
+
+HANATOKA_TEST(Objects_Skater)
+{
+	// Main: 20 × 10 tiles, a floor along row 8 (y 256) and a wall at column 15 (x 480) on rows 6 and 7
+	GfxImage tiles;
+	tiles.mFrames.resize(2);
+	tiles.mFrames[1].mProperty = SIDE_WALLS | SIDE_FLOOR | SIDE_CEILING;
+	MapFile map;
+	MapLayer& main = map.mLayers.emplace_back();
+	main.mName = "Main";
+	main.mTileSet = "Tiles";
+	main.mWidth = 20;
+	main.mHeight = 10;
+	main.mTiles.assign(200, 0);
+	for (size_t x = 0; x < 20; ++x)
+		main.mTiles[8 * 20 + x] = 1;
+	main.mTiles[6 * 20 + 15] = 1;
+	main.mTiles[7 * 20 + 15] = 1;
+	map.mObjects.push_back(makeObject("Skater", 100.0f, 100.0f));
+	ObjectWorld world;
+	world.begin(map, false, 640, 480, [&](const std::string& path) { return (path == "Tiles") ? &tiles : nullptr; });
+	const GameObject& skater = *world.getPlayer();
+
+	// Falls onto the floor: its box's bottom (1 below its place) on the tile's top
+	for (int n = 0; n < 300; ++n)
+		world.tick();
+	HANATOKA_CHECK(near(skater.mY, 255.0f) && skater.mSpeedY == 0.0f && skater.mSpeedX == 0.0f);
+
+	// Right held: speeds up towards 1 a tick, then the wall throws it back (its box's right on the wall's left)
+	float furthest = 0.0f;
+	bool thrown = false;
+	world.setButtons(BUTTON_RIGHT, BUTTON_RIGHT);
+	for (int n = 0; n < 1000 && !thrown; ++n)
+	{
+		world.tick();
+		furthest = std::max(furthest, skater.mX);
+		thrown = skater.mSpeedX < 0.0f;
+	}
+	HANATOKA_CHECK(thrown && near(furthest, 460.0f) && near(skater.mY, 255.0f));
+
+	// Up pressed: jumps, held higher, lands again
+	world.setButtons(BUTTON_UP, BUTTON_UP);
+	world.tick();
+	HANATOKA_CHECK(skater.mSpeedY < 0.0f);
+	float highest = skater.mY;
+	for (int n = 0; n < 1000; ++n)
+	{
+		world.tick();
+		highest = std::min(highest, skater.mY);
+	}
+	HANATOKA_CHECK(highest < 255.0f - 100.0f && near(skater.mY, 255.0f));
 }

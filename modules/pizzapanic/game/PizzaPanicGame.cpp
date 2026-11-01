@@ -6,9 +6,13 @@
 
 #include "hanahanu/core/File.h"
 #include "hanahanu/core/Log.h"
+#include "hanahanu/platform/Input.h"
 #include "hanahanu/platform/Platform.h"
 
+#include <SDL3/SDL_scancode.h>
+
 #include <algorithm>
+#include <initializer_list>
 #include <utility>
 
 
@@ -72,19 +76,8 @@ namespace hanatoka::pizzapanic
 		// shortcut: a level by its name (Level*, Race*), until Fade_Update's states are read; only levels make _DrawDecors
 		const bool level = name.starts_with("Level") || name.starts_with("Race");
 
-		// shortcut: the camera centred on the skater as placed, until the player runs (P4)
-		mCameraX = 0.0f;
-		mCameraY = 0.0f;
-		for (const MapObject& object : mMap.mObjects)
-		{
-			if (object.mType == "Skater")
-			{
-				mCameraX = object.mX - 320.0f;
-				mCameraY = object.mY - 240.0f;
-				break;
-			}
-		}
 		mObjects.begin(mMap, level, 640, 480, mSheets);
+		mHeld = 0;
 		HANAHANU_LOG_INFO("Map {}: {} layers, {} objects", name, mMap.mLayers.size(), mMap.mObjects.size());
 	}
 
@@ -110,8 +103,8 @@ namespace hanatoka::pizzapanic
 		image.fill(0);
 		if (mMap.mLayers.empty())
 			return;
-		const auto [cameraX, cameraY] = clampScroll(mMap.mLayers[findMainLayer(mMap)], mCameraX, mCameraY,
-			image.getWidth(), image.getHeight());
+		const auto [cameraX, cameraY] = clampScroll(mMap.mLayers[findMainLayer(mMap)], mObjects.getCameraX(),
+			mObjects.getCameraY(), image.getWidth(), image.getHeight());
 		for (const MapLayer& layer : mMap.mLayers)
 		{
 			const GfxImage* tiles = loadGfx(layer.mTileSet);
@@ -132,14 +125,25 @@ namespace hanatoka::pizzapanic
 		mTicks = mTimeStep.advance(int64(mClockMs));
 		applyPendingMap();
 
-		// Game_ViewDraw: the objects' ticks; shortcut: the camera stays where the map put it, until the player runs (P4)
-		if (!mMap.mLayers.empty())
+		// Game_ViewDraw: the buttons (shortcut: the default keys, not the settings' own; no joystick or mouse yet), then
+		// the objects' ticks
+		uint32 held = 0;
+		if (const platform::Input* input = context.mInput)
 		{
-			const auto [cameraX, cameraY] = clampScroll(mMap.mLayers[findMainLayer(mMap)], mCameraX, mCameraY,
-				context.mImage->getWidth(), context.mImage->getHeight());
-			for (uint32 n = 0; n < mTicks; ++n)
-				mObjects.tick(cameraX, cameraY);
+			const std::pair<uint32, std::initializer_list<int>> keys[] = {
+				{ BUTTON_LEFT, { SDL_SCANCODE_LEFT } }, { BUTTON_RIGHT, { SDL_SCANCODE_RIGHT } },
+				{ BUTTON_UP, { SDL_SCANCODE_UP } }, { BUTTON_DOWN, { SDL_SCANCODE_DOWN } },
+				{ BUTTON_SHIFT, { SDL_SCANCODE_LSHIFT, SDL_SCANCODE_RSHIFT } },
+				{ BUTTON_CONTROL, { SDL_SCANCODE_LCTRL, SDL_SCANCODE_RCTRL } }, { BUTTON_SPACE, { SDL_SCANCODE_SPACE } } };
+			for (const auto& [button, scancodes] : keys)
+				for (const int scancode : scancodes)
+					if (input->isKeyDown(scancode))
+						held |= button;
 		}
+		mObjects.setButtons(held, held & ~mHeld);
+		mHeld = held;
+		for (uint32 n = 0; n < mTicks; ++n)
+			mObjects.tick();
 
 		drawView(*context.mImage);
 

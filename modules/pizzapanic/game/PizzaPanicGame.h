@@ -5,7 +5,8 @@
 *	The first start sets up the data (Maps/, Graphics/, TileSets/, Audio/, wordlist.txt; no executable: the user,
 *	2026-10-28), later starts play from that copy. The frame as the original's `Game_Frame`: the time step in 4 ms ticks
 *	(TimeStep.h), the pending map switched to (from `Loading`, or `-map=<name>`), the map's layers drawn by the
-*	camera (MapView.h) and the objects over them, run tick by tick (Objects.h); the volumes from
+*	camera (MapView.h) and the objects over them, run tick by tick (Objects.h) with the keys as the game's buttons; the
+*	camera following the player; the volumes from
 *	settings.bin (the user folder's, else the defaults). The dev mode's Files panel (DevPanels.h) views the formats and
 *	plays the sounds through the game's mixer.
 *
@@ -69,9 +70,8 @@ namespace hanatoka::pizzapanic
 		std::string mPendingMap;					// empty: none
 		std::string mMapName;
 		MapFile mMap;
-		float mCameraX = 0.0f;						// the view's top left in the map (Camera_Set keeps it in Main)
-		float mCameraY = 0.0f;
-		ObjectWorld mObjects;
+		ObjectWorld mObjects;						// and the camera
+		uint32 mHeld = 0;							// the buttons held last frame
 		ObjectWorld::SheetLoader mSheets;			// loadGfx
 		std::map<std::string, std::unique_ptr<GfxImage>> mImages;		// tile sets and sheets, by path
 		float mMusicGain = 1.0f;

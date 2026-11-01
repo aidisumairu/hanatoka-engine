@@ -4,13 +4,15 @@
 *	among equals), each tick run in that order (`Obj_UpdateAll`; the dead removed after their tick), then drawn in that
 *	order (`Obj_DrawAll`: the frame when visible, then the type's own drawing). A type's function gets three messages:
 *	made (0), a tick (1), drawn (2); here a Behaviour (ObjectBehaviours.cpp) with a function per message, by type name.
-*	A level's decors are drawn by its `_DrawDecors` object.
+*	A level's decors are drawn by its `_DrawDecors` object. After the objects' ticks the camera follows the player
+*	(`Game_Tick`) and is kept in the Main layer (`Camera_Set`).
 *
 *	  ObjectWorld world;
 *	  world.begin(map, level, 640, 480, loadSheet);
+*	  world.setButtons(held, pressed);			// BUTTON_LEFT …, the frame's
 *	  for (uint32 n = 0; n < ticks; ++n)
-*	      world.tick(cameraX, cameraY);
-*	  world.draw(image, loadSheet, int(cameraX), int(cameraY));
+*	      world.tick();
+*	  world.draw(image, loadSheet, int(world.getCameraX()), int(world.getCameraY()));
 */
 
 #pragma once
@@ -37,6 +39,21 @@ namespace hanatoka::pizzapanic
 	inline constexpr size_t MAX_OBJECTS = 512;		// Obj_Create's pool
 	inline constexpr const char* SPRITES_GFX = "Graphics/Sprites.gfx";		// the sheet most types draw from (0x8fc638)
 
+	// The buttons (Game_ViewDraw's 0x915208 held, 0x9149ec pressed): the keys from the settings, by default the cursor
+	// keys, shift, control and space
+	inline constexpr uint32 BUTTON_LEFT = 1;
+	inline constexpr uint32 BUTTON_RIGHT = 2;
+	inline constexpr uint32 BUTTON_UP = 4;
+	inline constexpr uint32 BUTTON_DOWN = 8;
+	inline constexpr uint32 BUTTON_SHIFT = 16;
+	inline constexpr uint32 BUTTON_CONTROL = 32;
+	inline constexpr uint32 BUTTON_SPACE = 64;
+
+	// A tile's sides (its tile set frame's CTBL value, GfxFrame::mProperty) and an object's (+0x5c, 4 from Obj_Create)
+	inline constexpr int32 SIDE_WALLS = 1;
+	inline constexpr int32 SIDE_FLOOR = 2;			// landed on from above
+	inline constexpr int32 SIDE_CEILING = 4;		// tiles: hit from below; objects: landed on from above
+
 	struct Behaviour;
 
 	// One of the 512 0x150-byte records; the record's offsets in the comments
@@ -51,12 +68,18 @@ namespace hanatoka::pizzapanic
 		float mX = 0.0f;							// +0x7c, +0x80
 		float mY = 0.0f;
 		float mFrame = 0.0f;						// +0x84: the frame drawn (truncated)
+		float mLastX = 0.0f;						// +0xa0 … +0xac: the position and speed before this tick (Obj_UpdateAll)
+		float mLastY = 0.0f;
+		float mLastSpeedX = 0.0f;
+		float mLastSpeedY = 0.0f;
+		GameObject* mRiding = nullptr;				// +0x6c: the platform landed on this tick (hitFloor)
 		float mPathPosition = 0.0f;					// +0x78: along the map object's path, in segments
 		float mSpeedX = 0.0f;						// +0x98, +0x9c
 		float mSpeedY = 0.0f;
 		std::array<float, 16> mVars {};				// +0xc8 + 4n: the type's own (each behaviour names its own)
 		std::array<float, 4> mBox {};				// +0xb4: left, top (from the position), width, height
 		uint32 mBoxLists = 0;						// +0xb0: the collision lists the box is in (bits)
+		int32 mSides = SIDE_CEILING;				// +0x5c: in list 16, a platform landed on from above
 	};
 
 	// A map object's path (`Map_BuildPath`): Catmull-Rom control points through the object's place and its points, and
@@ -108,17 +131,31 @@ namespace hanatoka::pizzapanic
 		// Obj_Create: null when the 512 are taken
 		GameObject* create(const ObjectType& type, float x, float y, bool mirrored, const MapObject* mapObject = nullptr);
 
-		// One tick: every object's (Obj_UpdateAll), then a level's update range round the camera (Game_Tick)
-		void tick(float cameraX, float cameraY);
+		// The frame's buttons: held, and pressed this frame (seen by the frame's first tick only)
+		void setButtons(uint32 held, uint32 pressed)	{ mHeld = held; mPressed = pressed; }
+		uint32 getHeld() const							{ return mHeld; }
+		uint32 getPressed() const						{ return mPressed; }
+
+		// One tick: every object's (Obj_UpdateAll), then the camera following the player and a level's update range
+		// round it (Game_Tick), the camera kept in Main (Camera_Set)
+		void tick();
+
+		// The camera (g_cameraX, 0x913990: the view's top left in the map); fixed: it doesn't follow the player (the
+		// tool's render)
+		void setCamera(float x, float y, bool fixed = false);
+		float getCameraX() const						{ return mCameraX; }
+		float getCameraY() const						{ return mCameraY; }
+		int getViewWidth() const						{ return mViewWidth; }
+		int getViewHeight() const						{ return mViewHeight; }
 
 		// Obj_DrawAll
 		void draw(Framebuffer& image, const SheetLoader& sheets, int cameraX, int cameraY) const;
 
 		const std::list<GameObject>& getObjects() const	{ return mObjects; }
 		uint32 getTickCount() const						{ return mTickCount; }
-		float getCameraY() const						{ return mCameraY; }
-		// g_player; shortcut: the map's Skater as placed, until its function runs (P4)
+		// g_player: the Skater (its function sets it when made)
 		const GameObject* getPlayer() const				{ return mPlayer; }
+		void setPlayer(const GameObject* player)		{ mPlayer = player; }
 
 		// 0x402360: the object's x inside the level's update range (the camera's x kept in Main, −128 … +768)
 		bool isInUpdateRange(const GameObject& object) const	{ return object.mX > mUpdateMin && object.mX < mUpdateMax; }
@@ -128,6 +165,14 @@ namespace hanatoka::pizzapanic
 
 		// 0x423430: Main's tile at a map pixel is solid (its frame's tenth CTBL dword non-zero); outside: not
 		bool isTileSolid(float x, float y) const;
+
+		// The box's moves stopped by Main's tiles (by their sides) and by the platforms (list 16), the box put back
+		// against what it hit: moving left (0x422120) and right (0x422440) by walls, up by ceilings (0x422750), down by
+		// floors and platforms (0x422a60: riding, the platform kept in mRiding)
+		bool hitLeft(GameObject& object) const;
+		bool hitRight(GameObject& object) const;
+		bool hitCeiling(GameObject& object) const;
+		bool hitFloor(GameObject& object, bool ride);
 
 		// 0x422e90: along the object's path at speed pixels a tick; turns the object to its motion's side
 		void moveAlongPath(GameObject& object, float speed);
@@ -141,6 +186,9 @@ namespace hanatoka::pizzapanic
 		void drawDecors(const DrawContext& context) const;
 
 	private:
+		int32 tileSides(int column, int row) const;		// Main's tile's; outside the layer 0
+
+	private:
 		std::list<GameObject> mObjects;				// in drawing order
 		std::vector<ObjectPath> mPaths;				// by map object
 		const MapFile* mMap = nullptr;
@@ -152,7 +200,11 @@ namespace hanatoka::pizzapanic
 		bool mLevel = false;
 		const GameObject* mPlayer = nullptr;
 		uint32 mTickCount = 0;						// g_tickCount: ticks since the map began
+		uint32 mHeld = 0;
+		uint32 mPressed = 0;
+		float mCameraX = 0.0f;
 		float mCameraY = 0.0f;
+		bool mCameraFixed = false;
 		float mUpdateMin = 0.0f;					// 0x911e38, 0x8fc6bc
 		float mUpdateMax = 0.0f;
 		std::minstd_rand mRandom;
