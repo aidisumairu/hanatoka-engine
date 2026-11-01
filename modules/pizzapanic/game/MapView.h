@@ -65,8 +65,8 @@ namespace hanatoka::pizzapanic
 
 	// `Obj_DrawFrame`: a frame keyed into the image, its full box's (originX, originY) fraction at the map's (x, y); mirrored
 	// from the sheet's mirrored copy (each frame mirrored in place but those of flags bit 0) when it has one; nothing at
-	// or below the image's row clipBottom (`Gfx_SetClip`)
+	// or below the image's row clipBottom, nor above clipTop (`Gfx_SetClip`)
 	void drawSprite(Framebuffer& image, const GfxImage& sheet, int frame, float x, float y, float originX, float originY,
-		bool mirrored, int cameraX, int cameraY, int clipBottom = INT_MAX);
+		bool mirrored, int cameraX, int cameraY, int clipBottom = INT_MAX, int clipTop = 0);
 
 }

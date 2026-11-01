@@ -12,6 +12,7 @@
 #include <SDL3/SDL_scancode.h>
 
 #include <algorithm>
+#include <cstdlib>
 #include <initializer_list>
 #include <utility>
 
@@ -77,6 +78,10 @@ namespace hanatoka::pizzapanic
 		const bool level = name.starts_with("Level") || name.starts_with("Race");
 
 		mObjects.begin(mMap, level, 640, 480, mSheets);
+		LevelState& state = mObjects.getLevel();
+		state.mRace = name.starts_with("Race");
+		if (name.starts_with("Level"))
+			state.mNumber = std::atoi(name.c_str() + 5);
 		mHeld = 0;
 		HANAHANU_LOG_INFO("Map {}: {} layers, {} objects", name, mMap.mLayers.size(), mMap.mObjects.size());
 	}
@@ -119,6 +124,9 @@ namespace hanatoka::pizzapanic
 		}
 		// The objects after the last layer (g_objectLayer)
 		mObjects.draw(image, mSheets, int(cameraX), int(cameraY));
+		// Game_DrawHud
+		if (mObjects.isLevel())
+			drawLevelHud(mObjects, image, mSheets, int(cameraX), int(cameraY));
 	}
 
 	void PizzaPanicGame::runFrame(app::FrameContext& context)
@@ -145,8 +153,13 @@ namespace hanatoka::pizzapanic
 		}
 		mObjects.setButtons(held, held & ~mHeld);
 		mHeld = held;
+		const bool exitReached = mObjects.getLevel().mExitReached;
 		for (uint32 n = 0; n < mTicks; ++n)
 			mObjects.tick();
+		// shortcut: the level's end (0x8fc6fc: the end panel, the fade to the world map) only logged
+		if (!exitReached && mObjects.getLevel().mExitReached)
+			HANAHANU_LOG_INFO("Map {}: the exit reached, {} customers served, {} tips", mMapName,
+				mObjects.getLevel().mDelivered, mObjects.getLevel().mTips);
 
 		drawView(*context.mImage);
 

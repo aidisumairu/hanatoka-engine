@@ -396,6 +396,8 @@ namespace
 		for (int n = 0; n < 250; ++n)
 			world.tick();
 		world.draw(image, sheets, int(x), int(y));
+		if (level)
+			drawLevelHud(world, image, sheets, int(x), int(y));
 		const size_t drawn = world.getObjects().size();
 		if (!hanahanu::image::writePng(output, image))
 		{

@@ -1,4 +1,4 @@
-# Checkpoint — 2026-11-01 (Pizza Panic: P0 to P3 done; P4 under way: the layers drawn, the objects run, the skater moves)
+# Checkpoint — 2026-11-02 (Pizza Panic: P0 to P3 done; P4 under way: the layers drawn, the objects run, the skater moves, the customers served)
 
 Start here each session. Then [docs/design.md](docs/design.md), [TASKS.md](TASKS.md) and
 [docs/reverse-engineering.md](docs/reverse-engineering.md).
@@ -184,9 +184,29 @@ frame (`Text_Draw`: code − 32 + first). Shortcuts: the first touch's sound and
 **To test (the user)**: `pizzapanic.exe -map=Level01`: skate right to the chili (about x 2650, on the roofs): touched, it
 blinks with its ring spinning in and out, then bursts into smoke and a splash of drops. Compare with the original.
 
-1. **P4 next**: `DropOffPoint` (deliveries) and `Exit` (the level's end), being hurt (list 4, `Obj_FindOverlap4`) and
-   the first enemies (they make `_EnemySmoke` with points), the subway's fall; then the HUD (the coins and score) and
-   the level's texts.
+**P4, the deliveries (2026-11-02)**: the customers (`DropOffPoint_Func`, all eight looks): served one after another by
+their map object's first int, the current one shown with its speech bubble over the map and the arrow on it; touched,
+`_DeliveredPizza` blinks in the HUD's pizzas 250 ticks and flies to it, the skater held 1450 ticks (no steering nor
+jumps, slowing to a stop: 0x8fea10), the camera's y eased to look at it (`Game_Tick`'s look); 450 ticks later
+`_Reciept` unrolls its lines (clipped at its line: `drawSprite`'s new clip top), throws 5 `_BonusCoins` at 900 (taken:
+`_FlyingCoin` to the HUD, `Level_AddTips`, counted in one every 25 ticks), rolls up at 1000 and makes the next customer
+current. `Exit` opens when none is left (level 1: 6 tips too) and ends the level (only logged for now). The level's
+HUD (`Level_DrawHud`, `drawLevelHud`): the message-1024 overlays, the score, the tips taken and needed, a pizza a
+customer left, the arrow (`Arrow.gfx`). Correction: 0x911de0 is the tips taken, not pizzas carried (`Skater_Hurt` loses
+one as `_LostCoin`). The level's state in `LevelState` (`ObjectWorld::getLevel`); the level's number from the map's
+name. Shortcuts (in the code): the sounds, the texts (5, 51), the receipt's Enter / mouse skip, the start panel, the
+profile's per-level count, the level's end. 23 names (248, applied). Two tests (187 in all).
+
+**To test (the user)**: `pizzapanic.exe -map=Level01`: the HUD (score, $1 × 0, NEED: 6, two pizzas top right, the arrow
+pointing right); skate right to the first customer (the door at x 2464): touch them, the pizza blinks in the HUD and
+flies to them, the camera looks, the skater stops; the receipt unrolls line by line (space skips to the coins), five
+coins bounce out, take them (they fly to the tips counter); the receipt rolls up, the arrow points on to the second
+customer (x 4160), then to the exit (x 4656); touching it logs "the exit reached" in log.txt. Compare with the original
+(the receipt's place and timing, the coins' bounces, the camera's look).
+
+1. **P4 next**: being hurt (list 4, `Obj_FindOverlap4`, `_LostCoin`) and the first enemies (they make `_EnemySmoke`
+   with points), the subway's fall; the level's end (0x8fc6fc: `Level_SetDone`, the end panel, the fade back to the
+   world map); the level's texts (`Level_Messages`, the message above the player); the start panel.
 
 Known so far (first look, 2026-10-28): `PizzaPanic.exe` 311 KB, not packed, linked 2007-01-30, imports DirectDraw,
 FMOD 3 (`fmod.dll` beside it), winmm; data loose: `Maps/` (72: Level01-47 without 38-40, Race51-69, the menus),

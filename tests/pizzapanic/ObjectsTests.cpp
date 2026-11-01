@@ -238,3 +238,73 @@ HANATOKA_TEST(Objects_ChiliTaken)
 		world.tick();
 	HANATOKA_CHECK_EQUAL(world.getObjects().size(), size_t(1));
 }
+
+HANATOKA_TEST(Objects_Delivery)
+{
+	// The skater falls through the first customer (frame 51, DropOffPoint7), then onto the exit far below: the pizza
+	// delivered, the skater held, the receipt 450 ticks later, its coins at 900, then the next customer current, the
+	// exit open and reached
+	MapFile map;
+	map.mObjects.push_back(makeObject("Skater", 100.0f, 0.0f));
+	map.mObjects.push_back(makeObject("DropOffPoint7", 100.0f, 150.0f));
+	map.mObjects.push_back(makeObject("Exit", 90.0f, 3600.0f));
+	ObjectWorld world;
+	world.begin(map, true, 640, 480, [](const std::string&) { return nullptr; });
+	const LevelState& level = world.getLevel();
+	HANATOKA_CHECK_EQUAL(level.mDropOffs, 1);
+	HANATOKA_CHECK_EQUAL(level.mTipsNeeded, 3);
+	const auto count = [&](const char* type)
+	{
+		return std::count_if(world.getObjects().begin(), world.getObjects().end(),
+			[&](const GameObject& object) { return object.mType->mName == type; });
+	};
+
+	int ticks = 0;
+	while (count("_DeliveredPizza") == 0 && ticks < 1000)
+		world.tick(), ++ticks;
+	HANATOKA_CHECK(ticks < 200 && level.mDelivering && level.mHold == 1449 && level.mCurrent != nullptr);		// the skater, after it, already ran
+	HANATOKA_CHECK(level.mPizza != nullptr && level.mLookX == 100.0f && level.mLookY == 150.0f);
+	for (int n = 0; n < 451; ++n)
+		world.tick();
+	HANATOKA_CHECK_EQUAL(count("_DeliveredPizza"), 0);
+	HANATOKA_CHECK_EQUAL(count("_Reciept"), 1);
+	HANATOKA_CHECK_EQUAL(level.mCustomer, -1);
+	HANATOKA_CHECK_EQUAL(level.mBonusCoins, 5);
+
+	// The coins at the receipt's 900th tick, then rolled up after 1000: the next customer, the skater free
+	for (int n = 0; n < 905; ++n)
+		world.tick();
+	HANATOKA_CHECK_EQUAL(count("_BonusCoins") + count("_FlyingCoin"), 5);
+	while (count("_Reciept") != 0 && ticks < 5000)
+		world.tick(), ++ticks;
+	HANATOKA_CHECK_EQUAL(level.mCustomer, 1);
+	HANATOKA_CHECK_EQUAL(level.mDropOffs, 0);
+	HANATOKA_CHECK_EQUAL(level.mDelivered, 1);
+	HANATOKA_CHECK(!level.mDelivering && level.mHold == 0 && level.mReceipt == nullptr);
+
+	// The exit opens (the arrow on it) and ends the level when the skater falls into it
+	world.tick();
+	HANATOKA_CHECK(level.mArrowX == 90 && level.mArrowY == 3600);
+	for (int n = 0; n < 3000 && !level.mExitReached; ++n)
+		world.tick();
+	HANATOKA_CHECK(level.mExitReached);
+}
+
+HANATOKA_TEST(Objects_Tips)
+{
+	// A coin flies to the HUD for 180 ticks, then the tips count in one every 25 ticks
+	MapFile map;
+	ObjectWorld world;
+	world.begin(map, true, 640, 480, [](const std::string&) { return nullptr; });
+	world.create(*findObjectType("_FlyingCoin"), 300.0f, 200.0f, false);
+	world.create(*findObjectType("_FlyingCoin"), 300.0f, 200.0f, false);
+	for (int n = 0; n < 181; ++n)
+		world.tick();
+	const LevelState& level = world.getLevel();
+	HANATOKA_CHECK_EQUAL(level.mTipsPending + level.mTips, 2);
+	HANATOKA_CHECK_EQUAL(level.mTipsBlink, 319);		// set by the coin, counted down the same tick
+	for (int n = 0; n < 30; ++n)
+		world.tick();
+	HANATOKA_CHECK_EQUAL(level.mTips, 2);
+	HANATOKA_CHECK_EQUAL(world.getObjects().size(), size_t(1));		// _DrawDecors
+}

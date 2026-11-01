@@ -51,6 +51,7 @@ namespace hanatoka::pizzapanic
 		mMainLayer = map.mLayers.empty() ? nullptr : &mMain;
 		mCoins = 0;
 		mChiliTaken = false;
+		mLevelState = LevelState();
 		mMainTiles = (nullptr != mMainLayer) ? sheets(mMainLayer->mTileSet) : nullptr;
 		mPlayer = nullptr;
 		mTickCount = 0;
@@ -119,19 +120,31 @@ namespace hanatoka::pizzapanic
 				for (GameObject& rider : mObjects)
 					if (rider.mRiding == &*it)
 						rider.mRiding = nullptr;
-				if (mPlayer == &*it)
-					mPlayer = nullptr;
+				for (const GameObject** kept : { &mPlayer, &mLevelState.mCurrent, &mLevelState.mPizza, &mLevelState.mReceipt })
+					if (*kept == &*it)
+						*kept = nullptr;
 				mObjects.erase(it);
 			}
 			it = next;
 		}
 
-		// Game_Tick: the camera on the player (shortcut: a race's at x - 160 and a level's eased looks elsewhere,
-		// 0x911df4 / 0x911df8, not yet), then a level's update range from it
+		// Game_Tick: the camera on the player (shortcut: a race's at x - 160), a level's y eased over 200 ticks to a look
+		// elsewhere (a customer served) and back, still while the player falls or jumps; then a level's update range
 		if (nullptr != mPlayer && !mCameraFixed)
 		{
 			mCameraX = mPlayer->mX - float(mViewWidth / 2);
 			mCameraY = mPlayer->mY - float(mViewHeight / 2);
+			LevelState& level = mLevelState;
+			const bool away = level.mLookX != 0.0f && level.mLookY != 0.0f;
+			if (away)
+				level.mLookCameraY = level.mLookY - 240.0f;
+			if (mLevel && (!away || mPlayer->mSpeedY == 0.0f))
+			{
+				level.mLookTicks += 1.0f;
+				const float t = std::clamp(level.mLookTicks * 0.005f, 0.0f, 1.0f);
+				const float back = (float(std::sin(double(t) * 3.1415927 + 1.5707964)) + 1.0f) * 0.5f;
+				mCameraY += (level.mLookCameraY - mCameraY) * (away ? 1.0f - back : back);
+			}
 		}
 		if (mLevel && nullptr != mMainLayer)
 		{
@@ -140,6 +153,21 @@ namespace hanatoka::pizzapanic
 				x = float(mMainLayer->mWidth) * float(MAP_TILE_SIZE) - 640.0f;
 			mUpdateMin = x - 128.0f;
 			mUpdateMax = x + 768.0f;
+		}
+		if (mLevel)
+		{
+			// Level_Tips (0x403a60): the coins paid counted in one every 25 ticks
+			LevelState& level = mLevelState;
+			if (level.mTipsPending > 0 && level.mTipsTimer == 0)
+			{
+				++level.mTips;
+				--level.mTipsPending;
+				level.mTipsTimer = 25;
+			}
+			if (level.mTipsTimer > 0)
+				--level.mTipsTimer;
+			if (level.mTipsBlink > 0)
+				--level.mTipsBlink;
 		}
 		// Camera_Set: kept in Main
 		if (nullptr != mMainLayer)
@@ -178,6 +206,16 @@ namespace hanatoka::pizzapanic
 				if (const GfxImage* sheet = context.mSheets(sprite.mType->mGfx))
 					drawSprite(context.mImage, *sheet, sprite.mType->mFrame, sprite.mX, sprite.mY, sprite.mType->mOriginX,
 						sprite.mType->mOriginY, sprite.mMirrored, context.mCameraX, context.mCameraY);
+	}
+
+	const GameObject* ObjectWorld::findMadeFrom(int32 mapObject) const
+	{
+		if (nullptr == mMap || mapObject < 0 || size_t(mapObject) >= mMap->mObjects.size())
+			return nullptr;
+		for (const GameObject& object : mObjects)
+			if (object.mMapObject == &mMap->mObjects[size_t(mapObject)])
+				return &object;
+		return nullptr;
 	}
 
 	uint16 ObjectWorld::getTileAt(float x, float y) const

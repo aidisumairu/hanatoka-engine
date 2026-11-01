@@ -13,6 +13,7 @@
 *	  for (uint32 n = 0; n < ticks; ++n)
 *	      world.tick();
 *	  world.draw(image, loadSheet, int(world.getCameraX()), int(world.getCameraY()));
+*	  drawLevelHud(world, image, loadSheet, int(world.getCameraX()), int(world.getCameraY()));		// a level's
 */
 
 #pragma once
@@ -119,14 +120,50 @@ namespace hanatoka::pizzapanic
 		uint32 mTickCount = 0;
 	};
 
-	// A type's function: made, a tick, drawn (after its frame); any of them null
+	// A type's function: made, a tick, drawn (after its frame), drawn over the map (message 1024, Level_DrawHud: the
+	// current customer's bubble, the pizza delivered, the receipt); any of them null
 	struct Behaviour
 	{
 		const char* mName;
 		void (*mCreate)(ObjectWorld& world, GameObject& object);
 		void (*mTick)(ObjectWorld& world, GameObject& object);
 		void (*mDraw)(const ObjectWorld& world, const GameObject& object, const DrawContext& context);
+		void (*mOverlay)(const ObjectWorld& world, const GameObject& object, const DrawContext& context) = nullptr;
 	};
+
+	// A level's deliveries (Level_Begin resets them): the customers (DropOffPoint) served one after another by their
+	// map object's first int (0, 1, …); each pays tip coins, the exit opens once every one is served
+	struct LevelState
+	{
+		int32 mNumber = 0;							// 0x433b98: the level's slot (Level01: 1); shortcut: from the map's name, until the world map sets it
+		bool mRace = false;							// g_race (0x8fc884): a Race* map, no customers
+		int32 mDropOffs = 0;						// 0x911dd4: customers left
+		int32 mDelivered = 0;						// 0x911dd8
+		int32 mTips = 0;							// 0x911de0: the tip coins taken
+		int32 mTipsNeeded = 0;						// 0x911ddc: 3 a customer
+		int32 mTipsPending = 0;						// 0x911e5c: counted into mTips one every 25 ticks (0x911e60)
+		int32 mTipsTimer = 0;
+		int32 mTipsBlink = 0;						// 0x911dc4: the HUD's tips blink while above 0
+		int32 mCustomer = 0;						// 0x911de8: the current customer's number (−1 between two)
+		int32 mLastCustomer = 0;					// 0x911dec
+		int32 mBonusCoins = 0;						// 0x8fc6d8: the next receipt's coins
+		bool mSlowCoins = false;					// 0x911de4: thrown slower (a customer whose third int is 1)
+		int32 mHold = 0;							// 0x8fea10: ticks the skater can't steer nor jump (a delivery)
+		bool mDelivering = false;					// 0x911df0: the HUD's last pizza and the arrow hidden
+		float mLookX = 0.0f;						// 0x911df4, 0x911df8: the camera looks there (0: at the player)
+		float mLookY = 0.0f;
+		float mLookTicks = 1000.0f;					// 0x911dfc: the camera eased over 200 ticks
+		float mLookCameraY = 0.0f;					// 0x911e00
+		int32 mArrowX = 0;							// 0x911e90, 0x911e94: the HUD's arrow points there (0: none)
+		int32 mArrowY = 0;
+		bool mExitReached = false;					// 0x8fc6fc: the level ends
+		const GameObject* mCurrent = nullptr;		// 0x90fd5c: the current customer (its bubble)
+		const GameObject* mPizza = nullptr;			// 0x8fc87c: the _DeliveredPizza
+		const GameObject* mReceipt = nullptr;		// 0x9032f8: the _Reciept
+	};
+
+	// 0x433bcc: the delivery's rating, only ever 3 in 1.02 (the pizza's frame 15 − it, the receipt's lines, 5 coins at 3)
+	inline constexpr int32 DELIVERY_RATING = 3;
 
 	// Null for a type whose function isn't written yet (it stays as made: its first frame)
 	const Behaviour* findBehaviour(std::string_view typeName);
@@ -195,6 +232,12 @@ namespace hanatoka::pizzapanic
 		// 0x90817c: the level's chili taken (the end panel counts it)
 		bool isChiliTaken() const						{ return mChiliTaken; }
 		void setChiliTaken()							{ mChiliTaken = true; }
+		LevelState& getLevel()							{ return mLevelState; }
+		const LevelState& getLevel() const				{ return mLevelState; }
+		bool isLevel() const							{ return mLevel; }
+
+		// 0x425790: the object made from the map object of that index (null: none, or not made)
+		const GameObject* findMadeFrom(int32 mapObject) const;
 
 		// The splashes' droplets; the next slot taken round (a 33rd splash takes the first's)
 		Splash& takeSplash(uint32& slot)				{ slot = mNextSplash; mNextSplash = (mNextSplash + 1) % MAX_SPLASHES; return mSplashes[slot]; }
@@ -256,8 +299,14 @@ namespace hanatoka::pizzapanic
 		int32 mPopupValue = 0;
 		int32 mSmokePoints = -1;
 		bool mChiliTaken = false;
+		LevelState mLevelState;
 		std::array<Splash, MAX_SPLASHES> mSplashes {};
 		uint32 mNextSplash = 0;
 	};
+
+	// Level_DrawHud (0x4116f0), over the map in a level: the overlays (the current customer's, the pizza's, the
+	// receipt's), the score, the tips taken and needed, a pizza for each customer left, the arrow to the next one or the
+	// exit. Shortcut: the level's start panel (0x9115b0)
+	void drawLevelHud(const ObjectWorld& world, Framebuffer& image, const ObjectWorld::SheetLoader& sheets, int cameraX, int cameraY);
 
 }

@@ -9,6 +9,8 @@
 #include <algorithm>
 #include <cmath>
 #include <numbers>
+#include <optional>
+#include <utility>
 
 
 namespace hanatoka::pizzapanic
@@ -17,10 +19,18 @@ namespace hanatoka::pizzapanic
 	namespace
 	{
 		void drawFrame(const DrawContext& context, int frame, float x, float y, float originX = 0.0f, float originY = 0.0f,
-			int clipBottom = INT_MAX, const char* sheetPath = SPRITES_GFX)
+			int clipBottom = INT_MAX, const char* sheetPath = SPRITES_GFX, int clipTop = 0)
 		{
 			if (const GfxImage* sheet = context.mSheets(sheetPath))
-				drawSprite(context.mImage, *sheet, frame, x, y, originX, originY, false, context.mCameraX, context.mCameraY, clipBottom);
+				drawSprite(context.mImage, *sheet, frame, x, y, originX, originY, false, context.mCameraX, context.mCameraY,
+					clipBottom, clipTop);
+		}
+
+		// The eased moves' curve (0x4061b0, 0x406ac0, 0x408820, Game_Tick): 0 … 1 over t 0 … 1, slow at both ends
+		float easeInOut(float t)
+		{
+			t = std::clamp(t, 0.0f, 1.0f);
+			return 1.0f - (float(std::sin(double(t) * 3.1415927 + 1.5707964)) + 1.0f) * 0.5f;
 		}
 
 		float sine(float value)		{ return float(std::sin(double(value))); }
@@ -504,6 +514,18 @@ namespace hanatoka::pizzapanic
 					object.mSpeedX = 0.0f;
 			}
 
+			// A pizza being delivered (0x8fea10): no steering, slowing to a stop, no jumps
+			LevelState& level = world.getLevel();
+			if (level.mHold > 0)
+			{
+				v[SKATER_BUMPED] = 1.0f;
+				--level.mHold;
+				object.mSpeedX += (object.mSpeedX > 0.0f) ? -0.008f : 0.008f;
+				if (object.mSpeedX > -0.05f && object.mSpeedX < 0.05f)
+					object.mSpeedX = 0.0f;
+				v[SKATER_LEAN] = 0.0f;
+			}
+
 			// Ducking (down held): the box 17 pixels lower
 			if (!(held & BUTTON_DOWN))
 			{
@@ -541,7 +563,7 @@ namespace hanatoka::pizzapanic
 				object.mSpeedY = 0.0f;
 				if (v[SKATER_DUCKING] == 0.0f)
 				{
-					if (!(pressed & BUTTON_UP) && pressed < BUTTON_SHIFT)
+					if ((!(pressed & BUTTON_UP) && pressed < BUTTON_SHIFT) || level.mHold != 0)
 						onGround = true;
 					else
 					{
@@ -677,6 +699,549 @@ namespace hanatoka::pizzapanic
 				drawFrame(context, int(droplet.mFrame), droplet.mX, droplet.mY);
 		}
 
+		// DropOffPoint (0x407300): a customer, one look a type (by its frame: 38 and 39 at a window or door, 51 … 56 and
+		// 148 in the street), a random face (0-9, frames 25-34; 4 has no eyes) on some. Made, counted (a customer left, 3
+		// tips needed). Served by the map object's first int (0, 1, …): the current one shows, its speech bubble over the
+		// map, the arrow pointing to it; touched, the pizza delivered (_DeliveredPizza, the skater held, the camera looking
+		// at it), 450 ticks later the receipt (_Reciept, which brings on the next one) and, at a window or door, the
+		// customer gone. The eyes look at the player. Shortcuts: the profile's per-level count (0x9099d0 + 5), the sounds
+		enum DropOff { DROPOFF_FACE, DROPOFF_WAIT, DROPOFF_TOUCHED, DROPOFF_LOOK_LEFT, DROPOFF_LOOK_RIGHT, DROPOFF_LOOK_DOWN,
+			DROPOFF_LEFT_EYE, DROPOFF_RIGHT_EYE, DROPOFF_EYES_Y, DROPOFF_SWING_PHASE = 10, DROPOFF_SWING, DROPOFF_BUBBLE_X = 13,
+			DROPOFF_BUBBLE_Y };
+
+		struct EyePlaces
+		{
+			int32 mLeft, mRight, mY;
+		};
+
+		// The eyes' places by look and face (none for 55, 56 and the face without eyes)
+		std::optional<EyePlaces> dropOffEyes(int32 look, int32 face)
+		{
+			switch (look)
+			{
+			case 38:
+				if (face <= 2)	return EyePlaces { 14, 24, 21 };
+				if (face == 3)	return EyePlaces { 15, 25, 19 };
+				if (face == 5)	return EyePlaces { 15, 25, 21 };
+				if (face == 6)	return EyePlaces { 16, 23, 34 };
+				if (face >= 7)	return EyePlaces { 16, 23, 32 };
+				break;
+			case 39:
+				if (face <= 1)	return EyePlaces { 43, 53, 41 };
+				if (face == 2)	return EyePlaces { 43, 54, 41 };
+				if (face == 3)	return EyePlaces { 44, 54, 39 };
+				if (face == 5)	return EyePlaces { 44, 54, 41 };
+				if (face == 6)	return EyePlaces { 45, 52, 53 };
+				if (face <= 8)	return EyePlaces { 45, 52, 52 };
+				if (face == 9)	return EyePlaces { 45, 52, 51 };
+				break;
+			case 51:
+				if (face <= 1)	return EyePlaces { -7, 3, -15 };
+				if (face == 2)	return EyePlaces { -7, 4, -15 };
+				if (face == 3)	return EyePlaces { -6, 4, -18 };
+				if (face == 5)	return EyePlaces { -6, 4, -15 };
+				if (face == 6)	return EyePlaces { -5, 2, -3 };
+				if (face <= 8)	return EyePlaces { -5, 2, -4 };
+				if (face == 9)	return EyePlaces { -5, 2, -5 };
+				break;
+			case 52:
+			case 53:
+				return EyePlaces { -7, 3, -1 };
+			case 148:
+				return EyePlaces { -4, 6, -16 };
+			}
+			return std::nullopt;
+		}
+
+		int32 dropOffLook(const GameObject& object)		{ return object.mType->mFrame; }
+		int32 dropOffNumber(const GameObject& object)	{ return (nullptr != object.mMapObject) ? object.mMapObject->mInts[0] : 0; }
+
+		void dropOffCreate(ObjectWorld& world, GameObject& object)
+		{
+			LevelState& level = world.getLevel();
+			level.mTipsNeeded += 3;
+			++level.mDropOffs;
+			auto& v = object.mVars;
+			switch (dropOffLook(object))
+			{
+			case 38:	ObjectWorld::setBox(object, 0.0f, 0.0f, 64.0f, 128.0f, 2); break;
+			case 39:	ObjectWorld::setBox(object, 0.0f, 0.0f, 96.0f, 96.0f, 2); break;
+			case 52:	ObjectWorld::setBox(object, -40.0f, -45.0f, 80.0f, 60.0f, 16); break;
+			case 55:
+			case 56:	ObjectWorld::setBox(object, -20.0f, -40.0f, 40.0f, 70.0f, 2); break;
+			case 53:	ObjectWorld::setBox(object, -20.0f, -15.0f, 40.0f, 30.0f, 2); break;
+			case 148:	ObjectWorld::setBox(object, -40.0f, -20.0f, 85.0f, 55.0f, 2); break;
+			case 51:	ObjectWorld::setBox(object, -25.0f, -30.0f, 50.0f, 60.0f, 2); break;
+			}
+			v[DROPOFF_FACE] = float(int32(world.random() * 9.99f));
+			object.mVisible = true;
+			v[DROPOFF_TOUCHED] = 0.0f;
+			if (const auto eyes = dropOffEyes(dropOffLook(object), int32(v[DROPOFF_FACE])))
+			{
+				v[DROPOFF_LEFT_EYE] = float(eyes->mLeft);
+				v[DROPOFF_RIGHT_EYE] = float(eyes->mRight);
+				v[DROPOFF_EYES_Y] = float(eyes->mY);
+			}
+		}
+
+		void dropOffTick(ObjectWorld& world, GameObject& object)
+		{
+			LevelState& level = world.getLevel();
+			auto& v = object.mVars;
+			const int32 look = dropOffLook(object);
+			if (dropOffNumber(object) != level.mCustomer)
+			{
+				if (look == 38 || look == 39 || look == 51 || look == 53)
+					object.mVisible = false;
+			}
+			else
+			{
+				level.mCurrent = &object;
+				object.mVisible = true;
+				level.mArrowX = int32(object.mX);
+				level.mArrowY = int32(object.mY);
+				// Where the pizza goes, and the bubble's place (drawn while not yet touched)
+				float x = object.mX;
+				float y = object.mY;
+				std::pair<int32, int32> bubble { 5, -90 };
+				switch (look)
+				{
+				case 38:	x += 20.0f; y += 42.0f; bubble = { 30, -25 }; break;
+				case 39:	x += 40.0f; y += 68.0f; bubble = { 60, 0 }; break;
+				case 52:	bubble = { 5, -50 }; break;
+				case 53:	bubble = { 6, -45 }; break;
+				case 55:
+				case 56:	y -= 40.0f; break;
+				case 148:	y -= 10.0f; bubble = { 10, -80 }; break;
+				case 51:	bubble = { 10, -60 }; break;
+				}
+				if (v[DROPOFF_TOUCHED] == 0.0f)
+				{
+					v[DROPOFF_BUBBLE_X] = float(int32(object.mX) + bubble.first);
+					v[DROPOFF_BUBBLE_Y] = float(int32(object.mY) + bubble.second);
+				}
+				if (nullptr != world.findOverlap(object, 1))
+				{
+					if (v[DROPOFF_TOUCHED] == 0.0f)
+						v[DROPOFF_WAIT] = 450.0f;
+					v[DROPOFF_TOUCHED] = 1.0f;
+				}
+				if (v[DROPOFF_WAIT] == 450.0f)
+				{
+					world.create(*findObjectType("_DeliveredPizza"), x, y, false);
+					level.mHold = 1450;
+					level.mDelivering = true;
+					level.mLookX = x;
+					level.mLookY = y;
+					level.mLookTicks = 0.0f;
+				}
+				if (v[DROPOFF_TOUCHED] != 0.0f)
+				{
+					if (v[DROPOFF_WAIT] > 0.0f)
+						v[DROPOFF_WAIT] -= 1.0f;
+					if (v[DROPOFF_WAIT] == 0.0f)
+					{
+						if (nullptr != object.mMapObject && object.mMapObject->mInts[2] == 1)
+							level.mSlowCoins = true;
+						world.create(*findObjectType("_Reciept"), x, y, false);
+						level.mLastCustomer = level.mCustomer;
+						level.mBonusCoins = (DELIVERY_RATING == 3) ? 5 : DELIVERY_RATING;
+						level.mCustomer = -1;
+						if (look == 38 || look == 39)
+							object.mDead = true;
+					}
+				}
+			}
+
+			// The eyes turned towards the player: none within 29 pixels, a step past 30, two past 100 (exactly 30: kept)
+			if (const GameObject* player = world.getPlayer())
+			{
+				const int32 across = int32(player->mX) - int32(v[DROPOFF_LEFT_EYE]) - int32(object.mX);
+				const auto lookAcross = [&](float left, float right) { v[DROPOFF_LOOK_LEFT] = left; v[DROPOFF_LOOK_RIGHT] = right; };
+				if (across >= -29 && across <= 29)
+					lookAcross(0.0f, 0.0f);
+				else if (across < -100)
+					lookAcross(-2.0f, -1.0f);
+				else if (across < -30)
+					lookAcross(-1.0f, 0.0f);
+				else if (across > 100)
+					lookAcross(1.0f, 2.0f);
+				else if (across > 30)
+					lookAcross(0.0f, 1.0f);
+				const int32 down = int32(player->mY) - int32(v[DROPOFF_EYES_Y]) - int32(object.mY) - 80;
+				if (down >= -29 && down <= 29)
+					v[DROPOFF_LOOK_DOWN] = 0.0f;
+				else if (down < -100)
+					v[DROPOFF_LOOK_DOWN] = -2.0f;
+				else if (down < -30)
+					v[DROPOFF_LOOK_DOWN] = -1.0f;
+				else if (down > 30)
+					v[DROPOFF_LOOK_DOWN] = 1.0f;
+			}
+
+			// On a swing: carried by what its first link made
+			if (look == 148 && nullptr != object.mMapObject)
+				if (const GameObject* carrier = world.findMadeFrom(object.mMapObject->mLinks[0]))
+				{
+					object.mX = carrier->mX;
+					object.mY = carrier->mY - 35.0f;
+				}
+			v[DROPOFF_SWING_PHASE] += 0.01f;
+			v[DROPOFF_SWING] = sine(v[DROPOFF_SWING_PHASE]) * 100.0f;
+		}
+
+		void dropOffDraw(const ObjectWorld& world, const GameObject& object, const DrawContext& context)
+		{
+			if (!object.mVisible)
+				return;
+			const auto& v = object.mVars;
+			const int32 look = dropOffLook(object);
+			const int32 face = int32(v[DROPOFF_FACE]);
+			const bool current = dropOffNumber(object) == world.getLevel().mCustomer;
+			const auto drawEyes = [&](int frame)
+			{
+				const float y = float(int32(v[DROPOFF_EYES_Y])) + v[DROPOFF_LOOK_DOWN] + object.mY;
+				drawFrame(context, frame, float(int32(v[DROPOFF_LEFT_EYE])) + v[DROPOFF_LOOK_LEFT] + object.mX, y);
+				drawFrame(context, frame, float(int32(v[DROPOFF_RIGHT_EYE])) + v[DROPOFF_LOOK_RIGHT] + object.mX, y);
+			};
+			const auto drawFace = [&](int body, float bodyX, float bodyY, float faceX, float faceY)
+			{
+				drawFrame(context, body, object.mX + bodyX, object.mY + bodyY);
+				const GfxImage* sheet = context.mSheets(SPRITES_GFX);
+				const int width = (nullptr != sheet && size_t(face + 25) < sheet->mFrames.size()) ? sheet->mFrames[size_t(face + 25)].mWidth : 0;
+				drawFrame(context, face + 25, object.mX + faceX - float(width / 2), object.mY + faceY);
+				if (face != 4)
+					drawEyes(35);
+			};
+			switch (look)
+			{
+			case 38:	drawFace(40, 20.0f, 42.0f, 20.0f, 5.0f); break;
+			case 39:	drawFace(41, 30.0f, 68.0f, 49.0f, 25.0f); break;
+			case 51:	drawFace(41, -18.0f, 11.0f, -1.0f, -31.0f); break;
+			case 52:
+				if (current)
+				{
+					drawFrame(context, 53, object.mX - 10.0f, object.mY - 5.0f);
+					drawEyes(54);
+				}
+				break;
+			case 53:
+				if (current)
+					drawEyes(54);
+				break;
+			case 148:
+				drawEyes(54);
+				// The swing's rope: 40 links from its top, swaying less towards it
+				for (int n = 40, y = 0; n > 0; --n, y += 3)
+					drawFrame(context, 149, object.mX - 55.0f + v[DROPOFF_SWING] / float(n), object.mY - 32.0f + float(y));
+				break;
+			}
+		}
+
+		// Message 1024: the speech bubble (frame 11, its pizza 13 shown half the time) until touched
+		void dropOffOverlay(const ObjectWorld&, const GameObject& object, const DrawContext& context)
+		{
+			const auto& v = object.mVars;
+			if (v[DROPOFF_TOUCHED] != 0.0f)
+				return;
+			drawFrame(context, 11, v[DROPOFF_BUBBLE_X], v[DROPOFF_BUBBLE_Y]);
+			if ((context.mTickCount & 127) > 64)
+				drawFrame(context, 13, v[DROPOFF_BUBBLE_X] + 14.0f, v[DROPOFF_BUBBLE_Y] + 9.0f);
+		}
+
+		// _DeliveredPizza (0x408820): the HUD's last pizza (its frame 15 − the rating) blinks there 250 ticks, then flies
+		// in 200 ticks (eased) to the customer and bursts into sparks. Shortcut: its sounds
+		enum DeliveredPizza { PIZZA_HOME_X, PIZZA_HOME_Y, PIZZA_SLOT_X, PIZZA_SLOT_Y, PIZZA_TICKS };
+
+		void pizzaCreate(ObjectWorld& world, GameObject& object)
+		{
+			LevelState& level = world.getLevel();
+			auto& v = object.mVars;
+			object.mFrame = float(15 - DELIVERY_RATING);
+			v[PIZZA_HOME_X] = object.mX;
+			v[PIZZA_HOME_Y] = object.mY;
+			if (level.mDropOffs > 0)
+			{
+				v[PIZZA_SLOT_X] = float(world.getViewWidth() - 40) - float(level.mDropOffs - 1) * 35.0f;
+				v[PIZZA_SLOT_Y] = 10.0f;
+			}
+			level.mPizza = &object;
+			v[PIZZA_TICKS] = -250.0f;
+		}
+
+		void pizzaTick(ObjectWorld& world, GameObject& object)
+		{
+			auto& v = object.mVars;
+			v[PIZZA_TICKS] += 1.0f;
+			const float slotX = world.getCameraX() + v[PIZZA_SLOT_X];
+			const float slotY = world.getCameraY() + v[PIZZA_SLOT_Y];
+			if (v[PIZZA_TICKS] < 0.0f)
+			{
+				object.mVisible = (world.getTickCount() & 63) >= 33;
+				object.mX = slotX;
+				object.mY = slotY;
+				return;
+			}
+			if (v[PIZZA_TICKS] == 0.0f)
+				object.mVisible = true;
+			const float t = easeInOut(v[PIZZA_TICKS] * 0.005f);
+			object.mX = (v[PIZZA_HOME_X] - slotX) * t + slotX;
+			object.mY = (v[PIZZA_HOME_Y] - slotY) * t + slotY;
+			if (v[PIZZA_TICKS] > 200.0f)
+			{
+				world.create(*findObjectType("_Particles"), object.mX, object.mY, false);
+				object.mDead = true;
+			}
+		}
+
+		void pizzaOverlay(const ObjectWorld&, const GameObject& object, const DrawContext& context)
+		{
+			if (object.mVisible)
+				drawFrame(context, int(object.mFrame), object.mX, object.mY);
+		}
+
+		// _Reciept (0x406ac0): the receipt over the customer (never below the player's head, nor off the screen's top),
+		// unrolling (85 pixels in 75 ticks) and bobbing; its lines shown one by one (300, 450, 600, 800 ticks: the
+		// rating, the tip, a stamp, a line), at 900 the coins (_BonusCoins) thrown from below it, at 1000 rolled up
+		// again; then three sparks, the next customer current, the skater free, the camera back. Shift, control or
+		// space jumps to the coins. Shortcuts: the Enter key and the mouse skipping it, its sounds, the text when the
+		// last one is served (51) and its flag (0x911e4c)
+		enum Receipt { RECEIPT_OPEN, RECEIPT_TICKS, RECEIPT_STAGE, RECEIPT_BOB_PHASE, RECEIPT_BOB, RECEIPT_HOME_X,
+			RECEIPT_HOME_Y, RECEIPT_CUSTOMER_Y };
+
+		void receiptCreate(ObjectWorld& world, GameObject& object)
+		{
+			LevelState& level = world.getLevel();
+			auto& v = object.mVars;
+			v[RECEIPT_CUSTOMER_Y] = object.mY;
+			object.mY = level.mLookCameraY + 140.0f;
+			if (const GameObject* player = world.getPlayer(); nullptr != player && player->mY - 200.0f < object.mY)
+				object.mY = player->mY - 200.0f;
+			if (object.mY - 100.0f < world.getCameraY())
+				object.mY = world.getCameraY() + 100.0f;
+			object.mVisible = false;
+			v[RECEIPT_HOME_X] = object.mX;
+			v[RECEIPT_HOME_Y] = object.mY;
+			level.mReceipt = &object;
+		}
+
+		void receiptTick(ObjectWorld& world, GameObject& object)
+		{
+			LevelState& level = world.getLevel();
+			auto& v = object.mVars;
+			if (!(world.getPressed() & (BUTTON_SHIFT | BUTTON_CONTROL | BUTTON_SPACE)))
+				v[RECEIPT_TICKS] += 1.0f;
+			else if (v[RECEIPT_TICKS] > 50.0f && v[RECEIPT_TICKS] < 898.0f)
+			{
+				v[RECEIPT_STAGE] = 4.0f;
+				v[RECEIPT_TICKS] = 899.0f;
+			}
+			const int32 ticks = int32(v[RECEIPT_TICKS]);
+			for (const auto [at, stage] : { std::pair { 300, 1 }, { 450, 2 }, { 600, 3 }, { 800, 4 }, { 900, 5 }, { 1000, 7 } })
+				if (ticks == at)
+					v[RECEIPT_STAGE] = float(stage);
+			if (v[RECEIPT_STAGE] == 0.0f)
+				v[RECEIPT_OPEN] = easeInOut(float(ticks) / 75.0f) * 85.0f;
+			if (v[RECEIPT_STAGE] == 7.0f)
+			{
+				v[RECEIPT_OPEN] = (1.0f - easeInOut(float(ticks - 950) / 75.0f)) * 85.0f;
+				if (v[RECEIPT_OPEN] <= 0.01f)
+				{
+					for (const float dx : { -40.0f, 0.0f, 40.0f })
+						world.create(*findObjectType("_Particles1"), object.mX + dx, object.mY, false);
+					level.mCustomer = level.mLastCustomer + 1;
+					level.mLastCustomer = level.mCustomer;
+					level.mReceipt = nullptr;
+					--level.mDropOffs;
+					++level.mDelivered;
+					level.mPizza = nullptr;
+					level.mLookX = level.mLookY = level.mLookTicks = 0.0f;
+					level.mHold = 0;
+					level.mDelivering = false;
+					object.mDead = true;
+				}
+			}
+			v[RECEIPT_BOB_PHASE] += 0.02f;
+			v[RECEIPT_BOB] = sine(v[RECEIPT_BOB_PHASE] + 1.5f) * 10.0f;
+			if (v[RECEIPT_STAGE] != 5.0f)
+				return;
+			for (int32 n = 0; n < level.mBonusCoins; ++n)
+				world.create(*findObjectType("_BonusCoins"), v[RECEIPT_HOME_X], v[RECEIPT_CUSTOMER_Y], false);
+			level.mSlowCoins = false;
+			v[RECEIPT_STAGE] = 6.0f;
+		}
+
+		// Message 1024: the top roll (65) and the bottom one (66) parting from the receipt's line, the lines (67-71)
+		// between them; the numbers in Sprites.gfx's font from 56
+		void receiptOverlay(const ObjectWorld&, const GameObject& object, const DrawContext& context)
+		{
+			const auto& v = object.mVars;
+			const float open = v[RECEIPT_OPEN];
+			const float bob = v[RECEIPT_BOB];
+			const float x = object.mX;
+			const float y = object.mY;
+			const int line = std::max(0, int32(bob) - context.mCameraY + int32(y));
+			drawFrame(context, 65, x - 65.0f, y - open + bob, 0.0f, 0.0f, line + 1);
+			drawFrame(context, 66, x - 65.0f, y - 85.0f + bob + open, 0.0f, 0.0f, 481, SPRITES_GFX, line);
+			const int top = std::max(0, line - int32(open) + 6);
+			const int bottom = std::max(0, line + int32(open) - 6) + 1;
+			const int stage = int32(v[RECEIPT_STAGE]);
+			const GfxImage* sheet = context.mSheets(SPRITES_GFX);
+			const auto drawLine = [&](int frame, float lineX, float lineY)
+			{
+				drawFrame(context, frame, lineX, y + lineY - open + bob, 0.0f, 0.0f, bottom, SPRITES_GFX, top);
+			};
+			const auto drawNumber = [&](int32 number, float lineY)
+			{
+				if (nullptr == sheet)
+					return;
+				// Text_Draw, inside the lines' clip
+				const std::string text = std::to_string(number);
+				float textX = x + 45.0f;
+				for (const char c : text)
+				{
+					const int frame = int(uint8(c)) - 32 + 56;
+					if (frame < 0 || frame >= int(sheet->mFrames.size()))
+						continue;
+					drawSprite(context.mImage, *sheet, frame, textX, y + lineY - open + bob, 0.0f, 0.0f, false, context.mCameraX,
+						context.mCameraY, bottom, top);
+					textX += float(sheet->mFrames[size_t(frame)].mFullWidth);
+				}
+			};
+			if (stage >= 0)
+				drawLine(67, x - 60.0f, 10.0f);
+			if (stage > 0)
+			{
+				drawLine(68, x - 50.0f, 56.0f);
+				drawNumber(DELIVERY_RATING, 56.0f);
+			}
+			if (stage > 1)
+			{
+				drawLine(69, x - 50.0f, 71.0f);
+				drawNumber((DELIVERY_RATING == 3) ? 2 : 0, 71.0f);
+			}
+			if (stage > 2)
+			{
+				const int width = (nullptr != sheet && sheet->mFrames.size() > 70) ? sheet->mFrames[70].mWidth : 0;
+				drawLine(70, x - float(width / 2), 90.0f);
+			}
+			if (stage > 3)
+				drawLine(71, x - 55.0f, 107.0f);
+		}
+
+		// _BonusCoins (0x406370): a tip coin thrown up (0.4 … 0.7 a tick to a random side, 0.1 … 0.19 for a slow
+		// customer's), falling, bouncing off the floors three times at half the speed and off walls and the screen's
+		// sides; after 100 ticks the player takes it (a _FlyingCoin of 1). Shortcut: its sounds and the popup flags it
+		// sets (0x9081b4, 0x908194: no popup is made)
+		enum BonusCoin { COIN_BOUNCES, COIN_BOUNCE_SPEED, COIN_WAIT, COIN_SPIN };
+
+		void bonusCoinCreate(ObjectWorld& world, GameObject& object)
+		{
+			auto& v = object.mVars;
+			object.mSpeedX = world.getLevel().mSlowCoins ? world.random() * 0.09f + 0.1f : world.random() * 0.3f + 0.4f;
+			if (world.random() * 100.0f > 50.0f)
+				object.mSpeedX = -object.mSpeedX;
+			object.mSpeedY = -0.6f - world.random() * 2.0f;
+			v[COIN_BOUNCE_SPEED] = object.mSpeedY;
+			v[COIN_BOUNCES] = 0.0f;
+			v[COIN_WAIT] = 100.0f;
+			ObjectWorld::setBox(object, -16.0f, -16.0f, 32.0f, 32.0f, 2);
+			object.mFrame = 21.0f;
+			v[COIN_SPIN] = world.random() * 0.01f + 0.06f;
+		}
+
+		void bonusCoinTick(ObjectWorld& world, GameObject& object)
+		{
+			auto& v = object.mVars;
+			ObjectWorld::animate(object, 17.0f, 8.0f, v[COIN_SPIN]);
+			object.mX += object.mSpeedX;
+			object.mSpeedY += 0.02f;
+			object.mY += object.mSpeedY;
+			if (v[COIN_WAIT] != 0.0f)
+				v[COIN_WAIT] -= 1.0f;
+			else if (nullptr != world.findOverlap(object, 1))
+			{
+				object.mDead = true;
+				world.create(*findObjectType("_FlyingCoin"), object.mX, object.mY, false);
+			}
+			if (world.hitFloor(object, true))
+			{
+				if (v[COIN_BOUNCES] >= 3.0f)
+					object.mSpeedX = object.mSpeedY = 0.0f;
+				else
+				{
+					v[COIN_BOUNCE_SPEED] *= 0.5f;
+					object.mSpeedY = v[COIN_BOUNCE_SPEED];
+					v[COIN_BOUNCES] += 1.0f;
+				}
+			}
+			if (world.hitLeft(object) || world.hitRight(object))
+				object.mSpeedX = -object.mSpeedX;
+			if (object.mBox[0] + object.mX <= 0.0f)
+				object.mSpeedX = -object.mSpeedX;
+			if (object.mBox[2] + object.mBox[0] + object.mX >= float(world.getViewWidth()) + world.getCameraX())
+				object.mSpeedX = -object.mSpeedX;
+		}
+
+		// _FlyingCoin (0x4061b0): a coin taken flies (eased, 180 ticks) from where it was on the screen to the HUD's
+		// tips (25, 60), then counts (Level_AddTips 0x403a30: the tips blink 320 ticks). Its value (0x903304) is 1 from
+		// its one maker. Shortcut: the sound
+		enum FlyingCoin { FLYING_TARGET_X, FLYING_TARGET_Y, FLYING_START_X, FLYING_START_Y, FLYING_TICKS, FLYING_VALUE };
+
+		void flyingCoinCreate(ObjectWorld& world, GameObject& object)
+		{
+			auto& v = object.mVars;
+			object.mFrame = 17.0f;
+			v[FLYING_START_X] = object.mX - world.getCameraX();
+			v[FLYING_START_Y] = object.mY - world.getCameraY();
+			v[FLYING_VALUE] = 1.0f;
+		}
+
+		void flyingCoinTick(ObjectWorld& world, GameObject& object)
+		{
+			auto& v = object.mVars;
+			ObjectWorld::animate(object, 17.0f, 8.0f, 0.05f);
+			v[FLYING_TICKS] += 1.0f;
+			v[FLYING_TARGET_X] = world.getCameraX() + 25.0f;
+			v[FLYING_TARGET_Y] = world.getCameraY() + 60.0f;
+			const float t = easeInOut(v[FLYING_TICKS] * 0.005f);
+			const float startX = world.getCameraX() + v[FLYING_START_X];
+			const float startY = world.getCameraY() + v[FLYING_START_Y];
+			object.mX = (v[FLYING_TARGET_X] - startX) * t + startX;
+			object.mY = (v[FLYING_TARGET_Y] - startY) * t + startY;
+			if (v[FLYING_TICKS] > 180.0f)
+			{
+				LevelState& level = world.getLevel();
+				level.mTipsPending += int32(v[FLYING_VALUE]);
+				level.mTipsBlink = 320;
+				object.mDead = true;
+			}
+		}
+
+		// Exit (0x408c10): the level's end, a box from its place to its path's first point (else 65 wide), 50 high. Once
+		// every customer is served (level 1 also needs 6 tips) it blinks (frames 36, 37 every 32 ticks), the arrow points
+		// to it, and touching it ends the level. Shortcut: its text the first time (5)
+		void exitCreate(ObjectWorld&, GameObject& object)
+		{
+			float width = 65.0f;
+			if (nullptr != object.mMapObject && !object.mMapObject->mPoints.empty())
+				width = object.mMapObject->mPoints[0].mX - object.mX;
+			ObjectWorld::setBox(object, 0.0f, -50.0f, width, 50.0f, 2);
+		}
+
+		void exitTick(ObjectWorld& world, GameObject& object)
+		{
+			LevelState& level = world.getLevel();
+			if (level.mDropOffs != 0 || (level.mNumber == 1 && level.mTips < 6))
+				return;
+			level.mArrowX = int32(object.mX);
+			level.mArrowY = int32(object.mY);
+			if (nullptr != world.findOverlap(object, 1))
+				level.mExitReached = true;
+			if ((world.getTickCount() & 31) > 30)
+				object.mFrame = (object.mFrame == 36.0f) ? 37.0f : 36.0f;
+		}
+
 		const Behaviour BEHAVIOURS[] = {
 			{ "_DrawDecors", drawDecorsCreate, nullptr, drawDecorsDraw },
 			{ "Skater", skaterCreate, skaterTick, nullptr },
@@ -688,6 +1253,20 @@ namespace hanatoka::pizzapanic
 			{ "FirePost", firePostCreate, firePostTick, firePostDraw },
 			{ "_WaterDrop", waterDropCreate, waterDropTick, nullptr },
 			{ "_Particles", particlesCreate, particlesTick, particlesDraw },
+			{ "_Particles1", particlesCreate, particlesTick, particlesDraw },		// the same function, drawn later (order 290)
+			{ "DropOffPoint", dropOffCreate, dropOffTick, dropOffDraw, dropOffOverlay },
+			{ "DropOffPoint1", dropOffCreate, dropOffTick, dropOffDraw, dropOffOverlay },
+			{ "DropOffPoint2", dropOffCreate, dropOffTick, dropOffDraw, dropOffOverlay },
+			{ "DropOffPoint3", dropOffCreate, dropOffTick, dropOffDraw, dropOffOverlay },
+			{ "DropOffPoint4", dropOffCreate, dropOffTick, dropOffDraw, dropOffOverlay },
+			{ "DropOffPoint5", dropOffCreate, dropOffTick, dropOffDraw, dropOffOverlay },
+			{ "DropOffPoint6", dropOffCreate, dropOffTick, dropOffDraw, dropOffOverlay },
+			{ "DropOffPoint7", dropOffCreate, dropOffTick, dropOffDraw, dropOffOverlay },
+			{ "_DeliveredPizza", pizzaCreate, pizzaTick, nullptr, pizzaOverlay },
+			{ "_Reciept", receiptCreate, receiptTick, nullptr, receiptOverlay },
+			{ "_BonusCoins", bonusCoinCreate, bonusCoinTick, nullptr },
+			{ "_FlyingCoin", flyingCoinCreate, flyingCoinTick, nullptr },
+			{ "Exit", exitCreate, exitTick, nullptr },
 			{ "_ScorePopup", scorePopupCreate, scorePopupTick, scorePopupDraw },
 			{ "_EnemySmoke", smokeCreate, smokeTick, smokeDraw },
 			{ "_WaterSplash", splashCreate, splashTick, splashDraw },
@@ -700,6 +1279,60 @@ namespace hanatoka::pizzapanic
 			if (typeName == behaviour.mName)
 				return &behaviour;
 		return nullptr;
+	}
+
+	void drawLevelHud(const ObjectWorld& world, Framebuffer& image, const ObjectWorld::SheetLoader& sheets, int cameraX, int cameraY)
+	{
+		const LevelState& level = world.getLevel();
+		const DrawContext context { image, sheets, cameraX, cameraY, world.getTickCount() };
+		for (const GameObject* object : { level.mRace ? nullptr : level.mCurrent, level.mPizza, level.mReceipt })
+			if (nullptr != object && nullptr != object->mBehaviour && nullptr != object->mBehaviour->mOverlay)
+				object->mBehaviour->mOverlay(world, *object, context);
+
+		// The HUD on the screen: the score (System.gfx 484, its font from 489), the tips (485, 486 blinking, 487) and
+		// those needed (Sprites.gfx 228, its font from 213)
+		const DrawContext screen { image, sheets, 0, 0, world.getTickCount() };
+		const GfxImage* system = sheets(SYSTEM_GFX);
+		const GfxImage* sprites = sheets(SPRITES_GFX);
+		if (nullptr != system)
+		{
+			drawFrame(screen, 484, 10.0f, 10.0f, 0.0f, 0.0f, INT_MAX, SYSTEM_GFX);
+			drawText(screen, *system, std::to_string(world.getScore()), 50.0f, 13.0f, 489);
+		}
+		if (!level.mRace && nullptr != system && nullptr != sprites)
+		{
+			const bool blink = level.mTipsBlink > 0 && (level.mTipsBlink & 32) != 0;
+			drawFrame(screen, blink ? 486 : 485, 13.0f, 45.0f, 0.0f, 0.0f, INT_MAX, SYSTEM_GFX);
+			drawFrame(screen, 487, 47.0f, 53.0f, 0.0f, 0.0f, INT_MAX, SYSTEM_GFX);
+			drawText(screen, *system, std::to_string(level.mTips), 63.0f, 49.0f, 489);
+			drawFrame(screen, 228, 44.0f, 76.0f);
+			drawText(screen, *sprites, std::to_string(level.mTipsNeeded), 74.0f, 76.0f, 213);
+		}
+
+		// A pizza for each customer left, right to left (the last one hidden while it flies)
+		for (int32 n = 0; n < level.mDropOffs; ++n)
+			if (n != level.mDropOffs - 1 || !level.mDelivering)
+				drawFrame(screen, 12, float(world.getViewWidth() - 40) - float(n) * 35.0f, 10.0f);
+
+		// The arrow (Arrow.gfx, 32 frames round from straight up) from the player to the next customer or the exit
+		const GameObject* player = world.getPlayer();
+		if (!level.mRace && !level.mDelivering && level.mArrowX != 0 && !level.mExitReached && nullptr != player)
+		{
+			const float fromY = float(cameraY) + 32.0f;
+			const float dx = float(level.mArrowX) - player->mX;
+			const float dy = float(level.mArrowY) - fromY;
+			const float distance = std::sqrt(dx * dx + dy * dy);
+			int32 degrees = (distance > 0.0f) ? int32(std::atan2(dx / distance, dy / distance) * 57.295776f) : 0;
+			if (degrees < 0)
+				degrees += 360;
+			degrees += 90;
+			if (degrees > 360)
+				degrees -= 360;
+			int32 frame = int32(float(degrees) * 0.08888889f + 0.5f);
+			if (frame >= 32)
+				frame = 0;
+			drawFrame(screen, frame, 310.0f, 10.0f, 0.0f, 0.0f, INT_MAX, "Graphics/Arrow.gfx");
+		}
 	}
 
 }
