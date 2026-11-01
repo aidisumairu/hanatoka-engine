@@ -1,4 +1,4 @@
-# Checkpoint — 2026-11-02 (Pizza Panic: P0 to P3 done; P4 under way: the layers drawn, the objects run, the skater moves, the customers served, the first enemies, Level02's water)
+# Checkpoint — 2026-11-02 (Pizza Panic: P0 to P3 done; P4 under way: the layers drawn, the objects run, the skater moves, every level object)
 
 Start here each session. Then [docs/design.md](docs/design.md), [TASKS.md](TASKS.md) and
 [docs/reverse-engineering.md](docs/reverse-engineering.md).
@@ -227,9 +227,31 @@ applied). A test (190 in all).
 with the fisherman customer on it (land on it: it sinks, splashes and springs back), the lift above (x 3120) moving only
 while the skater stands on it.
 
+**P4, every level object (2026-11-02)**: all 50 types the levels and races place now run as the game's functions read
+(the names and what they do in docs/re "Objects"): Cone, Drill (_StoneParticle), Saw1/2, Tire; Cart (_Vegetable,
+_CartParticle), DoubleLift1/2, Scissors, Tool, Hand, Smoke (the vent), Suitcase, Umbrella (_Sparkle), Crab; Dog,
+Hedgehog, Swirl, SwirlNodes, Bumblebee (`Obj_Chase`), Fountain, Leaves, Rope (the bridge), Ball, Bubble (_Bubble),
+Car, Lawnmower (_Grass); Biplane, Snake, Swing, Swing2, SwingMoving, DoubleSwing, BuoyWater; SpeedUp (not placed in
+1.02: the skater's lean three times as far). A beaten enemy's smoke leaves _EnemyStars (0x9081a4 is its type, not
+_WaterSplash's: corrected). The new types are in `game/LevelObjects.cpp`, the shared helpers in `game/Behaviours.h`;
+the objects' start delay (+0x20), `Obj_AnimateBack` / `Obj_AnimateOnceBack`. Read with a scratch Ghidra script
+(DumpDecomp: the table-only functions made and decompiled in the persistent project, a reading aid only). Every map
+runs and draws in the tool without a fault (a clip-top bound in `drawSprite` fixed; a test). 308 names (applied).
+
+**To test (the user)**: `pizzapanic.exe -map=LevelNN` for any level 03-47 (and `RaceNN`): the enemies move, can be
+landed on for their points (hedgehogs, crabs and smoke hurt), tires and balls bounce, cones get kicked, the swings,
+lifts, rope bridges and buoys carry the skater, carts burst into vegetables to pick up, umbrellas jump, bubbles rise.
+Compare with the original level by level.
+
+**Not yet (the screens they belong to)**: the world map's objects (`SkaterMini` 0x405280: the tile-path walking, the
+mouse target; `Level` / `Home` / `Race` 0x40ef40; `MapObject` 0x40ff50; `MapPresentBox`, `MapStarPuff`, the `MapCat`s;
+they need the world map's state: the profile's progress, its popups 0x911e7c / 0x911e80), the shop's (`_Shop`
+0x413c90, `_ShopCoin`, `_SkaterShop`), the end panel's `_StarParticles` (0x403910). The flash draw (+0x2c), the
+sounds and the level texts are still shortcuts.
+
 1. **P4 next**: the subway's fall (`Tiles2`, the place the skater comes back to); the level's end (0x8fc6fc:
-   `Level_SetDone`, the end panel, the fade back to the world map); the level's texts (`Level_Messages`, the message
-   above the player: hurt, exit open); the start panel; Level03's objects (Cone, Drill, Saw1, Saw2, Tire).
+   `Level_SetDone`, the end panel with `_StarParticles`, the fade back to the world map); the level's texts
+   (`Level_Messages`, the message above the player); the start panel. Then P5's world map (its objects above) and shop.
 
 Known so far (first look, 2026-10-28): `PizzaPanic.exe` 311 KB, not packed, linked 2007-01-30, imports DirectDraw,
 FMOD 3 (`fmod.dll` beside it), winmm; data loose: `Maps/` (72: Level01-47 without 38-40, Race51-69, the menus),

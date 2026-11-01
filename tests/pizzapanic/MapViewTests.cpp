@@ -160,6 +160,15 @@ HANATOKA_TEST(MapView_DrawSprite)
 	HANATOKA_CHECK_EQUAL(image.getRow(0)[0], color(3, 0));
 	drawSprite(image, sheet, 1, 20.0f, 20.0f, 0.5f, 0.5f, false, 0, 0);
 	HANATOKA_CHECK_EQUAL(image.getRow(19)[17], background);
+
+	// A clip's top: rows above it left out; above the image (a negative clip top) still nothing outside the image
+	image.fill(background);
+	drawSprite(image, sheet, 0, 25.0f, 22.0f, 0.5f, 0.5f, false, 5, 2, INT_MAX, 20);
+	HANATOKA_CHECK_EQUAL(image.getRow(19)[17], background);
+	HANATOKA_CHECK_EQUAL(image.getRow(20)[20], color(5, 1));
+	image.fill(background);
+	drawSprite(image, sheet, 0, 2.0f, 1.0f, 0.5f, 0.5f, false, 0, 0, INT_MAX, -50);
+	HANATOKA_CHECK_EQUAL(image.getRow(0)[0], color(3, 0));
 }
 
 HANATOKA_TEST(MapView_ListMapSprites)

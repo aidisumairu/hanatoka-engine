@@ -74,7 +74,8 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
 - [ ] Sound effects and music
 
 ## P5 — The whole game
-- [ ] Every level (01-47) and race (51-69), every enemy and item
+- [ ] Every level (01-47) and race (51-69), every enemy and item (2026-11-02: every object type the levels and races
+      place, from the game's functions; the world map's, the shop's and the end panel's objects with their screens)
 - [ ] The menus: title, map, shop, options, profiles, help, loading, end (from their maps, as the original)
 - [ ] Saves, profiles, high scores
 - [ ] Compared against the original running (the user's copy) level by level
