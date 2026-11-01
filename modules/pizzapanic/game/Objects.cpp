@@ -120,8 +120,12 @@ namespace hanatoka::pizzapanic
 			if (it->mDead)
 			{
 				for (GameObject& rider : mObjects)
+				{
 					if (rider.mRiding == &*it)
 						rider.mRiding = nullptr;
+					if (rider.mRider == &*it)
+						rider.mRider = nullptr;
+				}
 				for (const GameObject** kept : { &mPlayer, &mLevelState.mCurrent, &mLevelState.mPizza, &mLevelState.mReceipt })
 					if (*kept == &*it)
 						*kept = nullptr;
@@ -340,7 +344,10 @@ namespace hanatoka::pizzapanic
 				{
 					object.mY = top - bottom;
 					if (ride)
+					{
 						object.mRiding = &other;
+						other.mRider = &object;
+					}
 					return true;
 				}
 			}

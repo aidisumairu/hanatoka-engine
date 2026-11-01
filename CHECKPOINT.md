@@ -1,4 +1,4 @@
-# Checkpoint — 2026-11-02 (Pizza Panic: P0 to P3 done; P4 under way: the layers drawn, the objects run, the skater moves, the customers served, the first enemies)
+# Checkpoint — 2026-11-02 (Pizza Panic: P0 to P3 done; P4 under way: the layers drawn, the objects run, the skater moves, the customers served, the first enemies, Level02's water)
 
 Start here each session. Then [docs/design.md](docs/design.md), [TASKS.md](TASKS.md) and
 [docs/reverse-engineering.md](docs/reverse-engineering.md).
@@ -217,9 +217,19 @@ flash (+0x2c) counted down (drawn plain: a shortcut). 9 names (257, applied). Tw
 with its points and the skater bounces off (higher with the jump held); run into one from the side: the skater blinks
 and a tip coin (if any taken) flies off and falls away; for a while nothing hurts it. Compare with the original.
 
-1. **P4 next**: Level02's other objects (`Duck`, `Duckling`, `Boat`, `Lift2`), the subway's fall (`Tiles2`, the place
-   the skater comes back to); the level's end (0x8fc6fc: `Level_SetDone`, the end panel, the fade back to the world
-   map); the level's texts (`Level_Messages`, the message above the player: hurt, exit open); the start panel.
+**P4, Level02's water (2026-11-02)**: `Lift1` / `Lift2` / `BuoyLift` (platforms along their path by their first int:
+always, while ridden, from the first ride, switched: the switch not read), `Boat` (a rocking platform that sinks under the
+skater and springs back; the swing-look customer rides it through its link), `Duck` (paddles along its path near the
+player), `Duckling` (follows its duck). A platform keeps what landed on it (+0x70, `GameObject::mRider`). 4 names (261,
+applied). A test (190 in all).
+
+**To test (the user)**: `pizzapanic.exe -map=Level02`: the ducks paddling with their ducklings behind, the boat rocking
+with the fisherman customer on it (land on it: it sinks, splashes and springs back), the lift above (x 3120) moving only
+while the skater stands on it.
+
+1. **P4 next**: the subway's fall (`Tiles2`, the place the skater comes back to); the level's end (0x8fc6fc:
+   `Level_SetDone`, the end panel, the fade back to the world map); the level's texts (`Level_Messages`, the message
+   above the player: hurt, exit open); the start panel; Level03's objects (Cone, Drill, Saw1, Saw2, Tire).
 
 Known so far (first look, 2026-10-28): `PizzaPanic.exe` 311 KB, not packed, linked 2007-01-30, imports DirectDraw,
 FMOD 3 (`fmod.dll` beside it), winmm; data loose: `Maps/` (72: Level01-47 without 38-40, Race51-69, the menus),

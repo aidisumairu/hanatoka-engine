@@ -1433,6 +1433,145 @@ namespace hanatoka::pizzapanic
 			enemyHit(world, object, v[FISHY_SAFE], 50, 0.0f);
 		}
 
+		// Lift1, Lift2, BuoyLift (0x408d60): a platform (list 16; its box by its frame) along its path at its map
+		// object's first float, by its first int: 0 always, 1 while ridden, 2 from the first ride on, 3 switched on and off
+		// (+0x10: by what isn't read yet; shortcut: it stays)
+		enum Lift { LIFT_STARTED, LIFT_SPEED };
+
+		void liftCreate(ObjectWorld&, GameObject& object)
+		{
+			switch (object.mType->mFrame)
+			{
+			case 0:		ObjectWorld::setBox(object, -48.0f, 1.0f, 96.0f, 12.0f, 16); break;
+			case 1:		ObjectWorld::setBox(object, -44.0f, 1.0f, 88.0f, 12.0f, 16); break;
+			case 153:	ObjectWorld::setBox(object, -40.0f, 0.0f, 80.0f, 12.0f, 16); break;
+			}
+			object.mVars[LIFT_SPEED] = (nullptr != object.mMapObject) ? object.mMapObject->mFloats[0] : 0.0f;
+		}
+
+		void liftTick(ObjectWorld& world, GameObject& object)
+		{
+			auto& v = object.mVars;
+			const int32 mode = (nullptr != object.mMapObject) ? object.mMapObject->mInts[0] : 0;
+			bool moving = mode == 0;
+			if (mode == 1)
+				moving = nullptr != object.mRider;
+			if (mode == 2)
+			{
+				if (nullptr != object.mRider)
+					v[LIFT_STARTED] = 1.0f;
+				moving = v[LIFT_STARTED] != 0.0f;
+			}
+			if (mode == 3)
+				moving = v[LIFT_STARTED] != 0.0f;
+			if (moving)
+				world.moveAlongPath(object, v[LIFT_SPEED]);
+			object.mRider = nullptr;
+			object.mMirrored = false;
+		}
+
+		// Boat (0x409a60): a platform (list 16; −80, 0, 160 × 30) rocking up to 8 pixels round its place; the skater
+		// landing on it sinks it (0.6 a tick, splashes on both sides), then it springs back (0.01 a tick, damped 0.002)
+		// and rocks again once settled. Shortcut: the splash sound
+		enum Boat { BOAT_PHASE, BOAT_ROCK, BOAT_HOME_Y, BOAT_AMPLITUDE, BOAT_ROCKING, BOAT_FREE };
+
+		void boatCreate(ObjectWorld&, GameObject& object)
+		{
+			ObjectWorld::setBox(object, -80.0f, 0.0f, 160.0f, 30.0f, 16);
+			object.mVars[BOAT_HOME_Y] = object.mY;
+			object.mVars[BOAT_ROCKING] = 1.0f;
+			object.mVars[BOAT_AMPLITUDE] = 8.0f;
+		}
+
+		void boatTick(ObjectWorld& world, GameObject& object)
+		{
+			auto& v = object.mVars;
+			const float home = v[BOAT_HOME_Y];
+			if (v[BOAT_ROCKING] != 0.0f)
+			{
+				v[BOAT_PHASE] += 0.01f;
+				v[BOAT_ROCK] = sine(v[BOAT_PHASE]) * v[BOAT_AMPLITUDE];
+				object.mY = v[BOAT_ROCK] + home;
+				if (v[BOAT_AMPLITUDE] < 8.0f)
+					v[BOAT_AMPLITUDE] += 0.03f;
+			}
+			if (object.mY > home)
+				object.mSpeedY -= 0.01f;
+			else if (object.mY < home)
+				object.mSpeedY += 0.01f;
+			if (object.mSpeedY > 0.0f)
+				object.mSpeedY -= 0.002f;
+			if (object.mSpeedY < 0.0f)
+				object.mSpeedY += 0.002f;
+			if (std::abs(object.mSpeedY) < 0.1f && std::abs(object.mY - home) < 0.4f)
+			{
+				object.mSpeedY = 0.0f;
+				v[BOAT_ROCKING] = 1.0f;
+			}
+			object.mY += object.mSpeedY;
+			if (nullptr == object.mRider)
+				v[BOAT_FREE] = 1.0f;
+			else if (v[BOAT_FREE] != 0.0f && object.mRider == world.getPlayer())
+			{
+				object.mSpeedY = 0.6f;
+				v[BOAT_FREE] = v[BOAT_ROCKING] = v[BOAT_AMPLITUDE] = 0.0f;
+				splashInView(world, object.mX - 70.0f, object.mY + 70.0f);
+				splashInView(world, object.mX + 70.0f, object.mY + 70.0f);
+			}
+			object.mRider = nullptr;
+		}
+
+		// Duck (0x40c970): within the screen's width of the player, paddles along its path (0.25 a tick, facing its way),
+		// frames 0-15 at 0.1, bobbing 5 pixels round its place. Shortcut: its quacks
+		enum Duck { DUCK_PHASE, DUCK_BOB, DUCK_HOME_Y };
+
+		void duckCreate(ObjectWorld&, GameObject& object)	{ object.mVars[DUCK_HOME_Y] = object.mY; }
+
+		void duckTick(ObjectWorld& world, GameObject& object)
+		{
+			const GameObject* player = world.getPlayer();
+			if (nullptr == player || std::hypot(player->mX - object.mX, player->mY - object.mY) >= float(world.getViewWidth()))
+				return;
+			auto& v = object.mVars;
+			ObjectWorld::animate(object, 0.0f, 16.0f, 0.1f);
+			world.moveAlongPath(object, 0.25f);
+			v[DUCK_PHASE] += 0.02f;
+			v[DUCK_BOB] = sine(v[DUCK_PHASE]) * 5.0f;
+			object.mY = v[DUCK_BOB] + v[DUCK_HOME_Y];
+		}
+
+		// Duckling (0x40ca90): follows what its first link made (its duck), 0.001 a tick faster while more than 50
+		// pixels behind or ahead, else easing off (0.0005); frame 154 going left, 155 right; bobbing 3 pixels. Shortcut:
+		// its peeps
+		enum Duckling { DUCKLING_PHASE, DUCKLING_BOB, DUCKLING_HOME_Y };
+
+		void ducklingCreate(ObjectWorld&, GameObject& object)	{ object.mVars[DUCKLING_HOME_Y] = object.mY; }
+
+		void ducklingTick(ObjectWorld& world, GameObject& object)
+		{
+			auto& v = object.mVars;
+			const GameObject* leader = (nullptr != object.mMapObject) ? world.findMadeFrom(object.mMapObject->mLinks[0]) : nullptr;
+			if (nullptr != leader)
+			{
+				if (object.mX + 50.0f < leader->mX)
+					object.mSpeedX += 0.001f;
+				else if (object.mX - 50.0f > leader->mX)
+					object.mSpeedX -= 0.001f;
+				else
+				{
+					if (object.mSpeedX > 0.0f)
+						object.mSpeedX -= 0.0005f;
+					if (object.mSpeedX < 0.0f)
+						object.mSpeedX += 0.0005f;
+				}
+			}
+			object.mFrame = (object.mSpeedX < 0.0f) ? 154.0f : 155.0f;
+			v[DUCKLING_PHASE] += 0.04f;
+			v[DUCKLING_BOB] = sine(v[DUCKLING_PHASE]) * 3.0f;
+			object.mY = v[DUCKLING_BOB] + v[DUCKLING_HOME_Y];
+			object.mX += object.mSpeedX;
+		}
+
 		const Behaviour BEHAVIOURS[] = {
 			{ "_DrawDecors", drawDecorsCreate, nullptr, drawDecorsDraw },
 			{ "Skater", skaterCreate, skaterTick, nullptr },
@@ -1462,6 +1601,12 @@ namespace hanatoka::pizzapanic
 			{ "Cat", catCreate, catTick, nullptr },
 			{ "Bird", birdCreate, birdTick, nullptr },
 			{ "Fish", jumpingFishCreate, jumpingFishTick, nullptr },
+			{ "Lift1", liftCreate, liftTick, nullptr },
+			{ "Lift2", liftCreate, liftTick, nullptr },
+			{ "BuoyLift", liftCreate, liftTick, nullptr },
+			{ "Boat", boatCreate, boatTick, nullptr },
+			{ "Duck", duckCreate, duckTick, nullptr },
+			{ "Duckling", ducklingCreate, ducklingTick, nullptr },
 			{ "_ScorePopup", scorePopupCreate, scorePopupTick, scorePopupDraw },
 			{ "_EnemySmoke", smokeCreate, smokeTick, smokeDraw },
 			{ "_WaterSplash", splashCreate, splashTick, splashDraw },

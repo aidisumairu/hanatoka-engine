@@ -86,6 +86,7 @@ namespace hanatoka::pizzapanic
 		float mLastSpeedX = 0.0f;
 		float mLastSpeedY = 0.0f;
 		GameObject* mRiding = nullptr;				// +0x6c: the platform landed on this tick (hitFloor)
+		GameObject* mRider = nullptr;				// +0x70: a platform's: what landed on it (hitFloor; its function clears it)
 		float mPathPosition = 0.0f;					// +0x78: along the map object's path, in segments
 		float mSpeedX = 0.0f;						// +0x98, +0x9c
 		float mSpeedY = 0.0f;

@@ -358,3 +358,39 @@ HANATOKA_TEST(Objects_SkaterHurt)
 	world.tick();
 	HANATOKA_CHECK_EQUAL(level.mTips, 1);
 }
+
+HANATOKA_TEST(Objects_Platforms)
+{
+	// A lift of mode 1 moves along its path only while ridden; the skater lands on it
+	MapFile map;
+	map.mObjects.push_back(makeObject("Skater", 100.0f, 0.0f));
+	map.mObjects.push_back(makeObject("Lift2", 100.0f, 200.0f));
+	map.mObjects.back().mPoints = { { 300.0f, 200.0f } };
+	map.mObjects.back().mInts[0] = 1;
+	map.mObjects.back().mFloats[0] = 0.5f;
+	ObjectWorld world;
+	world.begin(map, false, 640, 480, [](const std::string&) { return nullptr; });
+	const GameObject* lift = world.findMadeFrom(1);
+	HANATOKA_CHECK(lift != nullptr);
+	for (int n = 0; n < 100; ++n)
+		world.tick();
+	HANATOKA_CHECK_EQUAL(lift->mX, 100.0f);
+	for (int n = 0; n < 300; ++n)
+		world.tick();
+	HANATOKA_CHECK(lift->mX > 100.0f && !lift->mMirrored);
+	HANATOKA_CHECK(world.getPlayer() != nullptr && std::abs(world.getPlayer()->mY - 201.0f) < 2.0f);
+
+	// The boat sinks under the skater landing on it, then springs back up
+	MapFile water;
+	water.mObjects.push_back(makeObject("Skater", 100.0f, 0.0f));
+	water.mObjects.push_back(makeObject("Boat", 100.0f, 300.0f));
+	world.begin(water, false, 640, 480, [](const std::string&) { return nullptr; });
+	const GameObject* boat = world.findMadeFrom(1);
+	float lowest = 0.0f;
+	for (int n = 0; n < 600; ++n)
+	{
+		world.tick();
+		lowest = std::max(lowest, boat->mY);
+	}
+	HANATOKA_CHECK(lowest > 320.0f);
+}
