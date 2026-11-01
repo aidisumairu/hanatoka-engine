@@ -592,6 +592,519 @@ namespace hanatoka::pizzapanic::behaviour
 			object.mDead = false;
 		}
 
+		// The ground below a place: the first solid tile down from it (32-pixel steps, at most 2000 below), its centre
+		float groundBelow(const ObjectWorld& world, float x, float y)
+		{
+			float ground = y;
+			while (!world.isTileSolid(tileCentre(x), tileCentre(ground)))
+			{
+				ground += 32.0f;
+				if (ground > y + 2000.0f)
+					break;
+			}
+			return tileCentre(ground);
+		}
+
+		// 0x4230d0: towards the target (its unit direction × 0.25 a tick at most, 0.005 a tick nearer), facing it; moved
+		// and, with collide, stopped by the walls, ceilings and floors
+		void chase(ObjectWorld& world, GameObject& object, const GameObject& target, bool collide)
+		{
+			const float distance = std::hypot(target.mX - object.mX, target.mY - object.mY);
+			if (distance <= 0.0f)
+				return;
+			const float dx = (target.mX - object.mX) / distance;
+			const float dy = (target.mY - object.mY) / distance;
+			object.mMirrored = dx > 0.0f;
+			if (dx <= 0.0f ? dx * 0.25f < object.mSpeedX : object.mSpeedX < dx * 0.25f)
+				object.mSpeedX += dx * 0.005f;
+			if (dy <= 0.0f ? object.mSpeedY > dy * 0.25f : dy * 0.25f > object.mSpeedY)
+				object.mSpeedY += dy * 0.005f;
+			object.mX += object.mSpeedX;
+			if (collide)
+			{
+				if (object.mSpeedX < 0.0f)
+					world.hitLeft(object);
+				if (object.mSpeedX > 0.0f)
+					world.hitRight(object);
+			}
+			object.mY += object.mSpeedY;
+			if (collide)
+			{
+				if (object.mSpeedY < 0.0f)
+					world.hitCeiling(object);
+				if (object.mSpeedY > 0.0f)
+					world.hitFloor(object, true);
+			}
+		}
+
+		// Dog (0x40bb10): walking between its place and its point (0.5 a tick), frames 0-23 at 0.2 inside the update range;
+		// 100 points. Box −30, −50, 60 × 50. Shortcut: its barks (every 200 … 300 ticks)
+		enum Dog { DOG_SAFE };
+
+		void dogCreate(ObjectWorld&, GameObject& object)	{ ObjectWorld::setBox(object, -30.0f, -50.0f, 60.0f, 50.0f, 4); }
+
+		void dogTick(ObjectWorld& world, GameObject& object)
+		{
+			world.walkPath(object, 0.5f);
+			if (!world.isInUpdateRange(object))
+				return;
+			ObjectWorld::animate(object, 0.0f, 24.0f, 0.2f);
+			enemyHit(world, object, object.mVars[DOG_SAFE], 100, -15.0f);
+		}
+
+		// Hedgehog (0x40bcd0): within the screen's width of the player: curled up 500 ticks (frames 16-31 at 0.15, 2 below
+		// its place), then walking between its place and its point (0.25 a tick, frames 0-15 at 0.25, 1 above) 750 ticks,
+		// then one more round of its frames and curled again for 100 … 300 ticks. It can't be beaten (landed on, it
+		// hurts). Box −25, −30, 50 × 30. Shortcut: its sounds
+		enum Hedgehog { HEDGEHOG_TICKS, HEDGEHOG_HOME_Y };
+
+		void hedgehogCreate(ObjectWorld&, GameObject& object)
+		{
+			ObjectWorld::setBox(object, -25.0f, -30.0f, 50.0f, 30.0f, 4);
+			object.mVars[HEDGEHOG_HOME_Y] = object.mY;
+			object.mVars[HEDGEHOG_TICKS] = 500.0f;
+		}
+
+		void hedgehogTick(ObjectWorld& world, GameObject& object)
+		{
+			if (!nearPlayer(world, object))
+				return;
+			auto& v = object.mVars;
+			v[HEDGEHOG_TICKS] += 1.0f;
+			if (v[HEDGEHOG_TICKS] < 500.0f)
+			{
+				ObjectWorld::animate(object, 16.0f, 16.0f, 0.15f);
+				object.mY = v[HEDGEHOG_HOME_Y] + 2.0f;
+			}
+			else if (v[HEDGEHOG_TICKS] < 1250.0f)
+			{
+				world.walkPath(object, 0.25f);
+				ObjectWorld::animate(object, 0.0f, 16.0f, 0.25f);
+				object.mY = v[HEDGEHOG_HOME_Y] - 1.0f;
+			}
+			else
+			{
+				object.mY = v[HEDGEHOG_HOME_Y] - 1.0f;
+				world.walkPath(object, 0.25f);
+				if (animateOnce(object, 0.0f, 16.0f, 0.25f))
+				{
+					object.mFrame = 22.0f;
+					object.mY = v[HEDGEHOG_HOME_Y] - 2.0f;
+					v[HEDGEHOG_TICKS] = 100.0f + float(int32(world.random() * 200.0f));
+				}
+			}
+			object.mDead = false;
+		}
+
+		// Swirl (0x40d250): a whirlwind (frames 168-169 at 0.04) rolling at its map object's first float (away from its
+		// point), turned by walls with a hop (1 a tick up), falling 0.02 a tick; it starts when the player comes within its
+		// first int (at once when that's 0); throws a _StoneParticle every 8 ticks; 50 points. Box −15, −45, 30 × 45
+		enum Swirl { SWIRL_SAFE, SWIRL_SPEED, SWIRL_MOVING };
+
+		void swirlCreate(ObjectWorld& world, GameObject& object)
+		{
+			auto& v = object.mVars;
+			ObjectWorld::setBox(object, -15.0f, -45.0f, 30.0f, 45.0f, 4);
+			const float speed = (nullptr != object.mMapObject) ? object.mMapObject->mFloats[0] : 0.0f;
+			v[SWIRL_SPEED] = speed;
+			const ObjectPath* path = world.findPath(object);
+			if (nullptr != path && path->mSegments > 0 && path->mPoints[0].mX < path->mPoints[1].mX)
+				v[SWIRL_SPEED] = -speed;
+			object.mSpeedX = v[SWIRL_SPEED];
+			if (nullptr == object.mMapObject || object.mMapObject->mInts[0] == 0)
+				v[SWIRL_MOVING] = 1.0f;
+		}
+
+		void swirlTick(ObjectWorld& world, GameObject& object)
+		{
+			auto& v = object.mVars;
+			ObjectWorld::animate(object, 168.0f, 2.0f, 0.04f);
+			const GameObject* player = world.getPlayer();
+			if (nullptr != player && nullptr != object.mMapObject
+				&& std::hypot(object.mX - player->mX, object.mY - player->mY) < float(object.mMapObject->mInts[0]))
+				v[SWIRL_MOVING] = 1.0f;
+			if (v[SWIRL_MOVING] != 0.0f)
+			{
+				object.mX += object.mSpeedX;
+				if (world.hitLeft(object))
+				{
+					object.mSpeedX = -object.mSpeedX;
+					object.mSpeedY = -1.0f;
+				}
+				if (world.hitRight(object))
+				{
+					object.mSpeedX = -object.mSpeedX;
+					object.mSpeedY = -1.0f;
+				}
+				object.mSpeedY += 0.02f;
+				object.mY += object.mSpeedY;
+				if (world.hitFloor(object, true))
+					object.mSpeedY = 0.0f;
+			}
+			if ((world.getTickCount() & 7) == 0)
+			{
+				world.setStoneDrift(object.mX - object.mLastX);
+				world.create(*findObjectType("_StoneParticle"), object.mX, object.mY, false);
+			}
+			enemyHit(world, object, v[SWIRL_SAFE], 50, -30.0f);
+		}
+
+		// Bumblebee (0x40b4e0): within the screen's width of the player, frames 0-23 at 0.2, along its path at its map
+		// object's first float, or, without points, chasing the player (`Obj_Chase`); 75 points. Box −18, −10, 36 × 20.
+		// Shortcut: its buzz
+		enum Bumblebee { BEE_SAFE, BEE_SPEED };
+
+		void beeCreate(ObjectWorld&, GameObject& object)
+		{
+			ObjectWorld::setBox(object, -18.0f, -10.0f, 36.0f, 20.0f, 4);
+			object.mVars[BEE_SPEED] = (nullptr != object.mMapObject) ? object.mMapObject->mFloats[0] : 0.0f;
+		}
+
+		void beeTick(ObjectWorld& world, GameObject& object)
+		{
+			if (!nearPlayer(world, object))
+				return;
+			ObjectWorld::animate(object, 0.0f, 24.0f, 0.2f);
+			if (nullptr != object.mMapObject)
+			{
+				if (object.mMapObject->mPoints.empty())
+					chase(world, object, *world.getPlayer(), true);
+				else
+					world.moveAlongPath(object, object.mVars[BEE_SPEED]);
+			}
+			enemyHit(world, object, object.mVars[BEE_SAFE], 75, 0.0f);
+		}
+
+		// Fountain (0x409fa0): FirePost's twin (a platform, list 16, −40, −10, 80 × 10, its jet's top along its path at 0.9
+		// × its map object's first float, drops near the player), its basin (frame 84) at its ground − 106 and the jet
+		// (frame + 2, + 4 three times) clipped above it. Shortcut: its sound
+		enum Fountain { FOUNTAIN_GROUND, FOUNTAIN_SPEED };
+
+		void fountainCreate(ObjectWorld& world, GameObject& object)
+		{
+			auto& v = object.mVars;
+			v[FOUNTAIN_SPEED] = (nullptr != object.mMapObject) ? object.mMapObject->mFloats[0] : 0.0f;
+			ObjectWorld::setBox(object, -40.0f, -10.0f, 80.0f, 10.0f, 16);
+			v[FOUNTAIN_GROUND] = groundBelow(world, object.mX, object.mY) - 16.0f;
+		}
+
+		void fountainTick(ObjectWorld& world, GameObject& object)
+		{
+			world.moveAlongPath(object, object.mVars[FOUNTAIN_SPEED] * 0.9f);
+			if (!nearPlayer(world, object))
+				return;
+			ObjectWorld::animate(object, 86.0f, 2.0f, 0.03f);
+			if ((world.getTickCount() & 63) > 62 || world.random() > 0.995f)
+				world.create(*findObjectType("_WaterDrop"), object.mX, object.mY + 5.0f, false);
+		}
+
+		void fountainDraw(const ObjectWorld&, const GameObject& object, const DrawContext& context)
+		{
+			const float ground = object.mVars[FOUNTAIN_GROUND];
+			drawFrame(context, 84, object.mX - 40.0f, ground - 106.0f);
+			const int clipBottom = int32(ground) - context.mCameraY - 106 + 1;
+			const int frame = int32(object.mFrame);
+			drawFrame(context, frame + 2, object.mX - 10.0f, object.mY, 0.0f, 0.0f, clipBottom);
+			for (const float y : { 37.0f, 143.0f, 249.0f })
+				drawFrame(context, frame + 4, object.mX - 5.0f, object.mY + y, 0.0f, 0.0f, clipBottom);
+		}
+
+		// Leaves, Leaves1-3 (0x40a820): a leaf (box −2, −2, 4 × 4, list 2) kicked up by the player or an enemy touching it
+		// at rest (up 1.7 × their speed, along 0.8 of it), slowing (0.003 a tick) and falling (0.03 a tick up to 0.2), then
+		// drifting down swaying 25 pixels (0.018 a tick); still on a floor, stopped by walls
+		enum Leaves { LEAVES_PHASE, LEAVES_SWAY, LEAVES_BASE_X };
+
+		void leavesCreate(ObjectWorld&, GameObject& object)
+		{
+			ObjectWorld::setBox(object, -2.0f, -2.0f, 4.0f, 4.0f, 2);
+			object.mVars[LEAVES_BASE_X] = object.mX;
+		}
+
+		void leavesTick(ObjectWorld& world, GameObject& object)
+		{
+			auto& v = object.mVars;
+			object.mY += object.mSpeedY;
+			v[LEAVES_BASE_X] += object.mSpeedX;
+			object.mX = v[LEAVES_BASE_X] + v[LEAVES_SWAY];
+			if (world.hitFloor(object, true))
+			{
+				object.mSpeedY = 0.0f;
+				object.mSpeedX = 0.0f;
+			}
+			else if (world.hitLeft(object) || world.hitRight(object))
+				object.mSpeedX = 0.0f;
+			else if (object.mSpeedY <= 0.2f)
+			{
+				object.mSpeedY += 0.03f;
+				if (object.mSpeedX > 0.0f)
+					object.mSpeedX -= 0.003f;
+				else if (object.mSpeedX < 0.0f)
+					object.mSpeedX += 0.003f;
+			}
+			else
+			{
+				v[LEAVES_PHASE] += 0.018f;
+				v[LEAVES_SWAY] = sine(v[LEAVES_PHASE]) * 25.0f;
+			}
+			const GameObject* player = world.getPlayer();
+			if (nullptr == player || (nullptr == world.findOverlap(object, 1) && nullptr == world.findOverlap(object, 4)))
+				return;
+			if (object.mSpeedY == 0.0f)
+			{
+				object.mSpeedY = -std::abs(player->mSpeedX * 1.7f);
+				object.mSpeedX = player->mSpeedX * 0.8f;
+			}
+		}
+
+		// Rope (0x408ef0): a rope bridge from its place to its first point (a platform, list 16, −5, 6, its length + 10 ×
+		// 7, from tick 10), drawn by itself: its post (57) at x − 87, links (58-61 by turns) every 18 pixels sagging 1, 2, 3
+		// pixels as the player stands within 40, 30, 15 of one (not while jumping or falling), the far post (62)
+		enum Rope { ROPE_END_X };
+
+		void ropeCreate(ObjectWorld& world, GameObject& object)
+		{
+			const ObjectPath* path = world.findPath(object);
+			if (nullptr != path && path->mSegments > 0)
+				object.mVars[ROPE_END_X] = path->mPoints[2].mX;
+			object.mVisible = false;
+		}
+
+		void ropeTick(ObjectWorld& world, GameObject& object)
+		{
+			if (world.getTickCount() == 10)
+				ObjectWorld::setBox(object, -5.0f, 6.0f, object.mVars[ROPE_END_X] - object.mX + 10.0f, 7.0f, 16);
+		}
+
+		void ropeDraw(const ObjectWorld& world, const GameObject& object, const DrawContext& context)
+		{
+			const float endX = object.mVars[ROPE_END_X];
+			drawFrame(context, 57, object.mX - 87.0f, object.mY);
+			const GameObject* player = world.getPlayer();
+			const int32 links = 1 - int32((endX - object.mX) * -0.0555555559f);
+			int32 link = 1;
+			for (int32 n = 0; n < links; ++n)
+			{
+				const float x = float(n * 18);
+				float sag = 0.0f;
+				if (nullptr != player)
+				{
+					const float distance = std::hypot(player->mX - (x + object.mX + 9.0f), player->mY - object.mY);
+					if (distance < 40.0f)
+						sag = 1.0f;
+					if (distance < 30.0f)
+						sag = 2.0f;
+					if (distance < 15.0f)
+						sag = 3.0f;
+					if (player->mSpeedY != 0.0f)
+						sag = 0.0f;
+				}
+				drawFrame(context, link + 57, x + object.mX, sag + object.mY);
+				if (++link > 4)
+					link = 1;
+			}
+			drawFrame(context, 62, endX, object.mY);
+		}
+
+		// Ball (0x40b670): within the screen's width of the player, falling 0.01 a tick; on a floor squashed (frames 0-7
+		// once at 0.1), then thrown up again at its fastest fall; landed on, stopped. Box −14, −30, 28 × 33 (list 4); it
+		// can't be beaten. Shortcut: its sounds
+		enum Ball { BALL_FASTEST };
+
+		void ballCreate(ObjectWorld&, GameObject& object)	{ ObjectWorld::setBox(object, -14.0f, -30.0f, 28.0f, 33.0f, 4); }
+
+		void ballTick(ObjectWorld& world, GameObject& object)
+		{
+			if (!nearPlayer(world, object))
+				return;
+			auto& v = object.mVars;
+			object.mSpeedY += 0.01f;
+			object.mY += object.mSpeedY;
+			if (!world.hitFloor(object, true))
+				v[BALL_FASTEST] = std::max(v[BALL_FASTEST], object.mSpeedY);
+			else if (animateOnce(object, 0.0f, 8.0f, 0.1f))
+			{
+				object.mSpeedY = -v[BALL_FASTEST];
+				object.mFrame = 0.0f;
+			}
+			if (object.mDead)
+			{
+				object.mDead = false;
+				object.mSpeedY = 0.0f;
+			}
+		}
+
+		// Bubble (0x40e370): hidden, it lets a _Bubble rise (10 pixels about its place) every N … 2N ticks, N its map object's
+		// first int. Shortcut: its sound
+		enum BubbleMaker { BUBBLES_WAIT };
+
+		int32 bubbleWait(ObjectWorld& world, const GameObject& object)
+		{
+			const float n = (nullptr != object.mMapObject) ? float(object.mMapObject->mInts[0]) : 0.0f;
+			return int32(world.random() * n + n);
+		}
+
+		void bubbleMakerCreate(ObjectWorld& world, GameObject& object)
+		{
+			object.mVisible = false;
+			object.mVars[BUBBLES_WAIT] = float(bubbleWait(world, object));
+		}
+
+		void bubbleMakerTick(ObjectWorld& world, GameObject& object)
+		{
+			if (--object.mVars[BUBBLES_WAIT] >= 1.0f)
+				return;
+			const int32 offset = int32(world.random() * 20.0f - 10.0f);
+			world.create(*findObjectType("_Bubble"), float(offset) + object.mX, object.mY, false);
+			object.mVars[BUBBLES_WAIT] = float(bubbleWait(world, object));
+		}
+
+		// _Bubble (0x40e1d0): rising 0.04 … 0.14 a tick, swaying 10 … 20 pixels (0.015 a tick from a random phase), frames
+		// 156-161 once at 0.05; touched by the player, or after 2500 ticks, it pops (162-167 once at 0.07) and is gone. Box
+		// −5, −5, 10 × 10 (list 2). Shortcut: the pop's sound
+		enum Bubble { BUBBLE_TICKS, BUBBLE_POP, BUBBLE_PHASE, BUBBLE_SWAY, BUBBLE_HOME_X, BUBBLE_AMPLITUDE };
+
+		void bubbleCreate(ObjectWorld& world, GameObject& object)
+		{
+			auto& v = object.mVars;
+			ObjectWorld::setBox(object, -5.0f, -5.0f, 10.0f, 10.0f, 2);
+			v[BUBBLE_HOME_X] = object.mX;
+			v[BUBBLE_POP] = -1.0f;
+			v[BUBBLE_PHASE] = world.random() * 6.2831854f;
+			v[BUBBLE_AMPLITUDE] = world.random() * 10.0f + 10.0f;
+			object.mSpeedY = world.random() * 0.1f + 0.04f;
+		}
+
+		void bubbleTick(ObjectWorld& world, GameObject& object)
+		{
+			auto& v = object.mVars;
+			const bool rising = v[BUBBLE_POP] == -1.0f;
+			if (rising)
+				animateOnce(object, 156.0f, 6.0f, 0.05f);
+			v[BUBBLE_PHASE] += 0.015f;
+			v[BUBBLE_SWAY] = sine(v[BUBBLE_PHASE]) * v[BUBBLE_AMPLITUDE];
+			if (rising)
+			{
+				object.mX = v[BUBBLE_SWAY] + v[BUBBLE_HOME_X];
+				object.mY -= object.mSpeedY;
+			}
+			if (nullptr != world.findOverlap(object, 1) && v[BUBBLE_POP] == -1.0f)
+				v[BUBBLE_POP] = 250.0f;
+			if (++v[BUBBLE_TICKS] > 2500.0f && v[BUBBLE_POP] == -1.0f)
+				v[BUBBLE_POP] = 1.0f;
+			if (v[BUBBLE_POP] > 0.0f && animateOnce(object, 162.0f, 6.0f, 0.07f))
+				object.mDead = true;
+		}
+
+		// Car (0x40ce50): a toy car, once the player has come within the screen's width, driving at its map object's first
+		// float (away from its point; mirrored driving left), frames 0-1 at 0.04, falling 0.03 a tick; a wall or another
+		// car bumps it back (0.4 of its speed, 1 a tick up, three bounces at half, then 100 ticks still) and it drives off
+		// the other way; 100 points. Box −21, −16, 42 × 16. Shortcut: its sounds
+		enum Car { CAR_SAFE, CAR_BOUNCES, CAR_SPEED, CAR_WAIT, CAR_STARTED };
+
+		void carCreate(ObjectWorld& world, GameObject& object)
+		{
+			auto& v = object.mVars;
+			ObjectWorld::setBox(object, -21.0f, -16.0f, 42.0f, 16.0f, 4);
+			v[CAR_SPEED] = (nullptr != object.mMapObject) ? object.mMapObject->mFloats[0] : 0.0f;
+			const ObjectPath* path = world.findPath(object);
+			if (nullptr != path && path->mSegments > 0)
+			{
+				object.mMirrored = path->mPoints[0].mX <= path->mPoints[1].mX;
+				if (object.mMirrored)
+					v[CAR_SPEED] = -v[CAR_SPEED];
+			}
+			object.mSpeedX = v[CAR_SPEED];
+		}
+
+		void carTick(ObjectWorld& world, GameObject& object)
+		{
+			auto& v = object.mVars;
+			if (v[CAR_STARTED] == 0.0f)
+			{
+				if (!nearPlayer(world, object))
+					return;
+				v[CAR_STARTED] = 1.0f;
+			}
+			ObjectWorld::animate(object, 0.0f, 2.0f, 0.04f);
+			object.mX += object.mSpeedX;
+			const auto bump = [&]
+			{
+				object.mSpeedY = -1.0f;
+				v[CAR_BOUNCES] = 3.0f;
+				object.mSpeedX = -(object.mSpeedX * 0.4f);
+				v[CAR_WAIT] = 100.0f;
+			};
+			if (world.hitLeft(object))
+				bump();
+			if (world.hitRight(object))
+				bump();
+			const GameObject* other = world.findOverlap(object, 4);
+			if (nullptr != other && v[CAR_WAIT] == 0.0f && other->mBehaviour == object.mBehaviour)
+				bump();
+			object.mSpeedY += 0.03f;
+			object.mY += object.mSpeedY;
+			if (world.hitFloor(object, true))
+			{
+				if (v[CAR_BOUNCES] >= 1.0f)
+				{
+					v[CAR_BOUNCES] -= 1.0f;
+					object.mSpeedY = -(object.mSpeedY * 0.5f);
+				}
+				else if (v[CAR_WAIT] >= 1.0f)
+				{
+					v[CAR_WAIT] -= 1.0f;
+					object.mSpeedX = 0.0f;
+				}
+				else
+				{
+					if (object.mSpeedX == 0.0f)
+					{
+						v[CAR_SPEED] = -v[CAR_SPEED];
+						object.mSpeedX = v[CAR_SPEED];
+						object.mMirrored = v[CAR_SPEED] < 0.0f;
+					}
+					object.mSpeedY = 0.0f;
+				}
+			}
+			enemyHit(world, object, v[CAR_SAFE], 100, 0.0f);
+		}
+
+		// Lawnmower (0x40d600): walking between its place and its point (0.5 a tick); within the screen's width of the
+		// player frames 0-2 at 0.015, its box 75 wide ahead of it (−20 or −55, −35 high), cut grass thrown up now and then
+		// in view (_Grass, 15 %); 50 points (the smoke 15 behind its middle). Shortcut: its sound
+		enum Lawnmower { MOWER_SAFE };
+
+		void mowerCreate(ObjectWorld&, GameObject& object)	{ ObjectWorld::setBox(object, -20.0f, -35.0f, 75.0f, 35.0f, 4); }
+
+		void mowerTick(ObjectWorld& world, GameObject& object)
+		{
+			world.walkPath(object, 0.5f);
+			if (!nearPlayer(world, object))
+				return;
+			ObjectWorld::animate(object, 0.0f, 3.0f, 0.015f);
+			object.mBox[0] = object.mMirrored ? -20.0f : -55.0f;
+			object.mBox[2] = 75.0f;
+			if (enemyHit(world, object, object.mVars[MOWER_SAFE], 50, -20.0f, object.mMirrored ? 15.0f : -15.0f))
+				return;
+			if (world.isBoxInView(object) && world.random() > 0.85f)
+				world.create(*findObjectType("_Grass"), object.mX, object.mY - 30.0f, false);
+		}
+
+		// _Grass (0x40d800): a blade (frames 122-125 at random) thrown up 1 … 2 a tick, falling 0.02 a tick, for 201 ticks
+		void grassCreate(ObjectWorld& world, GameObject& object)
+		{
+			object.mFrame = world.random() * 3.99f + 122.0f;
+			object.mSpeedY = -1.0f - world.random();
+		}
+
+		void grassTick(ObjectWorld&, GameObject& object)
+		{
+			object.mSpeedY += 0.02f;
+			object.mY += object.mSpeedY;
+			if (++object.mVars[0] > 200.0f)
+				object.mDead = true;
+		}
+
 		const Behaviour LEVEL_BEHAVIOURS[] = {
 			{ "Cone", coneCreate, coneTick, nullptr },
 			{ "Drill", drillCreate, drillTick, drillDraw },
@@ -613,6 +1126,22 @@ namespace hanatoka::pizzapanic::behaviour
 			{ "Umbrella", umbrellaCreate, umbrellaTick, nullptr },
 			{ "_Sparkle", nullptr, sparkleTick, nullptr },
 			{ "Crab", crabCreate, crabTick, nullptr },
+			{ "Dog", dogCreate, dogTick, nullptr },
+			{ "Hedgehog", hedgehogCreate, hedgehogTick, nullptr },
+			{ "Swirl", swirlCreate, swirlTick, nullptr },
+			{ "Bumblebee", beeCreate, beeTick, nullptr },
+			{ "Fountain", fountainCreate, fountainTick, fountainDraw },
+			{ "Leaves", leavesCreate, leavesTick, nullptr },
+			{ "Leaves1", leavesCreate, leavesTick, nullptr },
+			{ "Leaves2", leavesCreate, leavesTick, nullptr },
+			{ "Leaves3", leavesCreate, leavesTick, nullptr },
+			{ "Rope", ropeCreate, ropeTick, ropeDraw },
+			{ "Ball", ballCreate, ballTick, nullptr },
+			{ "Bubble", bubbleMakerCreate, bubbleMakerTick, nullptr },
+			{ "_Bubble", bubbleCreate, bubbleTick, nullptr },
+			{ "Car", carCreate, carTick, nullptr },
+			{ "Lawnmower", mowerCreate, mowerTick, nullptr },
+			{ "_Grass", grassCreate, grassTick, nullptr },
 		};
 	}
 

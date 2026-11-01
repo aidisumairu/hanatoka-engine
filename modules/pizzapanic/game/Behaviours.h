@@ -95,7 +95,7 @@ namespace hanatoka::pizzapanic::behaviour
 	// The enemies (list 4): landed on by the skater (+0x1c set) they lose a hit point (0x411c60: every type has 1),
 	// so they're gone in an _EnemySmoke with their points (with more, they'd flash 16 ticks, safe for 10); true then.
 	// Shortcut: their sounds (a cry now and then, by distance; the hit)
-	inline bool enemyHit(ObjectWorld& world, GameObject& object, float& safe, int32 points, float smokeY)
+	inline bool enemyHit(ObjectWorld& world, GameObject& object, float& safe, int32 points, float smokeY, float smokeX = 0.0f)
 	{
 		if (safe > 0.0f)
 		{
@@ -105,7 +105,7 @@ namespace hanatoka::pizzapanic::behaviour
 		if (!object.mDead || safe != 0.0f)
 			return false;
 		world.setSmokePoints(points);
-		world.create(*findObjectType("_EnemySmoke"), object.mX, object.mY + smokeY, false);
+		world.create(*findObjectType("_EnemySmoke"), object.mX + smokeX, object.mY + smokeY, false);
 		return true;
 	}
 
