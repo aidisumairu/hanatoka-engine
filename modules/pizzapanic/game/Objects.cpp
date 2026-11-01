@@ -113,6 +113,8 @@ namespace hanatoka::pizzapanic
 			it->mLastY = it->mY;
 			it->mLastSpeedX = it->mSpeedX;
 			it->mLastSpeedY = it->mSpeedY;
+			if (it->mFlash > 0)
+				--it->mFlash;
 			if (nullptr != it->mBehaviour && nullptr != it->mBehaviour->mTick)
 				it->mBehaviour->mTick(*this, *it);
 			if (it->mDead)
@@ -378,6 +380,34 @@ namespace hanatoka::pizzapanic
 		return tile < mMainTiles->mFrames.size() && mMainTiles->mFrames[tile].mProperty != 0;
 	}
 
+	void ObjectWorld::walkPath(GameObject& object, float speed)
+	{
+		if (nullptr == object.mMapObject || nullptr == mMap)
+			return;
+		const ObjectPath& path = mPaths[size_t(object.mMapObject - mMap->mObjects.data())];
+		if (path.mSegments == 0)
+			return;
+		const float target = path.mPoints[size_t(object.mPathPosition)].mX;
+		const bool left = target <= object.mX;
+		object.mX += left ? -speed : speed;
+		object.mMirrored = !left;
+		if (left ? object.mX <= target : object.mX >= target)
+		{
+			object.mPathPosition += 1.0f;
+			if (object.mPathPosition >= float(path.mSegments))
+				object.mPathPosition = 0.0f;
+		}
+	}
+
+	bool ObjectWorld::isBoxInView(const GameObject& object) const
+	{
+		const auto& box = object.mBox;
+		const float left = object.mX + box[0];
+		const float top = object.mY + box[1];
+		return mCameraX <= left + box[2] && left <= float(mViewWidth) + mCameraX && mCameraY <= top + box[3]
+			&& top <= float(mViewHeight) + mCameraY;
+	}
+
 	void ObjectWorld::moveAlongPath(GameObject& object, float speed)
 	{
 		if (nullptr == object.mMapObject || nullptr == mMap)
@@ -400,11 +430,17 @@ namespace hanatoka::pizzapanic
 			object.mPathPosition -= float(path.mSegments);
 	}
 
-	GameObject* ObjectWorld::findOverlap(const GameObject& object, uint32 lists)
+	GameObject* ObjectWorld::findOverlap(const GameObject& object, uint32 lists, const GameObject* after)
 	{
 		const auto& box = object.mBox;
+		bool past = nullptr == after;
 		for (GameObject& other : mObjects)
 		{
+			if (!past)
+			{
+				past = &other == after;
+				continue;
+			}
 			if (&other == &object || !(other.mBoxLists & lists))
 				continue;
 			const auto& o = other.mBox;

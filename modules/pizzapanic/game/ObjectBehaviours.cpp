@@ -385,15 +385,28 @@ namespace hanatoka::pizzapanic
 			world.create(*findObjectType("_ScorePopup"), centreX, centreY, false);
 		}
 
+		// Skater_Hurt (0x403df0): a tip coin lost, falling from above the skater (_LostCoin). Shortcut: text 2 shown and
+		// the sounds
+		void skaterHurt(ObjectWorld& world, const GameObject& skater)
+		{
+			LevelState& level = world.getLevel();
+			if (level.mTips <= 0)
+				return;
+			--level.mTips;
+			world.create(*findObjectType("_LostCoin"), skater.mX, skater.mY - 75.0f, false);
+		}
+
 		// Skater (0x403e80): the player. The cursor keys lean (25 a tick, up to ±256: the speed's target is the lean / 256
 		// pixels a tick); past 128 (64 from a stop) the skater pushes off, else coasts to a stop; up or shift, control,
 		// space jump (held: higher), down ducks. Walls bounce it back (no steering for 100 ticks), as does the screen's
-		// edge; it lands on floors and platforms, riding them; it takes the coins at six points of its box. Shortcuts,
-		// until their parts are read or written: being hurt (list 4), the subway's fall and the place it comes back, a race's
-		// running start, the level's end (the exit, 0x911e1c), speed-ups (0x90fd58), the mouse (its steering and buttons),
-		// the sounds
+		// edge; it lands on floors and platforms, riding them; it takes the coins at six points of its box. The enemies
+		// (list 4) above its ground: one whose top is more than 10 pixels above its feet hurts it (500 ticks blinking, 250
+		// safe, a tip lost); else it lands on them (they're gone, it bounces off; a hedgehog or crab hurts all the same).
+		// Shortcuts, until their parts are read or written: the subway's fall and the place it comes back, a race (its
+		// running start, a hit sending it back to the world map), the level's end (0x911e1c), speed-ups (0x90fd58), the
+		// cheats, the mouse (its steering and buttons), the message above it, the sounds
 		enum Skater { SKATER_DUCKING, SKATER_JUMP_HOLD, SKATER_PUSHING, SKATER_PUSHES, SKATER_ON_GROUND, SKATER_LAST_FRAME,
-			SKATER_BUMPED, SKATER_LEAN, SKATER_STEERED = 13, SKATER_STOPPED };
+			SKATER_BUMPED, SKATER_LEAN, SKATER_Y_BEFORE, SKATER_HURT, SKATER_STEERED = 13, SKATER_STOPPED };
 
 		constexpr float SKATER_BOX[] = { -20.0f, -71.0f, 40.0f, 72.0f };
 		constexpr float SKATER_DUCKING_BOX[] = { -20.0f, -54.0f, 40.0f, 55.0f };
@@ -444,6 +457,61 @@ namespace hanatoka::pizzapanic
 			for (const float dx : { -16.0f, 16.0f })
 				for (const float dy : { 8.0f, 40.0f, 72.0f })
 					skaterTakeCoins(world, object.mX + dx, object.mY - dy);
+
+			// Safe while held (a delivery) or after a hurt; the hurt counted down
+			LevelState& level = world.getLevel();
+			if (level.mHold > 0)
+				level.mSafe = 250;
+			if (level.mExitReached)
+				level.mSafe = 5;
+			if (level.mSafe > 0)
+				--level.mSafe;
+			if (v[SKATER_HURT] > 0.0f)
+				v[SKATER_HURT] -= 1.0f;
+
+			// The enemies touched (list 4), each above its ground (the first solid tile down from it)
+			const auto hurt = [&]
+			{
+				if (v[SKATER_HURT] != 0.0f || level.mSafe != 0)
+					return;
+				v[SKATER_HURT] = 500.0f;
+				skaterHurt(world, object);
+				object.mFlash = 16;
+				level.mSafe = 250;
+			};
+			bool landed = false;
+			for (GameObject* enemy = world.findOverlap(object, 4); nullptr != enemy; enemy = world.findOverlap(object, 4, enemy))
+			{
+				float ground = enemy->mY;
+				while (!world.isTileSolid(tileCentre(enemy->mX), tileCentre(ground)))
+				{
+					ground += 32.0f;
+					if (ground > enemy->mY + 2000.0f)
+						break;
+				}
+				if (tileCentre(ground) - 16.0f < object.mY)
+					continue;
+				if (enemy->mBox[1] + enemy->mY < v[SKATER_Y_BEFORE] - 10.0f)
+				{
+					hurt();
+					continue;
+				}
+				// Landed on it (rising with it if it rises): it's hit (+0x1c, its own function takes it)
+				const float rise = enemy->mY - enemy->mLastY;
+				if (rise < 0.0f)
+					object.mY += rise - 0.1f;
+				if (object.mY >= v[SKATER_Y_BEFORE] || enemy->mSpeedY < 0.0f)
+				{
+					v[SKATER_DUCKING] = 0.0f;
+					landed = true;
+					enemy->mDead = true;
+				}
+				const std::string_view type = enemy->mType->mName;
+				if (type == "Hedgehog" || type == "Crab")
+					hurt();
+				if (type == "Smoke")
+					landed = false;
+			}
 			const float maxLean = 256.0f;
 			const float pushLean = (v[SKATER_STOPPED] != 0.0f) ? 64.0f : 128.0f;
 
@@ -515,7 +583,6 @@ namespace hanatoka::pizzapanic
 			}
 
 			// A pizza being delivered (0x8fea10): no steering, slowing to a stop, no jumps
-			LevelState& level = world.getLevel();
 			if (level.mHold > 0)
 			{
 				v[SKATER_BUMPED] = 1.0f;
@@ -526,8 +593,8 @@ namespace hanatoka::pizzapanic
 				v[SKATER_LEAN] = 0.0f;
 			}
 
-			// Ducking (down held): the box 17 pixels lower
-			if (!(held & BUTTON_DOWN))
+			// Ducking (down held, not bouncing off an enemy): the box 17 pixels lower
+			if (!(held & BUTTON_DOWN) || landed)
 			{
 				v[SKATER_DUCKING] = 0.0f;
 				object.mBox = { SKATER_BOX[0], SKATER_BOX[1], SKATER_BOX[2], SKATER_BOX[3] };
@@ -549,6 +616,7 @@ namespace hanatoka::pizzapanic
 			const float viewRight = float(world.getViewWidth()) + world.getCameraX();
 			if (world.hitRight(object) || object.mBox[2] + object.mBox[0] + object.mX >= viewRight)
 				skaterBounce(object);
+			v[SKATER_Y_BEFORE] = object.mY;
 			object.mY += object.mSpeedY;
 			if (world.hitCeiling(object))
 			{
@@ -556,14 +624,14 @@ namespace hanatoka::pizzapanic
 				v[SKATER_JUMP_HOLD] = 0.0f;
 			}
 
-			// On the ground: stays, or jumps (1.2 a tick up; a platform's motion added)
+			// On the ground: stays, or jumps (1.2 a tick up; a platform's motion added); off an enemy it always bounces
 			bool onGround = false;
-			if (world.hitFloor(object, true))
+			if (world.hitFloor(object, true) || landed)
 			{
 				object.mSpeedY = 0.0f;
 				if (v[SKATER_DUCKING] == 0.0f)
 				{
-					if ((!(pressed & BUTTON_UP) && pressed < BUTTON_SHIFT) || level.mHold != 0)
+					if ((!(pressed & BUTTON_UP) && pressed < BUTTON_SHIFT && !landed) || level.mHold != 0)
 						onGround = true;
 					else
 					{
@@ -624,6 +692,8 @@ namespace hanatoka::pizzapanic
 			}
 			v[SKATER_ON_GROUND] = onGround ? 1.0f : 0.0f;
 			v[SKATER_LAST_FRAME] = object.mFrame;
+			// Hurt: hidden half of every 32 ticks, but not while flashing (its draw, message 2)
+			object.mVisible = !(v[SKATER_HURT] > 0.0f && (world.getTickCount() & 31) <= 16 && object.mFlash == 0);
 		}
 
 		// _EnemySmoke (0x40e6a0): a puff (frames 130-145 at 0.12 a tick, centred, inside the update range) where something
@@ -1242,6 +1312,127 @@ namespace hanatoka::pizzapanic
 				object.mFrame = (object.mFrame == 36.0f) ? 37.0f : 36.0f;
 		}
 
+		// _LostCoin (0x408ae0): a tip lost when hurt, thrown 0.6 a tick (against the skater's motion; with it when the
+		// skater moved right) and 1.2 up, falling 0.01 a tick. Its bounces (floors at −0.8, walls) are never reached:
+		// they wait for its count (+0xc8) below 0, and it starts at 0. Its box (list 2) is taken by nothing
+		void lostCoinCreate(ObjectWorld& world, GameObject& object)
+		{
+			object.mSpeedX = 0.6f;
+			if (const GameObject* player = world.getPlayer())
+			{
+				if (player->mSpeedX >= 0.0f)
+					object.mSpeedX = -0.6f;
+				if (player->mX > player->mLastX)
+					object.mSpeedX = -object.mSpeedX;
+			}
+			object.mSpeedY = -1.2f;
+			ObjectWorld::setBox(object, -16.0f, -16.0f, 32.0f, 32.0f, 2);
+		}
+
+		void lostCoinTick(ObjectWorld&, GameObject& object)
+		{
+			object.mX += object.mSpeedX;
+			object.mSpeedY += 0.01f;
+			object.mY += object.mSpeedY;
+		}
+
+		// The enemies (list 4): landed on by the skater (+0x1c set) they lose a hit point (0x411c60: every type has 1),
+		// so they're gone in an _EnemySmoke with their points (with more, they'd flash 16 ticks, safe for 10). Shortcut:
+		// their sounds (a cry now and then, by distance; the hit)
+		bool enemyHit(ObjectWorld& world, GameObject& object, float& safe, int32 points, float smokeY)
+		{
+			if (safe > 0.0f)
+			{
+				safe -= 1.0f;
+				object.mDead = false;
+			}
+			if (!object.mDead || safe != 0.0f)
+				return false;
+			world.setSmokePoints(points);
+			world.create(*findObjectType("_EnemySmoke"), object.mX, object.mY + smokeY, false);
+			return true;
+		}
+
+		// Cat (0x40b990): walks between its place and its point (0.15 a tick), frames 0-19 at 0.1 inside the update
+		// range; 50 points. Box −22, −40, 44 × 40
+		enum Cat { CAT_SAFE };
+
+		void catCreate(ObjectWorld&, GameObject& object)	{ ObjectWorld::setBox(object, -22.0f, -40.0f, 44.0f, 40.0f, 4); }
+
+		void catTick(ObjectWorld& world, GameObject& object)
+		{
+			world.walkPath(object, 0.15f);
+			if (!world.isInUpdateRange(object))
+				return;
+			ObjectWorld::animate(object, 0.0f, 20.0f, 0.1f);
+			enemyHit(world, object, object.mVars[CAT_SAFE], 50, -15.0f);
+		}
+
+		// Bird (0x40b820): flies along its path (0.8 a tick, facing its way), frames 0-24 at 0.13 inside the update
+		// range; 75 points. Box −25, −6, 50 × 20
+		enum Bird { BIRD_SAFE };
+
+		void birdCreate(ObjectWorld&, GameObject& object)	{ ObjectWorld::setBox(object, -25.0f, -6.0f, 50.0f, 20.0f, 4); }
+
+		void birdTick(ObjectWorld& world, GameObject& object)
+		{
+			world.moveAlongPath(object, 0.8f);
+			if (!world.isInUpdateRange(object))
+				return;
+			ObjectWorld::animate(object, 0.0f, 25.0f, 0.13f);
+			enemyHit(world, object, object.mVars[BIRD_SAFE], 75, 0.0f);
+		}
+
+		// Fish (0x40c5c0): leaps from its place out of the water at its map object's first float (falling 0.01 a tick),
+		// drifting by its second each tick, frames 0-15 at 0.25 on the way down; a splash (in view) on leaving and on
+		// falling back in (20 below its place), then 500 ticks before the next leap (the first after 50); 50 points.
+		// Box −15, −15, 30 × 30
+		enum JumpingFish { FISHY_WAIT, FISHY_HOME_Y, FISHY_HOME_X, FISHY_UNUSED, FISHY_SAFE };
+
+		void jumpingFishCreate(ObjectWorld&, GameObject& object)
+		{
+			ObjectWorld::setBox(object, -15.0f, -15.0f, 30.0f, 30.0f, 4);
+			object.mVars[FISHY_WAIT] = 50.0f;
+			object.mVars[FISHY_HOME_Y] = object.mY;
+			object.mVars[FISHY_HOME_X] = object.mX;
+		}
+
+		// 0x40e930: a _WaterSplash when the place is inside the view's columns
+		void splashInView(ObjectWorld& world, float x, float y)
+		{
+			if (x <= float(world.getViewWidth()) + world.getCameraX() && world.getCameraX() <= x)
+				world.create(*findObjectType("_WaterSplash"), x, y, false);
+		}
+
+		void jumpingFishTick(ObjectWorld& world, GameObject& object)
+		{
+			auto& v = object.mVars;
+			const auto floats = (nullptr != object.mMapObject) ? object.mMapObject->mFloats : std::array<float, 4> {};
+			if (object.mSpeedY > 0.0f)
+				animateOnce(object, 0.0f, 16.0f, 0.25f);
+			v[FISHY_WAIT] -= 1.0f;
+			if (v[FISHY_WAIT] == 0.0f)
+			{
+				object.mSpeedY = -floats[0];
+				object.mFrame = 0.0f;
+				object.mLastY = v[FISHY_HOME_Y] + 1.0f;
+				object.mY = v[FISHY_HOME_Y];
+				object.mX = v[FISHY_HOME_X];
+				if (world.isBoxInView(object))
+					splashInView(world, object.mX, object.mY + 30.0f);
+			}
+			object.mSpeedY += 0.01f;
+			object.mX -= floats[1];
+			object.mY += object.mSpeedY;
+			if (object.mY + 20.0f > v[FISHY_HOME_Y] && v[FISHY_WAIT] < 0.0f && object.mSpeedY > 0.0f)
+			{
+				v[FISHY_WAIT] = 500.0f;
+				if (world.isBoxInView(object))
+					splashInView(world, object.mX, object.mY + 60.0f);
+			}
+			enemyHit(world, object, v[FISHY_SAFE], 50, 0.0f);
+		}
+
 		const Behaviour BEHAVIOURS[] = {
 			{ "_DrawDecors", drawDecorsCreate, nullptr, drawDecorsDraw },
 			{ "Skater", skaterCreate, skaterTick, nullptr },
@@ -1267,6 +1458,10 @@ namespace hanatoka::pizzapanic
 			{ "_BonusCoins", bonusCoinCreate, bonusCoinTick, nullptr },
 			{ "_FlyingCoin", flyingCoinCreate, flyingCoinTick, nullptr },
 			{ "Exit", exitCreate, exitTick, nullptr },
+			{ "_LostCoin", lostCoinCreate, lostCoinTick, nullptr },
+			{ "Cat", catCreate, catTick, nullptr },
+			{ "Bird", birdCreate, birdTick, nullptr },
+			{ "Fish", jumpingFishCreate, jumpingFishTick, nullptr },
 			{ "_ScorePopup", scorePopupCreate, scorePopupTick, scorePopupDraw },
 			{ "_EnemySmoke", smokeCreate, smokeTick, smokeDraw },
 			{ "_WaterSplash", splashCreate, splashTick, splashDraw },

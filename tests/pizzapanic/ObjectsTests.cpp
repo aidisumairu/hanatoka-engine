@@ -308,3 +308,53 @@ HANATOKA_TEST(Objects_Tips)
 	HANATOKA_CHECK_EQUAL(level.mTips, 2);
 	HANATOKA_CHECK_EQUAL(world.getObjects().size(), size_t(1));		// _DrawDecors
 }
+
+HANATOKA_TEST(Objects_EnemyLandedOn)
+{
+	// The skater falls onto a fish (list 4) leaping up at it: the fish gone in smoke worth 50, the skater bouncing off
+	MapFile map;
+	map.mObjects.push_back(makeObject("Skater", 100.0f, 0.0f));
+	map.mObjects.push_back(makeObject("Fish", 100.0f, 300.0f));
+	map.mObjects.back().mFloats[0] = 2.0f;
+	ObjectWorld world;
+	world.begin(map, true, 640, 480, [](const std::string&) { return nullptr; });
+	const auto count = [&](const char* type)
+	{
+		return std::count_if(world.getObjects().begin(), world.getObjects().end(),
+			[&](const GameObject& object) { return object.mType->mName == type; });
+	};
+	int ticks = 0;
+	while (count("Fish") == 1 && ticks < 1000)
+		world.tick(), ++ticks;
+	HANATOKA_CHECK(ticks < 400);
+	HANATOKA_CHECK_EQUAL(count("_EnemySmoke"), 1);
+	HANATOKA_CHECK_EQUAL(world.getScore(), 50);
+	HANATOKA_CHECK(world.getPlayer() != nullptr && world.getPlayer()->mSpeedY < 0.0f);
+	HANATOKA_CHECK_EQUAL(world.getLevel().mTips, 0);
+}
+
+HANATOKA_TEST(Objects_SkaterHurt)
+{
+	// An enemy beside the skater (its top above the skater's feet) hurts it: a tip lost (falling), blinking, then safe
+	MapFile map;
+	map.mObjects.push_back(makeObject("Skater", 100.0f, 0.0f));
+	map.mObjects.push_back(makeObject("Fish", 100.0f, -30.0f));
+	ObjectWorld world;
+	world.begin(map, true, 640, 480, [](const std::string&) { return nullptr; });
+	world.getLevel().mTips = 2;
+	world.tick();
+	const LevelState& level = world.getLevel();
+	HANATOKA_CHECK_EQUAL(level.mTips, 1);
+	HANATOKA_CHECK_EQUAL(level.mSafe, 250);
+	const GameObject* player = world.getPlayer();
+	HANATOKA_CHECK(player != nullptr && player->mVars[9] == 500.0f && player->mFlash == 16);
+	const GameObject* coin = nullptr;
+	for (const GameObject& object : world.getObjects())
+		if (object.mType->mName == "_LostCoin")
+			coin = &object;
+	HANATOKA_CHECK(coin != nullptr && coin->mY == -75.0f);
+
+	// Still touching: no second hurt while safe
+	world.tick();
+	HANATOKA_CHECK_EQUAL(level.mTips, 1);
+}

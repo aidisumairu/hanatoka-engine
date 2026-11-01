@@ -93,6 +93,7 @@ namespace hanatoka::pizzapanic
 		std::array<float, 4> mBox {};				// +0xb4: left, top (from the position), width, height
 		uint32 mBoxLists = 0;						// +0xb0: the collision lists the box is in (bits)
 		int32 mSides = SIDE_CEILING;				// +0x5c: in list 16, a platform landed on from above
+		int32 mFlash = 0;							// +0x2c: ticks drawn flashing (Obj_UpdateAll counts it down; shortcut: drawn plain)
 	};
 
 	// A map object's path (`Map_BuildPath`): Catmull-Rom control points through the object's place and its points, and
@@ -149,6 +150,7 @@ namespace hanatoka::pizzapanic
 		int32 mBonusCoins = 0;						// 0x8fc6d8: the next receipt's coins
 		bool mSlowCoins = false;					// 0x911de4: thrown slower (a customer whose third int is 1)
 		int32 mHold = 0;							// 0x8fea10: ticks the skater can't steer nor jump (a delivery)
+		int32 mSafe = 0;							// 0x9032ec: ticks the skater can't be hurt (250 after a hurt, while held)
 		bool mDelivering = false;					// 0x911df0: the HUD's last pizza and the arrow hidden
 		float mLookX = 0.0f;						// 0x911df4, 0x911df8: the camera looks there (0: at the player)
 		float mLookY = 0.0f;
@@ -245,8 +247,9 @@ namespace hanatoka::pizzapanic
 		const Splash& getSplash(uint32 slot) const		{ return mSplashes[slot]; }
 
 		// 0x421e50 Obj_FindOverlap (from the first): an object in the lists (bits) whose box overlaps the object's,
-		// strictly; null if none. Shortcut: in drawing order, not the order they joined the list (one player in list 1)
-		GameObject* findOverlap(const GameObject& object, uint32 lists);
+		// strictly; null if none; the next one after `after` (0x421e50 with its kept place). Shortcut: in drawing order, not
+		// the order they joined the list
+		GameObject* findOverlap(const GameObject& object, uint32 lists, const GameObject* after = nullptr);
 
 		// 0x423430: Main's tile at a map pixel is solid (its frame's tenth CTBL dword non-zero); outside: not
 		bool isTileSolid(float x, float y) const;
@@ -261,6 +264,13 @@ namespace hanatoka::pizzapanic
 
 		// 0x422e90: along the object's path at speed pixels a tick; turns the object to its motion's side
 		void moveAlongPath(GameObject& object, float speed);
+
+		// 0x423000: across (x only) towards the path's control point at the object's place on it (+0x78, round its
+		// segments), speed pixels a tick, facing the way it goes; the next point once there
+		void walkPath(GameObject& object, float speed);
+
+		// 0x4256a0: the object's box inside the view
+		bool isBoxInView(const GameObject& object) const;
 
 		// 0x421d80: the collision box (from the position) and the lists it is in
 		static void setBox(GameObject& object, float left, float top, float width, float height, uint32 lists);

@@ -1,4 +1,4 @@
-# Checkpoint — 2026-11-02 (Pizza Panic: P0 to P3 done; P4 under way: the layers drawn, the objects run, the skater moves, the customers served)
+# Checkpoint — 2026-11-02 (Pizza Panic: P0 to P3 done; P4 under way: the layers drawn, the objects run, the skater moves, the customers served, the first enemies)
 
 Start here each session. Then [docs/design.md](docs/design.md), [TASKS.md](TASKS.md) and
 [docs/reverse-engineering.md](docs/reverse-engineering.md).
@@ -204,9 +204,22 @@ coins bounce out, take them (they fly to the tips counter); the receipt rolls up
 customer (x 4160), then to the exit (x 4656); touching it logs "the exit reached" in log.txt. Compare with the original
 (the receipt's place and timing, the coins' bounces, the camera's look).
 
-1. **P4 next**: being hurt (list 4, `Obj_FindOverlap4`, `_LostCoin`) and the first enemies (they make `_EnemySmoke`
-   with points), the subway's fall; the level's end (0x8fc6fc: `Level_SetDone`, the end panel, the fade back to the
-   world map); the level's texts (`Level_Messages`, the message above the player); the start panel.
+**P4, being hurt and the first enemies (2026-11-02)**: the skater's list-4 check (`Skater_Func`): an enemy above its
+own ground whose top is more than 10 pixels above the skater's feet hurts it (`Skater_Hurt`: a tip lost as `_LostCoin`,
+500 ticks blinking, 16 flashing, 250 safe: 0x9032ec, also safe while a pizza is delivered); else the skater lands on it
+(the enemy's +0x1c set, the skater bouncing off at once; hedgehogs and crabs hurt all the same, smoke doesn't bounce).
+The enemies of Level02: `Cat` (walks between its place and its point: `Obj_WalkPath`), `Bird` (along its path),
+`Fish` (leaps out of the water, splashes); each has 1 hit point (0x411c60), so landing on one leaves `_EnemySmoke`
+with its points (cat and fish 50, bird 75). `ObjectWorld::findOverlap` goes on after a given object; the objects'
+flash (+0x2c) counted down (drawn plain: a shortcut). 9 names (257, applied). Two tests (189 in all).
+
+**To test (the user)**: `pizzapanic.exe -map=Level02`: jump onto a cat, a bird, a leaping fish: each goes up in smoke
+with its points and the skater bounces off (higher with the jump held); run into one from the side: the skater blinks
+and a tip coin (if any taken) flies off and falls away; for a while nothing hurts it. Compare with the original.
+
+1. **P4 next**: Level02's other objects (`Duck`, `Duckling`, `Boat`, `Lift2`), the subway's fall (`Tiles2`, the place
+   the skater comes back to); the level's end (0x8fc6fc: `Level_SetDone`, the end panel, the fade back to the world
+   map); the level's texts (`Level_Messages`, the message above the player: hurt, exit open); the start panel.
 
 Known so far (first look, 2026-10-28): `PizzaPanic.exe` 311 KB, not packed, linked 2007-01-30, imports DirectDraw,
 FMOD 3 (`fmod.dll` beside it), winmm; data loose: `Maps/` (72: Level01-47 without 38-40, Race51-69, the menus),

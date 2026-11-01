@@ -64,7 +64,7 @@ Our names for functions and globals. Behaviour in our words; see
 | 0x423bb0 | `Obj_Insert` | Into the draw list (first 0x9151f8, last 0x93faec; links +0x148 / +0x14c): before the first object of an order ≥ its own, so the last made of an order comes first; in the group 0x434aa0 also by y |
 | 0x424860 | `Obj_DrawFrame` | (x, y, sheet, frame, origin x, origin y, mirrored, blend): the frame's rectangle at its offset in the full box, the box's origin (rounded: (full − 1) × origin + 0.5, truncated) at x, y, less the camera; mirrored, from the sheet's mirrored surface (+0x38), the box flipped round the origin; `Gfx_BltKeyed`, 0x41d2e0 with a blend value, 0x424180 for 32-bit sheets |
 | 0x4246a0 | `Obj_DrawFrameEx` | The same through 0x41d480 / 0x41cf10 (an object's +0x2c set; to read) |
-| 0x423890 | `Map_BuildPath` | A map object's path (+0x3c): from its last point (round) or its first, the points, then back again (+0x30 0) or to the first (a loop); its length (+0x38) |
+| 0x423890 | `Map_BuildPath` | A map object's path (+0x3c, its points' count +0x24, the raw points +0x28): from its last point (round) or its first, its own place, the points, then back again (+0x30 0) or round, its own place and the first point; its segments (+0x34: points × 2, round + 1) and length (+0x38) |
 | 0x423540 | `Map_MakeCells` | Screen-sized cells over `g_mainLayer` (0x915a5c columns × 0x915214 rows of map-object lists, 0x93faa8) |
 | 0x4235c0 | `Decor_AddToCell` | A decor (kind 2) map object appended to its cell's list (+0x68), its sheet loaded; outside the cells dropped |
 | 0x423680 | `Decors_Draw` | The decors of the camera's cell and the eight round it (columns, then rows; each list in the map's order): `Obj_DrawFrame` with the type's frame and origin, mirrored by the map object's value |
@@ -228,6 +228,14 @@ after the object's frame). The object's own values from +0xc8 on are the type's.
 | 0x424b60 | `Obj_DrawFrameAt` | (x, y, sheet, frame, …): a frame at a screen place (the HUD) |
 | 0x4205f0 | `Math_Angle` | (x1, y1, x2, y2): atan2 of the unit vector's x over its y (radians) |
 | 0x420630 | `Math_ToDegrees` | Radians × 57.295776 |
+| 0x408ae0 | `LostCoin_Func` | `_LostCoin` (`Skater_Hurt`): 0.6 a tick, negated when the player's speed is not below 0, negated again when it moved right; −1.2 up, falling 0.01 a tick; box −16, −16, 32 × 32 (list 2). Its bounces (floors −0.8, walls) need +0xc8 below 0, which never happens: it falls away |
+| 0x40b990 | `Cat_Func` | Cat: box −22, −40, 44 × 40 (list 4), hit points (+0x38, `Enemy_HitPoints`), a cry timer (+0xcc 50). A tick: `Obj_WalkPath` 0.15; inside the update range frames 0-19 at 0.1; the hit (+0xc8 safe ticks clear +0x1c; +0x1c set and not safe: a point lost; none left: `_EnemySmoke` worth 50 at y − 15, a sound, gone; else flash 16, safe 10); a cry every 0 … 250 ticks by distance |
+| 0x40b820 | `Bird_Func` | Bird: box −25, −6, 50 × 20 (list 4). A tick: `Obj_MoveAlongPath` 0.8 (facing its way); inside the update range frames 0-24 at 0.13, the hit as the cat's (75 points, at its place), its cry |
+| 0x40c5c0 | `Fish_Func` | Fish (leaping): box −15, −15, 30 × 30 (list 4), its place kept (+0xcc y, +0xd0 x), +0xc8 50. A tick: falling, frames 0-15 at 0.25 (`Obj_AnimateOnce`); +0xc8 − 1 reaching 0: back at its place, up at its map object's first float, frame 0, a splash 30 below (in view, `Obj_BoxInView`), a sound; falling 0.01 a tick, x − its second float; back below its place − 20 while falling: +0xc8 500, a splash 60 below; the hit (+0xd4 safe) as the cat's, 50 points |
+| 0x423000 | `Obj_WalkPath` | (object, speed): across towards the x of the path's control point at +0x78 (the path from its start: for a there-and-back path of one point, that point then the object's own place), facing its way (+8); there, the next one, round the path's segments (+0x34) |
+| 0x4256a0 | `Obj_BoxInView` | The object's box inside the view (map coordinates, or the screen's when its first dword is set) |
+| 0x411c60 | `Enemy_HitPoints` | (type function): 1 for every type |
+| 0x4246a0 | `Obj_DrawFrameFlash` | `Obj_DrawFrame`'s variant while an object's +0x2c is above 0 (0x41cf10, 0x41d480: to read) |
 | 0x40e6a0 | `EnemySmoke_Func` | `_EnemySmoke`, where something went (an enemy beaten, the chili): made hidden, a `_WaterSplash` at its place, `g_smokePoints` kept (+0xcc) and, unless −1, added to the profile's score; a tick: frames 130-145 at 0.12 (`Obj_AnimateOnce`, gone at the last), the points rise 0.15 a tick (+0xc8); drawn inside the update range: the frame centred, the points (`%d`) at x − 10, y − rise in System.gfx's font from frame 225 |
 | 0x40e980 | `WaterSplash_Func` | `_WaterSplash`: hidden; takes the next of 32 droplet slots (`g_splashNext`; 25 droplets each: x 0x903678, y 0x9036dc, speeds 0x903740 / 0x9037a4, frame 0x903808, 126 floats a slot): from its place, frame 116 + 5.99 × random, x speed random − 0.5, y speed −0.9 − 0.9 × random; a tick: y speed + 0.02, both added; gone after 501 ticks (+0xcc); drawn inside the update range: each droplet's frame (top left) |
 | 0x409ed0 | `WaterDrop_Func` | `_WaterDrop`: made 0 … 40 pixels to a random side, 0.2 … 0.4 a tick that way; falls 0.02 a tick faster each tick; gone 50 pixels below the screen |
@@ -279,6 +287,7 @@ after the object's frame). The object's own values from +0xc8 on are the type's.
 | 0x911df4 | `g_lookX` | With 0x911df8: where the camera looks (`Game_Tick`: its y eased there over 200 ticks by 0x911dfc, 0x911e00 the camera's y for it; both 0: back to the player) |
 | 0x911e90 | `g_arrowX` | With 0x911e94: the HUD's arrow's target (the current customer, the open exit) |
 | 0x8fc6fc | `g_exitReached` | −1 once the player touched the open exit |
+| 0x9032ec | `g_skaterSafe` | Ticks the skater can't be hurt: 250 after a hurt and while held (a delivery), 5 at the exit, counted down (the invulnerability cheat keeps it) |
 | 0x433bcc | `g_rating` | The delivery's rating: 3 (only ever) |
 | 0x9081b4 | `g_popupValue` | The points the next `_ScorePopup` shows and scores |
 | 0x903308 | `g_systemFont` | `Graphics/System.gfx` (0x4169e0): the font sheet (frames from 1 are the characters from the space) |
