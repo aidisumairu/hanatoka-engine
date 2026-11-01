@@ -174,8 +174,19 @@ in `System.gfx`'s font, rising 200 ticks, then sparks; added to the score, `getS
 **To test (the user)**: `pizzapanic.exe -map=Level01`: skate through the coins: each vanishes in a burst of sparks, its
 points rise from it and burst again. Compare with the original (the popup's font and place).
 
-1. **P4 next**: `Chili` taken (`Obj_FindOverlap`, then `_EnemySmoke`), `DropOffPoint` (deliveries) and `Exit` (the
-   level's end), being hurt (list 4) and the first enemies, the subway's fall; then the HUD (the coins and score).
+**P4, the chili taken (2026-11-02)**: `Chili` touched by the player (`ObjectWorld::findOverlap`, `Obj_FindOverlap` over
+list 1) is taken (`isChiliTaken`, 0x90817c: the end panel counts it), blinks 700 ticks, its ring spinning faster, closing
+in and opening out, then `_EnemySmoke` (frames 130-145; its points, here none, scored and shown rising in System.gfx's
+font from 225) and `_WaterSplash` (25 droplets in one of the world's 32 slots, 501 ticks). Text takes its font's first
+frame (`Text_Draw`: code − 32 + first). Shortcuts: the first touch's sound and text 50. 7 names (225, applied). A test
+(185 in all).
+
+**To test (the user)**: `pizzapanic.exe -map=Level01`: skate right to the chili (about x 2650, on the roofs): touched, it
+blinks with its ring spinning in and out, then bursts into smoke and a splash of drops. Compare with the original.
+
+1. **P4 next**: `DropOffPoint` (deliveries) and `Exit` (the level's end), being hurt (list 4, `Obj_FindOverlap4`) and
+   the first enemies (they make `_EnemySmoke` with points), the subway's fall; then the HUD (the coins and score) and
+   the level's texts.
 
 Known so far (first look, 2026-10-28): `PizzaPanic.exe` 311 KB, not packed, linked 2007-01-30, imports DirectDraw,
 FMOD 3 (`fmod.dll` beside it), winmm; data loose: `Maps/` (72: Level01-47 without 38-40, Race51-69, the menus),

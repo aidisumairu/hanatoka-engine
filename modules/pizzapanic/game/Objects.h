@@ -56,6 +56,18 @@ namespace hanatoka::pizzapanic
 
 	struct Behaviour;
 
+	// A _WaterSplash's droplet (0x903678 …: 32 splashes of 25, the slots taken round, 0x911e98)
+	struct Droplet
+	{
+		float mX = 0.0f;
+		float mY = 0.0f;
+		float mSpeedX = 0.0f;
+		float mSpeedY = 0.0f;
+		float mFrame = 0.0f;
+	};
+	using Splash = std::array<Droplet, 25>;
+	inline constexpr size_t MAX_SPLASHES = 32;
+
 	// One of the 512 0x150-byte records; the record's offsets in the comments
 	struct GameObject
 	{
@@ -177,6 +189,21 @@ namespace hanatoka::pizzapanic
 		void addScore(int32 points)						{ mScore += points; }
 		int32 getPopupValue() const						{ return mPopupValue; }
 		void setPopupValue(int32 points)				{ mPopupValue = points; }
+		// The next _EnemySmoke's points (0x90b1b8; −1: none shown nor scored)
+		int32 getSmokePoints() const					{ return mSmokePoints; }
+		void setSmokePoints(int32 points)				{ mSmokePoints = points; }
+		// 0x90817c: the level's chili taken (the end panel counts it)
+		bool isChiliTaken() const						{ return mChiliTaken; }
+		void setChiliTaken()							{ mChiliTaken = true; }
+
+		// The splashes' droplets; the next slot taken round (a 33rd splash takes the first's)
+		Splash& takeSplash(uint32& slot)				{ slot = mNextSplash; mNextSplash = (mNextSplash + 1) % MAX_SPLASHES; return mSplashes[slot]; }
+		Splash& getSplash(uint32 slot)					{ return mSplashes[slot]; }
+		const Splash& getSplash(uint32 slot) const		{ return mSplashes[slot]; }
+
+		// 0x421e50 Obj_FindOverlap (from the first): an object in the lists (bits) whose box overlaps the object's,
+		// strictly; null if none. Shortcut: in drawing order, not the order they joined the list (one player in list 1)
+		GameObject* findOverlap(const GameObject& object, uint32 lists);
 
 		// 0x423430: Main's tile at a map pixel is solid (its frame's tenth CTBL dword non-zero); outside: not
 		bool isTileSolid(float x, float y) const;
@@ -227,6 +254,10 @@ namespace hanatoka::pizzapanic
 		uint32 mCoins = 0;
 		int32 mScore = 0;
 		int32 mPopupValue = 0;
+		int32 mSmokePoints = -1;
+		bool mChiliTaken = false;
+		std::array<Splash, MAX_SPLASHES> mSplashes {};
+		uint32 mNextSplash = 0;
 	};
 
 }

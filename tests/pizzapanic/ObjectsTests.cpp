@@ -205,3 +205,36 @@ HANATOKA_TEST(Objects_Coins)
 		world.tick();
 	HANATOKA_CHECK_EQUAL(world.getObjects().size(), size_t(1));
 }
+
+HANATOKA_TEST(Objects_ChiliTaken)
+{
+	// The skater falls through a chili: taken, it blinks 700 ticks, then smoke (no points) and a splash in its place
+	MapFile map;
+	map.mObjects.push_back(makeObject("Skater", 100.0f, 0.0f));
+	map.mObjects.push_back(makeObject("Chili", 100.0f, 150.0f));
+	ObjectWorld world;
+	world.begin(map, false, 640, 480, [](const std::string&) { return nullptr; });
+	const auto count = [&](const char* type)
+	{
+		return std::count_if(world.getObjects().begin(), world.getObjects().end(),
+			[&](const GameObject& object) { return object.mType->mName == type; });
+	};
+	int ticks = 0;
+	while (!world.isChiliTaken() && ticks < 1000)
+		world.tick(), ++ticks;
+	HANATOKA_CHECK(world.isChiliTaken() && ticks < 200);
+	for (int n = 0; n < 690; ++n)
+		world.tick();
+	HANATOKA_CHECK_EQUAL(count("Chili"), 1);
+	for (int n = 0; n < 20; ++n)
+		world.tick();
+	HANATOKA_CHECK_EQUAL(count("Chili"), 0);
+	HANATOKA_CHECK_EQUAL(count("_EnemySmoke"), 1);
+	HANATOKA_CHECK_EQUAL(count("_WaterSplash"), 1);
+	HANATOKA_CHECK_EQUAL(world.getScore(), 0);
+
+	// The puff gone after its 16 frames, the splash after 501 ticks
+	for (int n = 0; n < 520; ++n)
+		world.tick();
+	HANATOKA_CHECK_EQUAL(world.getObjects().size(), size_t(1));
+}

@@ -50,6 +50,7 @@ namespace hanatoka::pizzapanic
 		mMain = map.mLayers.empty() ? MapLayer() : map.mLayers[findMainLayer(map)];
 		mMainLayer = map.mLayers.empty() ? nullptr : &mMain;
 		mCoins = 0;
+		mChiliTaken = false;
 		mMainTiles = (nullptr != mMainLayer) ? sheets(mMainLayer->mTileSet) : nullptr;
 		mPlayer = nullptr;
 		mTickCount = 0;
@@ -359,6 +360,21 @@ namespace hanatoka::pizzapanic
 		object.mPathPosition += speed / path.mLength * float(path.mSegments);
 		while (object.mPathPosition >= float(path.mSegments))
 			object.mPathPosition -= float(path.mSegments);
+	}
+
+	GameObject* ObjectWorld::findOverlap(const GameObject& object, uint32 lists)
+	{
+		const auto& box = object.mBox;
+		for (GameObject& other : mObjects)
+		{
+			if (&other == &object || !(other.mBoxLists & lists))
+				continue;
+			const auto& o = other.mBox;
+			if (other.mX + o[0] < object.mX + box[0] + box[2] && object.mX + box[0] < other.mX + o[0] + o[2]
+				&& other.mY + o[1] < object.mY + box[1] + box[3] && object.mY + box[1] < other.mY + o[1] + o[3])
+				return &other;
+		}
+		return nullptr;
 	}
 
 	void ObjectWorld::setBox(GameObject& object, float left, float top, float width, float height, uint32 lists)

@@ -133,8 +133,10 @@ namespace hanatoka::pizzapanic
 		}
 
 		// Chili (0x4066e0): the speed-up pick-up, bobbing 10 pixels round its place, a ring of 10 stars (frame 182, centred)
-		// turning round it inside the update range. Taken by the player (its box −30, −30, 60 × 60) it blinks, the ring
-		// spinning out: P4, with the player
+		// turning round it inside the update range. Touched by the player (its box −30, −30, 60 × 60, list 2) it is taken
+		// (0x90817c) and for 700 ticks blinks, the ring spinning faster, closing in and opening out; then _EnemySmoke
+		// (no points) and gone. Shortcut: the first touch's sound (0x437840) and text 50, until the game plays effects
+		// and shows the level's texts
 		enum Chili { CHILI_TAKEN, CHILI_PHASE, CHILI_BOB, CHILI_HOME_Y, CHILI_RADIUS, CHILI_RADIUS_SPEED, CHILI_ANGLE, CHILI_SPIN, CHILI_SOUNDED };
 
 		void chiliCreate(ObjectWorld&, GameObject& object)
@@ -148,13 +150,33 @@ namespace hanatoka::pizzapanic
 			v[CHILI_SOUNDED] = 0.0f;
 		}
 
-		void chiliTick(ObjectWorld&, GameObject& object)
+		void chiliTick(ObjectWorld& world, GameObject& object)
 		{
 			auto& v = object.mVars;
 			v[CHILI_PHASE] += 0.02f;
 			v[CHILI_BOB] = sine(v[CHILI_PHASE] + 1.5f) * 10.0f;
 			object.mY = v[CHILI_BOB] + v[CHILI_HOME_Y];
 			v[CHILI_ANGLE] += v[CHILI_SPIN];
+			if (nullptr != world.findOverlap(object, 1))
+			{
+				world.setChiliTaken();
+				if (v[CHILI_TAKEN] == 0.0f)
+					v[CHILI_TAKEN] = 1.0f;
+				v[CHILI_SOUNDED] = 1.0f;
+			}
+			if (v[CHILI_TAKEN] == 0.0f)
+				return;
+			v[CHILI_TAKEN] += 1.0f;
+			if (v[CHILI_TAKEN] > 700.0f)
+			{
+				world.setSmokePoints(-1);
+				world.create(*findObjectType("_EnemySmoke"), object.mX, object.mY, false);
+				object.mDead = true;
+			}
+			object.mVisible = (world.getTickCount() & 31) > 16;
+			v[CHILI_SPIN] += 0.00002f;
+			v[CHILI_RADIUS] += v[CHILI_RADIUS_SPEED];
+			v[CHILI_RADIUS_SPEED] += 0.005f;
 		}
 
 		void chiliDraw(const ObjectWorld& world, const GameObject& object, const DrawContext& context)
@@ -276,24 +298,24 @@ namespace hanatoka::pizzapanic
 			}
 		}
 
-		// 0x421870, 0x4218c0: text in a sheet's frames (System.gfx, 0x903308), a character's frame its code − 31, each
-		// frame's rectangle at its offset, the next at its full width on
+		// 0x421870, 0x4218c0: text in a sheet's frames (System.gfx, 0x903308; its fonts from their first frame: 1, 225 …),
+		// a character's frame its code − 32 + first, each frame's rectangle at its offset, the next at its full width on
 		constexpr const char* SYSTEM_GFX = "Graphics/System.gfx";
 
-		int textWidth(const GfxImage& font, std::string_view text)
+		int textWidth(const GfxImage& font, std::string_view text, int first)
 		{
 			int width = 0;
 			for (const char c : text)
-				if (const int frame = int(uint8(c)) - 31; frame >= 0 && frame < int(font.mFrames.size()))
+				if (const int frame = int(uint8(c)) - 32 + first; frame >= 0 && frame < int(font.mFrames.size()))
 					width += font.mFrames[size_t(frame)].mFullWidth;
 			return width;
 		}
 
-		void drawText(const DrawContext& context, const GfxImage& font, std::string_view text, float x, float y)
+		void drawText(const DrawContext& context, const GfxImage& font, std::string_view text, float x, float y, int first)
 		{
 			for (const char c : text)
 			{
-				const int frame = int(uint8(c)) - 31;
+				const int frame = int(uint8(c)) - 32 + first;
 				if (frame < 0 || frame >= int(font.mFrames.size()))
 					continue;
 				drawSprite(context.mImage, font, frame, x, y, 0.0f, 0.0f, false, context.mCameraX, context.mCameraY);
@@ -331,7 +353,7 @@ namespace hanatoka::pizzapanic
 			if (nullptr == font)
 				return;
 			const std::string text = std::to_string(int32(object.mVars[POPUP_POINTS]));
-			drawText(context, *font, text, object.mX - float(textWidth(*font, text) / 2), object.mY);
+			drawText(context, *font, text, object.mX - float(textWidth(*font, text, 1) / 2), object.mY, 1);
 		}
 
 		// Skater_TakeCoins (0x403c10): a coin tile (300-311) in Main's working copy at a point: cleared, _Particles and
@@ -582,6 +604,79 @@ namespace hanatoka::pizzapanic
 			v[SKATER_LAST_FRAME] = object.mFrame;
 		}
 
+		// _EnemySmoke (0x40e6a0): a puff (frames 130-145 at 0.12 a tick, centred, inside the update range) where something
+		// went, a _WaterSplash under it; the world's smoke points (unless −1) scored when made and shown rising 0.15 a tick
+		// from 10 pixels left of it in System.gfx's second font (225); gone at the puff's last frame
+		enum EnemySmoke { SMOKE_RISE, SMOKE_POINTS };
+
+		void smokeCreate(ObjectWorld& world, GameObject& object)
+		{
+			object.mVisible = false;
+			world.create(*findObjectType("_WaterSplash"), object.mX, object.mY, false);
+			object.mVars[SMOKE_POINTS] = float(world.getSmokePoints());
+			if (world.getSmokePoints() != -1)
+				world.addScore(world.getSmokePoints());
+		}
+
+		void smokeTick(ObjectWorld&, GameObject& object)
+		{
+			if (animateOnce(object, 130.0f, 16.0f, 0.12f))
+				object.mDead = true;
+			object.mVars[SMOKE_RISE] += 0.15f;
+		}
+
+		void smokeDraw(const ObjectWorld& world, const GameObject& object, const DrawContext& context)
+		{
+			if (!world.isInUpdateRange(object))
+				return;
+			drawFrame(context, int(object.mFrame), object.mX, object.mY, 0.5f, 0.5f);
+			const GfxImage* font = context.mSheets(SYSTEM_GFX);
+			if (object.mVars[SMOKE_POINTS] == -1.0f || nullptr == font)
+				return;
+			drawText(context, *font, std::to_string(int32(object.mVars[SMOKE_POINTS])), object.mX - 10.0f,
+				object.mY - object.mVars[SMOKE_RISE], 225);
+		}
+
+		// _WaterSplash (0x40e980): hidden; 25 droplets (frames 116-121, picked at random) from its place, thrown up
+		// (x −0.5 … 0.5, y −0.9 … −1.8 a tick) and falling (0.02 a tick), drawn inside the update range; gone after 501
+		// ticks. The droplets are in one of the world's 32 splash slots, taken round
+		enum WaterSplash { SPLASH_SLOT, SPLASH_TICKS };
+
+		void splashCreate(ObjectWorld& world, GameObject& object)
+		{
+			object.mVisible = false;
+			uint32 slot = 0;
+			for (Droplet& droplet : world.takeSplash(slot))
+			{
+				droplet.mFrame = world.random() * 5.99f + 116.0f;
+				droplet.mSpeedX = world.random() - 0.5f;
+				droplet.mSpeedY = -0.9f - world.random() * 0.9f;
+				droplet.mX = object.mX;
+				droplet.mY = object.mY;
+			}
+			object.mVars[SPLASH_SLOT] = float(slot);
+		}
+
+		void splashTick(ObjectWorld& world, GameObject& object)
+		{
+			for (Droplet& droplet : world.getSplash(uint32(object.mVars[SPLASH_SLOT])))
+			{
+				droplet.mSpeedY += 0.02f;
+				droplet.mX += droplet.mSpeedX;
+				droplet.mY += droplet.mSpeedY;
+			}
+			if (++object.mVars[SPLASH_TICKS] > 500.0f)
+				object.mDead = true;
+		}
+
+		void splashDraw(const ObjectWorld& world, const GameObject& object, const DrawContext& context)
+		{
+			if (!world.isInUpdateRange(object))
+				return;
+			for (const Droplet& droplet : world.getSplash(uint32(object.mVars[SPLASH_SLOT])))
+				drawFrame(context, int(droplet.mFrame), droplet.mX, droplet.mY);
+		}
+
 		const Behaviour BEHAVIOURS[] = {
 			{ "_DrawDecors", drawDecorsCreate, nullptr, drawDecorsDraw },
 			{ "Skater", skaterCreate, skaterTick, nullptr },
@@ -594,6 +689,8 @@ namespace hanatoka::pizzapanic
 			{ "_WaterDrop", waterDropCreate, waterDropTick, nullptr },
 			{ "_Particles", particlesCreate, particlesTick, particlesDraw },
 			{ "_ScorePopup", scorePopupCreate, scorePopupTick, scorePopupDraw },
+			{ "_EnemySmoke", smokeCreate, smokeTick, smokeDraw },
+			{ "_WaterSplash", splashCreate, splashTick, splashDraw },
 		};
 	}
 
