@@ -323,14 +323,30 @@ namespace hanatoka::pizzapanic::behaviour
 			}
 		}
 
-		// DoubleLift1, DoubleLift2 (0x409790): a pair of balance platforms (list 16, box 6, 6, 70 × 8, drawn by themselves
-		// at their top left) linked to each other: stepped on, this one goes down (towards 0.3 a tick, 0.003 a tick nearer)
-		// and its partner up; let go, both stop. It stops going down past its map object's first int below its place
-		enum DoubleLift { DOUBLE_LIFT_UNUSED, DOUBLE_LIFT_PLACE_Y, DOUBLE_LIFT_UNUSED2, DOUBLE_LIFT_HOME_Y, DOUBLE_LIFT_DOWN };
+		// DoubleLift1, DoubleLift2, DoubleSwing (0x409790): a pair of balance platforms (list 16, box 6, 6, 70 × 8, drawn by
+		// themselves at their top left; the swing's look, 63, hangs on ropes from its path's first point) linked to each
+		// other: stepped on, this one goes down (towards 0.3 a tick, 0.003 a tick nearer) and its partner up; let go, both
+		// stop. It stops going down past its map object's first int below its place
+		enum DoubleLift { DOUBLE_LIFT_PIVOT_Y, DOUBLE_LIFT_PLACE_Y, DOUBLE_LIFT_UNUSED, DOUBLE_LIFT_HOME_Y, DOUBLE_LIFT_DOWN };
 
-		void doubleLiftCreate(ObjectWorld&, GameObject& object)
+		// The swings' two ropes (frame 64 at x + 6 and + 76) from 2 above its top up every 4 pixels to its pivot
+		void drawSwingRopes(const DrawContext& context, const GameObject& object, float pivotY, int clipTop = 0)
+		{
+			const int32 links = 2 - int32((object.mY - pivotY) * -0.25f);
+			for (int32 n = 0; n < links; ++n)
+			{
+				const float y = object.mY - 2.0f - float(n) * 4.0f;
+				drawFrame(context, 64, object.mX + 6.0f, y, 0.0f, 0.0f, INT_MAX, SPRITES_GFX, clipTop);
+				drawFrame(context, 64, object.mX + 76.0f, y, 0.0f, 0.0f, INT_MAX, SPRITES_GFX, clipTop);
+			}
+		}
+
+		void doubleLiftCreate(ObjectWorld& world, GameObject& object)
 		{
 			auto& v = object.mVars;
+			const ObjectPath* path = world.findPath(object);
+			if (nullptr != path && path->mSegments > 0)
+				v[DOUBLE_LIFT_PIVOT_Y] = path->mPoints[2].mY;
 			v[DOUBLE_LIFT_PLACE_Y] = object.mY;
 			v[DOUBLE_LIFT_HOME_Y] = object.mY;
 			object.mY += 10.0f;
@@ -375,6 +391,8 @@ namespace hanatoka::pizzapanic::behaviour
 		void doubleLiftDraw(const ObjectWorld&, const GameObject& object, const DrawContext& context)
 		{
 			drawFrame(context, int32(object.mFrame), object.mX, object.mY);
+			if (object.mFrame == 63.0f)
+				drawSwingRopes(context, object, object.mVars[DOUBLE_LIFT_PIVOT_Y]);
 		}
 
 		// Scissors (0x40c0c0): hopping in place (1.3 a tick up, every third hop 2.5; falling 0.02 a tick), frames 0-7 at
@@ -1105,6 +1123,262 @@ namespace hanatoka::pizzapanic::behaviour
 				object.mDead = true;
 		}
 
+		// Biplane (0x40a6c0): along its path (0.8 a tick, facing its way); within the screen's width of the player frames
+		// 0-14 at 0.05; 75 points. Box −22, −11, 44 × 22. Shortcut: its sound
+		enum Biplane { PLANE_SAFE };
+
+		void planeCreate(ObjectWorld&, GameObject& object)	{ ObjectWorld::setBox(object, -22.0f, -11.0f, 44.0f, 22.0f, 4); }
+
+		void planeTick(ObjectWorld& world, GameObject& object)
+		{
+			world.moveAlongPath(object, 0.8f);
+			if (!nearPlayer(world, object))
+				return;
+			ObjectWorld::animate(object, 0.0f, 15.0f, 0.05f);
+			enemyHit(world, object, object.mVars[PLANE_SAFE], 75, 0.0f);
+		}
+
+		// Snake (0x40bf40): within the screen's width of the player, resting 50 ticks (frame 0), then slithering between its
+		// place and its point (0.1 a tick) through frames 0-7 once at 0.1, and again; 25 points. Box −45, −12, 90 × 12.
+		// Shortcut: its sound
+		enum Snake { SNAKE_TICKS, SNAKE_SAFE };
+
+		void snakeCreate(ObjectWorld&, GameObject& object)	{ ObjectWorld::setBox(object, -45.0f, -12.0f, 90.0f, 12.0f, 4); }
+
+		void snakeTick(ObjectWorld& world, GameObject& object)
+		{
+			if (!nearPlayer(world, object))
+				return;
+			auto& v = object.mVars;
+			if (++v[SNAKE_TICKS] < 50.0f)
+				object.mFrame = 0.0f;
+			else
+			{
+				world.walkPath(object, 0.1f);
+				if (animateOnce(object, 0.0f, 8.0f, 0.1f))
+					v[SNAKE_TICKS] = 0.0f;
+			}
+			enemyHit(world, object, v[SNAKE_SAFE], 25, 0.0f);
+		}
+
+		// SwirlNodes (0x40d4b0): a whirlwind (frames 168-169 at 0.04) along its path at its map object's first float,
+		// throwing a _StoneParticle every 8 ticks; 50 points. Box −15, −45, 30 × 45
+		enum SwirlNodes { NODES_SAFE, NODES_SPEED };
+
+		void nodesCreate(ObjectWorld&, GameObject& object)
+		{
+			ObjectWorld::setBox(object, -15.0f, -45.0f, 30.0f, 45.0f, 4);
+			object.mVars[NODES_SPEED] = (nullptr != object.mMapObject) ? object.mMapObject->mFloats[0] : 0.0f;
+			object.mSpeedX = object.mVars[NODES_SPEED];
+		}
+
+		void nodesTick(ObjectWorld& world, GameObject& object)
+		{
+			ObjectWorld::animate(object, 168.0f, 2.0f, 0.04f);
+			world.moveAlongPath(object, object.mVars[NODES_SPEED]);
+			if ((world.getTickCount() & 7) == 0)
+			{
+				world.setStoneDrift(object.mX - object.mLastX);
+				world.create(*findObjectType("_StoneParticle"), object.mX, object.mY, false);
+			}
+			enemyHit(world, object, object.mVars[NODES_SAFE], 50, -30.0f);
+		}
+
+		// Swing (0x409110): a seat on two ropes from its path's first point (a platform, list 16, 6, 6, 70 × 8; drawn by
+		// itself, the ropes clipped from about its pivot): stepped on, it drops (0.3 a tick, pulled back 0.005 a tick) and
+		// swings back up to its place, ready again once left
+		enum Swing { SWING_PIVOT_Y, SWING_UNUSED, SWING_READY, SWING_UNUSED2, SWING_HOME_Y, SWING_TICKS };
+
+		void swingCreate(ObjectWorld& world, GameObject& object)
+		{
+			auto& v = object.mVars;
+			const ObjectPath* path = world.findPath(object);
+			if (nullptr != path && path->mSegments > 0)
+				v[SWING_PIVOT_Y] = path->mPoints[2].mY;
+			ObjectWorld::setBox(object, 6.0f, 6.0f, 70.0f, 8.0f, 16);
+			object.mVisible = false;
+			v[SWING_HOME_Y] = object.mY;
+			v[SWING_READY] = 1.0f;
+		}
+
+		void swingTick(ObjectWorld&, GameObject& object)
+		{
+			auto& v = object.mVars;
+			if (nullptr != object.mRider && v[SWING_READY] != 0.0f)
+			{
+				v[SWING_TICKS] = 10.0f;
+				v[SWING_READY] = 0.0f;
+				object.mSpeedY = 0.3f;
+			}
+			object.mY += object.mSpeedY;
+			object.mSpeedY -= 0.005f;
+			if (object.mY <= v[SWING_HOME_Y])
+			{
+				object.mY = v[SWING_HOME_Y];
+				object.mSpeedY = 0.0f;
+				if (nullptr == object.mRider)
+					v[SWING_READY] = 1.0f;
+			}
+			object.mRider = nullptr;
+		}
+
+		void swingDraw(const ObjectWorld&, const GameObject& object, const DrawContext& context)
+		{
+			drawFrame(context, 63, object.mX, object.mY);
+			// Obj_SetClipRect (0x421410) from its place: the top at its y less whole 16s of its drop below the pivot
+			const float home = object.mVars[SWING_HOME_Y];
+			const int32 top = int32(home) + 16 * int32((home - object.mVars[SWING_PIVOT_Y]) * -0.0625f);
+			drawSwingRopes(context, object, object.mVars[SWING_PIVOT_Y], top - context.mCameraY);
+		}
+
+		// Swing2 (0x409340): a seat on ropes (a platform, list 16, 6, 6, 70 × 8, 10 below its place; drawn by itself) that
+		// sinks while ridden (towards 0.3 a tick by 0.003) down to its map object's first int below its place, and rises
+		// back (to −0.3) when left
+		enum Swing2 { SWING2_PIVOT_Y, SWING2_PLACE_Y, SWING2_UNUSED, SWING2_UNUSED2, SWING2_HOME_Y, SWING2_WAY };
+
+		void swing2Create(ObjectWorld& world, GameObject& object)
+		{
+			auto& v = object.mVars;
+			const ObjectPath* path = world.findPath(object);
+			if (nullptr != path && path->mSegments > 0)
+				v[SWING2_PIVOT_Y] = path->mPoints[2].mY;
+			v[SWING2_PLACE_Y] = v[SWING2_HOME_Y] = object.mY;
+			object.mY += 10.0f;
+			ObjectWorld::setBox(object, 6.0f, 6.0f, 70.0f, 8.0f, 16);
+			object.mVisible = false;
+		}
+
+		void swing2Tick(ObjectWorld&, GameObject& object)
+		{
+			auto& v = object.mVars;
+			const float home = v[SWING2_HOME_Y];
+			if (nullptr == object.mRider)
+			{
+				if (object.mY > home + 0.1f)
+					v[SWING2_WAY] = 1.0f;
+				else if (object.mY < home - 0.1f)
+					v[SWING2_WAY] = 2.0f;
+			}
+			else
+			{
+				v[SWING2_WAY] = 2.0f;
+				const float drop = (nullptr != object.mMapObject) ? float(object.mMapObject->mInts[0]) : 0.0f;
+				if (drop + home < object.mY)
+					v[SWING2_WAY] = 1.0f;
+			}
+			if (v[SWING2_WAY] == 2.0f && object.mSpeedY < 0.3f)
+				object.mSpeedY += 0.003f;
+			if (v[SWING2_WAY] == 1.0f && object.mSpeedY > -0.3f)
+				object.mSpeedY -= 0.003f;
+			object.mRider = nullptr;
+			object.mY += object.mSpeedY;
+		}
+
+		void swing2Draw(const ObjectWorld&, const GameObject& object, const DrawContext& context)
+		{
+			drawFrame(context, 63, object.mX, object.mY);
+			drawSwingRopes(context, object, object.mVars[SWING2_PIVOT_Y]);
+		}
+
+		// SwingMoving (0x409590): a seat (a platform, list 16, 6, 6, 70 × 8) swinging round its place, 100 pixels across
+		// (0.008 a tick) and 20 up and down (0.016 a tick; the other way round when its map object's first int is set),
+		// its two ropes drawn slanting from its path's first point
+		enum SwingMoving { MOVING_PIVOT_X, MOVING_PIVOT_Y, MOVING_HOME_X, MOVING_PHASE_X, MOVING_SWAY_X, MOVING_HOME_Y,
+			MOVING_PHASE_Y, MOVING_SWAY_Y, MOVING_SPEED };
+
+		void swingMovingCreate(ObjectWorld& world, GameObject& object)
+		{
+			auto& v = object.mVars;
+			const ObjectPath* path = world.findPath(object);
+			if (nullptr != path && path->mSegments > 0)
+			{
+				v[MOVING_PIVOT_X] = path->mPoints[2].mX;
+				v[MOVING_PIVOT_Y] = path->mPoints[2].mY;
+			}
+			v[MOVING_SPEED] = (nullptr != object.mMapObject && object.mMapObject->mInts[0] != 0) ? -0.016f : 0.016f;
+			ObjectWorld::setBox(object, 6.0f, 6.0f, 70.0f, 8.0f, 16);
+			v[MOVING_HOME_X] = object.mX;
+			v[MOVING_HOME_Y] = object.mY;
+		}
+
+		void swingMovingTick(ObjectWorld&, GameObject& object)
+		{
+			auto& v = object.mVars;
+			v[MOVING_PHASE_X] += v[MOVING_SPEED] * 0.5f;
+			v[MOVING_SWAY_X] = sine(v[MOVING_PHASE_X]) * 100.0f;
+			object.mX = v[MOVING_SWAY_X] + v[MOVING_HOME_X];
+			v[MOVING_PHASE_Y] += v[MOVING_SPEED];
+			v[MOVING_SWAY_Y] = cosine(v[MOVING_PHASE_Y]) * 20.0f;
+			object.mY = v[MOVING_SWAY_Y] + v[MOVING_HOME_Y];
+		}
+
+		void swingMovingDraw(const ObjectWorld&, const GameObject& object, const DrawContext& context)
+		{
+			const auto& v = object.mVars;
+			const float links = (object.mY - v[MOVING_PIVOT_Y]) * 0.25f;
+			const float across = (object.mX - v[MOVING_PIVOT_X]) * 0.5f;
+			for (int32 n = 0; float(n) < links; ++n)
+			{
+				const float x = across / links * float(n) * 2.0f;
+				const float y = float(n) * 4.0f + v[MOVING_PIVOT_Y];
+				drawFrame(context, 64, x + v[MOVING_PIVOT_X] + 6.0f, y);
+				drawFrame(context, 64, x + v[MOVING_PIVOT_X] + 76.0f, y);
+			}
+		}
+
+		// BuoyWater (0x409cb0): a buoy (a platform, list 16, −35, 0, 70 × 20) along its path across at its map object's
+		// first float, rocking up to 5 pixels on the water; the skater landing on it sinks it (0.5 a tick, a splash) and it
+		// springs back as the boat does
+		enum BuoyWater { BUOY_PHASE, BUOY_ROCK, BUOY_HOME_Y, BUOY_AMPLITUDE, BUOY_ROCKING, BUOY_UNUSED, BUOY_FREE };
+
+		void buoyCreate(ObjectWorld&, GameObject& object)
+		{
+			ObjectWorld::setBox(object, -35.0f, 0.0f, 70.0f, 20.0f, 16);
+			object.mVars[BUOY_HOME_Y] = object.mY;
+			object.mVars[BUOY_ROCKING] = 1.0f;
+			object.mVars[BUOY_AMPLITUDE] = 5.0f;
+		}
+
+		void buoyTick(ObjectWorld& world, GameObject& object)
+		{
+			auto& v = object.mVars;
+			const float home = v[BUOY_HOME_Y];
+			const float y = object.mY;
+			world.moveAlongPath(object, (nullptr != object.mMapObject) ? object.mMapObject->mFloats[0] : 0.0f);
+			object.mY = y;
+			if (v[BUOY_ROCKING] != 0.0f)
+			{
+				v[BUOY_PHASE] += 0.01f;
+				v[BUOY_ROCK] = sine(v[BUOY_PHASE]) * v[BUOY_AMPLITUDE];
+				object.mY = v[BUOY_ROCK] + home;
+				if (v[BUOY_AMPLITUDE] < 5.0f)
+					v[BUOY_AMPLITUDE] += 0.03f;
+			}
+			if (object.mY > home)
+				object.mSpeedY -= 0.01f;
+			else if (object.mY < home)
+				object.mSpeedY += 0.01f;
+			if (object.mSpeedY > 0.0f)
+				object.mSpeedY -= 0.002f;
+			if (object.mSpeedY < 0.0f)
+				object.mSpeedY += 0.002f;
+			if (std::abs(object.mSpeedY) < 0.1f && std::abs(object.mY - home) < 0.4f)
+			{
+				object.mSpeedY = 0.0f;
+				v[BUOY_ROCKING] = 1.0f;
+			}
+			object.mY += object.mSpeedY;
+			if (nullptr == object.mRider)
+				v[BUOY_FREE] = 1.0f;
+			else if (v[BUOY_FREE] != 0.0f && object.mRider == world.getPlayer())
+			{
+				object.mSpeedY = 0.5f;
+				v[BUOY_FREE] = v[BUOY_ROCKING] = v[BUOY_AMPLITUDE] = 0.0f;
+				splashInView(world, object.mX, object.mY + 60.0f);
+			}
+			object.mRider = nullptr;
+		}
+
 		const Behaviour LEVEL_BEHAVIOURS[] = {
 			{ "Cone", coneCreate, coneTick, nullptr },
 			{ "Drill", drillCreate, drillTick, drillDraw },
@@ -1142,6 +1416,14 @@ namespace hanatoka::pizzapanic::behaviour
 			{ "Car", carCreate, carTick, nullptr },
 			{ "Lawnmower", mowerCreate, mowerTick, nullptr },
 			{ "_Grass", grassCreate, grassTick, nullptr },
+			{ "Biplane", planeCreate, planeTick, nullptr },
+			{ "Snake", snakeCreate, snakeTick, nullptr },
+			{ "SwirlNodes", nodesCreate, nodesTick, nullptr },
+			{ "Swing", swingCreate, swingTick, swingDraw },
+			{ "Swing2", swing2Create, swing2Tick, swing2Draw },
+			{ "SwingMoving", swingMovingCreate, swingMovingTick, swingMovingDraw },
+			{ "DoubleSwing", doubleLiftCreate, doubleLiftTick, doubleLiftDraw },
+			{ "BuoyWater", buoyCreate, buoyTick, nullptr },
 		};
 	}
 
