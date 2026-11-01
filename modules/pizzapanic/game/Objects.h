@@ -152,6 +152,7 @@ namespace hanatoka::pizzapanic
 		int32 mBonusCoins = 0;						// 0x8fc6d8: the next receipt's coins
 		bool mSlowCoins = false;					// 0x911de4: thrown slower (a customer whose third int is 1)
 		int32 mHold = 0;							// 0x8fea10: ticks the skater can't steer nor jump (a delivery)
+		int32 mSpeedUp = 0;							// 0x90fd58: ticks the skater leans three times as far (a SpeedUp taken)
 		int32 mSafe = 0;							// 0x9032ec: ticks the skater can't be hurt (250 after a hurt, while held)
 		bool mDelivering = false;					// 0x911df0: the HUD's last pizza and the arrow hidden
 		float mLookX = 0.0f;						// 0x911df4, 0x911df8: the camera looks there (0: at the player)

@@ -126,10 +126,10 @@ namespace hanatoka::pizzapanic
 			drawFrame(context, 54, float(int(v[EYES_RIGHT])) + object.mX + 3.0f, y);
 		}
 
-		// Chili (0x4066e0): the speed-up pick-up, bobbing 10 pixels round its place, a ring of 10 stars (frame 182, centred)
-		// turning round it inside the update range. Touched by the player (its box −30, −30, 60 × 60, list 2) it is taken
-		// (0x90817c) and for 700 ticks blinks, the ring spinning faster, closing in and opening out; then _EnemySmoke
-		// (no points) and gone. Shortcut: the first touch's sound (0x437840) and text 50, until the game plays effects
+		// Chili (0x4066e0): the level's chili (a goal the end panel counts), bobbing 10 pixels round its place, a ring of
+		// 10 stars (frame 182, centred) turning round it inside the update range. Touched by the player (its box −30, −30,
+		// 60 × 60, list 2) it is taken (0x90817c) and for 700 ticks blinks, the ring spinning faster, closing in and opening
+		// out; then _EnemySmoke (no points) and gone. Shortcut: the first touch's sound (0x437840) and text 50, until the game plays effects
 		// and shows the level's texts
 		enum Chili { CHILI_TAKEN, CHILI_PHASE, CHILI_BOB, CHILI_HOME_Y, CHILI_RADIUS, CHILI_RADIUS_SPEED, CHILI_ANGLE, CHILI_SPIN, CHILI_SOUNDED };
 
@@ -359,8 +359,8 @@ namespace hanatoka::pizzapanic
 		// (list 4) above its ground: one whose top is more than 10 pixels above its feet hurts it (500 ticks blinking, 250
 		// safe, a tip lost); else it lands on them (they're gone, it bounces off; a hedgehog or crab hurts all the same).
 		// Shortcuts, until their parts are read or written: the subway's fall and the place it comes back, a race (its
-		// running start, a hit sending it back to the world map), the level's end (0x911e1c), speed-ups (0x90fd58), the
-		// cheats, the mouse (its steering and buttons), the message above it, the sounds
+		// running start, a hit sending it back to the world map), the level's end (0x911e1c), the
+		// cheats, the mouse (its steering and buttons), the message above it (speed-up: text 4), the sounds
 		enum Skater { SKATER_DUCKING, SKATER_JUMP_HOLD, SKATER_PUSHING, SKATER_PUSHES, SKATER_ON_GROUND, SKATER_LAST_FRAME,
 			SKATER_BUMPED, SKATER_LEAN, SKATER_Y_BEFORE, SKATER_HURT, SKATER_STEERED = 13, SKATER_STOPPED };
 
@@ -455,7 +455,13 @@ namespace hanatoka::pizzapanic
 				if (type == "Smoke")
 					landed = false;
 			}
-			const float maxLean = 256.0f;
+			// Sped up (a SpeedUp taken, 0x90fd58): the lean goes three times as far
+			float maxLean = 256.0f;
+			if (level.mSpeedUp > 0)
+			{
+				--level.mSpeedUp;
+				maxLean = 768.0f;
+			}
 			const float pushLean = (v[SKATER_STOPPED] != 0.0f) ? 64.0f : 128.0f;
 
 			// Riding: moved with the platform landed on last tick
@@ -640,14 +646,14 @@ namespace hanatoka::pizzapanic
 		}
 
 		// _EnemySmoke (0x40e6a0): a puff (frames 130-145 at 0.12 a tick, centred, inside the update range) where something
-		// went, a _WaterSplash under it; the world's smoke points (unless −1) scored when made and shown rising 0.15 a tick
+		// went, an _EnemyStars ring round it; the world's smoke points (unless −1) scored when made and shown rising 0.15 a tick
 		// from 10 pixels left of it in System.gfx's second font (225); gone at the puff's last frame
 		enum EnemySmoke { SMOKE_RISE, SMOKE_POINTS };
 
 		void smokeCreate(ObjectWorld& world, GameObject& object)
 		{
 			object.mVisible = false;
-			world.create(*findObjectType("_WaterSplash"), object.mX, object.mY, false);
+			world.create(*findObjectType("_EnemyStars"), object.mX, object.mY, false);
 			object.mVars[SMOKE_POINTS] = float(world.getSmokePoints());
 			if (world.getSmokePoints() != -1)
 				world.addScore(world.getSmokePoints());

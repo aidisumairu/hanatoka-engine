@@ -1379,6 +1379,64 @@ namespace hanatoka::pizzapanic::behaviour
 			object.mRider = nullptr;
 		}
 
+		// _EnemyStars (0x40e800): what an _EnemySmoke leaves (hidden, drawn by itself inside the update range): five stars
+		// round its place at a random angle 0.4 π apart, spreading 0.2 a tick from 8 pixels; Star.gfx's frames 0-15 at
+		// 0.12 while the spread is below 30, then Sprites.gfx's 110-115 once at 0.12, and gone
+		enum EnemyStars { STARS_SPREAD, STARS_ANGLE };
+
+		void starsCreate(ObjectWorld& world, GameObject& object)
+		{
+			object.mVisible = false;
+			object.mVars[STARS_ANGLE] = world.random();
+		}
+
+		void starsTick(ObjectWorld&, GameObject& object)
+		{
+			object.mVars[STARS_SPREAD] += 0.2f;
+			if (object.mVars[STARS_SPREAD] < 30.0f)
+				ObjectWorld::animate(object, 0.0f, 16.0f, 0.12f);
+			else if (animateOnce(object, 110.0f, 6.0f, 0.12f))
+				object.mDead = true;
+		}
+
+		void starsDraw(const ObjectWorld& world, const GameObject& object, const DrawContext& context)
+		{
+			if (!world.isInUpdateRange(object))
+				return;
+			const auto& v = object.mVars;
+			const char* sheet = (v[STARS_SPREAD] < 30.0f) ? object.mType->mGfx.c_str() : SPRITES_GFX;
+			const float radius = v[STARS_SPREAD] + 8.0f;
+			float angle = v[STARS_ANGLE];
+			for (int n = 0; n < 5; ++n, angle += 0.4f)
+			{
+				const float a = angle * 3.1415927f;
+				drawFrame(context, int32(object.mFrame), sine(a) * radius + object.mX, cosine(a) * radius + object.mY, 0.5f,
+					0.5f, INT_MAX, sheet);
+			}
+		}
+
+		// SpeedUp (0x406640): bobbing 10 pixels round its place (0.02 a tick); taken by the player: 2500 ticks sped up
+		// (0x90fd58, the skater's lean three times as far), gone. Box −8, −8, 16 × 16 (list 2)
+		enum SpeedUp { SPEEDUP_PHASE, SPEEDUP_BOB, SPEEDUP_HOME_Y };
+
+		void speedUpCreate(ObjectWorld&, GameObject& object)
+		{
+			object.mVars[SPEEDUP_HOME_Y] = object.mY;
+			ObjectWorld::setBox(object, -8.0f, -8.0f, 16.0f, 16.0f, 2);
+		}
+
+		void speedUpTick(ObjectWorld& world, GameObject& object)
+		{
+			auto& v = object.mVars;
+			v[SPEEDUP_PHASE] += 0.02f;
+			v[SPEEDUP_BOB] = sine(v[SPEEDUP_PHASE] + 1.5f) * 10.0f;
+			object.mY = v[SPEEDUP_BOB] + v[SPEEDUP_HOME_Y];
+			if (nullptr == world.findOverlap(object, 1))
+				return;
+			world.getLevel().mSpeedUp = 2500;
+			object.mDead = true;
+		}
+
 		const Behaviour LEVEL_BEHAVIOURS[] = {
 			{ "Cone", coneCreate, coneTick, nullptr },
 			{ "Drill", drillCreate, drillTick, drillDraw },
@@ -1424,6 +1482,8 @@ namespace hanatoka::pizzapanic::behaviour
 			{ "SwingMoving", swingMovingCreate, swingMovingTick, swingMovingDraw },
 			{ "DoubleSwing", doubleLiftCreate, doubleLiftTick, doubleLiftDraw },
 			{ "BuoyWater", buoyCreate, buoyTick, nullptr },
+			{ "_EnemyStars", starsCreate, starsTick, starsDraw },
+			{ "SpeedUp", speedUpCreate, speedUpTick, nullptr },
 		};
 	}
 

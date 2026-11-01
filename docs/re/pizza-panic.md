@@ -247,7 +247,7 @@ after the object's frame). The object's own values from +0xc8 on are the type's.
 | 0x40c3a0 | `Saw2_Func` | Saw2: as Saw1 with the box −32, −14, 60 × 18 |
 | 0x40e470 | `Tire_Func` | Tire: box −21, −42, 42 × 42 (list 4); 0.6 a tick towards its path's first point. Waits until in view (+0xc8); then within the screen's width of the player: rolls (frames 0-3 at 0.08, back when moving right), walls turn it, falls 0.01 a tick, a floor throws it up at 1 (`_Particles`, a sound); landed on (+0x1c) it's cleared, a sound (+0xcc 16 ticks between) |
 | 0x4258c0 | `Obj_AnimateBack` | (object, first, count, speed): the frame put back to first when outside first … first + count, moved back by speed, round (count added while below first); true when it went round |
-| 0x40e800 | `EnemyStars_Func` | `_EnemyStars`: hidden, +0xcc a random angle. A tick: +0xc8 + 0.2; below 30 frames 0-15 of Star.gfx at 0.12; then Sprites.gfx 110-115 once at 0.12, gone. Drawn inside the update range: five frames centred round its place at radius +0xc8 + 8 |
+| 0x40e800 | `EnemyStars_Func` | `_EnemyStars`: hidden, +0xcc a random angle. A tick: +0xc8 + 0.2; below 30 frames 0-15 of Star.gfx at 0.12; then its sheet Sprites.gfx (+0x58) and 110-115 once at 0.12, gone. Drawn inside the update range: five frames centred at angle (+0xcc + 0.4 n) × π, radius +0xc8 + 8 |
 | 0x40d880 | `Sparkle_Func` | `_Sparkle`: frames 173-181 once at 0.015, then gone |
 | 0x40ae30 | `Cart_Func` | Cart: box −23, −45, 44 × 45 (list 4); 0.5 a tick (left; right when its map object's first int is set). Within the screen's width of the player: frames 0-15 at 0.1 (round, a sound), moved, walls turn it (mirrored left); landed on (the hit): five `_Vegetable` (frames 92-96) and a `_CartParticle` at y − 20, a sound; its sound's distance (slot 6) |
 | 0x40a9e0 | `Vegetable_Func` | `_Vegetable`: 0.3 … 0.7 a tick to a random side, −0.6 … −1.6 up (+0xcc), falling 0.02; after 200 ticks (+0xd0) taken by the player: `_ScorePopup` of 75, a sound; floors bounce it at half three times (+0xc8), then it stops; walls turn it. Box −10, −10, 20 × 24 (list 2) |
@@ -283,7 +283,8 @@ after the object's frame). The object's own values from +0xc8 on are the type's.
 | 0x409590 | `SwingMoving_Func` | SwingMoving: a platform (list 16; 6, 6, 70 × 8), its pivot its path's first point (+0xc8, +0xcc), its place (+0xd0, +0xdc), its rate ±0.016 by its first int (+0xe8). A tick: x its place + sin(+0xd4, + rate / 2) × 100, y its place + cos(+0xe0, + rate) × 20. Drawn: (y − pivot) / 4 rope links slanting from the pivot to it (64 at + 6 and + 76) |
 | 0x409cb0 | `BuoyWater_Func` | BuoyWater: a platform (list 16; −35, 0, 70 × 20). `Obj_MoveAlongPath` at its first float, its y kept; rocking up to 5 as `Boat_Func` (the spring 0.01, damped 0.002); the player landing after a tick without a rider (+0xe0): 0.5 down, a splash 60 below (`Fx_MakeInView`) |
 | 0x421410 | `Obj_SetClipRect` | (object, left, top, right, bottom): its own clip (+0x44 … +0x50; −1 none), used by `Obj_DrawAll` |
-| 0x40e6a0 | `EnemySmoke_Func` | `_EnemySmoke`, where something went (an enemy beaten, the chili): made hidden, a `_WaterSplash` at its place, `g_smokePoints` kept (+0xcc) and, unless −1, added to the profile's score; a tick: frames 130-145 at 0.12 (`Obj_AnimateOnce`, gone at the last), the points rise 0.15 a tick (+0xc8); drawn inside the update range: the frame centred, the points (`%d`) at x − 10, y − rise in System.gfx's font from frame 225 |
+| 0x406640 | `SpeedUp_Func` | SpeedUp (not placed in 1.02's maps): box −8, −8, 16 × 16 (list 2), its place's y (+0xd0); bobbing sin(+0xc8 + 1.5, + 0.02) × 10; touched by the player: 0x90fd58 2500, gone |
+| 0x40e6a0 | `EnemySmoke_Func` | `_EnemySmoke`, where something went (an enemy beaten, the chili): made hidden, an `_EnemyStars` at its place (0x9081a4), `g_smokePoints` kept (+0xcc) and, unless −1, added to the profile's score; a tick: frames 130-145 at 0.12 (`Obj_AnimateOnce`, gone at the last), the points rise 0.15 a tick (+0xc8); drawn inside the update range: the frame centred, the points (`%d`) at x − 10, y − rise in System.gfx's font from frame 225 |
 | 0x40e980 | `WaterSplash_Func` | `_WaterSplash`: hidden; takes the next of 32 droplet slots (`g_splashNext`; 25 droplets each: x 0x903678, y 0x9036dc, speeds 0x903740 / 0x9037a4, frame 0x903808, 126 floats a slot): from its place, frame 116 + 5.99 × random, x speed random − 0.5, y speed −0.9 − 0.9 × random; a tick: y speed + 0.02, both added; gone after 501 ticks (+0xcc); drawn inside the update range: each droplet's frame (top left) |
 | 0x409ed0 | `WaterDrop_Func` | `_WaterDrop`: made 0 … 40 pixels to a random side, 0.2 … 0.4 a tick that way; falls 0.02 a tick faster each tick; gone 50 pixels below the screen |
 | 0x40a300 | `FirePost_Func` | A fire hydrant: its speed the map object's first float (+0x58); box −40, −10, 80 × 10 (list 16); the ground (+0xc8) the first solid tile down from its place (32-pixel steps, up to 2000 below), its centre + 22. A tick: `Obj_MoveAlongPath` at 0.9 × speed (the jet's top); closer to `g_player` than the screen's width: frames 86-87 at 0.03, a `_WaterDrop` at +5 below when tick & 63 is 63 or at random (> 0.995), `Snd_KeepNearest` slot 8. Drawn: 83 at x − 20, ground − 106; clipped to the screen's rows down to ground − 106: the jet, frame + 2 at x − 9, y, frame + 4 at x − 4, y + 37 / 143 / 249; then 221 or 222 (tick & 31 > 16) at x − 7, ground − 108 |
@@ -321,7 +322,7 @@ after the object's frame). The object's own values from +0xc8 on are the type's.
 | 0x90817c | `g_chiliTaken` | −1 once the level's chili is taken (`Chili_Func`; also written at 0x416db7); the end panel counts it with the level's other goals (0x413d97, 0x41546f: text 36) |
 | 0x911e98 | `g_splashNext` | The next `_WaterSplash` droplet slot (0 … 31, round) |
 | 0x8fc838 | `g_typeEnemySmoke` | The `_EnemySmoke` type (`Game_RegisterTypes`) |
-| 0x9081a4 | `g_typeWaterSplash` | The `_WaterSplash` type |
+| 0x9081a4 | `g_typeEnemyStars` | The `_EnemyStars` type (made by `_EnemySmoke`) |
 | 0x911dd4 | `g_customersLeft` | The level's customers not yet served (`DropOffPoint_Func`, `Reciept_Func`); 0 opens the exit |
 | 0x911dd8 | `g_customersServed` | |
 | 0x911ddc | `g_tipsNeeded` | 3 a customer; the level passed when the tips taken reach it (0x402390) |
@@ -336,6 +337,8 @@ after the object's frame). The object's own values from +0xc8 on are the type's.
 | 0x8fc6fc | `g_exitReached` | −1 once the player touched the open exit |
 | 0x9032ec | `g_skaterSafe` | Ticks the skater can't be hurt: 250 after a hurt and while held (a delivery), 5 at the exit, counted down (the invulnerability cheat keeps it) |
 | 0x9032e8 | `g_stoneDrift` | The drill's motion this tick, added to the next `_StoneParticle`'s speed |
+| 0x8fea14 | `g_typeWaterSplash` | The `_WaterSplash` type (`Fx_MakeInView`) |
+| 0x90fd58 | `g_speedUp` | Ticks sped up (`SpeedUp_Func`; the cheat keeps it at 5): the skater's lean up to ±768 |
 | 0x433bcc | `g_rating` | The delivery's rating: 3 (only ever) |
 | 0x9081b4 | `g_popupValue` | The points the next `_ScorePopup` shows and scores |
 | 0x903308 | `g_systemFont` | `Graphics/System.gfx` (0x4169e0): the font sheet (frames from 1 are the characters from the space) |

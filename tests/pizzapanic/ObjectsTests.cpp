@@ -208,7 +208,7 @@ HANATOKA_TEST(Objects_Coins)
 
 HANATOKA_TEST(Objects_ChiliTaken)
 {
-	// The skater falls through a chili: taken, it blinks 700 ticks, then smoke (no points) and a splash in its place
+	// The skater falls through a chili: taken, it blinks 700 ticks, then smoke (no points) and a ring of stars in its place
 	MapFile map;
 	map.mObjects.push_back(makeObject("Skater", 100.0f, 0.0f));
 	map.mObjects.push_back(makeObject("Chili", 100.0f, 150.0f));
@@ -230,10 +230,10 @@ HANATOKA_TEST(Objects_ChiliTaken)
 		world.tick();
 	HANATOKA_CHECK_EQUAL(count("Chili"), 0);
 	HANATOKA_CHECK_EQUAL(count("_EnemySmoke"), 1);
-	HANATOKA_CHECK_EQUAL(count("_WaterSplash"), 1);
+	HANATOKA_CHECK_EQUAL(count("_EnemyStars"), 1);
 	HANATOKA_CHECK_EQUAL(world.getScore(), 0);
 
-	// The puff gone after its 16 frames, the splash after 501 ticks
+	// The puff gone after its 16 frames, the stars after theirs
 	for (int n = 0; n < 520; ++n)
 		world.tick();
 	HANATOKA_CHECK_EQUAL(world.getObjects().size(), size_t(1));
