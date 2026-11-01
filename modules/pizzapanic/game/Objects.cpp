@@ -113,10 +113,15 @@ namespace hanatoka::pizzapanic
 			it->mLastY = it->mY;
 			it->mLastSpeedX = it->mSpeedX;
 			it->mLastSpeedY = it->mSpeedY;
-			if (it->mFlash > 0)
-				--it->mFlash;
-			if (nullptr != it->mBehaviour && nullptr != it->mBehaviour->mTick)
-				it->mBehaviour->mTick(*this, *it);
+			if (it->mDelay > 0)
+				--it->mDelay;
+			else
+			{
+				if (it->mFlash > 0)
+					--it->mFlash;
+				if (nullptr != it->mBehaviour && nullptr != it->mBehaviour->mTick)
+					it->mBehaviour->mTick(*this, *it);
+			}
 			if (it->mDead)
 			{
 				for (GameObject& rider : mObjects)
@@ -196,7 +201,7 @@ namespace hanatoka::pizzapanic
 		const DrawContext context { image, sheets, cameraX, cameraY, mTickCount };
 		for (const GameObject& object : mObjects)
 		{
-			if (object.mVisible && !object.mType->mGfx.empty())
+			if (object.mVisible && object.mDelay == 0 && !object.mType->mGfx.empty())
 				if (const GfxImage* sheet = sheets(object.mType->mGfx))
 					drawSprite(image, *sheet, int(object.mFrame), object.mX, object.mY, object.mType->mOriginX,
 						object.mType->mOriginY, object.mMirrored, cameraX, cameraY);

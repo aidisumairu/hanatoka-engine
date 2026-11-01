@@ -94,6 +94,7 @@ namespace hanatoka::pizzapanic
 		std::array<float, 4> mBox {};				// +0xb4: left, top (from the position), width, height
 		uint32 mBoxLists = 0;						// +0xb0: the collision lists the box is in (bits)
 		int32 mSides = SIDE_CEILING;				// +0x5c: in list 16, a platform landed on from above
+		int32 mDelay = 0;							// +0x20: ticks before its first (counted down instead; its frame not drawn)
 		int32 mFlash = 0;							// +0x2c: ticks drawn flashing (Obj_UpdateAll counts it down; shortcut: drawn plain)
 	};
 
