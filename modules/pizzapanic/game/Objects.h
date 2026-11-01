@@ -163,6 +163,21 @@ namespace hanatoka::pizzapanic
 		// 0x41e090: a random number in [0, 1); shortcut: our own generator, not the game's lagged Fibonacci one
 		float random()									{ return std::uniform_real_distribution<float>(0.0f, 1.0f)(mRandom); }
 
+		// Main's working copy (Map_Begin copies the layer; the coins taken are cleared from it): drawn instead of the map's
+		const MapLayer* getMainLayer() const			{ return mMainLayer; }
+		// 0x423390 Map_TileAt, 0x4232f0 Map_SetTile: Main's working tile at a map pixel (outside the layer: 0, not set)
+		uint16 getTileAt(float x, float y) const;
+		void setTileAt(float x, float y, uint16 tile);
+
+		// g_coins (0x9081b0): the coins taken in the level; the score (the profile's, 0x8fc890); the next _ScorePopup's
+		// value (0x9081b4), added to the score when it is made
+		uint32 getCoins() const							{ return mCoins; }
+		void addCoin()									{ ++mCoins; }
+		int32 getScore() const							{ return mScore; }
+		void addScore(int32 points)						{ mScore += points; }
+		int32 getPopupValue() const						{ return mPopupValue; }
+		void setPopupValue(int32 points)				{ mPopupValue = points; }
+
 		// 0x423430: Main's tile at a map pixel is solid (its frame's tenth CTBL dword non-zero); outside: not
 		bool isTileSolid(float x, float y) const;
 
@@ -192,7 +207,8 @@ namespace hanatoka::pizzapanic
 		std::list<GameObject> mObjects;				// in drawing order
 		std::vector<ObjectPath> mPaths;				// by map object
 		const MapFile* mMap = nullptr;
-		const MapLayer* mMainLayer = nullptr;
+		MapLayer mMain;								// the working copy
+		const MapLayer* mMainLayer = nullptr;		// &mMain, or null without layers
 		const GfxImage* mMainTiles = nullptr;
 		std::vector<MapSprite> mDecors;				// by cell
 		int mViewWidth = 640;
@@ -208,6 +224,9 @@ namespace hanatoka::pizzapanic
 		float mUpdateMin = 0.0f;					// 0x911e38, 0x8fc6bc
 		float mUpdateMax = 0.0f;
 		std::minstd_rand mRandom;
+		uint32 mCoins = 0;
+		int32 mScore = 0;
+		int32 mPopupValue = 0;
 	};
 
 }

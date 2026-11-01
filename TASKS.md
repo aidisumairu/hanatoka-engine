@@ -67,7 +67,7 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
       of Level01: hamster, fish, parrot, eyes, chili, fire post with its path and water drops; three tests); the
       player-dependent types (Exit, DropOffPoint, Chili taken) with the player
 - [ ] The player (2026-11-01: `Skater_Func`'s movement: lean, push, coast, jump, duck, frames; the tile and platform
-      sweeps by the tiles' sides; the camera following; the keys as buttons; a test), customers and pizzas, coins, being
+      sweeps by the tiles' sides; the camera following; the keys as buttons; a test; 2026-11-01 the coins: Main's working copy, `Skater_TakeCoins`, `_Particles`, `_ScorePopup` in the System font, a test), customers and pizzas, being
       hurt, the subway, races, the enemies of the first levels, the original's rules as read
 - [ ] The HUD, the level's end (score, coins, retry)
 - [ ] Sound effects and music

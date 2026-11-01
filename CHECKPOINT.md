@@ -163,9 +163,19 @@ camera. 29 names (212, applied). A test (183 in all).
 stop), up / space jump (higher while held), down ducks; the camera follows; the skater lands on the pavement and the
 shop roofs, bounces off walls, and rides a fire hydrant's jet up and down. Compare the feel with the original.
 
-1. **P4 next**: the coins (`Skater_TakeCoins`: tiles 300-311 in a working copy of Main, the effects 0x8fc844 /
-   0x90366c), `Chili` taken (`Obj_FindOverlap`), `DropOffPoint` (deliveries) and `Exit` (the level's end), being hurt
-   (list 4) and the first enemies, the subway's fall; then the HUD.
+**P4, the coins (2026-11-01)**: `ObjectWorld` keeps Main's working copy (drawn instead of the map's; `getTileAt` /
+`setTileAt` as `Map_TileAt` / `Map_SetTile`); the skater takes the coins at six points of its box each tick
+(`Skater_TakeCoins`: x ∓ 16, y − 8 / 40 / 72; tiles 300-311 worth 10 10 10 10 50 25 25 25 50 50 50 25): the tile
+cleared, a coin counted (`getCoins`), `_Particles` (five sparks flying out, 113 ticks) and a `_ScorePopup` (the points
+in `System.gfx`'s font, rising 200 ticks, then sparks; added to the score, `getScore`) at the tile's centre. Text as
+`Text_Width` / `Text_Draw` (glyph = code − 31). Shortcuts: the coin sounds, the popup's hidden flag (0x908194). 6 names
+(218, applied). A test (184 in all).
+
+**To test (the user)**: `pizzapanic.exe -map=Level01`: skate through the coins: each vanishes in a burst of sparks, its
+points rise from it and burst again. Compare with the original (the popup's font and place).
+
+1. **P4 next**: `Chili` taken (`Obj_FindOverlap`, then `_EnemySmoke`), `DropOffPoint` (deliveries) and `Exit` (the
+   level's end), being hurt (list 4) and the first enemies, the subway's fall; then the HUD (the coins and score).
 
 Known so far (first look, 2026-10-28): `PizzaPanic.exe` 311 KB, not packed, linked 2007-01-30, imports DirectDraw,
 FMOD 3 (`fmod.dll` beside it), winmm; data loose: `Maps/` (72: Level01-47 without 38-40, Race51-69, the menus),

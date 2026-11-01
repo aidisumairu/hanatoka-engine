@@ -171,3 +171,37 @@ HANATOKA_TEST(Objects_Skater)
 	}
 	HANATOKA_CHECK(highest < 255.0f - 100.0f && near(skater.mY, 255.0f));
 }
+
+HANATOKA_TEST(Objects_Coins)
+{
+	// A coin (tile 304, 50 points) at column 3, row 2 (x 96 … 127, y 64 … 95); the skater falls through it
+	MapFile map;
+	MapLayer& main = map.mLayers.emplace_back();
+	main.mName = "Main";
+	main.mWidth = 10;
+	main.mHeight = 10;
+	main.mTiles.assign(100, 0);
+	main.mTiles[2 * 10 + 3] = 304;
+	map.mObjects.push_back(makeObject("Skater", 100.0f, 0.0f));
+	ObjectWorld world;
+	world.begin(map, false, 640, 480, [](const std::string&) { return nullptr; });
+	for (int n = 0; n < 150; ++n)
+		world.tick();
+
+	// Taken once: cleared from the working copy (the map's own kept), the points scored, its popup and sparks at the
+	// tile's centre
+	HANATOKA_CHECK_EQUAL(world.getCoins(), 1u);
+	HANATOKA_CHECK_EQUAL(world.getScore(), 50);
+	HANATOKA_CHECK_EQUAL(world.getTileAt(112.0f, 80.0f), uint16(0));
+	HANATOKA_CHECK_EQUAL(map.mLayers[0].mTiles[2 * 10 + 3], uint16(304));
+	const GameObject* popup = nullptr;
+	for (const GameObject& object : world.getObjects())
+		if (object.mType->mName == "_ScorePopup")
+			popup = &object;
+	HANATOKA_CHECK(popup != nullptr && popup->mX == 112.0f && popup->mY < 80.0f && popup->mVars[0] == 50.0f);
+
+	// The popup rises for 200 ticks, then sparks; the sparks gone after 113 more
+	for (int n = 0; n < 400; ++n)
+		world.tick();
+	HANATOKA_CHECK_EQUAL(world.getObjects().size(), size_t(1));
+}

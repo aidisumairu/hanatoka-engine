@@ -105,8 +105,11 @@ namespace hanatoka::pizzapanic
 			return;
 		const auto [cameraX, cameraY] = clampScroll(mMap.mLayers[findMainLayer(mMap)], mObjects.getCameraX(),
 			mObjects.getCameraY(), image.getWidth(), image.getHeight());
-		for (const MapLayer& layer : mMap.mLayers)
+		const MapLayer* main = &mMap.mLayers[findMainLayer(mMap)];
+		for (const MapLayer& mapLayer : mMap.mLayers)
 		{
+			// Main from the objects' working copy (the coins taken cleared)
+			const MapLayer& layer = (&mapLayer == main) ? *mObjects.getMainLayer() : mapLayer;
 			const GfxImage* tiles = loadGfx(layer.mTileSet);
 			if (nullptr == tiles)
 				continue;

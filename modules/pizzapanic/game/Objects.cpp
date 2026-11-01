@@ -47,7 +47,9 @@ namespace hanatoka::pizzapanic
 		mLevel = level;
 		mViewWidth = viewWidth;
 		mViewHeight = viewHeight;
-		mMainLayer = map.mLayers.empty() ? nullptr : &map.mLayers[findMainLayer(map)];
+		mMain = map.mLayers.empty() ? MapLayer() : map.mLayers[findMainLayer(map)];
+		mMainLayer = map.mLayers.empty() ? nullptr : &mMain;
+		mCoins = 0;
 		mMainTiles = (nullptr != mMainLayer) ? sheets(mMainLayer->mTileSet) : nullptr;
 		mPlayer = nullptr;
 		mTickCount = 0;
@@ -175,6 +177,23 @@ namespace hanatoka::pizzapanic
 				if (const GfxImage* sheet = context.mSheets(sprite.mType->mGfx))
 					drawSprite(context.mImage, *sheet, sprite.mType->mFrame, sprite.mX, sprite.mY, sprite.mType->mOriginX,
 						sprite.mType->mOriginY, sprite.mMirrored, context.mCameraX, context.mCameraY);
+	}
+
+	uint16 ObjectWorld::getTileAt(float x, float y) const
+	{
+		const int column = int(x) / MAP_TILE_SIZE;
+		const int row = int(y) / MAP_TILE_SIZE;
+		if (nullptr == mMainLayer || x < 0.0f || y < 0.0f || column >= int(mMain.mWidth) || row >= int(mMain.mHeight))
+			return 0;
+		return mMain.mTiles[size_t(row) * mMain.mWidth + size_t(column)];
+	}
+
+	void ObjectWorld::setTileAt(float x, float y, uint16 tile)
+	{
+		const int column = int(x) / MAP_TILE_SIZE;
+		const int row = int(y) / MAP_TILE_SIZE;
+		if (nullptr != mMainLayer && x >= 0.0f && y >= 0.0f && column < int(mMain.mWidth) && row < int(mMain.mHeight))
+			mMain.mTiles[size_t(row) * mMain.mWidth + size_t(column)] = tile;
 	}
 
 	int32 ObjectWorld::tileSides(int column, int row) const

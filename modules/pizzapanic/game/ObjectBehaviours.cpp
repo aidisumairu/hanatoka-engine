@@ -245,11 +245,119 @@ namespace hanatoka::pizzapanic
 				object.mDead = true;
 		}
 
+		// _Particles (0x4037e0): five sparks (its frame, from 2 by 0.08 a tick) round its place, at a random angle and
+		// 0.4 π apart, flying out from 4 pixels by 0.08 a tick; gone at 13 (112 ticks)
+		enum Particles { PARTICLES_RADIUS, PARTICLES_ANGLE };
+
+		void particlesCreate(ObjectWorld& world, GameObject& object)
+		{
+			object.mVisible = false;
+			object.mVars[PARTICLES_ANGLE] = world.random();
+		}
+
+		void particlesTick(ObjectWorld&, GameObject& object)
+		{
+			object.mFrame += 0.08f;
+			object.mVars[PARTICLES_RADIUS] += 0.08f;
+			if (object.mVars[PARTICLES_RADIUS] >= 9.0f)
+				object.mDead = true;
+		}
+
+		void particlesDraw(const ObjectWorld&, const GameObject& object, const DrawContext& context)
+		{
+			const float radius = object.mVars[PARTICLES_RADIUS] + 4.0f;
+			float angle = object.mVars[PARTICLES_ANGLE];
+			for (int n = 0; n < 5; ++n)
+			{
+				const float a = angle * std::numbers::pi_v<float>;
+				drawFrame(context, int(object.mFrame), sine(a) * radius + object.mX, cosine(a) * radius + object.mY, 0.5f, 0.5f,
+					INT_MAX, object.mType->mGfx.c_str());
+				angle += 0.4f;
+			}
+		}
+
+		// 0x421870, 0x4218c0: text in a sheet's frames (System.gfx, 0x903308), a character's frame its code − 31, each
+		// frame's rectangle at its offset, the next at its full width on
+		constexpr const char* SYSTEM_GFX = "Graphics/System.gfx";
+
+		int textWidth(const GfxImage& font, std::string_view text)
+		{
+			int width = 0;
+			for (const char c : text)
+				if (const int frame = int(uint8(c)) - 31; frame >= 0 && frame < int(font.mFrames.size()))
+					width += font.mFrames[size_t(frame)].mFullWidth;
+			return width;
+		}
+
+		void drawText(const DrawContext& context, const GfxImage& font, std::string_view text, float x, float y)
+		{
+			for (const char c : text)
+			{
+				const int frame = int(uint8(c)) - 31;
+				if (frame < 0 || frame >= int(font.mFrames.size()))
+					continue;
+				drawSprite(context.mImage, font, frame, x, y, 0.0f, 0.0f, false, context.mCameraX, context.mCameraY);
+				x += float(font.mFrames[size_t(frame)].mFullWidth);
+			}
+		}
+
+		// _ScorePopup (0x403ab0): the points of what was taken (the world's popup value, added to the score when made),
+		// rising half a pixel a tick for 200 ticks, then _Particles at its place. Not written: the game's flag (0x908194
+		// −1) that makes one hidden and not scored (no caller of it read yet)
+		enum ScorePopup { POPUP_POINTS, POPUP_TICKS };
+
+		void scorePopupCreate(ObjectWorld& world, GameObject& object)
+		{
+			object.mVisible = false;
+			object.mVars[POPUP_TICKS] = 200.0f;
+			object.mVars[POPUP_POINTS] = float(world.getPopupValue());
+			world.addScore(world.getPopupValue());
+		}
+
+		void scorePopupTick(ObjectWorld& world, GameObject& object)
+		{
+			object.mY -= 0.5f;
+			object.mVars[POPUP_TICKS] -= 1.0f;
+			if (object.mVars[POPUP_TICKS] == 0.0f)
+			{
+				object.mDead = true;
+				world.create(*findObjectType("_Particles"), object.mX, object.mY, false);
+			}
+		}
+
+		void scorePopupDraw(const ObjectWorld&, const GameObject& object, const DrawContext& context)
+		{
+			const GfxImage* font = context.mSheets(SYSTEM_GFX);
+			if (nullptr == font)
+				return;
+			const std::string text = std::to_string(int32(object.mVars[POPUP_POINTS]));
+			drawText(context, *font, text, object.mX - float(textWidth(*font, text) / 2), object.mY);
+		}
+
+		// Skater_TakeCoins (0x403c10): a coin tile (300-311) in Main's working copy at a point: cleared, _Particles and
+		// a _ScorePopup of its points at the tile's centre, a coin counted. Shortcut: its sounds (by the tile), until the
+		// game plays effects
+		constexpr int32 COIN_POINTS[] = { 10, 10, 10, 10, 50, 25, 25, 25, 50, 50, 50, 25 };		// 0x433b9c, by tile − 300
+
+		void skaterTakeCoins(ObjectWorld& world, float x, float y)
+		{
+			const uint16 tile = world.getTileAt(x, y);
+			if (tile < 300 || tile >= 312)
+				return;
+			world.setTileAt(x, y, 0);
+			const float centreX = tileCentre(x);
+			const float centreY = tileCentre(y);
+			world.create(*findObjectType("_Particles"), centreX, centreY, false);
+			world.setPopupValue(COIN_POINTS[tile - 300]);
+			world.addCoin();
+			world.create(*findObjectType("_ScorePopup"), centreX, centreY, false);
+		}
+
 		// Skater (0x403e80): the player. The cursor keys lean (25 a tick, up to ±256: the speed's target is the lean / 256
 		// pixels a tick); past 128 (64 from a stop) the skater pushes off, else coasts to a stop; up or shift, control,
 		// space jump (held: higher), down ducks. Walls bounce it back (no steering for 100 ticks), as does the screen's
-		// edge; it lands on floors and platforms, riding them. Shortcuts, until their parts are read or written: the
-		// coins in the tiles (0x403c10), being hurt (list 4), the subway's fall and the place it comes back, a race's
+		// edge; it lands on floors and platforms, riding them; it takes the coins at six points of its box. Shortcuts,
+		// until their parts are read or written: being hurt (list 4), the subway's fall and the place it comes back, a race's
 		// running start, the level's end (the exit, 0x911e1c), speed-ups (0x90fd58), the mouse (its steering and buttons),
 		// the sounds
 		enum Skater { SKATER_DUCKING, SKATER_JUMP_HOLD, SKATER_PUSHING, SKATER_PUSHES, SKATER_ON_GROUND, SKATER_LAST_FRAME,
@@ -301,6 +409,9 @@ namespace hanatoka::pizzapanic
 			const uint32 pressed = world.getPressed();
 			if (world.getTickCount() == 1)
 				world.setCamera(world.getCameraX(), object.mY - float(world.getViewHeight() / 2));
+			for (const float dx : { -16.0f, 16.0f })
+				for (const float dy : { 8.0f, 40.0f, 72.0f })
+					skaterTakeCoins(world, object.mX + dx, object.mY - dy);
 			const float maxLean = 256.0f;
 			const float pushLean = (v[SKATER_STOPPED] != 0.0f) ? 64.0f : 128.0f;
 
@@ -481,6 +592,8 @@ namespace hanatoka::pizzapanic
 			{ "Chili", chiliCreate, chiliTick, chiliDraw },
 			{ "FirePost", firePostCreate, firePostTick, firePostDraw },
 			{ "_WaterDrop", waterDropCreate, waterDropTick, nullptr },
+			{ "_Particles", particlesCreate, particlesTick, particlesDraw },
+			{ "_ScorePopup", scorePopupCreate, scorePopupTick, scorePopupDraw },
 		};
 	}
 
