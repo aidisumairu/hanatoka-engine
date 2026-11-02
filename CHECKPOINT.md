@@ -1,4 +1,4 @@
-# Checkpoint — 2026-11-02 (Pizza Panic: P0 to P3 done; P4 under way: the layers drawn, the objects run, the skater moves, every level object)
+# Checkpoint — 2026-11-02 (Pizza Panic: P0 to P3 done; P4 nearly done: every level object, sounds, texts, leaving a level, races; next the profile and the world map)
 
 Start here each session. Then [docs/design.md](docs/design.md), [TASKS.md](TASKS.md) and
 [docs/reverse-engineering.md](docs/reverse-engineering.md).
@@ -300,9 +300,17 @@ splashes (a race is over), and the skater is back 250 ticks later at the last fl
 take the coins; run into an enemy: thrown up, falling through, back to the world map; reach the end: the panel opens,
 counts the pickups, stars burst at 100 / 250 / 300; space closes it. A subway level (Race51 has the water): fall in.
 
-1. **P4 next**: the subway's fall (`Tiles2`, the place the skater comes back to); the level's end (0x8fc6fc:
-   `Level_SetDone`, the end panel with `_StarParticles`, the fade back to the world map); the level's texts
-   (`Level_Messages`, the message above the player); the start panel. Then P5's world map (its objects above) and shop.
+1. **P5 next: the profile, then the world map and the shop** (2026-11-02). The world map's markers, its other objects and
+   the shop read and write the player profile's per-level tables, so first: the profile in memory (`SettingsFile`'s
+   profile in use: 0x911dc0, its tables named as mapped in docs/formats/settings-bin.md "The profile's values in the
+   game"), `Game_LeaveMap`'s results kept in it (a level done, best coins, a race's stars), `Settings_Write` when the
+   game does. Then the world map's state (`Game_Tick` state 1, `Game_DrawHud` state 1: the profile's stars total) and
+   its objects: `MapMarker_Func` (0x40ef40: its drawing and choosing; the level's number and a race's thresholds from
+   it, replacing the name and `Maps/Map` shortcuts), `SkaterMini_Func` (0x405280), `MapObject_Func` (0x40ff50: the
+   obstacles, text 47, the 128 table?), `MapPresentBox_Func`, `MapStarPuff_Func`, `MapCat_Func`; then the shop
+   (`Shop_Func` 0x413c90, `SkaterShop_Func` 0x415780, `_ShopCoin`; its tunes 14 / 8). Also: the level's start panel
+   (`Level_StartPanel` 0x411580 and its drawing in `Level_DrawHud`), the pause (`Pause_Update`, `Pause_Draw`), the
+   mouse.
 
 Known so far (first look, 2026-10-28): `PizzaPanic.exe` 311 KB, not packed, linked 2007-01-30, imports DirectDraw,
 FMOD 3 (`fmod.dll` beside it), winmm; data loose: `Maps/` (72: Level01-47 without 38-40, Race51-69, the menus),
