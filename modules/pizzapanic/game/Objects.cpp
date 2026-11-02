@@ -143,7 +143,8 @@ namespace hanatoka::pizzapanic
 					if (rider.mRider == &*it)
 						rider.mRider = nullptr;
 				}
-				for (const GameObject** kept : { &mPlayer, &mLevelState.mCurrent, &mLevelState.mPizza, &mLevelState.mReceipt })
+				for (const GameObject** kept : { &mPlayer, &mLevelState.mCurrent, &mLevelState.mPizza, &mLevelState.mReceipt,
+					&mLevelState.mStar })
 					if (*kept == &*it)
 						*kept = nullptr;
 				mObjects.erase(it);
@@ -151,17 +152,18 @@ namespace hanatoka::pizzapanic
 			it = next;
 		}
 
-		// Game_Tick: the camera on the player (shortcut: a race's at x - 160), a level's y eased over 200 ticks to a look
-		// elsewhere (a customer served) and back, still while the player falls or jumps; then a level's update range
+		// Game_Tick: the camera on the player (a race's a quarter of the view from its left), a level's y eased over 200
+		// ticks to a look elsewhere (a customer served) and back, still while the player falls or jumps; then a level's
+		// update range
 		if (nullptr != mPlayer && !mCameraFixed)
 		{
-			mCameraX = mPlayer->mX - float(mViewWidth / 2);
-			mCameraY = mPlayer->mY - float(mViewHeight / 2);
 			LevelState& level = mLevelState;
+			mCameraX = mPlayer->mX - float(level.mRace ? mViewWidth / 4 : mViewWidth / 2);
+			mCameraY = mPlayer->mY - float(mViewHeight / 2);
 			const bool away = level.mLookX != 0.0f && level.mLookY != 0.0f;
 			if (away)
 				level.mLookCameraY = level.mLookY - 240.0f;
-			if (mLevel && (!away || mPlayer->mSpeedY == 0.0f))
+			if (mLevel && !level.mRace && (!away || mPlayer->mSpeedY == 0.0f))
 			{
 				level.mLookTicks += 1.0f;
 				const float t = std::clamp(level.mLookTicks * 0.005f, 0.0f, 1.0f);
@@ -197,6 +199,8 @@ namespace hanatoka::pizzapanic
 		if (mLevel)
 			updateLoops();
 		updateFade();
+		if (mLevel)
+			updateEndPanel();
 		// Camera_Set: kept in Main
 		if (nullptr != mMainLayer)
 			std::tie(mCameraX, mCameraY) = clampScroll(*mMainLayer, mCameraX, mCameraY, mViewWidth, mViewHeight);
@@ -308,6 +312,91 @@ namespace hanatoka::pizzapanic
 			else if (mGameState == GameState::Shop)
 				mTune = 13;
 		}
+	}
+
+	bool ObjectWorld::usesTileSet(std::string_view path) const
+	{
+		return nullptr != mMap && std::any_of(mMap->mLayers.begin(), mMap->mLayers.end(),
+			[&](const MapLayer& layer) { return layer.mTileSet == path; });
+	}
+
+	void ObjectWorld::setRaceDone()
+	{
+		LevelState& level = mLevelState;
+		if (level.mRaceDone)
+			return;
+		level.mRaceDone = true;
+		level.mDone = true;
+		level.mPanelFresh = true;
+		level.mPanelTicks = 0;
+		level.mPanelTitleX = level.mPanelCountX = level.mPanelLinesX = level.mPanelStarsX = 700.0f;
+		level.mPanelCoinX = level.mPanelLabelsX = -700.0f;
+		level.mPanelCount = 0.0f;
+		level.mPanelShown = 0;
+	}
+
+	void ObjectWorld::updateEndPanel()
+	{
+		LevelState& level = mLevelState;
+		if (!level.mPanelFresh && level.mDone)
+		{
+			// Closed by a button (or Enter, Escape) after 100 ticks: once counted, back to the world map; else the count
+			// finished at once
+			if ((mPressed & (BUTTON_SHIFT | BUTTON_CONTROL | BUTTON_SPACE | BUTTON_ENTER | BUTTON_ESCAPE)) != 0
+				&& level.mPanelTicks > 100)
+			{
+				level.mDone = false;
+				if (GameObject* player = const_cast<GameObject*>(mPlayer))
+				{
+					player->mBox = { -20.0f, -71.0f, 40.0f, 72.0f };
+					player->mVisible = true;
+				}
+				if (float(mCoins) <= level.mPanelCount)
+					leaveMap("Map");
+				else
+				{
+					level.mDone = true;
+					level.mPanelCount = float(mCoins);
+				}
+			}
+			// The parts eased in (0.96 of the way left a tick), one after another
+			const int32 ticks = ++level.mPanelTicks;
+			if (ticks > 120)
+				level.mPanelTitleX = level.mPanelTitleX * 0.96f + 8.0f;
+			if (ticks > 360)
+				level.mPanelCountX = level.mPanelCountX * 0.96f + 13.2f;
+			if (ticks > 340)
+				level.mPanelCoinX = level.mPanelCoinX * 0.96f + 9.48f;
+			if (ticks > 300)
+				level.mPanelLinesX = level.mPanelLinesX * 0.96f + 7.0f;
+			if (ticks > 360)
+				level.mPanelStarsX = level.mPanelStarsX * 0.96f + 9.2f;
+			if (ticks > 300)
+				level.mPanelLabelsX = level.mPanelLabelsX * 0.96f + 13.2f;
+			// The count up once the count is in place, a click every 4 coins, a star at each threshold
+			if (level.mPanelCountX - 370.0f < 0.5f && double(level.mPanelCount) < double(mCoins) + 0.7)
+				level.mPanelCount += 0.25f;
+			if (ticks == 130)
+				playSound("Swosch", 32000);
+			if (ticks == 310 || ticks == 340 || ticks == 370)
+				playSound("Swosch", 44100);
+			if (level.mBestCoins < int32(mCoins) && (mTickCount & 63) == 0 && int32(mCoins) == int32(level.mPanelCount))
+				playSound("ShopBlink", 44100, 64);
+			if (const int32 shown = int32(level.mPanelCount); shown != level.mPanelShown)
+			{
+				level.mPanelShown = shown;
+				if ((shown & 7) == 0 || (shown & 7) == 4)
+					playSound("ShopCount", soundFrequency(40000, 4100), 128);
+			}
+			static constexpr float STAR_X[] = { 81.0f, 111.0f, 141.0f };
+			for (size_t n = 0; n < 3; ++n)
+				if (float(level.mStarCoins[n]) == level.mPanelCount)
+				{
+					create(*findObjectType("_StarParticles"), level.mPanelStarsX + STAR_X[n], 268.0f, false);
+					playSound("ShopStar");
+				}
+		}
+		level.mPanelFresh = false;
 	}
 
 	void ObjectWorld::levelMessages()
@@ -616,16 +705,16 @@ namespace hanatoka::pizzapanic
 		return platform(false);
 	}
 
-	bool ObjectWorld::isTileSolid(float x, float y) const
+	int32 ObjectWorld::getTileSides(float x, float y) const
 	{
 		if (nullptr == mMainLayer || nullptr == mMainTiles)
-			return false;
+			return 0;
 		const float tileX = x * (1.0f / float(MAP_TILE_SIZE));
 		const float tileY = y * (1.0f / float(MAP_TILE_SIZE));
 		if (tileX < 0.0f || tileX >= float(mMainLayer->mWidth) || tileY < 0.0f || tileY >= float(mMainLayer->mHeight))
-			return false;
+			return 0;
 		const size_t tile = mMainLayer->mTiles[size_t(tileY) * mMainLayer->mWidth + size_t(tileX)];
-		return tile < mMainTiles->mFrames.size() && mMainTiles->mFrames[tile].mProperty != 0;
+		return (tile < mMainTiles->mFrames.size()) ? mMainTiles->mFrames[tile].mProperty : 0;
 	}
 
 	void ObjectWorld::walkPath(GameObject& object, float speed)

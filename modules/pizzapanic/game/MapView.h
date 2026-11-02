@@ -68,6 +68,13 @@ namespace hanatoka::pizzapanic
 	// or below the image's row clipBottom, nor above clipTop (`Gfx_SetClip`); flashing (`Obj_DrawFrameFlash`), its pixels
 	// all FLASH_COLOUR
 	inline constexpr uint32 FLASH_COLOUR = 0xf7f3f7;		// 240, 240, 240 in the screen's RGB565
+
+	// Gfx_BltKeyed of a frame's rectangle (its first width × height; −1 all), its top left at (x, y) on the image, no
+	// offset: the menus' and panels' pieces (0x424b00)
+	void blitFrame(Framebuffer& image, const GfxImage& sheet, int frame, int x, int y, int width = -1, int height = -1);
+
+	// 0x421750: a box of a sheet's 3 × 3 frames from first (rows `stride` apart: corners, edges repeated, the middle tiled)
+	void drawBox(Framebuffer& image, const GfxImage& sheet, int x, int y, int width, int height, int first, int stride);
 	void drawSprite(Framebuffer& image, const GfxImage& sheet, int frame, float x, float y, float originX, float originY,
 		bool mirrored, int cameraX, int cameraY, int clipBottom = INT_MAX, int clipTop = 0, bool flash = false);
 

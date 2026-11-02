@@ -507,3 +507,32 @@ HANATOKA_TEST(Objects_Fade)
 	HANATOKA_CHECK_EQUAL(world.takeTune(), 1);
 	HANATOKA_CHECK(gameStateFor("Shop") == GameState::Shop && gameStateFor("Race51") == GameState::Level);
 }
+
+HANATOKA_TEST(Objects_RaceEndPanel)
+{
+	// A race's end: the panel's count rises 0.25 a tick past the coins once its place is in; a star at each threshold
+	// reached; a button after 100 ticks: counted, back to the world map
+	MapFile map;
+	ObjectWorld world;
+	world.begin(map, true, 640, 480, [](const std::string&) { return nullptr; });
+	LevelState& level = world.getLevel();
+	level.mRace = true;
+	level.mStarCoins = { 2, 3, 100 };
+	for (int n = 0; n < 3; ++n)
+		world.addCoin();
+	world.setRaceDone();
+	HANATOKA_CHECK(level.mDone);
+	int stars = 0;
+	for (int n = 0; n < 600; ++n)
+	{
+		world.tick();
+		for (const GameObject& object : world.getObjects())
+			if (object.mType->mName == "_StarParticles" && object.mVars[0] == 0.08f)
+				++stars;
+	}
+	HANATOKA_CHECK_EQUAL(level.mPanelCount, 3.75f);		// while below the coins + 0.7, shown truncated
+	HANATOKA_CHECK_EQUAL(stars, 2);
+	world.setButtons(BUTTON_SPACE, BUTTON_SPACE);
+	world.tick();
+	HANATOKA_CHECK(!level.mDone && world.isFading());
+}

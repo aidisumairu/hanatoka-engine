@@ -143,6 +143,77 @@ namespace hanatoka::pizzapanic
 		return !sprite.mDecor || (std::abs(sprite.mCellX - cameraX / viewWidth) <= 1 && std::abs(sprite.mCellY - cameraY / viewHeight) <= 1);
 	}
 
+	void blitFrame(Framebuffer& image, const GfxImage& sheet, int frameNumber, int x, int y, int width, int height)
+	{
+		if (frameNumber < 0 || frameNumber >= int(sheet.mFrames.size()))
+			return;
+		const GfxFrame& frame = sheet.mFrames[size_t(frameNumber)];
+		width = (width < 0) ? frame.mWidth : width;
+		height = (height < 0) ? frame.mHeight : height;
+		const int x0 = std::max({ 0, -x, -frame.mX });
+		const int y0 = std::max({ 0, -y, -frame.mY });
+		const int x1 = std::min({ width, image.getWidth() - x, int(sheet.mWidth) - frame.mX });
+		const int y1 = std::min({ height, image.getHeight() - y, int(sheet.mHeight) - frame.mY });
+		for (int py = y0; py < y1; ++py)
+		{
+			uint32* out = image.getRow(y + py) + x;
+			const uint8* in = &sheet.mPixels[(size_t(frame.mY + py) * sheet.mWidth + size_t(frame.mX)) * 4];
+			for (int px = x0; px < x1; ++px)
+			{
+				const uint8* pixel = in + size_t(px) * 4;
+				if (pixel[3] != 0)
+					out[px] = (uint32(pixel[0]) << 16) | (uint32(pixel[1]) << 8) | pixel[2];
+			}
+		}
+	}
+
+	void drawBox(Framebuffer& image, const GfxImage& sheet, int x, int y, int width, int height, int first, int stride)
+	{
+		const auto size = [&](int frame) -> std::pair<int, int>
+		{
+			return (frame >= 0 && frame < int(sheet.mFrames.size()))
+				? std::pair { sheet.mFrames[size_t(frame)].mWidth, sheet.mFrames[size_t(frame)].mHeight } : std::pair { 1, 1 };
+		};
+		if (width <= 0 || height <= 0)
+			return;
+		// A row (0x421550): its left frame, its right one at the end, the middle one repeated between (the last cut)
+		const auto row = [&](int px, int py, int length, int left)
+		{
+			blitFrame(image, sheet, left, px, py);
+			px += size(left).first;
+			length -= size(left).first;
+			blitFrame(image, sheet, left + 2, px - size(left + 2).first + length, py);
+			length -= size(left + 2).first;
+			for (int step = size(left + 1).first; length > 0 && step > 0; px += step, length -= step)
+				blitFrame(image, sheet, left + 1, px, py, std::min(step, length), -1);
+		};
+		// A column (0x421650): its top frame, its bottom one (rows below) at the end, the middle one repeated between
+		const auto column = [&](int px, int py, int length, int top)
+		{
+			blitFrame(image, sheet, top, px, py);
+			py += size(top).second;
+			length -= size(top).second;
+			blitFrame(image, sheet, top + stride * 2, px, py - size(top + stride * 2).second + length);
+			length -= size(top + stride * 2).second;
+			for (int step = size(top + stride).second; length > 0 && step > 0; py += step, length -= step)
+				blitFrame(image, sheet, top + stride, px, py, -1, std::min(step, length));
+		};
+		row(x, y, width, first);
+		row(x, y - size(first + stride * 2).second + height, width, first + stride * 2);
+		column(x, y, height, first);
+		column(x - size(first + 2).first + width, y, height, first + 2);
+		// The middle tiled (0x421440), cut at the edges
+		const int middle = first + stride + 1;
+		const int left = x + size(first).first;
+		const int top = y + size(first).second;
+		const int right = x + width - size(first + 2).first;
+		const int bottom = y + height - size(first + stride * 2).second;
+		const auto [tileWidth, tileHeight] = size(middle);
+		for (int ty = top; ty < bottom; ty += tileHeight)
+			for (int tx = left; tx < right; tx += tileWidth)
+				blitFrame(image, sheet, middle, tx, ty, std::min(tileWidth, right - tx), std::min(tileHeight, bottom - ty));
+	}
+
 	void drawSprite(Framebuffer& image, const GfxImage& sheet, int frameNumber, float x, float y, float originX, float originY,
 		bool mirrored, int cameraX, int cameraY, int clipBottom, int clipTop, bool flash)
 	{

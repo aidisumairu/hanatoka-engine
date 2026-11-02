@@ -51,6 +51,9 @@ namespace hanatoka::pizzapanic
 	inline constexpr uint32 BUTTON_SHIFT = 16;
 	inline constexpr uint32 BUTTON_CONTROL = 32;
 	inline constexpr uint32 BUTTON_SPACE = 64;
+	// Not buttons but keys the menus and panels read (0x41dc30): Enter, Escape
+	inline constexpr uint32 BUTTON_ENTER = 128;
+	inline constexpr uint32 BUTTON_ESCAPE = 256;
 
 	// A tile's sides (its tile set frame's CTBL value, GfxFrame::mProperty) and an object's (+0x5c, 4 from Obj_Create)
 	inline constexpr int32 SIDE_WALLS = 1;
@@ -179,6 +182,35 @@ namespace hanatoka::pizzapanic
 		bool mLastPizzaChime = false;
 		std::string mPlayerText;					// 0x90333c: over the skater, blinking, while mPlayerTextTicks (0x911e3c)
 		int32 mPlayerTextTicks = 0;
+		// Where the skater comes back after falling into the subway (0x908188, 0x908184): the last floor landed on
+		float mReturnX = 0.0f;
+		float mReturnY = 0.0f;
+
+		// A race: the coins for its stars (0x903670, 0x9032f0, 0x8fc88c: the world map's Race marker's second to fourth
+		// ints); hit (the skater's +0x104, +0x10c, +0x108): it falls through the floors, smoking, back to the world map
+		// after 450 ticks; its end reached (0x8fc8b4: once)
+		std::array<int32, 3> mStarCoins {};
+		bool mRaceHit = false;
+		int32 mRaceHitTicks = 0;
+		int32 mRaceSmoke = 25;
+		bool mRaceDone = false;
+		int32 mBestCoins = 0;						// 0x9081d4: the best before this run (shortcut: 0, no profiles yet)
+		// The race's end panel (Level_SetDone 0x4028f0, Race_EndPanel 0x402980) while mDone (g_levelDone): its ticks
+		// (0x8fc824; its first skipped: 0x908180), its parts' places eased in (the title 0x8fc848, the count 0x8fc84c,
+		// the coin 0x8fc83c, the lines 0x8fc840, the stars 0x8fc850, the labels 0x8fc854), the coins counted up
+		// (0x90358c) and the last whole count (0x8fc6c4)
+		bool mDone = false;
+		bool mPanelFresh = false;
+		int32 mPanelTicks = 0;
+		float mPanelTitleX = 0.0f;
+		float mPanelCountX = 0.0f;
+		float mPanelCoinX = 0.0f;
+		float mPanelLinesX = 0.0f;
+		float mPanelStarsX = 0.0f;
+		float mPanelLabelsX = 0.0f;
+		float mPanelCount = 0.0f;
+		int32 mPanelShown = 0;
+		const GameObject* mStar = nullptr;			// 0x90fd3c: the last _StarParticles (drawn again over the panel)
 
 		void showMessage(std::string_view text, int32 ticks, int32 delay)
 		{
@@ -340,8 +372,15 @@ namespace hanatoka::pizzapanic
 		// the order they joined the list
 		GameObject* findOverlap(const GameObject& object, uint32 lists, const GameObject* after = nullptr);
 
+		// The map draws a layer from this tile set (Img_Find of a map's image)
+		bool usesTileSet(std::string_view path) const;
+
+		// Level_SetDone (0x4028f0): a race's end reached: the end panel shown (once)
+		void setRaceDone();
+
 		// 0x423430: Main's tile at a map pixel is solid (its frame's tenth CTBL dword non-zero); outside: not
-		bool isTileSolid(float x, float y) const;
+		bool isTileSolid(float x, float y) const		{ return getTileSides(x, y) != 0; }
+		int32 getTileSides(float x, float y) const;		// the same tile's sides (SIDE_WALLS …)
 
 		// The box's moves stopped by Main's tiles (by their sides) and by the platforms (list 16), the box put back
 		// against what it hit: moving left (0x422120) and right (0x422440) by walls, up by ceilings (0x422750), down by
@@ -381,6 +420,7 @@ namespace hanatoka::pizzapanic
 		void updateLoops();								// Snd_UpdateLoops (0x402210): one loop a tick
 		void levelMessages();							// Level_Messages (0x403600)
 		void updateFade();								// Fade_Update (0x402550)
+		void updateEndPanel();							// Race_EndPanel (0x402980)
 		bool isFadeDone() const;						// 0x4027d0's 0x8fc6b8: every cell at the fade's end
 
 	private:
@@ -438,5 +478,11 @@ namespace hanatoka::pizzapanic
 	// exit; before them (Game_DrawHud) the text over the skater and the message at the bottom. Shortcut: the level's
 	// start panel (0x9115b0)
 	void drawLevelHud(const ObjectWorld& world, Framebuffer& image, const ObjectWorld::SheetLoader& sheets, int cameraX, int cameraY);
+
+	// Race_DrawEndPanel (0x402d90), after the fade (Game_DrawHud): a race's end panel opening from the middle (System.gfx's
+	// box 450-458 at 150, 100, 340 × 240): the title (text 11), the pickups counted up of the level's (12, 13), the best
+	// (14) or a new record blinking (15), the rank (16): a star for each threshold the count reached, the thresholds below;
+	// then the last _StarParticles over it
+	void drawEndPanel(const ObjectWorld& world, Framebuffer& image, const ObjectWorld::SheetLoader& sheets);
 
 }

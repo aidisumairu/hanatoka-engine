@@ -12,6 +12,7 @@
 #include <climits>
 #include <cmath>
 #include <span>
+#include <string>
 #include <string_view>
 
 
@@ -42,16 +43,17 @@ namespace hanatoka::pizzapanic::behaviour
 	// 0x421870, 0x4218c0: text in a sheet's frames (System.gfx, 0x903308; its fonts from their first frame: 1, 225 …),
 	// a character's frame its code − 32 + first, each frame's rectangle at its offset, the next at its full width on
 
-	inline int textWidth(const GfxImage& font, std::string_view text, int first)
+	inline int textWidth(const GfxImage& font, std::string_view text, int first, int spacing = 0)
 	{
 		int width = 0;
 		for (const char c : text)
 			if (const int frame = int(uint8(c)) - 32 + first; frame >= 0 && frame < int(font.mFrames.size()))
-				width += font.mFrames[size_t(frame)].mFullWidth;
+				width += font.mFrames[size_t(frame)].mFullWidth + spacing;
 		return width;
 	}
 
-	inline void drawText(const DrawContext& context, const GfxImage& font, std::string_view text, float x, float y, int first)
+	inline void drawText(const DrawContext& context, const GfxImage& font, std::string_view text, float x, float y, int first,
+		int spacing = 0)
 	{
 		for (const char c : text)
 		{
@@ -59,8 +61,24 @@ namespace hanatoka::pizzapanic::behaviour
 			if (frame < 0 || frame >= int(font.mFrames.size()))
 				continue;
 			drawSprite(context.mImage, font, frame, x, y, 0.0f, 0.0f, false, context.mCameraX, context.mCameraY);
-			x += float(font.mFrames[size_t(frame)].mFullWidth);
+			x += float(font.mFrames[size_t(frame)].mFullWidth + spacing);
 		}
+	}
+
+	// 0x4219b0: centred on x (half its width, truncated)
+	inline void drawTextCentred(const DrawContext& context, const GfxImage& font, std::string_view text, float x, float y,
+		int first, int spacing = 0)
+	{
+		drawText(context, font, text, x - float(textWidth(font, text, first, spacing) / 2), y, first, spacing);
+	}
+
+	// A word list text's "%d" (sprintf's) replaced by a number
+	inline std::string formatWord(std::string_view text, int32 value)
+	{
+		std::string out(text);
+		if (const size_t at = out.find("%d"); at != std::string::npos)
+			out.replace(at, 2, std::to_string(value));
+		return out;
 	}
 
 	// 0x425850: the frame moved on by speed from first, held at the last (true when it got there)

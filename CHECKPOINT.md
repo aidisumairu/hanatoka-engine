@@ -243,7 +243,7 @@ landed on for their points (hedgehogs, crabs and smoke hurt), tires and balls bo
 lifts, rope bridges and buoys carry the skater, carts burst into vegetables to pick up, umbrellas jump, bubbles rise.
 Compare with the original level by level.
 
-**Not yet (the screens they belong to)**: the world map's objects (`SkaterMini` 0x405280: the tile-path walking, the
+**Not yet (the screens they belong to)**: the level's start panel (`Level_StartPanel`), the world map's objects (`SkaterMini` 0x405280: the tile-path walking, the
 mouse target; `Level` / `Home` / `Race` 0x40ef40; `MapObject` 0x40ff50; `MapPresentBox`, `MapStarPuff`, the `MapCat`s;
 they need the world map's state: the profile's progress, its popups 0x911e7c / 0x911e80), the shop's (`_Shop`
 0x413c90, `_ShopCoin`, `_SkaterShop`), the end panel's `_StarParticles` (0x403910).
@@ -284,6 +284,21 @@ right side, the level fades to `Shop` (as the original: the shop between levels)
 profile (no profiles yet), the shop's own tunes (14, 8). 2 names. A test (194 in all). **To test (the user)**:
 `-map=Level01`: serve both customers, touch the exit: the skater skates off right, the screen fades out in a sweep of
 tiles and in on the shop (still only its map); the music: a level's tune after the fade in, the shop's.
+
+**P4, races, the subway, the end panel (2026-11-02)**: a race (a `Race*` map) waits 751 ticks, then the skater skates right
+by itself at full speed (sped up: "SUPER SPEED!" blinks); the camera a quarter of the view from the left; an enemy's hit
+throws it up, it falls through everything smoking and 450 ticks later it's back on the world map; reaching the view's
+right side (the map's end) ends it: `Level_SetDone`, the end panel (`Race_EndPanel` / `Race_DrawEndPanel`: opening from
+the middle, the parts easing in, the pickups counted up with clicks, a `_StarParticles` ring and a chime at each of the
+three thresholds, the rank's stars lit, the best or "new record!"; a button, Enter or Escape after 100 ticks closes it
+and fades to the world map). The thresholds are the world map's Race marker's ints 1-3 (read from `Maps/Map` by the
+race's number, a shortcut until the world map sets them). The subway (`Tiles2.gfx` maps): falling below the view
+splashes (a race is over), and the skater is back 250 ticks later at the last floor landed on. `blitFrame`, `drawBox`
+(System.gfx's 9-slice panels), text spacing, `formatWord`. 0x411580 is the level's *start* panel (renamed
+`Level_StartPanel`). Shortcuts: the best coins (0, no profiles), the mouse's click. 5 names. A test (195 in all).
+**To test (the user)**: `-map=Race51`: three seconds still, then the skater runs by itself: jump the gaps and walls,
+take the coins; run into an enemy: thrown up, falling through, back to the world map; reach the end: the panel opens,
+counts the pickups, stars burst at 100 / 250 / 300; space closes it. A subway level (Race51 has the water): fall in.
 
 1. **P4 next**: the subway's fall (`Tiles2`, the place the skater comes back to); the level's end (0x8fc6fc:
    `Level_SetDone`, the end panel with `_StarParticles`, the fade back to the world map); the level's texts

@@ -375,12 +375,13 @@ namespace hanatoka::pizzapanic
 		// edge; it lands on floors and platforms, riding them; it takes the coins at six points of its box. The enemies
 		// (list 4) above its ground: one whose top is more than 10 pixels above its feet hurts it (500 ticks blinking, 250
 		// safe, a tip lost); else it lands on them (they're gone, it bounces off; a hedgehog or crab hurts all the same).
-		// Once the exit is reached it skates off the view's right side to the shop. Shortcuts, until their parts are read
-		// or written: the subway's fall and the place it comes back, a race (its running start, a hit sending it back to
-		// the world map, its end panel: 0x911e1c), the
-		// cheats, the mouse (its steering and buttons), the subway's splash
+		// Once the exit is reached it skates off the view's right side to the shop. Fallen into the subway (below the view
+		// on a map with Tiles2.gfx) it splashes and comes back 250 ticks later at the last floor landed on. In a race it
+		// waits 751 ticks, then skates right at full speed by itself (sped up): an enemy hitting it throws it up, it
+		// falls through everything smoking and after 450 ticks it's back on the world map, as from the subway; the
+		// view's right side ends the race (the end panel). Shortcuts: the cheats, the mouse (its steering and buttons)
 		enum Skater { SKATER_DUCKING, SKATER_JUMP_HOLD, SKATER_PUSHING, SKATER_PUSHES, SKATER_ON_GROUND, SKATER_LAST_FRAME,
-			SKATER_BUMPED, SKATER_LEAN, SKATER_Y_BEFORE, SKATER_HURT, SKATER_STEERED = 13, SKATER_STOPPED };
+			SKATER_BUMPED, SKATER_LEAN, SKATER_Y_BEFORE, SKATER_HURT, SKATER_FALL, SKATER_STEERED = 13, SKATER_STOPPED };
 
 		constexpr float SKATER_BOX[] = { -20.0f, -71.0f, 40.0f, 72.0f };
 		constexpr float SKATER_DUCKING_BOX[] = { -20.0f, -54.0f, 40.0f, 55.0f };
@@ -432,6 +433,9 @@ namespace hanatoka::pizzapanic
 			// The text over it: a blip each time it blinks on
 			if (level.mPlayerTextTicks > 0 && (--level.mPlayerTextTicks & 63) == 32)
 				world.playSound("Mark", 44100, 160);
+			// The race's end panel up: held
+			if (level.mDone)
+				level.mHold = 1;
 
 			// The enemies touched (list 4), each above its ground (the first solid tile down from it)
 			const auto hurt = [&]
@@ -458,6 +462,15 @@ namespace hanatoka::pizzapanic
 				if (enemy->mBox[1] + enemy->mY < v[SKATER_Y_BEFORE] - 10.0f)
 				{
 					hurt();
+					// In a race: thrown up, out of it
+					if (level.mRace && !world.isFading())
+					{
+						object.mSpeedY = -2.0f;
+						level.mRaceHit = true;
+						level.mRaceHitTicks = 0;
+						v[SKATER_HURT] = 0.0f;
+						level.mPlayerTextTicks = 0;
+					}
 					continue;
 				}
 				// Landed on it (rising with it if it rises): it's hit (+0x1c, its own function takes it)
@@ -476,6 +489,19 @@ namespace hanatoka::pizzapanic
 				if (type == "Smoke")
 					landed = false;
 			}
+			// Hit in a race: 450 ticks, a puff of smoke every 30
+			if (level.mRaceHit)
+			{
+				if (++level.mRaceHitTicks == 450)
+					world.leaveMap("Map");
+				if (++level.mRaceSmoke > 29)
+				{
+					level.mRaceSmoke = 0;
+					world.setSmokePoints(-1);
+					world.create(*findObjectType("_EnemySmoke"), object.mX, object.mY - world.random() * 60.0f, false);
+				}
+			}
+
 			// Sped up (a SpeedUp taken, 0x90fd58): the lean goes three times as far
 			float maxLean = 256.0f;
 			if (level.mSpeedUp > 0)
@@ -523,7 +549,18 @@ namespace hanatoka::pizzapanic
 			}
 			if (v[SKATER_STOPPED] != 0.0f && std::abs(lean) > 128.0f)
 				v[SKATER_STOPPED] = 0.0f;
-			// The exit reached: leaning right all the way (it skates off)
+			// A race: still for 751 ticks, then sped up, leaning right all the way (a third as far once hit); the exit
+			// reached: leaning right all the way (it skates off)
+			if (level.mRace)
+			{
+				if (world.getTickCount() < 751)
+					lean = 0.0f;
+				else
+				{
+					level.mSpeedUp = 1;
+					lean = level.mRaceHit ? float(int32(maxLean) / 3) : maxLean;
+				}
+			}
 			if (level.mExitReached)
 				lean = maxLean;
 			v[SKATER_LEAN] = lean;
@@ -600,13 +637,18 @@ namespace hanatoka::pizzapanic
 			if (world.hitLeft(object) || object.mBox[0] + object.mX <= 0.0f)
 				skaterBounce(object);
 			const float viewRight = float(world.getViewWidth()) + world.getCameraX();
-			// The exit open: off the view's right side to the shop
+			// The exit open: off the view's right side to the shop; a race's end at the view's right side (the map's end)
 			if (world.hitRight(object) || object.mBox[2] + object.mBox[0] + object.mX >= viewRight)
 			{
-				if (!level.mExitReached)
-					skaterBounce(object);
-				else if (!world.isFading())
-					world.leaveMap("Shop");
+				if (!level.mRace || object.mBox[2] + object.mBox[0] + object.mX < viewRight)
+				{
+					if (!level.mExitReached)
+						skaterBounce(object);
+					else if (!world.isFading())
+						world.leaveMap("Shop");
+				}
+				else
+					world.setRaceDone();
 			}
 			v[SKATER_Y_BEFORE] = object.mY;
 			object.mY += object.mSpeedY;
@@ -618,14 +660,30 @@ namespace hanatoka::pizzapanic
 
 			// On the ground: stays, or jumps (1.2 a tick up; a platform's motion added); off an enemy it always bounces
 			bool onGround = false;
-			if (world.hitFloor(object, true) || landed)
+			if (level.mRaceHitTicks == 0 && (world.hitFloor(object, true) || landed))
 			{
+				// A floor tile's top under it kept as where it comes back from the subway (the tile behind when speeding
+				// up, ahead when slowing)
+				if (!landed)
+				{
+					int32 x = int32(object.mX * (1.0f / 32.0f)) * 32 + 16;
+					const int32 row = int32(object.mY * (1.0f / 32.0f)) * 32;
+					if (object.mSpeedX > object.mLastSpeedX)
+						x -= 32;
+					if (object.mSpeedX < object.mLastSpeedX)
+						x += 32;
+					if (world.getTileSides(float(x), float(row + 32)) & SIDE_FLOOR)
+					{
+						level.mReturnX = float(x);
+						level.mReturnY = float(row + 32);
+					}
+				}
 				if (object.mLastSpeedY != 0.0f && !landed)
 					world.playSound("SkaterLand");
 				object.mSpeedY = 0.0f;
 				if (v[SKATER_DUCKING] == 0.0f)
 				{
-					if ((!(pressed & BUTTON_UP) && pressed < BUTTON_SHIFT && !landed) || level.mHold != 0)
+					if ((!(pressed & BUTTON_UP) && (pressed & 127) < BUTTON_SHIFT && !landed) || level.mHold != 0)
 						onGround = true;
 					else
 					{
@@ -649,6 +707,35 @@ namespace hanatoka::pizzapanic
 					object.mSpeedY = (v[SKATER_JUMP_HOLD] >= 40.0f) ? -1.4f : -1.6f;
 					v[SKATER_JUMP_HOLD] -= 1.0f;
 				}
+			}
+
+			// Below the view on a map with the subway: a splash (a race is over), slowed, no steering; 250 ticks later (the
+			// count goes twice a tick once 200 below) back at the last floor, blinking
+			const float viewBottom = float(world.getViewHeight()) + world.getCameraY();
+			if (object.mX < viewRight && object.mY > viewBottom && world.getTickCount() > 50
+				&& world.usesTileSet("TileSets/Tiles2.gfx"))
+			{
+				if (v[SKATER_FALL] == 0.0f)
+				{
+					splashInView(world, object.mX, object.mY);
+					world.playSound("Water");
+					if (level.mRace && !world.isFading() && !level.mRaceDone)
+						world.leaveMap("Map");
+				}
+				v[SKATER_FALL] += 1.0f;
+				object.mSpeedX *= 0.99f;
+				v[SKATER_LEAN] = 0.0f;
+				v[SKATER_BUMPED] = 100.0f;
+			}
+			if (object.mY - 200.0f > viewBottom && world.getTickCount() > 100 && !level.mRace && ++v[SKATER_FALL] > 250.0f)
+			{
+				v[SKATER_FALL] = 0.0f;
+				object.mX = level.mReturnX;
+				object.mY = level.mReturnY;
+				v[SKATER_HURT] = 500.0f;
+				v[SKATER_LEAN] = 0.0f;
+				object.mSpeedX = object.mSpeedY = 0.0f;
+				v[SKATER_BUMPED] = 100.0f;
 			}
 
 			// The frames: 0-15 rolling, 16-27 pushing off, 28-32 going up, 34-36 coming down, 28-39 landing, 40-44
@@ -690,6 +777,39 @@ namespace hanatoka::pizzapanic
 			v[SKATER_LAST_FRAME] = object.mFrame;
 			// Hurt: hidden half of every 32 ticks, but not while flashing (its draw, message 2)
 			object.mVisible = !(v[SKATER_HURT] > 0.0f && (world.getTickCount() & 31) <= 16 && object.mFlash == 0);
+		}
+
+		// _StarParticles (0x403910): a star won on a race's end panel, its place on the screen: a ring of its five frames
+		// (223-227, centred) from a random angle 0.4 apart, 8 pixels out and 0.24 more a tick; gone after 75 ticks. The
+		// last one made (0x90fd3c) is drawn again over the panel
+		enum StarParticles { STARS_AGE, STARS_ANGLE };
+
+		void starsCreate(ObjectWorld& world, GameObject& object)
+		{
+			world.getLevel().mStar = &object;
+			object.mVisible = false;
+			object.mVars[STARS_ANGLE] = world.random();
+		}
+
+		void starsTick(ObjectWorld&, GameObject& object)
+		{
+			object.mX += object.mSpeedX;
+			object.mY += object.mSpeedY;
+			object.mVars[STARS_AGE] += 0.08f;
+			if (object.mVars[STARS_AGE] >= 6.0f)
+				object.mDead = true;
+		}
+
+		void starsDraw(const ObjectWorld&, const GameObject& object, const DrawContext& context)
+		{
+			if (object.mDelay > 0)
+				return;
+			const DrawContext screen { context.mImage, context.mSheets, 0, 0, context.mTickCount };
+			float angle = object.mVars[STARS_ANGLE] * 3.1415927f;
+			const float reach = object.mVars[STARS_AGE] * 3.0f + 8.0f;
+			for (int n = 0; n < 5; ++n, angle += 0.4f)
+				drawFrame(screen, int(object.mFrame) + n, float(int32(sine(angle) * reach + object.mX)),
+					float(int32(cosine(angle) * reach + object.mY)), 0.5f, 0.5f, INT_MAX, object.mType->mGfx.c_str());
 		}
 
 		// _EnemySmoke (0x40e6a0): a puff (frames 130-145 at 0.12 a tick, centred, inside the update range) where something
@@ -1663,6 +1783,7 @@ namespace hanatoka::pizzapanic
 			{ "Duckling", ducklingCreate, ducklingTick, nullptr },
 			{ "_ScorePopup", scorePopupCreate, scorePopupTick, scorePopupDraw },
 			{ "_EnemySmoke", smokeCreate, smokeTick, smokeDraw },
+			{ "_StarParticles", starsCreate, starsTick, starsDraw },
 			{ "_WaterSplash", splashCreate, splashTick, splashDraw },
 		};
 	}
@@ -1752,6 +1873,70 @@ namespace hanatoka::pizzapanic
 				frame = 0;
 			drawFrame(screen, frame, 310.0f, 10.0f, 0.0f, 0.0f, INT_MAX, "Graphics/Arrow.gfx");
 		}
+	}
+
+	void drawEndPanel(const ObjectWorld& world, Framebuffer& image, const ObjectWorld::SheetLoader& sheets)
+	{
+		using namespace behaviour;
+		const LevelState& level = world.getLevel();
+		const GfxImage* system = sheets(SYSTEM_GFX);
+		const GfxImage* sprites = sheets(SPRITES_GFX);
+		const DrawContext screen { image, sheets, 0, 0, world.getTickCount() };
+		if (level.mDone && world.getTickCount() >= 11 && nullptr != system && nullptr != sprites)
+		{
+			// The clip (Gfx_SetClip; a negative side left as the view's): rows opening from the middle, then 152 … 487 across
+			const int32 ticks = level.mPanelTicks;
+			const int top = std::max(0, (160 - ticks) * 4);
+			const int bottom = (ticks * 4 - 160 < 0) ? image.getHeight() - 1 : std::min(ticks * 4 - 160, image.getHeight() - 1);
+			const auto keepInside = [&](const Framebuffer& before, int left, int right)
+			{
+				for (int y = 0; y < image.getHeight(); ++y)
+					for (int x = 0; x < image.getWidth(); ++x)
+						if (y < top || y > bottom || x < left || x > right)
+							image.getRow(y)[x] = before.getRow(y)[x];
+			};
+			Framebuffer before = image;
+			drawBox(image, *system, 150, 100, 340, 240, 450, 3);
+			keepInside(before, 0, image.getWidth() - 1);
+			before = image;
+
+			const int32 count = int32(level.mPanelCount);
+			const int32 coins = int32(world.getCoins());
+			drawTextCentred(screen, *system, world.getWord(11), level.mPanelTitleX + 120.0f, 120.0f, 585, -1);
+			blitFrame(image, *sprites, 185, int32(level.mPanelLinesX), 150);
+			blitFrame(image, *sprites, 185, int32(level.mPanelLinesX), 300);
+			blitFrame(image, *sprites, 189, int32(level.mPanelCoinX), 190);
+			drawTextCentred(screen, *system, formatWord(world.getWord(12), count), level.mPanelLabelsX - 5.0f, 165.0f, 809, -1);
+			drawText(screen, *system, std::to_string(count), level.mPanelCountX, 190.0f, 809, -1);
+			drawText(screen, *system, formatWord(world.getWord(13), level.mCoinsInLevel), level.mPanelCountX + 25.0f, 190.0f, 1033, -1);
+			// The best, or a new one blinking once counted
+			if (count == coins && level.mBestCoins < coins)
+			{
+				if ((world.getTickCount() & 63) > 32)
+					drawText(screen, *system, world.getWord(15), level.mPanelCountX, 205.0f, 809, -1);
+			}
+			else
+				drawText(screen, *system, formatWord(world.getWord(14), level.mBestCoins), level.mPanelCountX, 205.0f, 1033, -1);
+			drawTextCentred(screen, *system, formatWord(world.getWord(16), count), level.mPanelLabelsX - 5.0f, 235.0f, 809, -1);
+			// The rank: a frame, then a star (lit once counted to its threshold) for each threshold
+			blitFrame(image, *sprites, 187, int32(level.mPanelStarsX) + 35, 255);
+			for (size_t n = 0; n < 3; ++n)
+				blitFrame(image, *sprites, 186 + ((count >= level.mStarCoins[n]) ? 1 : 0), int32(level.mPanelStarsX) + 65 + 30 * int32(n), 255);
+			// The thresholds: "n = " and a small star for each of the rank's stars it gives
+			const float x = level.mPanelCountX;
+			drawText(screen, *system, formatWord("%d = ", level.mStarCoins[0]), x - 120.0f - 30.0f, 313.0f, 1033, -2);
+			for (const int dx : { 16, 32 })
+				blitFrame(image, *sprites, 188, int32(x - 130.0f) + dx, 314);
+			drawText(screen, *system, formatWord("%d = ", level.mStarCoins[1]), x - 175.0f + 108.0f, 313.0f, 1033, -2);
+			for (const int dx : { 155, 170, 185 })
+				blitFrame(image, *sprites, 188, int32(x - 185.0f) + dx, 314);
+			drawText(screen, *system, formatWord("%d = ", level.mStarCoins[2]), x - 75.0f + 108.0f, 313.0f, 1033, -2);
+			for (const int dx : { 155, 170, 185, 200 })
+				blitFrame(image, *sprites, 188, int32(x - 85.0f) + dx, 314);
+			keepInside(before, 152, 487);
+		}
+		if (level.mRace && nullptr != level.mStar)
+			starsDraw(world, *level.mStar, screen);
 	}
 
 }

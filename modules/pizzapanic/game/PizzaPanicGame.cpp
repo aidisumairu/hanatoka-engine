@@ -92,9 +92,21 @@ namespace hanatoka::pizzapanic
 		mObjects.begin(mMap, level, 640, 480, mSheets);
 		LevelState& state = mObjects.getLevel();
 		state.mRace = level && name.starts_with("Race");
-		// shortcut: the level's number from its name, until the world map sets it
+		// shortcut: the level's number from its name, a race's star thresholds from the world map's Race marker of its
+		// number, until the world map sets them
 		if (name.starts_with("Level"))
 			state.mNumber = std::atoi(name.c_str() + 5);
+		if (state.mRace)
+		{
+			state.mNumber = std::atoi(name.c_str() + 4);
+			MapFile worldMap;
+			std::string mapError;
+			if (const std::optional<std::vector<uint8>> worldData = file::readBinary(mGameFolder / "Maps/Map");
+				worldData && parseMap("Maps/Map", *worldData, worldMap, mapError))
+				for (const MapObject& marker : worldMap.mObjects)
+					if (marker.mType == "Race" && marker.mInts[0] == state.mNumber)
+						state.mStarCoins = { marker.mInts[1], marker.mInts[2], marker.mInts[3] };
+		}
 		mHeld = 0;
 		HANAHANU_LOG_INFO("Map {}: {} layers, {} objects", name, mMap.mLayers.size(), mMap.mObjects.size());
 	}
@@ -141,6 +153,8 @@ namespace hanatoka::pizzapanic
 		if (mObjects.isLevel())
 			drawLevelHud(mObjects, image, mSheets, int(cameraX), int(cameraY));
 		mObjects.drawFade(image, mSheets);
+		if (mObjects.isLevel())
+			drawEndPanel(mObjects, image, mSheets);
 	}
 
 	void PizzaPanicGame::runFrame(app::FrameContext& context)
@@ -159,7 +173,8 @@ namespace hanatoka::pizzapanic
 				{ BUTTON_LEFT, { SDL_SCANCODE_LEFT } }, { BUTTON_RIGHT, { SDL_SCANCODE_RIGHT } },
 				{ BUTTON_UP, { SDL_SCANCODE_UP } }, { BUTTON_DOWN, { SDL_SCANCODE_DOWN } },
 				{ BUTTON_SHIFT, { SDL_SCANCODE_LSHIFT, SDL_SCANCODE_RSHIFT } },
-				{ BUTTON_CONTROL, { SDL_SCANCODE_LCTRL, SDL_SCANCODE_RCTRL } }, { BUTTON_SPACE, { SDL_SCANCODE_SPACE } } };
+				{ BUTTON_CONTROL, { SDL_SCANCODE_LCTRL, SDL_SCANCODE_RCTRL } }, { BUTTON_SPACE, { SDL_SCANCODE_SPACE } },
+				{ BUTTON_ENTER, { SDL_SCANCODE_RETURN, SDL_SCANCODE_KP_ENTER } }, { BUTTON_ESCAPE, { SDL_SCANCODE_ESCAPE } } };
 			for (const auto& [button, scancodes] : keys)
 				for (const int scancode : scancodes)
 					if (input->isKeyDown(scancode))
