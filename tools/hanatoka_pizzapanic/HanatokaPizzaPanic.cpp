@@ -397,6 +397,9 @@ namespace
 		world.setWords(&words);
 		if (std::string_view(name).starts_with("Level"))
 			world.getLevel().mNumber = std::atoi(name + 5);
+		world.getSettings() = makeDefaultSettings("PLAYER");
+		world.setProfile(0);
+		world.setGameState(gameStateFor(name));
 		world.begin(map, level, 640, 480, sheets);
 		world.setCamera(x, y, true);
 		for (int n = 0; n < 250; ++n)
@@ -404,6 +407,8 @@ namespace
 		world.draw(image, sheets, int(x), int(y));
 		if (level)
 			drawLevelHud(world, image, sheets, int(x), int(y));
+		else if (world.getGameState() == GameState::Map)
+			drawMapHud(world, image, sheets);
 		const size_t drawn = world.getObjects().size();
 		if (!hanahanu::image::writePng(output, image))
 		{

@@ -41,7 +41,7 @@ level's or race's number).
 |---|---|---|
 | Value 1 | 0x9081b8 | The money: table 2 summed (`Shop_Func`; the profiles screen) |
 | Value 2 | 0x8fc890 | The score (`Level_DrawHud`'s number) |
-| Value 3, 4 | 0x90fd04, 0x90fd1c | ? |
+| Value 3, 4 | 0x90fd04, 0x90fd1c | The skater's place on the world map (its tile's centre, `SkaterMini_Func`; 0: the map's own) |
 | Value 5 | 0x90b408 | Set once the end was seen (`Game_LeaveMap` sends to `End` while clear: no slot open, more than one done, a score) |
 | Value 6 | 0x90344c | ? (default −1) |
 | Level table 1 | 0x90e51c | The level's state: −1 locked, 0 open, 1 done (`Game_LeaveMap`: every customer served and the tips needed taken; the world map's markers) |

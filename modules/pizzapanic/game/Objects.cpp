@@ -73,6 +73,24 @@ namespace hanatoka::pizzapanic
 			levelValue(LEVEL_TIPS_POSSIBLE) = 0;
 			if (mLevelState.mRace)
 				getProfile().mTable100[0] = 0;
+			if (mLevelState.mNumber > 1)
+				mMapHint = false;
+		}
+		// The world map's: the markers' tiles none yet, the profile's stars counted over slots 2-254 (a level done: 1, and
+		// one each for all its tips, its chili and all its coins; a race its own)
+		if (mGameState == GameState::Map)
+		{
+			mWorldMap = WorldMapState();
+			const auto& t = getProfile().mLevels;
+			for (size_t slot = 2; slot < SETTINGS_LEVEL_SLOTS; ++slot)
+			{
+				if (t[LEVEL_STATE][slot] > 0)
+					mWorldMap.mStars += (t[LEVEL_RACE][slot] == 1) ? t[LEVEL_RACE_STARS][slot]
+						: 1 + int32(t[LEVEL_TIPS][slot] == t[LEVEL_TIPS_POSSIBLE][slot]) + int32(t[LEVEL_CHILI][slot] == 1)
+							+ int32(t[LEVEL_BEST_COINS][slot] == t[LEVEL_COINS][slot]);
+				if (t[LEVEL_STATE][slot] >= 0)
+					mWorldMap.mMostStars += 4;
+			}
 		}
 		mMainTiles = (nullptr != mMainLayer) ? sheets(mMainLayer->mTileSet) : nullptr;
 		mPlayer = nullptr;
@@ -228,6 +246,13 @@ namespace hanatoka::pizzapanic
 			if (mapName == name)
 				return state;
 		return GameState::Level;
+	}
+
+	void ObjectWorld::setProfile(size_t profile)
+	{
+		mProfile = profile % SETTINGS_PROFILES;
+		mSeen = getProfile().mLevels[LEVEL_STATE];
+		mMapHint = getProfile().mValues[VALUE_SCORE] == 0;
 	}
 
 	void ObjectWorld::leaveMap(std::string_view next)

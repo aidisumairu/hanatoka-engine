@@ -61,6 +61,7 @@ namespace hanatoka::pizzapanic
 		mEffectsGain = std::min(float(settings.mEffectsVolume * 12) / 255.0f, 1.0f);
 		mSettingsPath = settingsPath;
 		mObjects.getSettings() = std::move(settings);
+		mObjects.setProfile(0);		// shortcut: the first profile, until the profiles screen picks one
 
 		// Sys_SetDefaults: the first map; -map=<name> starts at another (Level01, Map, …)
 		mPendingMap = application.getCommandLine().getString("map", "Loading");
@@ -100,9 +101,8 @@ namespace hanatoka::pizzapanic
 		const GameState gameState = gameStateFor(name);
 		const bool level = gameState == GameState::Level;
 		mObjects.setGameState(gameState);
-		// The level chosen before it begins (Level_Begin keeps its result in the profile's slot). Shortcut: the level's
-		// number from its name, a race's star thresholds from the world map's Race marker of its number, until the
-		// world map sets them
+		// The level chosen before it begins (Level_Begin keeps its result in the profile's slot): the world map's marker
+		// sets it; the same from the name (a race's thresholds from its marker in Maps/Map) for a `-map=` start
 		LevelState& state = mObjects.getLevel();
 		state.mRace = level && name.starts_with("Race");
 		if (name.starts_with("Level"))
@@ -164,6 +164,8 @@ namespace hanatoka::pizzapanic
 		// Game_DrawHud, the fade over all
 		if (mObjects.isLevel())
 			drawLevelHud(mObjects, image, mSheets, int(cameraX), int(cameraY));
+		else if (mObjects.getGameState() == GameState::Map)
+			drawMapHud(mObjects, image, mSheets);
 		mObjects.drawFade(image, mSheets);
 		if (mObjects.isLevel())
 			drawEndPanel(mObjects, image, mSheets);

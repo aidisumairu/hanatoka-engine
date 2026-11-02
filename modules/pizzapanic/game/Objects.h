@@ -221,6 +221,24 @@ namespace hanatoka::pizzapanic
 		}
 	};
 
+	// The world map's state (Level_Begin state 1 resets it): the markers shown (their tiles' centres: the skater's walk
+	// stops at them), the skater's tile, where it stopped, the keys' walk (0x911e80 set by a key: the marker under the
+	// skater names itself 50 ticks later), the star total
+	struct WorldMapState
+	{
+		std::vector<std::pair<float, float>> mMarkerTiles;	// 0x9115b4, 0x9119b0 (0x8fc6e0 of them)
+		float mSkaterTileX = 0.0f;					// 0x911e6c, 0x911e70
+		float mSkaterTileY = 0.0f;
+		bool mStopped = false;						// 0x911e88: the skater stood still at mStopX, mStopY (0x911e74, 0x911e78)
+		int32 mStopX = 0;
+		int32 mStopY = 0;
+		bool mKeyWalk = false;						// 0x911e80
+		int32 mKeyTicks = 0;						// 0x911e7c: −50 at a key's walk, + 1 a tick
+		int32 mInputWait = 0;						// 0x911e84: ticks the keys aren't read
+		int32 mStars = 0;							// 0x911db4: the profile's stars (Profiles_Draw's the same)
+		int32 mMostStars = 0;						// 0x911db0: 4 a slot opened
+	};
+
 	// 0x433bcc: the delivery's rating, only ever 3 in 1.02 (the pizza's frame 15 − it, the receipt's lines, 5 coins at 3)
 	inline constexpr int32 DELIVERY_RATING = 3;
 
@@ -359,11 +377,19 @@ namespace hanatoka::pizzapanic
 		// The settings and saves (settings.bin), the profile in use (0x911dc0, not saved); a level's result kept in it
 		// (Level_Begin, Game_LeaveMap, a race's end), the game writes them at exit
 		SettingsFile& getSettings()						{ return mSettings; }
-		void setProfile(size_t profile)					{ mProfile = profile % SETTINGS_PROFILES; }
+		// Picking it (the profiles screen, 0x4126c0): its states seen as they are; a new one (no score) with the hint
+		void setProfile(size_t profile);
 		SettingsProfile& getProfile()					{ return mSettings.mProfiles[mProfile]; }
 		const SettingsProfile& getProfile() const		{ return mSettings.mProfiles[mProfile]; }
 		// The level's value in a profile table (the level's slot, mNumber, kept inside the table)
 		int32& levelValue(SettingsLevelTable table)		{ return getProfile().mLevels[table][size_t(mLevelState.mNumber) % SETTINGS_LEVEL_SLOTS]; }
+		// 0x9081e8: the levels' states as last seen on the world map (copied when a profile is picked, not saved): a
+		// marker linked to a level done since appears blinking, then is seen
+		int32& seenState(int32 slot)					{ return mSeen[size_t(slot) % SETTINGS_LEVEL_SLOTS]; }
+		// 0x911e28: the first level's marker blinks text 20 (a new profile's, until a level past the first begins)
+		bool isMapHint() const							{ return mMapHint; }
+		WorldMapState& getWorldMap()					{ return mWorldMap; }
+		const WorldMapState& getWorldMap() const		{ return mWorldMap; }
 		LevelState& getLevel()							{ return mLevelState; }
 		const LevelState& getLevel() const				{ return mLevelState; }
 		bool isLevel() const							{ return mLevel; }
@@ -459,6 +485,9 @@ namespace hanatoka::pizzapanic
 		int32 mSmokePoints = -1;
 		bool mChiliTaken = false;
 		LevelState mLevelState;
+		WorldMapState mWorldMap;
+		std::array<int32, SETTINGS_LEVEL_SLOTS> mSeen {};
+		bool mMapHint = false;
 		SettingsFile mSettings;
 		size_t mProfile = 0;
 		float mStoneDrift = 0.0f;
@@ -494,6 +523,10 @@ namespace hanatoka::pizzapanic
 	// box 450-458 at 150, 100, 340 × 240): the title (text 11), the pickups counted up of the level's (12, 13), the best
 	// (14) or a new record blinking (15), the rank (16): a star for each threshold the count reached, the thresholds below;
 	// then the last _StarParticles over it
+	// Game_DrawHud on the world map: once the first level (slot 2) is done, the star (MapSprites 29) and the profile's
+	// stars at the top left
+	void drawMapHud(const ObjectWorld& world, Framebuffer& image, const ObjectWorld::SheetLoader& sheets);
+
 	void drawEndPanel(const ObjectWorld& world, Framebuffer& image, const ObjectWorld::SheetLoader& sheets);
 
 }

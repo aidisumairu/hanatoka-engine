@@ -23,7 +23,8 @@ add_library(hanatoka_pizzapanic_core STATIC
 	game/ObjectTypes.cpp
 	game/ObjectTypes.h
 	game/TimeStep.cpp
-	game/TimeStep.h)
+	game/TimeStep.h
+	game/WorldMap.cpp)
 add_library(hanatoka::pizzapanic ALIAS hanatoka_pizzapanic_core)
 hanatoka_target_options(hanatoka_pizzapanic_core)
 target_include_directories(hanatoka_pizzapanic_core PUBLIC "${PROJECT_SOURCE_DIR}/modules" "${PROJECT_SOURCE_DIR}/source")

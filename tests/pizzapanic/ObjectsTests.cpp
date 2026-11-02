@@ -589,3 +589,69 @@ HANATOKA_TEST(Objects_ProfileResults)
 	HANATOKA_CHECK_EQUAL(next, std::string("End"));
 	HANATOKA_CHECK(world.getSettings().mProfiles[0].mValues[VALUE_SCORE] == 0);
 }
+
+HANATOKA_TEST(Objects_WorldMap)
+{
+	// Main 10 × 5 tiles, solid but a path along row 2 (columns 1-8) and a turning up at column 5; the skater at column 1,
+	// a level marker (3) at column 8, another (4) up the turning, linked to the first: not shown until 3 is done
+	GfxImage tiles;
+	tiles.mFrames.resize(2);
+	tiles.mFrames[1].mProperty = SIDE_WALLS | SIDE_FLOOR | SIDE_CEILING;
+	MapFile map;
+	MapLayer& main = map.mLayers.emplace_back();
+	main.mName = "Main";
+	main.mTileSet = "Tiles";
+	main.mWidth = 10;
+	main.mHeight = 5;
+	main.mTiles.assign(50, 1);
+	for (size_t x = 1; x <= 8; ++x)
+		main.mTiles[2 * 10 + x] = 0;
+	main.mTiles[1 * 10 + 5] = 0;
+	MapObject& first = map.mObjects.emplace_back(makeObject("Level", 272.0f, 80.0f));
+	first.mInts[0] = 3;
+	MapObject& second = map.mObjects.emplace_back(makeObject("Level", 176.0f, 48.0f));
+	second.mInts[0] = 4;
+	second.mLinks[0] = 0;
+	map.mObjects.push_back(makeObject("SkaterMini", 48.0f, 80.0f));
+	ObjectWorld world;
+	world.getSettings() = makeDefaultSettings("PLAYER");
+	world.setProfile(0);
+	SettingsProfile& profile = world.getProfile();
+	profile.mLevels[LEVEL_STATE][2] = 1;
+	world.setGameState(GameState::Map);
+	world.begin(map, false, 640, 480, [&](const std::string& path) { return (path == "Tiles") ? &tiles : nullptr; });
+	const GameObject& skater = *world.getPlayer();
+	const auto marker = [&](int32 number) -> const GameObject&
+	{
+		return *std::find_if(world.getObjects().begin(), world.getObjects().end(),
+			[&](const GameObject& o) { return o.mType->mName == "Level" && o.mMapObject->mInts[0] == number; });
+	};
+	HANATOKA_CHECK_EQUAL(world.getWorldMap().mStars, 3);		// slot 2 done: its tips and coins as many as possible (0), no chili
+	HANATOKA_CHECK(profile.mLevels[LEVEL_STATE][3] == 0 && profile.mLevels[LEVEL_STATE][4] == 0);
+	const auto walk = [&](uint32 button)
+	{
+		world.setButtons(button, button);
+		world.tick();
+		world.setButtons(0, 0);
+		for (int n = 0; n < 1000; ++n)
+			world.tick();
+	};
+
+	// Right: to the turning (a side opens), then on to the marker (its tile stops the scan)
+	walk(BUTTON_RIGHT);
+	HANATOKA_CHECK(near(skater.mX, 176.0f) && near(skater.mY, 80.0f));
+	HANATOKA_CHECK(world.getWorldMap().mMarkerTiles.size() == 1 && !marker(4).mVisible);
+	walk(BUTTON_RIGHT);
+	HANATOKA_CHECK(near(skater.mX, 272.0f) && near(skater.mY, 80.0f) && world.getWorldMap().mStopped);
+	HANATOKA_CHECK_EQUAL(profile.mValues[VALUE_MAP_X], 272);
+	HANATOKA_CHECK(marker(3).mVars[4] != 0.0f);		// its name shown
+
+	// Enter on it: the level chosen
+	world.setButtons(BUTTON_ENTER, BUTTON_ENTER);
+	world.tick();
+	HANATOKA_CHECK(world.isFading() && world.getLevel().mNumber == 3 && !world.getLevel().mRace);
+	std::string next;
+	for (int n = 0; n < 1000 && next.empty(); ++n)
+		next = (world.tick(), world.takePendingMap());
+	HANATOKA_CHECK_EQUAL(next, std::string("Level03"));
+}

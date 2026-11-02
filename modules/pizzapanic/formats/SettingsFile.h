@@ -28,7 +28,7 @@ namespace hanatoka::pizzapanic
 	inline constexpr size_t SETTINGS_LEVEL_TABLES = 9;
 
 	// A profile's values (docs/formats/settings-bin.md "The profile's values in the game")
-	enum SettingsValue : size_t { VALUE_MONEY, VALUE_SCORE, VALUE_3, VALUE_4, VALUE_END_SEEN, VALUE_6 };
+	enum SettingsValue : size_t { VALUE_MONEY, VALUE_SCORE, VALUE_MAP_X, VALUE_MAP_Y, VALUE_END_SEEN, VALUE_6 };
 
 	// The per-level tables, by the level's slot (0x433b98)
 	enum SettingsLevelTable : size_t

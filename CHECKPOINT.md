@@ -1,4 +1,4 @@
-# Checkpoint — 2026-11-02 (Pizza Panic: P0 to P3 done; P4 nearly done; P5 started: the profile kept; next the world map)
+# Checkpoint — 2026-11-02 (Pizza Panic: P0 to P3 done; P4 nearly done; P5: the profile kept, the world map walked and chosen from; next its other objects)
 
 Start here each session. Then [docs/design.md](docs/design.md), [TASKS.md](TASKS.md) and
 [docs/reverse-engineering.md](docs/reverse-engineering.md).
@@ -316,10 +316,27 @@ open. The level chosen (slot, race, thresholds) is set before `begin` and kept b
 folder; `hanatoka-pizzapanic settings <it>` shows PLAYER 1's score and level 1 done, best coins. Note: a level started
 with `-map=` is still "locked" in the profile (the world map opens it), so levels 2-3's hint no longer shows that way.
 
-1. **P5 next: the world map, then the shop** (2026-11-02). Then the world map's state (`Game_Tick` state 1, `Game_DrawHud` state 1: the profile's stars total) and
-   its objects: `MapMarker_Func` (0x40ef40: its drawing and choosing; the level's number and a race's thresholds from
-   it, replacing the name and `Maps/Map` shortcuts), `SkaterMini_Func` (0x405280), `MapObject_Func` (0x40ff50: the
-   obstacles, text 47, the 128 table?), `MapPresentBox_Func`, `MapStarPuff_Func`, `MapCat_Func`; then the shop
+**P5, the world map (2026-11-02)**: `game/WorldMap.cpp`: `SkaterMini` (0x405280) walks Main's open tiles a tile at a
+time towards its target by the target's angle, never back; a cursor key sets the target at the next turning, marker or
+dead end; its place kept in the profile (values 3, 4: renamed `VALUE_MAP_X` / `VALUE_MAP_Y`). The markers (`Level`,
+`Home`, `Race`, 0x40ef40): their slots opened, shown once the marker they link to is done (newly shown ones blink 768
+ticks with `Mark`, then are seen: `ObjectWorld::seenState`, copied when a profile is picked), bobbing, the dot / flag /
+stars / Home's sign, Enter / shift / control / space on one: `Shop`, `RaceNN` (its thresholds) or `LevelNN` with its
+slot set; the name (text 95 + n) in a yellow box when the skater stands on it 50 ticks after a key's walk; a new
+profile's hint (text 20) on marker 2. The star total at the top left (`drawMapHud`) once slot 2 is done. On the world
+map `g_spritesSheet` is `TitleSprites.gfx` (its font from 321). The tool's `render` draws the world map with its HUD.
+Shortcuts: the first profile (no profiles screen), no mouse, MapObject's obstacles not stopping the skater yet, no
+MapStarPuff at a reveal, the stars' twinkle phase. 9 names (446, applied). A test (197 in all).
+
+**To test (the user)**: `pizzapanic.exe -map=Map` (a fresh user folder, or a profile with no score: the hint "Click a red
+dot …" blinks under the first level): walk with the cursor keys (the skater rolls to the next turning or marker), stand
+on a marker (its name shows after a moment), press Enter or space: the level fades in; finish it and come back (via the
+shop's map exit, not written yet: use `-map=Map` again after quitting): level 2 done shows its stars, the next markers
+blink in. Compare the walk's turns and speed, the markers' look with the original.
+
+1. **P5 next: the world map's other objects, then the shop** (2026-11-02): `MapObject_Func` (0x40ff50: the obstacles
+   (list 8, stopping SkaterMini), text 47, the 128 table?), `MapPresentBox_Func`, `MapStarPuff_Func` (its angles lost in
+   the decompile: read the assembly), `MapCat_Func`; the mouse (the click's target, the markers' hover); then the shop
    (`Shop_Func` 0x413c90, `SkaterShop_Func` 0x415780, `_ShopCoin`; its tunes 14 / 8). Also: the level's start panel
    (`Level_StartPanel` 0x411580 and its drawing in `Level_DrawHud`), the pause (`Pause_Update`, `Pause_Draw`), the
    mouse.
