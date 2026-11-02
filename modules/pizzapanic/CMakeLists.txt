@@ -35,6 +35,8 @@ target_link_libraries(hanatoka_pizzapanic_core PUBLIC hanahanu::core hanatoka::a
 add_library(hanatoka_pizzapanic_game STATIC
 	game/DevPanels.cpp
 	game/DevPanels.h
+	game/GameSounds.cpp
+	game/GameSounds.h
 	game/PizzaPanicGame.cpp
 	game/PizzaPanicGame.h)
 add_library(hanatoka::pizzapanic_game ALIAS hanatoka_pizzapanic_game)

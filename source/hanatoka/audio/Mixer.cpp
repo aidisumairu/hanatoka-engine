@@ -113,6 +113,15 @@ namespace hanatoka::audio
 		}
 	}
 
+	void Mixer::setRate(VoiceId voice, int32 rate)
+	{
+		for (Voice& v : mVoices)
+		{
+			if (v.mId == voice)
+				v.mRate = rate;
+		}
+	}
+
 	void Mixer::setPan(VoiceId voice, float pan)
 	{
 		for (Voice& v : mVoices)
@@ -143,7 +152,7 @@ namespace hanatoka::audio
 			Voice& v = *it;
 			const PcmSound& sound = *v.mSound;
 			const size_t length = sound.frames();
-			const double step = double(sound.mRate) / double(rate);
+			const double step = double((v.mRate > 0) ? v.mRate : sound.mRate) / double(rate);
 			const float sides[2] = { v.mGain * std::min(1.0f, 1.0f - v.mPan) / 32768.0f, v.mGain * std::min(1.0f, 1.0f + v.mPan) / 32768.0f };
 			bool ended = false;
 			for (size_t i = 0; i < frames; ++i)

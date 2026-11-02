@@ -93,9 +93,10 @@ namespace hanatoka::pizzapanic::behaviour
 	}
 
 	// The enemies (list 4): landed on by the skater (+0x1c set) they lose a hit point (0x411c60: every type has 1),
-	// so they're gone in an _EnemySmoke with their points (with more, they'd flash 16 ticks, safe for 10); true then.
-	// Shortcut: their sounds (a cry now and then, by distance; the hit)
-	inline bool enemyHit(ObjectWorld& world, GameObject& object, float& safe, int32 points, float smokeY, float smokeX = 0.0f)
+	// so they're gone in an _EnemySmoke with their points and their stomp sound (with more, they'd flash 16 ticks, safe
+	// for 10); true then
+	inline bool enemyHit(ObjectWorld& world, GameObject& object, float& safe, int32 points, const char* stomp, float smokeY,
+		float smokeX = 0.0f)
 	{
 		if (safe > 0.0f)
 		{
@@ -106,7 +107,34 @@ namespace hanatoka::pizzapanic::behaviour
 			return false;
 		world.setSmokePoints(points);
 		world.create(*findObjectType("_EnemySmoke"), object.mX + smokeX, object.mY + smokeY, false);
+		world.playSound(stomp);
 		return true;
+	}
+
+	// An enemy's cry every 250 … 499 ticks (the timer counted down first): the sample at the player's distance, base … base
+	// + spread − 2 Hz
+	inline void cry(ObjectWorld& world, const GameObject& object, float& timer, const char* sample, int32 base, int32 spread)
+	{
+		if (timer > 0.0f)
+		{
+			timer -= 1.0f;
+			return;
+		}
+		timer = float(250 + int32(world.random() * 250.0f));
+		world.playSound(sample, world.soundFrequency(base, spread), world.soundVolume(object.mX, object.mY));
+	}
+
+	// A looping sound's maker this tick (Snd_KeepNearest): its distance from the player
+	inline void keepLoopNear(ObjectWorld& world, const GameObject& object, SoundLoop loop)
+	{
+		if (const GameObject* player = world.getPlayer())
+			world.keepLoopNear(loop, std::hypot(player->mX - object.mX, player->mY - object.mY));
+	}
+
+	// The level objects' sounds at their place: the sample at the player's distance, base … base + spread − 2 Hz
+	inline void soundAt(ObjectWorld& world, const GameObject& object, const char* sample, int32 base, int32 spread)
+	{
+		world.playSound(sample, world.soundFrequency(base, spread), world.soundVolume(object.mX, object.mY));
 	}
 
 	// 0x40e930: a _WaterSplash when the place is inside the view's columns

@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <tuple>
+#include <utility>
 
 
 namespace hanatoka::pizzapanic
@@ -43,6 +44,9 @@ namespace hanatoka::pizzapanic
 	void ObjectWorld::begin(const MapFile& map, bool level, int viewWidth, int viewHeight, const SheetLoader& sheets)
 	{
 		mObjects.clear();
+		// Game_LeaveMap's Snd_MuteLoops, Level_Begin's Snd_ResetLoops
+		muteLoops();
+		resetLoops();
 		mMap = &map;
 		mLevel = level;
 		mViewWidth = viewWidth;
@@ -180,11 +184,83 @@ namespace hanatoka::pizzapanic
 			if (level.mTipsBlink > 0)
 				--level.mTipsBlink;
 		}
+		// shortcut: the subway train's sounds (TrainLoop, TrainWagon1) with the subway
+		if (mLevel)
+			updateLoops();
 		// Camera_Set: kept in Main
 		if (nullptr != mMainLayer)
 			std::tie(mCameraX, mCameraY) = clampScroll(*mMainLayer, mCameraX, mCameraY, mViewWidth, mViewHeight);
 		mPressed = 0;
 		++mTickCount;
+	}
+
+	int32 ObjectWorld::playSound(std::string_view sample, int32 frequency, int32 volume, int32 pan)
+	{
+		return (nullptr != mSoundOut) ? mSoundOut->play(sample, false, frequency, volume, pan) : -1;
+	}
+
+	int32 ObjectWorld::playSingle(std::string_view sample, int32 frequency, int32 volume, int32 pan)
+	{
+		return (nullptr != mSoundOut) ? mSoundOut->play(sample, true, frequency, volume, pan) : -1;
+	}
+
+	int32 ObjectWorld::soundVolume(float x, float y) const
+	{
+		if (nullptr == mPlayer)
+			return 0;
+		const float dx = x - (x * 0.3f + mPlayer->mX * 0.7f);
+		const float dy = y - mPlayer->mY;
+		const int32 half = int32(std::sqrt(dx * dx + dy * dy)) / 2;
+		return (half > 255) ? 0 : 255 - half;
+	}
+
+	void ObjectWorld::keepLoopNear(SoundLoop loop, float distance)
+	{
+		int32& nearest = mLoopNearest[size_t(loop)];
+		if (distance < float(nearest))
+			nearest = int32(distance);
+	}
+
+	void ObjectWorld::resetLoops()
+	{
+		mNextLoop = 0;
+		for (size_t n = 0; n < mLoopChannels.size(); ++n)
+		{
+			stopSound(mLoopChannels[n]);
+			mLoopChannels[n] = -1;
+			mLoopNearest[n] = 999;
+		}
+	}
+
+	void ObjectWorld::muteLoops()
+	{
+		for (const int32 channel : mLoopChannels)
+			if (channel > 0)
+				setSoundVolume(channel, 0);
+		stopSound(std::exchange(mTrainChannel, -1));
+		stopSound(std::exchange(mRollChannel, -1));
+	}
+
+	void ObjectWorld::updateLoops()
+	{
+		static constexpr const char* LOOPS[] = { "EnemySawLoop", "EnemyDrillLoop", "EnemyCarLoop", "EnemyMowerLoop",
+			"EnemyBeeLoop", "EnemyPlaneLoop", "EnemyCartLoop", "EnemySuitcaseLoop", "FountainLoop" };
+		mNextLoop = (mNextLoop + 1) % uint32(SoundLoop::Count);
+		int32& channel = mLoopChannels[mNextLoop];
+		int32& nearest = mLoopNearest[mNextLoop];
+		if (nearest < 512)
+		{
+			if (channel == -1)
+				channel = playSound(LOOPS[mNextLoop]);
+			setSoundVolume(channel, 255 - nearest / 2);
+			nearest = 999;
+		}
+		else if (channel >= 0)
+		{
+			stopSound(channel);
+			channel = -1;
+			nearest = 999;
+		}
 	}
 
 	void ObjectWorld::setCamera(float x, float y, bool fixed)

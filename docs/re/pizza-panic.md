@@ -156,8 +156,8 @@ DirectDraw 1 (`IDirectDraw`, `IDirectDrawSurface`); the game always draws into a
 | 0x401040 | `Snd_Free` | `FSOUND_Sample_Free` |
 | 0x401270 | `Snd_PlayFree` | `FSOUND_PlaySound` on a free channel |
 | 0x4012d0 | `Snd_Play` | Plays a sample; a single one stops its previous channel first |
-| 0x401330 | `Snd_PlayTuned` | `Snd_Play` with a frequency, volume and pan (each skipped when negative); the channel returned |
-| 0x401280 | `Snd_PlayEx` | Plays paused, sets the volume and pan (skipped when negative), unpauses; the channel returned |
+| 0x401330 | `Snd_PlayTuned` | (sample, frequency, volume, pan): a single sample (`Snd_LoadSingle`) as `Snd_Play`, then the frequency, volume and pan (each skipped when negative); any other sample played plain, the values ignored; the channel returned |
+| 0x401280 | `Snd_PlayEx` | (sample, frequency, volume, pan): plays paused, sets the frequency, volume and pan (each skipped when negative), unpauses; the channel returned |
 | 0x4013d0 | `Snd_SetVolume` | `FSOUND_SetVolume` on a channel |
 | 0x4013e0 | `Snd_Stop` | `FSOUND_StopSound` |
 | 0x4013f0 | `Snd_SetFrequency` | `FSOUND_SetFrequency` |
@@ -285,6 +285,10 @@ after the object's frame). The object's own values from +0xc8 on are the type's.
 | 0x406640 | `SpeedUp_Func` | SpeedUp (not placed in 1.02's maps): box −8, −8, 16 × 16 (list 2), its place's y (+0xd0); bobbing sin(+0xc8 + 1.5, + 0.02) × 10; touched by the player: 0x90fd58 2500, gone |
 | 0x41cf10 | `Gfx_DrawFlash` | A sheet's rectangle clipped to the clip rectangle, every pixel its mask (+0x28, a byte a pixel) marks drawn as colour 240, 240, 240 (16, 24 or 32 bits), read backwards when mirrored: the hit flash's silhouette |
 | 0x41d480 | `Gfx_DrawFlashWrapped` | `Gfx_DrawFlash` round the screen's edges by flags (1 x, 2 / 4 y): the parts past an edge drawn again at the other |
+| 0x4022e0 | `Snd_VolumeAt` | (x, y): an effect's volume, 255 less half the distance from (x × 0.3 + the player's x × 0.7, the player's y) to it; 0 from 510 |
+| 0x402340 | `Snd_RandomFrequency` | (base, spread): base − 1 + a random 0 … spread (truncated) |
+| 0x402100 | `Snd_MuteLoops` | (`Game_LeaveMap`, pausing) the 9 loops' volumes 0; the train's (0x433b94) and the skater's roll (0x433b90) stopped |
+| 0x402160 | `Snd_ResetLoops` | (`Level_Begin`) the 9 loops stopped, none near (999), their samples in slots: saw, drill, car, mower, bee, plane, cart, suitcase, fountain |
 | 0x40e6a0 | `EnemySmoke_Func` | `_EnemySmoke`, where something went (an enemy beaten, the chili): made hidden, an `_EnemyStars` at its place (0x9081a4), `g_smokePoints` kept (+0xcc) and, unless −1, added to the profile's score; a tick: frames 130-145 at 0.12 (`Obj_AnimateOnce`, gone at the last), the points rise 0.15 a tick (+0xc8); drawn inside the update range: the frame centred, the points (`%d`) at x − 10, y − rise in System.gfx's font from frame 225 |
 | 0x40e980 | `WaterSplash_Func` | `_WaterSplash`: hidden; takes the next of 32 droplet slots (`g_splashNext`; 25 droplets each: x 0x903678, y 0x9036dc, speeds 0x903740 / 0x9037a4, frame 0x903808, 126 floats a slot): from its place, frame 116 + 5.99 × random, x speed random − 0.5, y speed −0.9 − 0.9 × random; a tick: y speed + 0.02, both added; gone after 501 ticks (+0xcc); drawn inside the update range: each droplet's frame (top left) |
 | 0x409ed0 | `WaterDrop_Func` | `_WaterDrop`: made 0 … 40 pixels to a random side, 0.2 … 0.4 a tick that way; falls 0.02 a tick faster each tick; gone 50 pixels below the screen |
@@ -356,3 +360,116 @@ after the object's frame). The object's own values from +0xc8 on are the type's.
 | 0x8fc638 | `g_spritesSheet` | `Graphics/Sprites.gfx`: the sheet the types' functions draw their extra frames from |
 | 0x911e38 | `g_updateMin` | A level's update range (`Game_Tick`): the camera's x (not below 0, not past Main's width less 20 tiles: then the width − 640) − 128 |
 | 0x8fc6bc | `g_updateMax` | The same + 768 |
+
+### Sound samples
+
+`Snd_LoadAll`'s globals, each `Audio/PP-<name>.ogg`: loaded plain, looping (`Snd_LoadLoop`) or single (`Snd_LoadSingle`: a channel group by the number, the group's last play stopped by the next).
+
+| Address | Our name | Loaded |
+|---|---|---|
+| 0x8fc51c | `snd_BubbleInflate` | plain |
+| 0x437858 | `snd_BubblePop` | plain |
+| 0x8fc484 | `snd_ChefBabble1` | plain |
+| 0x8fc48c | `snd_ChefBabble2` | plain |
+| 0x437838 | `snd_ChefExcellent1` | plain |
+| 0x437860 | `snd_ChefExcellent2` | plain |
+| 0x4377d4 | `snd_ChefTryAgain1` | plain |
+| 0x4377c4 | `snd_ChefTryAgain2` | plain |
+| 0x437840 | `snd_Chili` | plain |
+| 0x4377c8 | `snd_CoinBounce` | plain |
+| 0x437818 | `snd_CoinCollect` | single, group 1 |
+| 0x4377f4 | `snd_CoinGet` | single, group 2 |
+| 0x8fc47c | `snd_CoinLose` | plain |
+| 0x437808 | `snd_ConeBounce` | single, group 3 |
+| 0x8fc54c | `snd_Confirm` | plain |
+| 0x4377e8 | `snd_CustomerCloseDoor` | single, group 0 |
+| 0x8fc61c | `snd_CustomerGet01` | single, group 0 |
+| 0x8fc62c | `snd_CustomerGet02` | single, group 0 |
+| 0x8fc628 | `snd_CustomerGet03` | single, group 0 |
+| 0x8fc544 | `snd_CustomerGet04` | single, group 0 |
+| 0x8fc538 | `snd_CustomerGet05` | single, group 0 |
+| 0x8fc558 | `snd_CustomerGet06` | single, group 0 |
+| 0x8fc548 | `snd_CustomerGet07` | single, group 0 |
+| 0x8fc57c | `snd_CustomerGet08` | single, group 0 |
+| 0x8fc568 | `snd_CustomerGet09` | single, group 0 |
+| 0x8fc610 | `snd_EnemyBallFloor` | plain |
+| 0x437870 | `snd_EnemyBallJump` | plain |
+| 0x8fc518 | `snd_EnemyBeeLoop` | looping |
+| 0x437894 | `snd_EnemyCarLoop` | looping |
+| 0x8fc550 | `snd_EnemyCartItems` | single, group 10 |
+| 0x4377c0 | `snd_EnemyCartLoop` | looping |
+| 0x4378a0 | `snd_EnemyCarWall` | plain |
+| 0x4377cc | `snd_EnemyCat` | plain |
+| 0x4377e4 | `snd_EnemyCrab` | plain |
+| 0x437828 | `snd_EnemyDog1` | plain |
+| 0x437830 | `snd_EnemyDog2` | plain |
+| 0x8fc530 | `snd_EnemyDrillLoop` | looping |
+| 0x437884 | `snd_EnemyDuck` | plain |
+| 0x437890 | `snd_EnemyDuckling1` | plain |
+| 0x8fc3f0 | `snd_EnemyDuckling2` | plain |
+| 0x4377d0 | `snd_EnemyFish` | plain |
+| 0x43780c | `snd_EnemyGull` | plain |
+| 0x43789c | `snd_EnemyMowerLoop` | looping |
+| 0x4378a4 | `snd_EnemyPlaneLoop` | looping |
+| 0x437844 | `snd_EnemySawLoop` | looping |
+| 0x4377dc | `snd_EnemyScissorCut` | plain |
+| 0x437878 | `snd_EnemyScissorTap` | plain |
+| 0x8fc3f4 | `snd_EnemySnake` | plain |
+| 0x437854 | `snd_EnemySniff1` | single, group 9 |
+| 0x437850 | `snd_EnemySniff2` | single, group 9 |
+| 0x43783c | `snd_EnemySniff3` | single, group 9 |
+| 0x8fc528 | `snd_EnemySteam` | plain |
+| 0x8fc520 | `snd_EnemySuitcaseLoop` | looping |
+| 0x43788c | `snd_EnemyTire` | plain |
+| 0x8fc524 | `snd_EnemyUmbrella` | plain |
+| 0x437814 | `snd_FountainLoop` | looping |
+| 0x8fc564 | `snd_ItemFloor1` | single, group 0 |
+| 0x8fc540 | `snd_ItemFloor2` | single, group 0 |
+| 0x8fc554 | `snd_MapBonus` | plain |
+| 0x437880 | `snd_MapBoxOpen` | plain |
+| 0x8fc560 | `snd_MapCone` | plain |
+| 0x8fc60c | `snd_MapPoof` | plain |
+| 0x43787c | `snd_MapRock` | plain |
+| 0x437804 | `snd_Mark` | single, group 0 |
+| 0x4377f0 | `snd_Menu` | plain |
+| 0x8fc53c | `snd_PickUp` | single, group 5 |
+| 0x8fc578 | `snd_PickUpA` | single, group 6 |
+| 0x8fc580 | `snd_PickUpB` | single, group 7 |
+| 0x8fc588 | `snd_PickUpC` | single, group 8 |
+| 0x4377fc | `snd_PickUpD` | single, group 8 |
+| 0x8fc52c | `snd_PizzaBlink` | plain |
+| 0x8fc624 | `snd_PizzaFly` | plain |
+| 0x4377ec | `snd_PlayerHit` | plain |
+| 0x437888 | `snd_PlayerLastPizza` | plain |
+| 0x8fc584 | `snd_ReceiptKaching` | plain |
+| 0x437810 | `snd_ReceiptRollout` | plain |
+| 0x8fc55c | `snd_ReceiptStamp` | plain |
+| 0x437868 | `snd_ReceiptWrite` | plain |
+| 0x8fc570 | `snd_ShopBlink` | plain |
+| 0x8fc574 | `snd_ShopCount` | plain |
+| 0x43786c | `snd_ShopLine` | plain |
+| 0x437834 | `snd_ShopNoStar` | plain |
+| 0x8fc618 | `snd_ShopStar` | plain |
+| 0x8fc3f8 | `snd_SkaterJump` | plain |
+| 0x8fc620 | `snd_SkaterLand` | plain |
+| 0x437874 | `snd_SkaterRoll` | looping |
+| 0x4377d8 | `snd_StompBee` | plain |
+| 0x43784c | `snd_StompCar` | plain |
+| 0x43781c | `snd_StompCart` | plain |
+| 0x437864 | `snd_StompCat` | plain |
+| 0x4377e0 | `snd_StompCrab` | plain |
+| 0x437848 | `snd_StompDog` | plain |
+| 0x437898 | `snd_StompDrill` | plain |
+| 0x8fc630 | `snd_StompFish` | plain |
+| 0x4378a8 | `snd_StompGeneral` | plain |
+| 0x4378ac | `snd_StompMower` | plain |
+| 0x43782c | `snd_StompPlane` | plain |
+| 0x8fc510 | `snd_StompSaw` | plain |
+| 0x8fc56c | `snd_StompScissor` | plain |
+| 0x437820 | `snd_StompSnake` | plain |
+| 0x8fc614 | `snd_StompTire` | plain |
+| 0x4377f8 | `snd_Swosch` | single, group 0 |
+| 0x43785c | `snd_TrainLoop` | looping |
+| 0x8fc514 | `snd_TrainWagon1` | single, group 0 |
+| 0x8fc534 | `snd_Type` | single, group 4 |
+| 0x8fc480 | `snd_Water` | plain |

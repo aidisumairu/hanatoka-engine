@@ -31,6 +31,8 @@ namespace hanatoka::pizzapanic
 			platform::pathToUtf8(gameFolder));
 		mGameFolder = gameFolder;
 		mSheets = [this](const std::string& path) { return loadGfx(path); };
+		mSounds = std::make_unique<GameSounds>(mMixer, gameFolder);
+		mObjects.setSoundOut(mSounds.get());
 
 		// Settings_Read: settings.bin in the user folder, else the defaults (the profiles named after text 21)
 		const std::optional<std::vector<uint8>> words = file::readBinary(gameFolder / "wordlist.txt");

@@ -9,6 +9,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <string>
+#include <vector>
 
 
 using namespace hanatoka;
@@ -393,4 +395,45 @@ HANATOKA_TEST(Objects_Platforms)
 		lowest = std::max(lowest, boat->mY);
 	}
 	HANATOKA_CHECK(lowest > 320.0f);
+}
+
+HANATOKA_TEST(Objects_Sounds)
+{
+	// The calls the objects make, recorded
+	struct Recorder : SoundOut
+	{
+		std::vector<std::string> mPlayed;
+		std::vector<std::pair<int32, int32>> mVolumes;
+		std::vector<int32> mStopped;
+		int32 play(std::string_view sample, bool, int32, int32, int32) override
+		{
+			mPlayed.emplace_back(sample);
+			return int32(mPlayed.size());
+		}
+		void stop(int32 channel) override							{ mStopped.push_back(channel); }
+		void setVolume(int32 channel, int32 volume) override		{ mVolumes.emplace_back(channel, volume); }
+		void setFrequency(int32, int32) override					{}
+	};
+	MapFile map;
+	map.mObjects.push_back(makeObject("Skater", 1000.0f, 100.0f));
+	ObjectWorld world;
+	Recorder sounds;
+	world.setSoundOut(&sounds);
+	world.begin(map, true, 640, 480, [](const std::string&) { return nullptr; });
+
+	// The distance's volume: across 0.7 of the way (100 → 70), up and down whole (40): 80 away, 255 − 40; 0 from 510
+	HANATOKA_CHECK_EQUAL(world.soundVolume(1100.0f, 140.0f), 255 - 40);
+	HANATOKA_CHECK_EQUAL(world.soundVolume(1000.0f, 700.0f), 0);
+
+	// A loop's maker near: the loop played at 255 − half the nearest distance on its turn (the drill's the first), then
+	// stopped on its next turn without one
+	world.keepLoopNear(SoundLoop::Drill, 300.0f);
+	world.keepLoopNear(SoundLoop::Drill, 100.0f);
+	world.tick();
+	HANATOKA_CHECK(std::find(sounds.mPlayed.begin(), sounds.mPlayed.end(), "EnemyDrillLoop") != sounds.mPlayed.end());
+	const int32 channel = int32(std::find(sounds.mPlayed.begin(), sounds.mPlayed.end(), "EnemyDrillLoop") - sounds.mPlayed.begin()) + 1;
+	HANATOKA_CHECK(std::find(sounds.mVolumes.begin(), sounds.mVolumes.end(), std::pair { channel, 205 }) != sounds.mVolumes.end());
+	for (int n = 0; n < 9; ++n)
+		world.tick();
+	HANATOKA_CHECK(std::find(sounds.mStopped.begin(), sounds.mStopped.end(), channel) != sounds.mStopped.end());
 }

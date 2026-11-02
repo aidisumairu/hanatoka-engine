@@ -246,13 +246,26 @@ Compare with the original level by level.
 **Not yet (the screens they belong to)**: the world map's objects (`SkaterMini` 0x405280: the tile-path walking, the
 mouse target; `Level` / `Home` / `Race` 0x40ef40; `MapObject` 0x40ff50; `MapPresentBox`, `MapStarPuff`, the `MapCat`s;
 they need the world map's state: the profile's progress, its popups 0x911e7c / 0x911e80), the shop's (`_Shop`
-0x413c90, `_ShopCoin`, `_SkaterShop`), the end panel's `_StarParticles` (0x403910). The sounds and the level texts are
-still shortcuts.
+0x413c90, `_ShopCoin`, `_SkaterShop`), the end panel's `_StarParticles` (0x403910). The level texts are still shortcuts.
 
 **P4, the hit flash (2026-11-02)**: an object's +0x2c draws its frame as a silhouette of 240, 240, 240
 (`Obj_DrawFrameFlash`, `Gfx_DrawFlash`), counted down to 1 by its ticks and cleared after its draw (`drawSprite`'s
 flash, a test). 3 names (311). **To test (the user)**: `-map=Level02`, run into a cat: the skater flashes white, then
 blinks.
+
+**P4, the swing's clip checked (2026-11-02)**: `Swing_Func`'s clip (`Obj_SetClipRect`: x, y + 16 × trunc((y − pivot) ×
+−1/16), x + 100, y + 100) and its rope count match the code read; only the top ever cuts.
+
+**P4, the sounds (2026-11-02)**: the objects' sound calls (`SoundOut` in Objects.h, `ObjectWorld::playSound` /
+`playSingle` as `Snd_PlayFree` / `Snd_PlayEx` and `Snd_Play` / `Snd_PlayTuned`, FMOD's frequency, volume 0-255, pan
+0-255), played by `GameSounds` through the mixer (the samples from the copy on first play; single samples' groups keep
+one channel; the mixer's new per-voice rate, a test); the 106 samples named (`Sound.h`, docs/re "Sound samples"); every
+level object's sounds as read (stomps, cries now and then by `Snd_VolumeAt` / `Snd_RandomFrequency`, bounces, the
+skater's jump, land, roll loop, hurt, coins by tile, the customers' thanks, the receipt, the pizza); the nine loops kept by
+their nearest maker (`Snd_KeepNearest`, `Snd_UpdateLoops` one a tick). Shortcuts: the subway train's, the menus', the end
+panel's, the pause and cheats' sounds (with their screens). 4 names + 106 samples (419 rows). A test (192 in all).
+**To test (the user)**: any level: jump, land, roll, take coins, land on enemies (each its own stomp), the cats' and
+gulls' cries quieter further off, a saw's or drill's loop fading in as the skater nears; Level01's customers and receipt.
 
 1. **P4 next**: the subway's fall (`Tiles2`, the place the skater comes back to); the level's end (0x8fc6fc:
    `Level_SetDone`, the end panel with `_StarParticles`, the fade back to the world map); the level's texts

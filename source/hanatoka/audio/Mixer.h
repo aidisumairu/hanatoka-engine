@@ -54,6 +54,8 @@ namespace hanatoka::audio
 		void stopAll();
 		bool isPlaying(VoiceId voice) const;
 		void setGain(VoiceId voice, float gain);
+		// Played at that many frames a second instead of the sound's rate (0: the sound's)
+		void setRate(VoiceId voice, int32 rate);
 		// −1 (left) … 1 (right), linear: each side at most full, the other down to silence
 		void setPan(VoiceId voice, float pan);
 		size_t countPlaying(const PcmSound* sound) const;
@@ -69,6 +71,7 @@ namespace hanatoka::audio
 			std::shared_ptr<const PcmSound> mSound;
 			float mGain = 1.0f;
 			float mPan = 0.0f;
+			int32 mRate = 0;						// 0: the sound's
 			bool mLoop = false;
 			double mPosition = 0.0;					// in the sound's frames
 		};

@@ -22,6 +22,7 @@
 #include "pizzapanic/formats/GfxImage.h"
 #include "pizzapanic/formats/MapFile.h"
 #include "pizzapanic/formats/SettingsFile.h"
+#include "pizzapanic/game/GameSounds.h"
 #include "pizzapanic/game/MapView.h"
 #include "pizzapanic/game/Objects.h"
 #include "pizzapanic/game/TimeStep.h"
@@ -77,6 +78,7 @@ namespace hanatoka::pizzapanic
 		float mMusicGain = 1.0f;
 		float mEffectsGain = 1.0f;
 		audio::Mixer mMixer;
+		std::unique_ptr<GameSounds> mSounds;		// the objects', through mMixer
 		audio::ModulePlayer mMusic;
 		std::vector<float> mAudioBuffer;
 		double mAudioFrames = 0.0;					// the frame's share of samples, the fraction carried over

@@ -31,6 +31,7 @@
 #include <list>
 #include <random>
 #include <string>
+#include <string_view>
 #include <vector>
 
 
@@ -170,6 +171,24 @@ namespace hanatoka::pizzapanic
 	// 0x433bcc: the delivery's rating, only ever 3 in 1.02 (the pizza's frame 15 − it, the receipt's lines, 5 coins at 3)
 	inline constexpr int32 DELIVERY_RATING = 3;
 
+	// The objects' sound calls as the game's (Snd_*): FMOD's frequency (Hz), volume (0 … 255) and pan (0 … 255, 128 the
+	// middle), each −1 for the sample's own; a channel back (−1: none). The game plays them (GameSounds.h); without one
+	// (the tests, the tool) they're silent
+	class SoundOut
+	{
+	public:
+		virtual ~SoundOut() = default;
+		// single false (Snd_PlayFree, Snd_PlayEx): on a new channel, the values set; true (Snd_Play, Snd_PlayTuned): a single
+		// sample's group's last play stopped first and the values set, other samples played plain
+		virtual int32 play(std::string_view sample, bool single, int32 frequency, int32 volume, int32 pan) = 0;
+		virtual void stop(int32 channel) = 0;
+		virtual void setVolume(int32 channel, int32 volume) = 0;
+		virtual void setFrequency(int32 channel, int32 frequency) = 0;
+	};
+
+	// The looping sounds a level keeps going (0x9032bc: Snd_ResetLoops' order), each at its nearest maker's distance
+	enum class SoundLoop { Saw, Drill, Car, Mower, Bee, Plane, Cart, Suitcase, Fountain, Count };
+
 	// Null for a type whose function isn't written yet (it stays as made: its first frame)
 	const Behaviour* findBehaviour(std::string_view typeName);
 
@@ -201,6 +220,29 @@ namespace hanatoka::pizzapanic
 		float getCameraY() const						{ return mCameraY; }
 		int getViewWidth() const						{ return mViewWidth; }
 		int getViewHeight() const						{ return mViewHeight; }
+
+		// The sounds (none: silent); the samples by name (Sound.h's SOUND_SAMPLES)
+		void setSoundOut(SoundOut* out)					{ mSoundOut = out; }
+		// Snd_PlayFree, Snd_PlayEx
+		int32 playSound(std::string_view sample, int32 frequency = -1, int32 volume = -1, int32 pan = -1);
+		// Snd_Play, Snd_PlayTuned
+		int32 playSingle(std::string_view sample, int32 frequency = -1, int32 volume = -1, int32 pan = -1);
+		void stopSound(int32 channel)					{ if (nullptr != mSoundOut && channel >= 0) mSoundOut->stop(channel); }
+		void setSoundVolume(int32 channel, int32 volume)	{ if (nullptr != mSoundOut && channel >= 0) mSoundOut->setVolume(channel, volume); }
+		void setSoundFrequency(int32 channel, int32 frequency)	{ if (nullptr != mSoundOut && channel >= 0) mSoundOut->setFrequency(channel, frequency); }
+		// 0x4022e0: an effect's volume at a map place: 255 less half its distance from a point 0.3 of the way from the
+		// player to it across, at the player's height; 0 from 510
+		int32 soundVolume(float x, float y) const;
+		// 0x402340: base − 1 + a random 0 … spread
+		int32 soundFrequency(int32 base, int32 spread)	{ return int32(random() * float(spread)) - 1 + base; }
+		// Snd_KeepNearest (0x4022b0): a looping sound's maker this far away this tick (the nearest kept)
+		void keepLoopNear(SoundLoop loop, float distance);
+		// Snd_ResetLoops (0x402160): the loops stopped, none near; Snd_MuteLoops (0x402100): their volumes 0, the train's
+		// and the skater's roll stopped
+		void resetLoops();
+		void muteLoops();
+		// The skater's rolling sound's channel (0x433b90), the train's (0x433b94)
+		int32& rollChannel()							{ return mRollChannel; }
 
 		// Obj_DrawAll
 		void draw(Framebuffer& image, const SheetLoader& sheets, int cameraX, int cameraY) const;
@@ -292,6 +334,7 @@ namespace hanatoka::pizzapanic
 
 	private:
 		int32 tileSides(int column, int row) const;		// Main's tile's; outside the layer 0
+		void updateLoops();								// Snd_UpdateLoops (0x402210): one loop a tick
 
 	private:
 		std::list<GameObject> mObjects;				// in drawing order
@@ -323,6 +366,12 @@ namespace hanatoka::pizzapanic
 		float mStoneDrift = 0.0f;
 		std::array<Splash, MAX_SPLASHES> mSplashes {};
 		uint32 mNextSplash = 0;
+		SoundOut* mSoundOut = nullptr;
+		std::array<int32, size_t(SoundLoop::Count)> mLoopChannels { -1, -1, -1, -1, -1, -1, -1, -1, -1 };		// 0x90b1dc (−1: not playing)
+		std::array<int32, size_t(SoundLoop::Count)> mLoopNearest { 999, 999, 999, 999, 999, 999, 999, 999, 999 };		// 0x8fc690 (999: none)
+		uint32 mNextLoop = 0;						// 0x8fc6f0
+		int32 mRollChannel = -1;
+		int32 mTrainChannel = -1;
 	};
 
 	// Level_DrawHud (0x4116f0), over the map in a level: the overlays (the current customer's, the pizza's, the

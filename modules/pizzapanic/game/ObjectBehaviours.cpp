@@ -129,8 +129,8 @@ namespace hanatoka::pizzapanic
 		// Chili (0x4066e0): the level's chili (a goal the end panel counts), bobbing 10 pixels round its place, a ring of
 		// 10 stars (frame 182, centred) turning round it inside the update range. Touched by the player (its box −30, −30,
 		// 60 × 60, list 2) it is taken (0x90817c) and for 700 ticks blinks, the ring spinning faster, closing in and opening
-		// out; then _EnemySmoke (no points) and gone. Shortcut: the first touch's sound (0x437840) and text 50, until the game plays effects
-		// and shows the level's texts
+		// out; then _EnemySmoke (no points) and gone. The first touch sounds (Chili). Shortcut: text 50, until the game
+		// shows the level's texts
 		enum Chili { CHILI_TAKEN, CHILI_PHASE, CHILI_BOB, CHILI_HOME_Y, CHILI_RADIUS, CHILI_RADIUS_SPEED, CHILI_ANGLE, CHILI_SPIN, CHILI_SOUNDED };
 
 		void chiliCreate(ObjectWorld&, GameObject& object)
@@ -156,6 +156,8 @@ namespace hanatoka::pizzapanic
 				world.setChiliTaken();
 				if (v[CHILI_TAKEN] == 0.0f)
 					v[CHILI_TAKEN] = 1.0f;
+				if (v[CHILI_SOUNDED] == 0.0f)
+					world.playSound("Chili");
 				v[CHILI_SOUNDED] = 1.0f;
 			}
 			if (v[CHILI_TAKEN] == 0.0f)
@@ -191,7 +193,7 @@ namespace hanatoka::pizzapanic
 		// FirePost (0x40a300): a fire hydrant on the ground below its place, its water jet's top (the object, frames 86-87
 		// round) going along the map object's path at 0.9 × its first float a tick; the jet (frames 88-89, then 90-91 in
 		// three pieces) drawn down to the hydrant (frame 83), its light blinking (221, 222). Near the player (closer than
-		// the screen's width) the top animates and drops water now and then (_WaterDrop); its sound's distance: P4
+		// the screen's width) the top animates and drops water now and then (_WaterDrop), its loop (FountainLoop) near
 		enum FirePost { FIREPOST_GROUND, FIREPOST_SPEED };
 
 		void firePostCreate(ObjectWorld& world, GameObject& object)
@@ -219,6 +221,7 @@ namespace hanatoka::pizzapanic
 			ObjectWorld::animate(object, 86.0f, 2.0f, 0.03f);
 			if ((world.getTickCount() & 63) == 63 || world.random() > 0.995f)
 				world.create(*findObjectType("_WaterDrop"), object.mX, object.mY + 5.0f, false);
+			keepLoopNear(world, object, SoundLoop::Fountain);
 		}
 
 		void firePostDraw(const ObjectWorld& world, const GameObject& object, const DrawContext& context)
@@ -323,8 +326,8 @@ namespace hanatoka::pizzapanic
 		}
 
 		// Skater_TakeCoins (0x403c10): a coin tile (300-311) in Main's working copy at a point: cleared, _Particles and
-		// a _ScorePopup of its points at the tile's centre, a coin counted. Shortcut: its sounds (by the tile), until the
-		// game plays effects
+		// a _ScorePopup of its points at the tile's centre, a coin counted; PickUp (34100 … 44098 Hz) and the tile's own
+		// (300-303 PickUpA; 305-307, 311 PickUpC or D, else PickUpB: 40000 … 44098 Hz)
 		constexpr int32 COIN_POINTS[] = { 10, 10, 10, 10, 50, 25, 25, 25, 50, 50, 50, 25 };		// 0x433b9c, by tile − 300
 
 		void skaterTakeCoins(ObjectWorld& world, float x, float y)
@@ -339,17 +342,25 @@ namespace hanatoka::pizzapanic
 			world.setPopupValue(COIN_POINTS[tile - 300]);
 			world.addCoin();
 			world.create(*findObjectType("_ScorePopup"), centreX, centreY, false);
+			world.playSingle("PickUp", 34100 + int32(world.random() * 9999.0f));
+			if (tile < 304)
+				world.playSingle("PickUpA");
+			else if ((tile > 304 && tile < 308) || tile == 311)
+				world.playSingle((world.random() < 0.5f) ? "PickUpC" : "PickUpD", 40000 + int32(world.random() * 4099.0f));
+			else
+				world.playSingle("PickUpB", 40000 + int32(world.random() * 4099.0f));
 		}
 
-		// Skater_Hurt (0x403df0): a tip coin lost, falling from above the skater (_LostCoin). Shortcut: text 2 shown and
-		// the sounds
+		// Skater_Hurt (0x403df0): a tip coin lost, falling from above the skater (_LostCoin). Shortcut: text 2 shown
 		void skaterHurt(ObjectWorld& world, const GameObject& skater)
 		{
 			LevelState& level = world.getLevel();
+			world.playSound("PlayerHit");
 			if (level.mTips <= 0)
 				return;
 			--level.mTips;
 			world.create(*findObjectType("_LostCoin"), skater.mX, skater.mY - 75.0f, false);
+			world.playSound("CoinLose");
 		}
 
 		// Skater (0x403e80): the player. The cursor keys lean (25 a tick, up to ±256: the speed's target is the lean / 256
@@ -360,7 +371,7 @@ namespace hanatoka::pizzapanic
 		// safe, a tip lost); else it lands on them (they're gone, it bounces off; a hedgehog or crab hurts all the same).
 		// Shortcuts, until their parts are read or written: the subway's fall and the place it comes back, a race (its
 		// running start, a hit sending it back to the world map), the level's end (0x911e1c), the
-		// cheats, the mouse (its steering and buttons), the message above it (speed-up: text 4), the sounds
+		// cheats, the mouse (its steering and buttons), the message above it (speed-up: text 4), the subway's splash
 		enum Skater { SKATER_DUCKING, SKATER_JUMP_HOLD, SKATER_PUSHING, SKATER_PUSHES, SKATER_ON_GROUND, SKATER_LAST_FRAME,
 			SKATER_BUMPED, SKATER_LEAN, SKATER_Y_BEFORE, SKATER_HURT, SKATER_STEERED = 13, SKATER_STOPPED };
 
@@ -410,7 +421,11 @@ namespace hanatoka::pizzapanic
 			if (level.mSafe > 0)
 				--level.mSafe;
 			if (v[SKATER_HURT] > 0.0f)
+			{
 				v[SKATER_HURT] -= 1.0f;
+				if ((int32(v[SKATER_HURT]) & 63) == 32)
+					world.playSound("Mark", 44100, 160);
+			}
 
 			// The enemies touched (list 4), each above its ground (the first solid tile down from it)
 			const auto hurt = [&]
@@ -555,6 +570,19 @@ namespace hanatoka::pizzapanic
 				object.mBox = { SKATER_DUCKING_BOX[0], SKATER_DUCKING_BOX[1], SKATER_DUCKING_BOX[2], SKATER_DUCKING_BOX[3] };
 			}
 
+			// Rolling (0.4 a tick or more along the ground): SkaterRoll looping
+			int32& roll = world.rollChannel();
+			if ((object.mSpeedX >= 0.4f || object.mSpeedX <= -0.4f) && object.mSpeedY == 0.0f)
+			{
+				if (roll == -1)
+					roll = world.playSound("SkaterRoll");
+			}
+			else
+			{
+				world.stopSound(roll);
+				roll = -1;
+			}
+
 			// Moving: friction, gravity (0.02 a tick, falling at most 2 a tick), across then down
 			object.mSpeedX *= 0.988f;
 			if (object.mSpeedY < 2.0f)
@@ -577,6 +605,8 @@ namespace hanatoka::pizzapanic
 			bool onGround = false;
 			if (world.hitFloor(object, true) || landed)
 			{
+				if (object.mLastSpeedY != 0.0f && !landed)
+					world.playSound("SkaterLand");
 				object.mSpeedY = 0.0f;
 				if (v[SKATER_DUCKING] == 0.0f)
 				{
@@ -586,6 +616,8 @@ namespace hanatoka::pizzapanic
 					{
 						v[SKATER_JUMP_HOLD] = 80.0f;
 						object.mSpeedY = -1.2f;
+						if (!landed)
+							world.playSound("SkaterJump");
 						if (const GameObject* platform = object.mRiding)
 							object.mSpeedX += platform->mX - platform->mLastX;
 					}
@@ -723,7 +755,7 @@ namespace hanatoka::pizzapanic
 		// tips needed). Served by the map object's first int (0, 1, …): the current one shows, its speech bubble over the
 		// map, the arrow pointing to it; touched, the pizza delivered (_DeliveredPizza, the skater held, the camera looking
 		// at it), 450 ticks later the receipt (_Reciept, which brings on the next one) and, at a window or door, the
-		// customer gone. The eyes look at the player. Shortcuts: the profile's per-level count (0x9099d0 + 5), the sounds
+		// customer gone. The eyes look at the player. Shortcut: the profile's per-level count (0x9099d0 + 5)
 		enum DropOff { DROPOFF_FACE, DROPOFF_WAIT, DROPOFF_TOUCHED, DROPOFF_LOOK_LEFT, DROPOFF_LOOK_RIGHT, DROPOFF_LOOK_DOWN,
 			DROPOFF_LEFT_EYE, DROPOFF_RIGHT_EYE, DROPOFF_EYES_Y, DROPOFF_SWING_PHASE = 10, DROPOFF_SWING, DROPOFF_BUBBLE_X = 13,
 			DROPOFF_BUBBLE_Y };
@@ -868,6 +900,27 @@ namespace hanatoka::pizzapanic
 						level.mCustomer = -1;
 						if (look == 38 || look == 39)
 							object.mDead = true;
+						// The customer's thanks (42000 … 44098 Hz): the doors' by their face, after the door closing
+						const int32 frequency = world.soundFrequency(42000, 2100);
+						if (look == 38 || look == 39 || look == 51)
+						{
+							static constexpr const char* THANKS[] = { "CustomerGet01", "CustomerGet02", "CustomerGet03",
+								"CustomerGet04", "CustomerGet07", "CustomerGet05", "CustomerGet08", "CustomerGet09",
+								"CustomerGet08", "CustomerGet09" };
+							world.playSingle("CustomerCloseDoor");
+							if (const int32 face = int32(v[DROPOFF_FACE]); face >= 0 && face < 10)
+								world.playSingle(THANKS[face], frequency);
+						}
+						else if (look == 52)
+							world.playSound("CustomerGet06", frequency);
+						else if (look == 55)
+							world.playSound("CustomerGet04", frequency);
+						else if (look == 53)
+							world.playSound("CustomerGet05", frequency);
+						else if (look == 148)
+							world.playSound("CustomerGet03", frequency);
+						else if (look == 56)
+							world.playSingle((world.random() < 0.4f) ? "CustomerGet02" : "CustomerGet04", frequency);
 					}
 				}
 			}
@@ -969,8 +1022,8 @@ namespace hanatoka::pizzapanic
 		}
 
 		// _DeliveredPizza (0x408820): the HUD's last pizza (its frame 15 − the rating) blinks there 250 ticks, then flies
-		// in 200 ticks (eased) to the customer and bursts into sparks. Shortcut: its sounds
-		enum DeliveredPizza { PIZZA_HOME_X, PIZZA_HOME_Y, PIZZA_SLOT_X, PIZZA_SLOT_Y, PIZZA_TICKS };
+		// in 200 ticks (eased) to the customer and bursts into sparks; each blink on sounds (PizzaBlink), as the flight
+		enum DeliveredPizza { PIZZA_HOME_X, PIZZA_HOME_Y, PIZZA_SLOT_X, PIZZA_SLOT_Y, PIZZA_TICKS, PIZZA_HIDDEN };
 
 		void pizzaCreate(ObjectWorld& world, GameObject& object)
 		{
@@ -997,12 +1050,22 @@ namespace hanatoka::pizzapanic
 			if (v[PIZZA_TICKS] < 0.0f)
 			{
 				object.mVisible = (world.getTickCount() & 63) >= 33;
+				if (!object.mVisible)
+					v[PIZZA_HIDDEN] = 1.0f;
+				else if (v[PIZZA_HIDDEN] != 0.0f)
+				{
+					world.playSound("PizzaBlink");
+					v[PIZZA_HIDDEN] = 0.0f;
+				}
 				object.mX = slotX;
 				object.mY = slotY;
 				return;
 			}
 			if (v[PIZZA_TICKS] == 0.0f)
+			{
 				object.mVisible = true;
+				world.playSound("PizzaFly");
+			}
 			const float t = easeInOut(v[PIZZA_TICKS] * 0.005f);
 			object.mX = (v[PIZZA_HOME_X] - slotX) * t + slotX;
 			object.mY = (v[PIZZA_HOME_Y] - slotY) * t + slotY;
@@ -1023,8 +1086,9 @@ namespace hanatoka::pizzapanic
 		// unrolling (85 pixels in 75 ticks) and bobbing; its lines shown one by one (300, 450, 600, 800 ticks: the
 		// rating, the tip, a stamp, a line), at 900 the coins (_BonusCoins) thrown from below it, at 1000 rolled up
 		// again; then three sparks, the next customer current, the skater free, the camera back. Shift, control or
-		// space jumps to the coins. Shortcuts: the Enter key and the mouse skipping it, its sounds, the text when the
-		// last one is served (51) and its flag (0x911e4c)
+		// space jumps to the coins. Its sounds: rolled out, each line written, stamped, the till; the last customer's
+		// (PlayerLastPizza). Shortcuts: the Enter key and the mouse skipping it, the text when the last one is served (51)
+		// and its flag (0x911e4c)
 		enum Receipt { RECEIPT_OPEN, RECEIPT_TICKS, RECEIPT_STAGE, RECEIPT_BOB_PHASE, RECEIPT_BOB, RECEIPT_HOME_X,
 			RECEIPT_HOME_Y, RECEIPT_CUSTOMER_Y };
 
@@ -1042,6 +1106,7 @@ namespace hanatoka::pizzapanic
 			v[RECEIPT_HOME_X] = object.mX;
 			v[RECEIPT_HOME_Y] = object.mY;
 			level.mReceipt = &object;
+			world.playSound("ReceiptRollout");
 		}
 
 		void receiptTick(ObjectWorld& world, GameObject& object)
@@ -1058,7 +1123,11 @@ namespace hanatoka::pizzapanic
 			const int32 ticks = int32(v[RECEIPT_TICKS]);
 			for (const auto [at, stage] : { std::pair { 300, 1 }, { 450, 2 }, { 600, 3 }, { 800, 4 }, { 900, 5 }, { 1000, 7 } })
 				if (ticks == at)
+				{
 					v[RECEIPT_STAGE] = float(stage);
+					if (stage < 6)
+						world.playSound((stage < 4) ? "ReceiptWrite" : (stage == 4) ? "ReceiptStamp" : "ReceiptKaching");
+				}
 			if (v[RECEIPT_STAGE] == 0.0f)
 				v[RECEIPT_OPEN] = easeInOut(float(ticks) / 75.0f) * 85.0f;
 			if (v[RECEIPT_STAGE] == 7.0f)
@@ -1073,6 +1142,8 @@ namespace hanatoka::pizzapanic
 					level.mReceipt = nullptr;
 					--level.mDropOffs;
 					++level.mDelivered;
+					if (level.mDropOffs == 0)
+						world.playSound("PlayerLastPizza");
 					level.mPizza = nullptr;
 					level.mLookX = level.mLookY = level.mLookTicks = 0.0f;
 					level.mHold = 0;
@@ -1150,8 +1221,8 @@ namespace hanatoka::pizzapanic
 
 		// _BonusCoins (0x406370): a tip coin thrown up (0.4 … 0.7 a tick to a random side, 0.1 … 0.19 for a slow
 		// customer's), falling, bouncing off the floors three times at half the speed and off walls and the screen's
-		// sides; after 100 ticks the player takes it (a _FlyingCoin of 1). Shortcut: its sounds and the popup flags it
-		// sets (0x9081b4, 0x908194: no popup is made)
+		// sides; after 100 ticks the player takes it (a _FlyingCoin of 1, CoinCollect). Each bounce sounds (CoinBounce,
+		// quieter each time). Shortcut: the popup flags it sets (0x9081b4, 0x908194: no popup is made)
 		enum BonusCoin { COIN_BOUNCES, COIN_BOUNCE_SPEED, COIN_WAIT, COIN_SPIN };
 
 		void bonusCoinCreate(ObjectWorld& world, GameObject& object)
@@ -1182,6 +1253,7 @@ namespace hanatoka::pizzapanic
 			{
 				object.mDead = true;
 				world.create(*findObjectType("_FlyingCoin"), object.mX, object.mY, false);
+				world.playSingle("CoinCollect");
 			}
 			if (world.hitFloor(object, true))
 			{
@@ -1192,6 +1264,7 @@ namespace hanatoka::pizzapanic
 					v[COIN_BOUNCE_SPEED] *= 0.5f;
 					object.mSpeedY = v[COIN_BOUNCE_SPEED];
 					v[COIN_BOUNCES] += 1.0f;
+					world.playSound("CoinBounce", world.soundFrequency(40000, 4100), 255 - 60 * int32(v[COIN_BOUNCES]));
 				}
 			}
 			if (world.hitLeft(object) || world.hitRight(object))
@@ -1204,7 +1277,7 @@ namespace hanatoka::pizzapanic
 
 		// _FlyingCoin (0x4061b0): a coin taken flies (eased, 180 ticks) from where it was on the screen to the HUD's
 		// tips (25, 60), then counts (Level_AddTips 0x403a30: the tips blink 320 ticks). Its value (0x903304) is 1 from
-		// its one maker. Shortcut: the sound
+		// its one maker; CoinGet
 		enum FlyingCoin { FLYING_TARGET_X, FLYING_TARGET_Y, FLYING_START_X, FLYING_START_Y, FLYING_TICKS, FLYING_VALUE };
 
 		void flyingCoinCreate(ObjectWorld& world, GameObject& object)
@@ -1233,6 +1306,7 @@ namespace hanatoka::pizzapanic
 				LevelState& level = world.getLevel();
 				level.mTipsPending += int32(v[FLYING_VALUE]);
 				level.mTipsBlink = 320;
+				world.playSingle("CoinGet");
 				object.mDead = true;
 			}
 		}
@@ -1286,10 +1360,14 @@ namespace hanatoka::pizzapanic
 		}
 
 		// Cat (0x40b990): walks between its place and its point (0.15 a tick), frames 0-19 at 0.1 inside the update
-		// range; 50 points. Box −22, −40, 44 × 40
-		enum Cat { CAT_SAFE };
+		// range, a cry now and then (EnemyCat); 50 points. Box −22, −40, 44 × 40
+		enum Cat { CAT_SAFE, CAT_CRY };
 
-		void catCreate(ObjectWorld&, GameObject& object)	{ ObjectWorld::setBox(object, -22.0f, -40.0f, 44.0f, 40.0f, 4); }
+		void catCreate(ObjectWorld&, GameObject& object)
+		{
+			ObjectWorld::setBox(object, -22.0f, -40.0f, 44.0f, 40.0f, 4);
+			object.mVars[CAT_CRY] = 50.0f;
+		}
 
 		void catTick(ObjectWorld& world, GameObject& object)
 		{
@@ -1297,14 +1375,19 @@ namespace hanatoka::pizzapanic
 			if (!world.isInUpdateRange(object))
 				return;
 			ObjectWorld::animate(object, 0.0f, 20.0f, 0.1f);
-			enemyHit(world, object, object.mVars[CAT_SAFE], 50, -15.0f);
+			if (!enemyHit(world, object, object.mVars[CAT_SAFE], 50, "StompCat", -15.0f))
+				cry(world, object, object.mVars[CAT_CRY], "EnemyCat", 36000, 8100);
 		}
 
 		// Bird (0x40b820): flies along its path (0.8 a tick, facing its way), frames 0-24 at 0.13 inside the update
-		// range; 75 points. Box −25, −6, 50 × 20
-		enum Bird { BIRD_SAFE };
+		// range, a cry now and then (EnemyGull); 75 points. Box −25, −6, 50 × 20
+		enum Bird { BIRD_SAFE, BIRD_CRY };
 
-		void birdCreate(ObjectWorld&, GameObject& object)	{ ObjectWorld::setBox(object, -25.0f, -6.0f, 50.0f, 20.0f, 4); }
+		void birdCreate(ObjectWorld&, GameObject& object)
+		{
+			ObjectWorld::setBox(object, -25.0f, -6.0f, 50.0f, 20.0f, 4);
+			object.mVars[BIRD_CRY] = 50.0f;
+		}
 
 		void birdTick(ObjectWorld& world, GameObject& object)
 		{
@@ -1312,7 +1395,8 @@ namespace hanatoka::pizzapanic
 			if (!world.isInUpdateRange(object))
 				return;
 			ObjectWorld::animate(object, 0.0f, 25.0f, 0.13f);
-			enemyHit(world, object, object.mVars[BIRD_SAFE], 75, 0.0f);
+			if (!enemyHit(world, object, object.mVars[BIRD_SAFE], 75, "StompGeneral", 0.0f))
+				cry(world, object, object.mVars[BIRD_CRY], "EnemyGull", 38000, 6100);
 		}
 
 		// Fish (0x40c5c0): leaps from its place out of the water at its map object's first float (falling 0.01 a tick),
@@ -1345,6 +1429,8 @@ namespace hanatoka::pizzapanic
 				object.mX = v[FISHY_HOME_X];
 				if (world.isBoxInView(object))
 					splashInView(world, object.mX, object.mY + 30.0f);
+				if (const int32 volume = world.soundVolume(object.mX, object.mY); volume > 0)
+					world.playSound("EnemyFish", world.soundFrequency(40000, 4100), volume);
 			}
 			object.mSpeedY += 0.01f;
 			object.mX -= floats[1];
@@ -1354,8 +1440,10 @@ namespace hanatoka::pizzapanic
 				v[FISHY_WAIT] = 500.0f;
 				if (world.isBoxInView(object))
 					splashInView(world, object.mX, object.mY + 60.0f);
+				if (const int32 volume = world.soundVolume(object.mX, object.mY); volume > 0)
+					world.playSound("EnemyFish", 36000, volume);
 			}
-			enemyHit(world, object, v[FISHY_SAFE], 50, 0.0f);
+			enemyHit(world, object, v[FISHY_SAFE], 50, "StompFish", 0.0f);
 		}
 
 		// Lift1, Lift2, BuoyLift (0x408d60): a platform (list 16; its box by its frame) along its path at its map
@@ -1397,7 +1485,7 @@ namespace hanatoka::pizzapanic
 
 		// Boat (0x409a60): a platform (list 16; −80, 0, 160 × 30) rocking up to 8 pixels round its place; the skater
 		// landing on it sinks it (0.6 a tick, splashes on both sides), then it springs back (0.01 a tick, damped 0.002)
-		// and rocks again once settled. Shortcut: the splash sound
+		// and rocks again once settled. The splash sounds (EnemyFish at 36000 Hz)
 		enum Boat { BOAT_PHASE, BOAT_ROCK, BOAT_HOME_Y, BOAT_AMPLITUDE, BOAT_ROCKING, BOAT_FREE };
 
 		void boatCreate(ObjectWorld&, GameObject& object)
@@ -1442,15 +1530,20 @@ namespace hanatoka::pizzapanic
 				v[BOAT_FREE] = v[BOAT_ROCKING] = v[BOAT_AMPLITUDE] = 0.0f;
 				splashInView(world, object.mX - 70.0f, object.mY + 70.0f);
 				splashInView(world, object.mX + 70.0f, object.mY + 70.0f);
+				world.playSound("EnemyFish", 36000);
 			}
 			object.mRider = nullptr;
 		}
 
 		// Duck (0x40c970): within the screen's width of the player, paddles along its path (0.25 a tick, facing its way),
-		// frames 0-15 at 0.1, bobbing 5 pixels round its place. Shortcut: its quacks
-		enum Duck { DUCK_PHASE, DUCK_BOB, DUCK_HOME_Y };
+		// frames 0-15 at 0.1, bobbing 5 pixels round its place, quacking now and then (EnemyDuck)
+		enum Duck { DUCK_PHASE, DUCK_BOB, DUCK_HOME_Y, DUCK_CRY };
 
-		void duckCreate(ObjectWorld&, GameObject& object)	{ object.mVars[DUCK_HOME_Y] = object.mY; }
+		void duckCreate(ObjectWorld&, GameObject& object)
+		{
+			object.mVars[DUCK_HOME_Y] = object.mY;
+			object.mVars[DUCK_CRY] = 100.0f;
+		}
 
 		void duckTick(ObjectWorld& world, GameObject& object)
 		{
@@ -1463,14 +1556,19 @@ namespace hanatoka::pizzapanic
 			v[DUCK_PHASE] += 0.02f;
 			v[DUCK_BOB] = sine(v[DUCK_PHASE]) * 5.0f;
 			object.mY = v[DUCK_BOB] + v[DUCK_HOME_Y];
+			cry(world, object, v[DUCK_CRY], "EnemyDuck", 21000, 3100);
 		}
 
 		// Duckling (0x40ca90): follows what its first link made (its duck), 0.001 a tick faster while more than 50
-		// pixels behind or ahead, else easing off (0.0005); frame 154 going left, 155 right; bobbing 3 pixels. Shortcut:
-		// its peeps
-		enum Duckling { DUCKLING_PHASE, DUCKLING_BOB, DUCKLING_HOME_Y };
+		// pixels behind or ahead, else easing off (0.0005); frame 154 going left, 155 right; bobbing 3 pixels; a peep
+		// (EnemyDuckling1 or 2) every 100 … 349 ticks
+		enum Duckling { DUCKLING_PHASE, DUCKLING_BOB, DUCKLING_HOME_Y, DUCKLING_PEEP };
 
-		void ducklingCreate(ObjectWorld&, GameObject& object)	{ object.mVars[DUCKLING_HOME_Y] = object.mY; }
+		void ducklingCreate(ObjectWorld& world, GameObject& object)
+		{
+			object.mVars[DUCKLING_HOME_Y] = object.mY;
+			object.mVars[DUCKLING_PEEP] = float(int32(world.random() * 250.0f));
+		}
 
 		void ducklingTick(ObjectWorld& world, GameObject& object)
 		{
@@ -1495,6 +1593,14 @@ namespace hanatoka::pizzapanic
 			v[DUCKLING_BOB] = sine(v[DUCKLING_PHASE]) * 3.0f;
 			object.mY = v[DUCKLING_BOB] + v[DUCKLING_HOME_Y];
 			object.mX += object.mSpeedX;
+			if (v[DUCKLING_PEEP] < 1.0f)
+			{
+				v[DUCKLING_PEEP] = float(100 + int32(world.random() * 250.0f));
+				const char* peep = (world.random() < 0.5f) ? "EnemyDuckling1" : "EnemyDuckling2";
+				world.playSound(peep, world.soundFrequency(36000, 8100), world.soundVolume(object.mX, object.mY));
+				return;
+			}
+			v[DUCKLING_PEEP] -= 1.0f;
 		}
 
 		const Behaviour BEHAVIOURS[] = {

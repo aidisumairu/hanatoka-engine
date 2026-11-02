@@ -15,8 +15,9 @@ namespace hanatoka::pizzapanic::behaviour
 	{
 		// Cone (0x40b140): a traffic cone (box −9, −20, 18 × 21, list 2) kicked by the player or an enemy (list 4): it
 		// flies off their way (0.7 of their speed + 0.4 … 0.8, up 0.6 … 1.2 + half their speed), spinning (frames 0-31,
-		// 0.1 … 0.5 a tick, backwards to the left) and falling 0.01 a tick. Shortcut: its sound
-		enum Cone { CONE_FLYING, CONE_SPIN };
+		// 0.1 … 0.5 a tick, backwards to the left) and falling 0.01 a tick; a kick sounds (ConeBounce, 34100 … 44098 Hz)
+		// unless one did in the last 8 ticks
+		enum Cone { CONE_FLYING, CONE_SPIN, CONE_QUIET };
 
 		void coneCreate(ObjectWorld&, GameObject& object)	{ ObjectWorld::setBox(object, -9.0f, -20.0f, 18.0f, 21.0f, 2); }
 
@@ -39,7 +40,12 @@ namespace hanatoka::pizzapanic::behaviour
 					v[CONE_SPIN] = world.random() * 0.4f + 0.1f;
 				if (speed < 0.0f)
 					v[CONE_SPIN] = -0.1f - world.random() * 0.4f;
+				if (v[CONE_QUIET] == 0.0f)
+					world.playSingle("ConeBounce", 34100 + int32(world.random() * 9999.0f));
+				v[CONE_QUIET] = 8.0f;
 			}
+			if (v[CONE_QUIET] > 0.0f)
+				v[CONE_QUIET] -= 1.0f;
 			if (v[CONE_FLYING] == 0.0f)
 				return;
 			if (v[CONE_SPIN] > 0.0f)
@@ -53,8 +59,8 @@ namespace hanatoka::pizzapanic::behaviour
 
 		// Drill (0x40df80): a road drill walking between its place and its point (0.3 a tick), drawn by itself inside the
 		// update range shaking (−3 … 3 pixels, new every 16 ticks) on its base (frames 2, 3 by turns); in view: frames 0-1
-		// at 0.05, a _StoneParticle every 8 ticks thrown with its motion; 75 points. Box −15, −65, 30 × 65. Shortcut: its
-		// sound
+		// at 0.05, a _StoneParticle every 8 ticks thrown with its motion; 75 points; its loop (EnemyDrillLoop). Box −15,
+		// −65, 30 × 65
 		enum Drill { DRILL_SAFE, DRILL_SHAKE };
 
 		void drillCreate(ObjectWorld&, GameObject& object)
@@ -67,10 +73,11 @@ namespace hanatoka::pizzapanic::behaviour
 		{
 			auto& v = object.mVars;
 			world.walkPath(object, 0.3f);
+			keepLoopNear(world, object, SoundLoop::Drill);
 			if (!world.isBoxInView(object))
 				return;
 			ObjectWorld::animate(object, 0.0f, 2.0f, 0.05f);
-			if (enemyHit(world, object, v[DRILL_SAFE], 75, -30.0f))
+			if (enemyHit(world, object, v[DRILL_SAFE], 75, "StompDrill", -30.0f))
 				return;
 			if ((world.getTickCount() & 15) == 0)
 				v[DRILL_SHAKE] = world.random() * 5.99f - 3.0f;
@@ -111,7 +118,8 @@ namespace hanatoka::pizzapanic::behaviour
 		}
 
 		// Saw1, Saw2 (0x40c270, 0x40c3a0): a saw blade along its path (0.5 a tick, facing its way), frames 0-7 at 0.05
-		// inside the update range; 50 points. Boxes −12, −32, 18 × 60 (upright) and −32, −14, 60 × 18. Shortcut: its sound
+		// inside the update range, its loop there (EnemySawLoop); 50 points. Boxes −12, −32, 18 × 60 (upright) and −32,
+		// −14, 60 × 18
 		enum Saw { SAW_SAFE };
 
 		void saw1Create(ObjectWorld&, GameObject& object)	{ ObjectWorld::setBox(object, -12.0f, -32.0f, 18.0f, 60.0f, 4); }
@@ -123,13 +131,15 @@ namespace hanatoka::pizzapanic::behaviour
 			if (!world.isInUpdateRange(object))
 				return;
 			ObjectWorld::animate(object, 0.0f, 8.0f, 0.05f);
-			enemyHit(world, object, object.mVars[SAW_SAFE], 50, 0.0f);
+			keepLoopNear(world, object, SoundLoop::Saw);
+			enemyHit(world, object, object.mVars[SAW_SAFE], 50, "StompSaw", 0.0f);
 		}
 
 		// Tire (0x40e470): once seen, within the screen's width of the player, rolls 0.6 a tick towards its point (frames
 		// 0-3 at 0.08, backwards going right), turned by walls, falling 0.01 a tick and bouncing off floors (1 a tick up,
-		// sparks); landed on it isn't hurt (the skater bounces off). Box −21, −42, 42 × 42 (list 4). Shortcut: its sounds
-		enum Tire { TIRE_STARTED };
+		// sparks, EnemyTire); landed on it isn't hurt (the skater bounces off; StompTire, 16 ticks apart at least). Box
+		// −21, −42, 42 × 42 (list 4)
+		enum Tire { TIRE_STARTED, TIRE_QUIET };
 
 		void tireCreate(ObjectWorld& world, GameObject& object)
 		{
@@ -165,8 +175,18 @@ namespace hanatoka::pizzapanic::behaviour
 			{
 				object.mSpeedY = -1.0f;
 				world.create(*findObjectType("_Particles"), object.mX, object.mY, false);
+				soundAt(world, object, "EnemyTire", 40000, 4100);
 			}
-			object.mDead = false;
+			auto& v = object.mVars;
+			if (object.mDead)
+			{
+				object.mDead = false;
+				if (v[TIRE_QUIET] == 0.0f)
+					world.playSound("StompTire");
+				v[TIRE_QUIET] = 16.0f;
+			}
+			if (v[TIRE_QUIET] > 0.0f)
+				v[TIRE_QUIET] -= 1.0f;
 		}
 
 		// 0x425940: the frame moved back by speed from first down to first − count, held there (true when it got there)
@@ -190,8 +210,8 @@ namespace hanatoka::pizzapanic::behaviour
 
 		// Cart (0x40ae30): a vegetable cart within the screen's width of the player, rolling 0.5 a tick (left, or right when
 		// its map object's first int is set), its wheels' frames 0-15 at 0.1 round, turned (and mirrored) by walls. Landed
-		// on it bursts into five _Vegetables (frames 92-96) and a _CartParticle, no points of its own. Box −23, −45, 44 × 45.
-		// Shortcut: its sounds
+		// on it bursts into five _Vegetables (frames 92-96) and a _CartParticle (StompCart), no points of its own. Its
+		// items rattle each wheel turn (EnemyCartItems), its loop (EnemyCartLoop) near the player. Box −23, −45, 44 × 45
 		enum Cart { CART_UNUSED, CART_SAFE };
 
 		void cartCreate(ObjectWorld&, GameObject& object)
@@ -206,7 +226,10 @@ namespace hanatoka::pizzapanic::behaviour
 				return;
 			auto& v = object.mVars;
 			if (animateOnce(object, 0.0f, 16.0f, 0.1f))
+			{
 				object.mFrame = 0.0f;
+				world.playSingle("EnemyCartItems", world.soundFrequency(40000, 4100), world.soundVolume(object.mX, object.mY));
+			}
 			object.mX += object.mSpeedX;
 			if (world.hitLeft(object))
 			{
@@ -223,17 +246,20 @@ namespace hanatoka::pizzapanic::behaviour
 				v[CART_SAFE] -= 1.0f;
 				object.mDead = false;
 			}
-			if (!object.mDead || v[CART_SAFE] != 0.0f)
-				return;
-			for (const float frame : { 92.0f, 93.0f, 94.0f, 95.0f, 96.0f })
-				if (GameObject* vegetable = world.create(*findObjectType("_Vegetable"), object.mX, object.mY - 20.0f, false))
-					vegetable->mFrame = frame;
-			world.create(*findObjectType("_CartParticle"), object.mX, object.mY - 20.0f, false);
+			if (object.mDead && v[CART_SAFE] == 0.0f)
+			{
+				for (const float frame : { 92.0f, 93.0f, 94.0f, 95.0f, 96.0f })
+					if (GameObject* vegetable = world.create(*findObjectType("_Vegetable"), object.mX, object.mY - 20.0f, false))
+						vegetable->mFrame = frame;
+				world.create(*findObjectType("_CartParticle"), object.mX, object.mY - 20.0f, false);
+				world.playSound("StompCart");
+			}
+			keepLoopNear(world, object, SoundLoop::Cart);
 		}
 
 		// _Vegetable (0x40a9e0): thrown 0.3 … 0.7 a tick to a random side, 0.6 … 1.6 up, falling 0.02 a tick, bouncing off
 		// floors three times at half the speed, then still; walls turn it. After 200 ticks the player takes it: 75 points
-		// (_ScorePopup). Box −10, −10, 20 × 24 (list 2). Shortcut: its sounds
+		// (_ScorePopup, PickUpC or D). Its bounces sound (ItemFloor1 or 2, quieter each). Box −10, −10, 20 × 24 (list 2)
 		enum Vegetable { VEGETABLE_BOUNCES, VEGETABLE_BOUNCE_SPEED, VEGETABLE_WAIT };
 
 		void vegetableCreate(ObjectWorld& world, GameObject& object)
@@ -260,6 +286,7 @@ namespace hanatoka::pizzapanic::behaviour
 				object.mDead = true;
 				world.setPopupValue(75);
 				world.create(*findObjectType("_ScorePopup"), object.mX, object.mY, false);
+				world.playSound((world.random() < 0.5f) ? "PickUpC" : "PickUpD", world.soundFrequency(36000, 8100));
 			}
 			if (world.hitFloor(object, true))
 			{
@@ -267,6 +294,8 @@ namespace hanatoka::pizzapanic::behaviour
 				{
 					v[VEGETABLE_BOUNCE_SPEED] *= 0.5f;
 					object.mSpeedY = v[VEGETABLE_BOUNCE_SPEED];
+					world.playSingle((world.random() < 0.5f) ? "ItemFloor1" : "ItemFloor2", world.soundFrequency(40000, 4100),
+						255 - 60 * int32(v[VEGETABLE_BOUNCES]));
 					v[VEGETABLE_BOUNCES] += 1.0f;
 				}
 				else
@@ -396,7 +425,7 @@ namespace hanatoka::pizzapanic::behaviour
 		}
 
 		// Scissors (0x40c0c0): hopping in place (1.3 a tick up, every third hop 2.5; falling 0.02 a tick), frames 0-7 at
-		// 0.1; 100 points. Box −10, −30, 20 × 30. Shortcut: its sounds
+		// 0.1, each landing a tap (EnemyScissorTap; the high hop EnemyScissorCut); 100 points. Box −10, −30, 20 × 30
 		enum Scissors { SCISSORS_HOPS, SCISSORS_SAFE };
 
 		void scissorsCreate(ObjectWorld&, GameObject& object)
@@ -417,14 +446,16 @@ namespace hanatoka::pizzapanic::behaviour
 				{
 					object.mSpeedY = -1.3f;
 					v[SCISSORS_HOPS] += 1.0f;
+					world.playSound("EnemyScissorTap", 44100, world.soundVolume(object.mX, object.mY));
 				}
 				else
 				{
 					object.mSpeedY = -2.5f;
 					v[SCISSORS_HOPS] = 1.0f;
+					world.playSound("EnemyScissorCut", 44100, world.soundVolume(object.mX, object.mY));
 				}
 			}
-			enemyHit(world, object, v[SCISSORS_SAFE], 100, 0.0f);
+			enemyHit(world, object, v[SCISSORS_SAFE], 100, "StompScissor", 0.0f);
 		}
 
 		// Tool (0x40c4d0): along its path (0.5 a tick, facing its way), frames 0-49 at 0.15; 25 points. Box −12, −32, 18 × 60
@@ -436,14 +467,14 @@ namespace hanatoka::pizzapanic::behaviour
 		{
 			world.moveAlongPath(object, 0.5f);
 			ObjectWorld::animate(object, 0.0f, 50.0f, 0.15f);
-			enemyHit(world, object, object.mVars[TOOL_SAFE], 25, 0.0f);
+			enemyHit(world, object, object.mVars[TOOL_SAFE], 25, "StompGeneral", 0.0f);
 		}
 
 		// Hand, Hand1 (0x40da20; Sprites 151, 152): a hand out of the ground, after its map object's first int in ticks
 		// (+0x20), rising and sinking 25 pixels round its place (0.015 a tick) within the screen's width of the player,
 		// drawn by itself above its place (by (0.5, 0)); its box (−10, 0, 20 wide) as high as it stands out; 50 points.
-		// Shortcut: its sound
-		enum Hand { HAND_SAFE, HAND_PHASE, HAND_RISE, HAND_HOME_Y };
+		// Rising out it swishes (Swosch)
+		enum Hand { HAND_SAFE, HAND_PHASE, HAND_RISE, HAND_HOME_Y, HAND_OUT };
 
 		void handCreate(ObjectWorld&, GameObject& object)
 		{
@@ -462,12 +493,19 @@ namespace hanatoka::pizzapanic::behaviour
 			v[HAND_PHASE] += 0.015f;
 			v[HAND_RISE] = sine(v[HAND_PHASE]) * 25.0f;
 			object.mY = v[HAND_RISE] + v[HAND_HOME_Y];
+			if (v[HAND_RISE] >= 0.0f)
+				v[HAND_OUT] = 0.0f;
+			else if (v[HAND_OUT] == 0.0f)
+			{
+				soundAt(world, object, "Swosch", 40000, 4100);
+				v[HAND_OUT] = 1.0f;
+			}
 			// The box from its top to the ground (set when drawn in the game); none while below
 			object.mBox[1] = 0.0f;
 			object.mBox[3] = v[HAND_HOME_Y] - object.mY;
 			if (object.mBox[3] < 0.0f)
 				object.mBox[1] = 100000.0f;
-			enemyHit(world, object, v[HAND_SAFE], 50, 5.0f);
+			enemyHit(world, object, v[HAND_SAFE], 50, "StompGeneral", 5.0f);
 		}
 
 		void handDraw(const ObjectWorld& world, const GameObject& object, const DrawContext& context)
@@ -480,7 +518,7 @@ namespace hanatoka::pizzapanic::behaviour
 
 		// Smoke (0x40cc70): a steam vent, after its map object's first int in ticks (+0x20), in view: idle 500 ticks (frames
 		// 0-1), bursting (1-6 once), blowing 500 ticks (6-7; its box −20, −80, 40 × 80 then), dying down (6 back to 0);
-		// landed on it's not hurt and the skater doesn't bounce. Shortcut: its sound
+		// landed on it's not hurt and the skater doesn't bounce. Bursting it hisses (EnemySteam)
 		enum Smoke { SMOKE_TICKS, SMOKE_STAGE };
 
 		void smokeVentCreate(ObjectWorld&, GameObject& object)
@@ -503,6 +541,7 @@ namespace hanatoka::pizzapanic::behaviour
 				{
 					v[SMOKE_STAGE] = 1.0f;
 					v[SMOKE_TICKS] = 0.0f;
+					soundAt(world, object, "EnemySteam", 40000, 4100);
 				}
 				break;
 			case 1:
@@ -528,7 +567,7 @@ namespace hanatoka::pizzapanic::behaviour
 		}
 
 		// Suitcase (0x40d8c0): within the screen's width of the player, frames 0-1 at 0.03, walking between its place and
-		// its point (0.5 a tick); 25 points. Box −25, −40, 50 × 40. Shortcut: its sound
+		// its point (0.5 a tick), its loop (EnemySuitcaseLoop); 25 points. Box −25, −40, 50 × 40
 		enum Suitcase { SUITCASE_SAFE };
 
 		void suitcaseCreate(ObjectWorld&, GameObject& object)	{ ObjectWorld::setBox(object, -25.0f, -40.0f, 50.0f, 40.0f, 4); }
@@ -539,13 +578,14 @@ namespace hanatoka::pizzapanic::behaviour
 				return;
 			ObjectWorld::animate(object, 0.0f, 2.0f, 0.03f);
 			world.walkPath(object, 0.5f);
-			enemyHit(world, object, object.mVars[SUITCASE_SAFE], 25, -20.0f);
+			enemyHit(world, object, object.mVars[SUITCASE_SAFE], 25, "StompGeneral", -20.0f);
+			keepLoopNear(world, object, SoundLoop::Suitcase);
 		}
 
 		// Umbrella (0x40dc80): an umbrella that jumps (2.5 a tick up, frame 1) every 250 ticks on the ground (the first
 		// after its map object's first int more), floats down swaying 25 pixels (0.018 a tick, falling at most 0.2 a tick,
-		// frame 0) with sparkles while rising (_Sparkle every 8 ticks in view); 100 points. Box −25, −60, 50 × 60.
-		// Shortcut: its sounds
+		// frame 0) with sparkles while rising (_Sparkle every 8 ticks in view), each jump sounding (EnemyUmbrella); 100
+		// points. Box −25, −60, 50 × 60
 		enum Umbrella { UMBRELLA_GROUND_TICKS, UMBRELLA_SAFE, UMBRELLA_PHASE, UMBRELLA_SWAY, UMBRELLA_HOME_X };
 
 		void umbrellaCreate(ObjectWorld&, GameObject& object)
@@ -583,9 +623,10 @@ namespace hanatoka::pizzapanic::behaviour
 					v[UMBRELLA_GROUND_TICKS] = 0.0f;
 					object.mSpeedY = -2.5f;
 					object.mFrame = 1.0f;
+					soundAt(world, object, "EnemyUmbrella", 40000, 4100);
 				}
 			}
-			enemyHit(world, object, v[UMBRELLA_SAFE], 100, -40.0f);
+			enemyHit(world, object, v[UMBRELLA_SAFE], 100, "StompGeneral", -40.0f);
 		}
 
 		// _Sparkle (0x40d880): frames 173-181 once at 0.015, then gone
@@ -597,7 +638,9 @@ namespace hanatoka::pizzapanic::behaviour
 
 		// Crab (0x40c850): within the screen's width of the player, walking between its place and its point (0.25 a tick),
 		// frames 0-15 at 0.1, starting again from a random place in the first; it can't be beaten (landed on, it hurts).
-		// Box −25, −30, 50 × 30. Shortcut: its sound
+		// Each round of its frames it clicks (EnemyCrab). Box −25, −30, 50 × 30
+		enum Crab { CRAB_UNUSED, CRAB_UNUSED2, CRAB_CLICKED };
+
 		void crabCreate(ObjectWorld&, GameObject& object)	{ ObjectWorld::setBox(object, -25.0f, -30.0f, 50.0f, 30.0f, 4); }
 
 		void crabTick(ObjectWorld& world, GameObject& object)
@@ -606,7 +649,14 @@ namespace hanatoka::pizzapanic::behaviour
 				return;
 			world.walkPath(object, 0.25f);
 			if (animateOnce(object, 0.0f, 16.0f, 0.1f))
+			{
 				object.mFrame = world.random();
+				if (object.mVars[CRAB_CLICKED] == 0.0f)
+					soundAt(world, object, "EnemyCrab", 38000, 6100);
+				object.mVars[CRAB_CLICKED] = 1.0f;
+			}
+			else
+				object.mVars[CRAB_CLICKED] = 0.0f;
 			object.mDead = false;
 		}
 
@@ -656,10 +706,14 @@ namespace hanatoka::pizzapanic::behaviour
 		}
 
 		// Dog (0x40bb10): walking between its place and its point (0.5 a tick), frames 0-23 at 0.2 inside the update range;
-		// 100 points. Box −30, −50, 60 × 50. Shortcut: its barks (every 200 … 300 ticks)
-		enum Dog { DOG_SAFE };
+		// 100 points; a bark (EnemyDog1 or 2) every 200 … 299 ticks. Box −30, −50, 60 × 50
+		enum Dog { DOG_SAFE, DOG_BARK };
 
-		void dogCreate(ObjectWorld&, GameObject& object)	{ ObjectWorld::setBox(object, -30.0f, -50.0f, 60.0f, 50.0f, 4); }
+		void dogCreate(ObjectWorld&, GameObject& object)
+		{
+			ObjectWorld::setBox(object, -30.0f, -50.0f, 60.0f, 50.0f, 4);
+			object.mVars[DOG_BARK] = 50.0f;
+		}
 
 		void dogTick(ObjectWorld& world, GameObject& object)
 		{
@@ -667,14 +721,22 @@ namespace hanatoka::pizzapanic::behaviour
 			if (!world.isInUpdateRange(object))
 				return;
 			ObjectWorld::animate(object, 0.0f, 24.0f, 0.2f);
-			enemyHit(world, object, object.mVars[DOG_SAFE], 100, -15.0f);
+			enemyHit(world, object, object.mVars[DOG_SAFE], 100, "StompDog", -15.0f);
+			float& bark = object.mVars[DOG_BARK];
+			if (bark > 0.0f)
+			{
+				bark -= 1.0f;
+				return;
+			}
+			bark = float(200 + int32(world.random() * 100.0f));
+			soundAt(world, object, (world.random() < 0.5f) ? "EnemyDog1" : "EnemyDog2", 40000, 4100);
 		}
 
 		// Hedgehog (0x40bcd0): within the screen's width of the player: curled up 500 ticks (frames 16-31 at 0.15, 2 below
 		// its place), then walking between its place and its point (0.25 a tick, frames 0-15 at 0.25, 1 above) 750 ticks,
 		// then one more round of its frames and curled again for 100 … 300 ticks. It can't be beaten (landed on, it
-		// hurts). Box −25, −30, 50 × 30. Shortcut: its sounds
-		enum Hedgehog { HEDGEHOG_TICKS, HEDGEHOG_HOME_Y };
+		// hurts). Curling up it sniffs (EnemySniff1, 2 or 3). Box −25, −30, 50 × 30
+		enum Hedgehog { HEDGEHOG_TICKS, HEDGEHOG_HOME_Y, HEDGEHOG_SNIFFED };
 
 		void hedgehogCreate(ObjectWorld&, GameObject& object)
 		{
@@ -693,6 +755,13 @@ namespace hanatoka::pizzapanic::behaviour
 			{
 				ObjectWorld::animate(object, 16.0f, 16.0f, 0.15f);
 				object.mY = v[HEDGEHOG_HOME_Y] + 2.0f;
+				if (v[HEDGEHOG_SNIFFED] == 0.0f)
+				{
+					const float pick = world.random();
+					soundAt(world, object, (pick < 0.33f) ? "EnemySniff1" : (world.random() < 0.5f) ? "EnemySniff2" : "EnemySniff3",
+						40000, 4100);
+					v[HEDGEHOG_SNIFFED] = 1.0f;
+				}
 			}
 			else if (v[HEDGEHOG_TICKS] < 1250.0f)
 			{
@@ -709,6 +778,7 @@ namespace hanatoka::pizzapanic::behaviour
 					object.mFrame = 22.0f;
 					object.mY = v[HEDGEHOG_HOME_Y] - 2.0f;
 					v[HEDGEHOG_TICKS] = 100.0f + float(int32(world.random() * 200.0f));
+					v[HEDGEHOG_SNIFFED] = 0.0f;
 				}
 			}
 			object.mDead = false;
@@ -764,7 +834,7 @@ namespace hanatoka::pizzapanic::behaviour
 				world.setStoneDrift(object.mX - object.mLastX);
 				world.create(*findObjectType("_StoneParticle"), object.mX, object.mY, false);
 			}
-			enemyHit(world, object, v[SWIRL_SAFE], 50, -30.0f);
+			enemyHit(world, object, v[SWIRL_SAFE], 50, "StompGeneral", -30.0f);
 		}
 
 		// Bumblebee (0x40b4e0): within the screen's width of the player, frames 0-23 at 0.2, along its path at its map
@@ -790,12 +860,13 @@ namespace hanatoka::pizzapanic::behaviour
 				else
 					world.moveAlongPath(object, object.mVars[BEE_SPEED]);
 			}
-			enemyHit(world, object, object.mVars[BEE_SAFE], 75, 0.0f);
+			if (!enemyHit(world, object, object.mVars[BEE_SAFE], 75, "StompBee", 0.0f))
+				keepLoopNear(world, object, SoundLoop::Bee);
 		}
 
 		// Fountain (0x409fa0): FirePost's twin (a platform, list 16, −40, −10, 80 × 10, its jet's top along its path at 0.9
 		// × its map object's first float, drops near the player), its basin (frame 84) at its ground − 106 and the jet
-		// (frame + 2, + 4 three times) clipped above it. Shortcut: its sound
+		// (frame + 2, + 4 three times) clipped above it; its loop (FountainLoop) near
 		enum Fountain { FOUNTAIN_GROUND, FOUNTAIN_SPEED };
 
 		void fountainCreate(ObjectWorld& world, GameObject& object)
@@ -814,6 +885,7 @@ namespace hanatoka::pizzapanic::behaviour
 			ObjectWorld::animate(object, 86.0f, 2.0f, 0.03f);
 			if ((world.getTickCount() & 63) > 62 || world.random() > 0.995f)
 				world.create(*findObjectType("_WaterDrop"), object.mX, object.mY + 5.0f, false);
+			keepLoopNear(world, object, SoundLoop::Fountain);
 		}
 
 		void fountainDraw(const ObjectWorld&, const GameObject& object, const DrawContext& context)
@@ -925,8 +997,8 @@ namespace hanatoka::pizzapanic::behaviour
 
 		// Ball (0x40b670): within the screen's width of the player, falling 0.01 a tick; on a floor squashed (frames 0-7
 		// once at 0.1), then thrown up again at its fastest fall; landed on, stopped. Box −14, −30, 28 × 33 (list 4); it
-		// can't be beaten. Shortcut: its sounds
-		enum Ball { BALL_FASTEST };
+		// can't be beaten. Landing sounds (EnemyBallFloor), thrown up again too (EnemyBallJump)
+		enum Ball { BALL_FASTEST, BALL_SOUNDED };
 
 		void ballCreate(ObjectWorld&, GameObject& object)	{ ObjectWorld::setBox(object, -14.0f, -30.0f, 28.0f, 33.0f, 4); }
 
@@ -938,11 +1010,27 @@ namespace hanatoka::pizzapanic::behaviour
 			object.mSpeedY += 0.01f;
 			object.mY += object.mSpeedY;
 			if (!world.hitFloor(object, true))
-				v[BALL_FASTEST] = std::max(v[BALL_FASTEST], object.mSpeedY);
-			else if (animateOnce(object, 0.0f, 8.0f, 0.1f))
 			{
-				object.mSpeedY = -v[BALL_FASTEST];
-				object.mFrame = 0.0f;
+				v[BALL_FASTEST] = std::max(v[BALL_FASTEST], object.mSpeedY);
+				v[BALL_SOUNDED] = 0.0f;
+			}
+			else
+			{
+				if (animateOnce(object, 0.0f, 8.0f, 0.1f))
+				{
+					object.mSpeedY = -v[BALL_FASTEST];
+					object.mFrame = 0.0f;
+					if (v[BALL_SOUNDED] == 1.0f)
+					{
+						soundAt(world, object, "EnemyBallJump", 43000, 1100);
+						v[BALL_SOUNDED] = 2.0f;
+					}
+				}
+				if (v[BALL_SOUNDED] == 0.0f)
+				{
+					soundAt(world, object, "EnemyBallFloor", 40000, 4100);
+					v[BALL_SOUNDED] = 1.0f;
+				}
 			}
 			if (object.mDead)
 			{
@@ -952,7 +1040,7 @@ namespace hanatoka::pizzapanic::behaviour
 		}
 
 		// Bubble (0x40e370): hidden, it lets a _Bubble rise (10 pixels about its place) every N … 2N ticks, N its map object's
-		// first int. Shortcut: its sound
+		// first int, each with a sound (BubbleInflate)
 		enum BubbleMaker { BUBBLES_WAIT };
 
 		int32 bubbleWait(ObjectWorld& world, const GameObject& object)
@@ -974,11 +1062,12 @@ namespace hanatoka::pizzapanic::behaviour
 			const int32 offset = int32(world.random() * 20.0f - 10.0f);
 			world.create(*findObjectType("_Bubble"), float(offset) + object.mX, object.mY, false);
 			object.mVars[BUBBLES_WAIT] = float(bubbleWait(world, object));
+			soundAt(world, object, "BubbleInflate", 38000, 6100);
 		}
 
 		// _Bubble (0x40e1d0): rising 0.04 … 0.14 a tick, swaying 10 … 20 pixels (0.015 a tick from a random phase), frames
 		// 156-161 once at 0.05; touched by the player, or after 2500 ticks, it pops (162-167 once at 0.07) and is gone. Box
-		// −5, −5, 10 × 10 (list 2). Shortcut: the pop's sound
+		// −5, −5, 10 × 10 (list 2). Touched it pops with a sound (BubblePop)
 		enum Bubble { BUBBLE_TICKS, BUBBLE_POP, BUBBLE_PHASE, BUBBLE_SWAY, BUBBLE_HOME_X, BUBBLE_AMPLITUDE };
 
 		void bubbleCreate(ObjectWorld& world, GameObject& object)
@@ -1006,7 +1095,10 @@ namespace hanatoka::pizzapanic::behaviour
 				object.mY -= object.mSpeedY;
 			}
 			if (nullptr != world.findOverlap(object, 1) && v[BUBBLE_POP] == -1.0f)
+			{
 				v[BUBBLE_POP] = 250.0f;
+				world.playSound("BubblePop", world.soundFrequency(40000, 4100));
+			}
 			if (++v[BUBBLE_TICKS] > 2500.0f && v[BUBBLE_POP] == -1.0f)
 				v[BUBBLE_POP] = 1.0f;
 			if (v[BUBBLE_POP] > 0.0f && animateOnce(object, 162.0f, 6.0f, 0.07f))
@@ -1016,7 +1108,7 @@ namespace hanatoka::pizzapanic::behaviour
 		// Car (0x40ce50): a toy car, once the player has come within the screen's width, driving at its map object's first
 		// float (away from its point; mirrored driving left), frames 0-1 at 0.04, falling 0.03 a tick; a wall or another
 		// car bumps it back (0.4 of its speed, 1 a tick up, three bounces at half, then 100 ticks still) and it drives off
-		// the other way; 100 points. Box −21, −16, 42 × 16. Shortcut: its sounds
+		// the other way (each bump EnemyCarWall); its loop (EnemyCarLoop) while driving; 100 points. Box −21, −16, 42 × 16
 		enum Car { CAR_SAFE, CAR_BOUNCES, CAR_SPEED, CAR_WAIT, CAR_STARTED };
 
 		void carCreate(ObjectWorld& world, GameObject& object)
@@ -1051,6 +1143,7 @@ namespace hanatoka::pizzapanic::behaviour
 				v[CAR_BOUNCES] = 3.0f;
 				object.mSpeedX = -(object.mSpeedX * 0.4f);
 				v[CAR_WAIT] = 100.0f;
+				soundAt(world, object, "EnemyCarWall", 40000, 4100);
 			};
 			if (world.hitLeft(object))
 				bump();
@@ -1082,14 +1175,15 @@ namespace hanatoka::pizzapanic::behaviour
 						object.mMirrored = v[CAR_SPEED] < 0.0f;
 					}
 					object.mSpeedY = 0.0f;
+					keepLoopNear(world, object, SoundLoop::Car);
 				}
 			}
-			enemyHit(world, object, v[CAR_SAFE], 100, 0.0f);
+			enemyHit(world, object, v[CAR_SAFE], 100, "StompCar", 0.0f);
 		}
 
 		// Lawnmower (0x40d600): walking between its place and its point (0.5 a tick); within the screen's width of the
 		// player frames 0-2 at 0.015, its box 75 wide ahead of it (−20 or −55, −35 high), cut grass thrown up now and then
-		// in view (_Grass, 15 %); 50 points (the smoke 15 behind its middle). Shortcut: its sound
+		// in view (_Grass, 15 %), its loop (EnemyMowerLoop); 50 points (the smoke 15 behind its middle)
 		enum Lawnmower { MOWER_SAFE };
 
 		void mowerCreate(ObjectWorld&, GameObject& object)	{ ObjectWorld::setBox(object, -20.0f, -35.0f, 75.0f, 35.0f, 4); }
@@ -1102,10 +1196,11 @@ namespace hanatoka::pizzapanic::behaviour
 			ObjectWorld::animate(object, 0.0f, 3.0f, 0.015f);
 			object.mBox[0] = object.mMirrored ? -20.0f : -55.0f;
 			object.mBox[2] = 75.0f;
-			if (enemyHit(world, object, object.mVars[MOWER_SAFE], 50, -20.0f, object.mMirrored ? 15.0f : -15.0f))
+			if (enemyHit(world, object, object.mVars[MOWER_SAFE], 50, "StompMower", -20.0f, object.mMirrored ? 15.0f : -15.0f))
 				return;
 			if (world.isBoxInView(object) && world.random() > 0.85f)
 				world.create(*findObjectType("_Grass"), object.mX, object.mY - 30.0f, false);
+			keepLoopNear(world, object, SoundLoop::Mower);
 		}
 
 		// _Grass (0x40d800): a blade (frames 122-125 at random) thrown up 1 … 2 a tick, falling 0.02 a tick, for 201 ticks
@@ -1124,7 +1219,7 @@ namespace hanatoka::pizzapanic::behaviour
 		}
 
 		// Biplane (0x40a6c0): along its path (0.8 a tick, facing its way); within the screen's width of the player frames
-		// 0-14 at 0.05; 75 points. Box −22, −11, 44 × 22. Shortcut: its sound
+		// 0-14 at 0.05, its loop (EnemyPlaneLoop); 75 points. Box −22, −11, 44 × 22
 		enum Biplane { PLANE_SAFE };
 
 		void planeCreate(ObjectWorld&, GameObject& object)	{ ObjectWorld::setBox(object, -22.0f, -11.0f, 44.0f, 22.0f, 4); }
@@ -1135,12 +1230,13 @@ namespace hanatoka::pizzapanic::behaviour
 			if (!nearPlayer(world, object))
 				return;
 			ObjectWorld::animate(object, 0.0f, 15.0f, 0.05f);
-			enemyHit(world, object, object.mVars[PLANE_SAFE], 75, 0.0f);
+			if (!enemyHit(world, object, object.mVars[PLANE_SAFE], 75, "StompPlane", 0.0f))
+				keepLoopNear(world, object, SoundLoop::Plane);
 		}
 
 		// Snake (0x40bf40): within the screen's width of the player, resting 50 ticks (frame 0), then slithering between its
-		// place and its point (0.1 a tick) through frames 0-7 once at 0.1, and again; 25 points. Box −45, −12, 90 × 12.
-		// Shortcut: its sound
+		// place and its point (0.1 a tick) through frames 0-7 once at 0.1 (each round EnemySnake), and again; 25 points.
+		// Box −45, −12, 90 × 12
 		enum Snake { SNAKE_TICKS, SNAKE_SAFE };
 
 		void snakeCreate(ObjectWorld&, GameObject& object)	{ ObjectWorld::setBox(object, -45.0f, -12.0f, 90.0f, 12.0f, 4); }
@@ -1156,9 +1252,12 @@ namespace hanatoka::pizzapanic::behaviour
 			{
 				world.walkPath(object, 0.1f);
 				if (animateOnce(object, 0.0f, 8.0f, 0.1f))
+				{
 					v[SNAKE_TICKS] = 0.0f;
+					soundAt(world, object, "EnemySnake", 40000, 4100);
+				}
 			}
-			enemyHit(world, object, v[SNAKE_SAFE], 25, 0.0f);
+			enemyHit(world, object, v[SNAKE_SAFE], 25, "StompSnake", 0.0f);
 		}
 
 		// SwirlNodes (0x40d4b0): a whirlwind (frames 168-169 at 0.04) along its path at its map object's first float,
@@ -1181,7 +1280,7 @@ namespace hanatoka::pizzapanic::behaviour
 				world.setStoneDrift(object.mX - object.mLastX);
 				world.create(*findObjectType("_StoneParticle"), object.mX, object.mY, false);
 			}
-			enemyHit(world, object, object.mVars[NODES_SAFE], 50, -30.0f);
+			enemyHit(world, object, object.mVars[NODES_SAFE], 50, "StompGeneral", -30.0f);
 		}
 
 		// Swing (0x409110): a seat on two ropes from its path's first point (a platform, list 16, 6, 6, 70 × 8; drawn by

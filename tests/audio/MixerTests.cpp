@@ -109,6 +109,20 @@ HANATOKA_TEST(audio_mixer_pan_and_oldest)
 	HANATOKA_CHECK_EQUAL(out[1], 0.5f);
 }
 
+HANATOKA_TEST(audio_mixer_voice_rate)
+{
+	// A voice at twice its sound's rate ends in half the frames
+	auto sound = std::make_shared<PcmSound>();
+	sound->mRate = 1000;
+	sound->mSamples = { 16384, 16384, 16384, 16384 };
+	Mixer mixer;
+	const Mixer::VoiceId voice = mixer.play(sound, 1.0f, false);
+	mixer.setRate(voice, 2000);
+	std::vector<float> out(4, 0.0f);
+	mixer.mixInto(out.data(), 2, 1000);
+	HANATOKA_CHECK(!mixer.isPlaying(voice));
+}
+
 HANATOKA_TEST(audio_module_player_loads_and_refuses)
 {
 	// A ProTracker module: title, 31 empty sample headers, one order, "M.K.", one empty pattern of 64 rows × 4 channels
