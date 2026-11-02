@@ -390,6 +390,7 @@ namespace hanatoka::pizzapanic
 		// Music_Play's tune (0-14) asked for since the last call (−1: none): a map's on its begin (by its name, set when
 		// the fade out ends: 0x433bd0), then the state's when the fade in ends
 		int32 takeTune()								{ return std::exchange(mTune, -1); }
+		void playTune(int32 tune)						{ mTune = tune; }		// Music_Play
 
 		// Obj_DrawAll
 		void draw(Framebuffer& image, const SheetLoader& sheets, int cameraX, int cameraY) const;
@@ -592,6 +593,10 @@ namespace hanatoka::pizzapanic
 	void drawMapHud(const ObjectWorld& world, Framebuffer& image, const ObjectWorld::SheetLoader& sheets);
 
 	void drawEndPanel(const ObjectWorld& world, Framebuffer& image, const ObjectWorld::SheetLoader& sheets);
+
+	// The shop's shutter opening and its wipe out (Shop.cpp; the game's clip rectangle over the objects drawn after
+	// `_Shop`): black over the rest, after the objects
+	void drawShopCover(const ObjectWorld& world, Framebuffer& image);
 
 	// The menus (Menus.cpp): a tick of the loading screen (to the title after 1250 ticks), the title, the options, the
 	// profiles, the help and the end screen (Game_Tick, once the fade is over); their drawing (Game_DrawHud). Shortcuts:

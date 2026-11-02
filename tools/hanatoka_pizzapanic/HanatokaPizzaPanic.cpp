@@ -11,7 +11,7 @@
 *	  hanatoka-pizzapanic sounds <game folder>     every Ogg effect decoded; the music loaded, each tune rendered
 *	  hanatoka-pizzapanic maps <game folder>     every map (layers, objects by type), checked against the tile sets
 *	  hanatoka-pizzapanic map <game folder> <name> one map with every object
-*	  hanatoka-pizzapanic render <game folder> <name> <out.png> [x y]   the map as the game draws it (layers, objects run for a second)
+*	  hanatoka-pizzapanic render <game folder> <name> <out.png> [x y [ticks]]   the map as the game draws it (layers, objects run for a second or the ticks)
 *	                                             at 640 × 480, the camera's top left at x, y (default: on the skater)
 */
 
@@ -51,7 +51,7 @@ namespace
 			"hanatoka-pizzapanic settings <settings.bin>\n"
 			"hanatoka-pizzapanic maps <game folder>\n"
 			"hanatoka-pizzapanic map <game folder> <name>\n"
-			"hanatoka-pizzapanic render <game folder> <name> <out.png> [x y]\n");
+			"hanatoka-pizzapanic render <game folder> <name> <out.png> [x y [ticks]]\n");
 		return 1;
 	}
 
@@ -327,7 +327,7 @@ namespace
 	}
 
 	// A map drawn as the game's view: the layers by the camera, then the objects with their first frames
-	int renderMap(const char* gameFolder, const char* name, const char* output, const char* cameraX, const char* cameraY)
+	int renderMap(const char* gameFolder, const char* name, const char* output, const char* cameraX, const char* cameraY, int ticks)
 	{
 		using namespace hanatoka::pizzapanic;
 		const std::filesystem::path folder = std::filesystem::absolute(gameFolder);
@@ -402,13 +402,15 @@ namespace
 		world.setGameState(gameStateFor(name));
 		world.begin(map, level, 640, 480, sheets);
 		world.setCamera(x, y, true);
-		for (int n = 0; n < 250; ++n)
+		for (int n = 0; n < ticks; ++n)
 			world.tick();
 		world.draw(image, sheets, int(x), int(y));
 		if (level)
 			drawLevelHud(world, image, sheets, int(x), int(y));
 		else if (world.getGameState() == GameState::Map)
 			drawMapHud(world, image, sheets);
+		else if (world.getGameState() == GameState::Shop)
+			drawShopCover(world, image);
 		else
 			drawMenu(world, image, sheets);
 		const size_t drawn = world.getObjects().size();
@@ -440,7 +442,8 @@ int main(int argc, char* argv[])
 		return listMaps(argv[2], nullptr);
 	if (command == "map" && argc == 4)
 		return listMaps(argv[2], argv[3]);
-	if (command == "render" && (argc == 5 || argc == 7))
-		return renderMap(argv[2], argv[3], argv[4], (argc == 7) ? argv[5] : nullptr, (argc == 7) ? argv[6] : nullptr);
+	if (command == "render" && (argc == 5 || argc == 7 || argc == 8))
+		return renderMap(argv[2], argv[3], argv[4], (argc >= 7) ? argv[5] : nullptr, (argc >= 7) ? argv[6] : nullptr,
+			(argc == 8) ? std::atoi(argv[7]) : 250);
 	return usage();
 }

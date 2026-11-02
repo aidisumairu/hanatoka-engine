@@ -23,6 +23,7 @@ add_library(hanatoka_pizzapanic_core STATIC
 	game/Objects.h
 	game/ObjectTypes.cpp
 	game/ObjectTypes.h
+	game/Shop.cpp
 	game/TimeStep.cpp
 	game/TimeStep.h
 	game/WorldMap.cpp)

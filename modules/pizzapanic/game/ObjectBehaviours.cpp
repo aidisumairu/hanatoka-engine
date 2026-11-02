@@ -1792,7 +1792,7 @@ namespace hanatoka::pizzapanic
 	const Behaviour* findBehaviour(std::string_view typeName)
 	{
 		for (const std::span<const Behaviour> table : { std::span<const Behaviour>(BEHAVIOURS), behaviour::levelBehaviours(),
-			behaviour::worldMapBehaviours() })
+			behaviour::worldMapBehaviours(), behaviour::shopBehaviours() })
 			for (const Behaviour& behaviour : table)
 				if (typeName == behaviour.mName)
 					return &behaviour;

@@ -63,16 +63,17 @@ namespace hanatoka::pizzapanic
 		mViewHeight = viewHeight;
 		mMain = map.mLayers.empty() ? MapLayer() : map.mLayers[findMainLayer(map)];
 		mMainLayer = map.mLayers.empty() ? nullptr : &mMain;
-		mCoins = 0;
-		mChiliTaken = false;
-		// Level_Begin: the level's counts reset (the level chosen kept: its slot, a race and its thresholds), Main's
-		// coins counted into the profile, its possible tips 0; a race's end not reached
-		LevelState chosen = std::exchange(mLevelState, LevelState());
-		mLevelState.mNumber = chosen.mNumber;
-		mLevelState.mRace = chosen.mRace;
-		mLevelState.mStarCoins = chosen.mStarCoins;
+		// Level_Begin, a level's: its counts reset (the level chosen kept: its slot, a race and its thresholds), Main's
+		// coins counted into the profile, its possible tips 0; a race's end not reached. Other maps keep the last level's
+		// counts (the shop shows them)
 		if (level)
 		{
+			mCoins = 0;
+			mChiliTaken = false;
+			LevelState chosen = std::exchange(mLevelState, LevelState());
+			mLevelState.mNumber = chosen.mNumber;
+			mLevelState.mRace = chosen.mRace;
+			mLevelState.mStarCoins = chosen.mStarCoins;
 			mLevelState.mCoinsInLevel = int32(std::count_if(mMain.mTiles.begin(), mMain.mTiles.end(),
 				[](uint16 tile) { return tile >= 300 && tile < 312; }));
 			levelValue(LEVEL_COINS) = mLevelState.mCoinsInLevel;
@@ -116,6 +117,8 @@ namespace hanatoka::pizzapanic
 		// Level_Begin, then the map's objects in its order
 		if (level)
 			create(*findObjectType("_DrawDecors"), 0.0f, 0.0f, false);
+		else if (mGameState == GameState::Shop)
+			create(*findObjectType("_Shop"), 0.0f, 0.0f, false);
 		for (const MapObject& object : map.mObjects)
 		{
 			const ObjectType* type = findObjectType(object.mType);
@@ -389,7 +392,11 @@ namespace hanatoka::pizzapanic
 				}
 			}
 			else if (mGameState == GameState::Shop)
-				mTune = 13;
+			{
+				// The tips needed taken 14, a new profile's first visit 8, else 13
+				const LevelState& level = mLevelState;
+				mTune = (level.mTipsNeeded != -1 && level.mTipsNeeded <= level.mTips) ? 14 : mMenu.mShopFirst ? 8 : 13;
+			}
 		}
 	}
 

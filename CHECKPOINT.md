@@ -1,4 +1,4 @@
-# Checkpoint — 2026-11-02 (Pizza Panic: P0 to P3 done; P4 nearly done; P5: the profile kept, the world map whole with the mouse, the menus; next the shop)
+# Checkpoint — 2026-11-02 (Pizza Panic: P0 to P3 done; P4 nearly done; P5: the profile, the world map, the menus, the shop; next the start panel and the pause)
 
 Start here each session. Then [docs/design.md](docs/design.md), [TASKS.md](TASKS.md) and
 [docs/reverse-engineering.md](docs/reverse-engineering.md).
@@ -367,15 +367,30 @@ Exit. The tool's `render` draws the menus. Shortcuts (in the code): the full scr
 the game's own cursor in full screen not drawn. 29 names (487, applied). A test (199 in all).
 
 **To test (the user)**: `pizzapanic.exe` with no `settings.bin` in the user folder: the loading screen for 5 seconds,
-the title; Start: the name panel, type a name, Enter: the help screen, a click: the shop (only its map until the shop is
-written). Start again (`settings.bin` now written): the profiles: hover parts and wait (the hints), rename one, clear
+the title; Start: the name panel, type a name, Enter: the help screen, a click: the shop (the chef's first hint), a
+click: Level01. Start again (`settings.bin` now written): the profiles: hover parts and wait (the hints), rename one, clear
 one (the cross, then yes / no), play one with a score (the world map). Options: drag the volumes (the music changes at
 once), OK. Exit quits. Compare with the original's screens.
 
-1. **P5 next: the shop** (2026-11-02): `Shop_Func` 0x413c90, `SkaterShop_Func` 0x415780, `_ShopCoin`; its tunes 14 / 8
-   (0x911e24, `MenuState::mShopFirst`; the help sets the tips needed −1 for it); its results in the profile (money,
-   tips, chili, served, the stars kept). Also: the level's start panel (`Level_StartPanel` 0x411580 and its drawing in
-   `Level_DrawHud`), the pause (`Pause_Update`, `Pause_Draw`: back to the map, the main menu).
+**P5, the shop (2026-11-02)**: `game/Shop.cpp`: `_Shop` (made on the Shop map) keeps the level's result at its best
+(stored as the star count: 2 all tips, 3 all coins, 4 the chili), sums the money, steps a new profile's hint; the screen
+black, then a shutter opening from the middle at tick 380; `_SkaterShop` rolls in eased, throws the tips onto the counter
+as `_ShopCoin`s (each bursting into sparks); the chef idles and babbles, then cheers (or tries again) with tune 8; the
+summary scrolls up in its window: delivered (a star), the tips counted with their coin row (all: a star), the pickups
+counted with theirs (all: a star), the chili, the verdict, the four stars blinking and bursting as won; a click skips
+to the end, then wipes the screen to the world map (a new profile's first visit: Level01). Failed: "Level failed!" and
+the tips needed; a new profile: the chef's hint (text 68 +, wrapped). Other maps now keep the last level's counts (the
+shop shows them); the shop's fade-in tune (14 / 8 / 13). The tool's `render` takes a tick count. Shortcut: the shop's
+globals in Shop.cpp (one shop at a time). 9 names (496, applied). A test (200 in all).
+
+**To test (the user)**: play Level01 to the exit: the shop: black, the shutter opens, the skater rolls in and throws
+the tips, the chef cheers, the summary counts up with its stars; click: the screen wipes to the world map. Fail a level
+(too few tips): "Level failed!". A new profile: the help, then the shop's first hint, then Level01. Compare the timing
+and sounds with the original.
+
+1. **P5 next: the level's start panel and the pause** (2026-11-02): `Level_StartPanel` 0x411580 and its drawing in
+   `Level_DrawHud`; the pause (`Pause_Update`, `Pause_Draw`: continue, restart, back to the map, the main menu: texts
+   6-10); the end screen's way in checked; then every level compared with the original (P5's last task).
 
 Known so far (first look, 2026-10-28): `PizzaPanic.exe` 311 KB, not packed, linked 2007-01-30, imports DirectDraw,
 FMOD 3 (`fmod.dll` beside it), winmm; data loose: `Maps/` (72: Level01-47 without 38-40, Race51-69, the menus),

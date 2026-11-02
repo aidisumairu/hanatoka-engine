@@ -167,6 +167,8 @@ namespace hanatoka::pizzapanic
 			drawLevelHud(mObjects, image, mSheets, int(cameraX), int(cameraY));
 		else if (mObjects.getGameState() == GameState::Map)
 			drawMapHud(mObjects, image, mSheets);
+		else if (mObjects.getGameState() == GameState::Shop)
+			drawShopCover(mObjects, image);
 		else
 			drawMenu(mObjects, image, mSheets);
 		mObjects.drawFade(image, mSheets);

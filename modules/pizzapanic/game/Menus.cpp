@@ -272,8 +272,8 @@ namespace hanatoka::pizzapanic
 			}
 		}
 
-		// 0x413470: on to the shop (a new profile: its states seen; the shop's tips needed −1 when the shop is written)
-		// or back to the title
+		// 0x413470: on to the shop (a new profile: its states seen, no tips needed: the chef's hints) or back to the
+		// title
 		void helpTick(ObjectWorld& world)
 		{
 			if (!anyKeyOrClick(world))
@@ -282,6 +282,7 @@ namespace hanatoka::pizzapanic
 			if (menu.mHelpToShop)
 			{
 				world.setProfile(menu.mProfile);
+				world.getLevel().mTipsNeeded = -1;
 				world.leaveMap("Shop");
 			}
 			else

@@ -777,3 +777,46 @@ HANATOKA_TEST(Objects_Menus)
 	world.tick();
 	HANATOKA_CHECK(!world.getMenu().mConfirmClear && fifth.mName == "PLAYER 5" && fifth.mValues[VALUE_SCORE] == 0);
 }
+
+HANATOKA_TEST(Objects_Shop)
+{
+	// Level 3 left with every tip (6 of 6), all its 4 coins and the chili: the shop keeps 4 stars, sums the money,
+	// counts the summary to 4 stars, and a click at its end wipes to the world map
+	MapFile empty;
+	ObjectWorld world;
+	world.getSettings() = makeDefaultSettings("PLAYER");
+	world.setProfile(0);
+	SettingsProfile& profile = world.getProfile();
+	profile.mLevels[LEVEL_STATE][3] = 1;
+	profile.mLevels[LEVEL_TIPS_POSSIBLE][3] = 6;
+	profile.mLevels[LEVEL_COINS][3] = 4;
+	profile.mLevels[LEVEL_TIPS][5] = 10;
+	LevelState& level = world.getLevel();
+	level.mNumber = 3;
+	level.mTips = 6;
+	level.mTipsNeeded = 6;
+	level.mCoinsInLevel = 4;
+	for (int n = 0; n < 4; ++n)
+		world.addCoin();
+	world.setChiliTaken();
+	world.setGameState(GameState::Shop);
+	world.begin(empty, false, 640, 480, [](const std::string&) -> const GfxImage* { return nullptr; });
+	HANATOKA_CHECK(profile.mLevels[LEVEL_TIPS][3] == 6 && profile.mLevels[LEVEL_BEST_COINS][3] == 4 && profile.mLevels[LEVEL_CHILI][3] == 1);
+	HANATOKA_CHECK_EQUAL(profile.mValues[VALUE_MONEY], 16);
+	const GameObject* shop = nullptr;
+	for (const GameObject& object : world.getObjects())
+		if (object.mType->mName == "_Shop")
+			shop = &object;
+	HANATOKA_CHECK(nullptr != shop);
+	for (int n = 0; n < 20000 && shop->mVars[2] < 12.0f; ++n)
+		world.tick();
+	HANATOKA_CHECK(shop->mVars[2] == 12.0f && shop->mVars[13] == 4.0f);
+	for (int n = 0; n < 2000; ++n)
+		world.tick();
+	world.setMouse(10.0f, 10.0f, true, true);
+	world.tick();
+	std::string next;
+	for (int n = 0; n < 3000 && next.empty(); ++n)
+		next = (world.tick(), world.takePendingMap());
+	HANATOKA_CHECK_EQUAL(next, std::string("Map"));
+}

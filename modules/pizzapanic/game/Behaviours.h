@@ -165,5 +165,6 @@ namespace hanatoka::pizzapanic::behaviour
 	std::span<const Behaviour> levelBehaviours();
 	// The types of WorldMap.cpp
 	std::span<const Behaviour> worldMapBehaviours();
+	std::span<const Behaviour> shopBehaviours();
 
 }
