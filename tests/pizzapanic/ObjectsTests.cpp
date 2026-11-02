@@ -475,3 +475,35 @@ HANATOKA_TEST(Objects_LevelMessages)
 	}
 	HANATOKA_CHECK(down > 99 && down < 103 && level.mMessageTicks == -1);
 }
+
+HANATOKA_TEST(Objects_Fade)
+{
+	// Leaving a level: faded out (0.2 a tick from 24 until the last cell, 18 behind, is black), the map switched to
+	// with tune 12 on its begin, faded in, then the world map's tune
+	MapFile map;
+	ObjectWorld world;
+	world.begin(map, true, 640, 480, [](const std::string&) { return nullptr; });
+	world.leaveMap("Map");
+	HANATOKA_CHECK(world.isFading());
+	int ticks = 0;
+	std::string next;
+	while (next.empty() && ticks < 1000)
+	{
+		world.tick();
+		++ticks;
+		next = world.takePendingMap();
+	}
+	HANATOKA_CHECK_EQUAL(next, std::string("Map"));
+	HANATOKA_CHECK(ticks >= 209 && ticks <= 211);
+	world.setGameState(gameStateFor(next));
+	world.begin(map, false, 640, 480, [](const std::string&) { return nullptr; });
+	HANATOKA_CHECK_EQUAL(world.takeTune(), 12);
+	while (world.isFading() && ticks < 2000)
+	{
+		world.tick();
+		++ticks;
+	}
+	HANATOKA_CHECK(!world.isFading());
+	HANATOKA_CHECK_EQUAL(world.takeTune(), 1);
+	HANATOKA_CHECK(gameStateFor("Shop") == GameState::Shop && gameStateFor("Race51") == GameState::Level);
+}

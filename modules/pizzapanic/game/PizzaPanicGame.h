@@ -81,6 +81,7 @@ namespace hanatoka::pizzapanic
 		audio::Mixer mMixer;
 		std::unique_ptr<GameSounds> mSounds;		// the objects', through mMixer
 		audio::ModulePlayer mMusic;
+		int32 mTune = -1;							// Music_Play's last
 		std::vector<float> mAudioBuffer;
 		double mAudioFrames = 0.0;					// the frame's share of samples, the fraction carried over
 	};

@@ -375,8 +375,9 @@ namespace hanatoka::pizzapanic
 		// edge; it lands on floors and platforms, riding them; it takes the coins at six points of its box. The enemies
 		// (list 4) above its ground: one whose top is more than 10 pixels above its feet hurts it (500 ticks blinking, 250
 		// safe, a tip lost); else it lands on them (they're gone, it bounces off; a hedgehog or crab hurts all the same).
-		// Shortcuts, until their parts are read or written: the subway's fall and the place it comes back, a race (its
-		// running start, a hit sending it back to the world map), the level's end (0x911e1c), the
+		// Once the exit is reached it skates off the view's right side to the shop. Shortcuts, until their parts are read
+		// or written: the subway's fall and the place it comes back, a race (its running start, a hit sending it back to
+		// the world map, its end panel: 0x911e1c), the
 		// cheats, the mouse (its steering and buttons), the subway's splash
 		enum Skater { SKATER_DUCKING, SKATER_JUMP_HOLD, SKATER_PUSHING, SKATER_PUSHES, SKATER_ON_GROUND, SKATER_LAST_FRAME,
 			SKATER_BUMPED, SKATER_LEAN, SKATER_Y_BEFORE, SKATER_HURT, SKATER_STEERED = 13, SKATER_STOPPED };
@@ -522,6 +523,9 @@ namespace hanatoka::pizzapanic
 			}
 			if (v[SKATER_STOPPED] != 0.0f && std::abs(lean) > 128.0f)
 				v[SKATER_STOPPED] = 0.0f;
+			// The exit reached: leaning right all the way (it skates off)
+			if (level.mExitReached)
+				lean = maxLean;
 			v[SKATER_LEAN] = lean;
 
 			// The speed: towards lean / 256 (0.01 + 0.005 of that a tick) while leaning past pushLean, else slowing 0.008 a
@@ -596,8 +600,14 @@ namespace hanatoka::pizzapanic
 			if (world.hitLeft(object) || object.mBox[0] + object.mX <= 0.0f)
 				skaterBounce(object);
 			const float viewRight = float(world.getViewWidth()) + world.getCameraX();
+			// The exit open: off the view's right side to the shop
 			if (world.hitRight(object) || object.mBox[2] + object.mBox[0] + object.mX >= viewRight)
-				skaterBounce(object);
+			{
+				if (!level.mExitReached)
+					skaterBounce(object);
+				else if (!world.isFading())
+					world.leaveMap("Shop");
+			}
 			v[SKATER_Y_BEFORE] = object.mY;
 			object.mY += object.mSpeedY;
 			if (world.hitCeiling(object))

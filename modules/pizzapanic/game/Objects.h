@@ -40,6 +40,7 @@ namespace hanatoka::pizzapanic
 
 	inline constexpr size_t MAX_OBJECTS = 512;		// Obj_Create's pool
 	inline constexpr const char* SPRITES_GFX = "Graphics/Sprites.gfx";		// the sheet most types draw from (0x8fc638)
+	inline constexpr const char* SYSTEM_GFX = "Graphics/System.gfx";		// the fonts, the HUD, the fade (0x903308)
 
 	// The buttons (Game_ViewDraw's 0x915208 held, 0x9149ec pressed): the keys from the settings, by default the cursor
 	// keys, shift, control and space
@@ -209,6 +210,10 @@ namespace hanatoka::pizzapanic
 	// The looping sounds a level keeps going (0x9032bc: Snd_ResetLoops' order), each at its nearest maker's distance
 	enum class SoundLoop { Saw, Drill, Car, Mower, Bee, Plane, Cart, Suitcase, Fountain, Count };
 
+	// g_gameState (0x9032e0), by the map's name (0x4168b0, from Level_Begin): any map not named here is a level
+	enum class GameState { Level, Map, Loading, Trial, Title, Options, Profiles, Shop, Help, End };
+	GameState gameStateFor(std::string_view mapName);
+
 	// Null for a type whose function isn't written yet (it stays as made: its first frame)
 	const Behaviour* findBehaviour(std::string_view typeName);
 
@@ -267,6 +272,21 @@ namespace hanatoka::pizzapanic
 		void muteLoops();
 		// The skater's rolling sound's channel (0x433b90), the train's (0x433b94)
 		int32& rollChannel()							{ return mRollChannel; }
+
+		// The map's state (gameStateFor; Level when not set)
+		void setGameState(GameState state)				{ mGameState = state; }
+		GameState getGameState() const					{ return mGameState; }
+
+		// Game_LeaveMap (0x402390): the loops muted, the screen faded out (a 20 × 15 grid of System.gfx's frames 483 …
+		// 459, each cell later by its place); then Fade_Update (0x402550) has the map switched to (takePendingMap: the
+		// game calls begin, which the fade outlasts) and fades in. Shortcut: a level's result kept in the profile
+		void leaveMap(std::string_view next);
+		std::string takePendingMap()					{ return std::exchange(mPendingMap, std::string()); }
+		bool isFading() const							{ return mFadeState != 0; }
+		void drawFade(Framebuffer& image, const SheetLoader& sheets) const;		// 0x4027d0, over everything
+		// Music_Play's tune (0-14) asked for since the last call (−1: none): a map's on its begin (by its name, set when
+		// the fade out ends: 0x433bd0), then the state's when the fade in ends
+		int32 takeTune()								{ return std::exchange(mTune, -1); }
 
 		// Obj_DrawAll
 		void draw(Framebuffer& image, const SheetLoader& sheets, int cameraX, int cameraY) const;
@@ -360,6 +380,8 @@ namespace hanatoka::pizzapanic
 		int32 tileSides(int column, int row) const;		// Main's tile's; outside the layer 0
 		void updateLoops();								// Snd_UpdateLoops (0x402210): one loop a tick
 		void levelMessages();							// Level_Messages (0x403600)
+		void updateFade();								// Fade_Update (0x402550)
+		bool isFadeDone() const;						// 0x4027d0's 0x8fc6b8: every cell at the fade's end
 
 	private:
 		std::list<GameObject> mObjects;				// in drawing order
@@ -393,6 +415,17 @@ namespace hanatoka::pizzapanic
 		uint32 mNextSplash = 0;
 		SoundOut* mSoundOut = nullptr;
 		const std::vector<std::string>* mWords = nullptr;
+		GameState mGameState = GameState::Level;
+		int32 mFadeState = 0;						// g_fadeState (0x911e50): 2 out, 1 in, 0 none
+		float mFade = 0.0f;							// 0x911e54
+		float mFadeAcross = 0.0f;					// 0x9035a0, 0x9035a8: each cell's lag by its column and row
+		float mFadeDown = 0.0f;
+		bool mFadeSwitched = false;					// 0x911e58: the map switched by the fade (cleared by begin)
+		std::string mNextMap;						// g_nextMap
+		std::string mPendingMap;
+		int32 mTune = -1;
+		int32 mTuneOnBegin = -1;					// 0x433bd0
+		int32 mLevelTune = 0;						// 0x911dbc: the levels' tunes in turn
 		std::array<int32, size_t(SoundLoop::Count)> mLoopChannels { -1, -1, -1, -1, -1, -1, -1, -1, -1 };		// 0x90b1dc (−1: not playing)
 		std::array<int32, size_t(SoundLoop::Count)> mLoopNearest { 999, 999, 999, 999, 999, 999, 999, 999, 999 };		// 0x8fc690 (999: none)
 		uint32 mNextLoop = 0;						// 0x8fc6f0

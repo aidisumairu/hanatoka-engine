@@ -388,7 +388,7 @@ namespace
 				drawLayer(image, layer, *tiles, int(lx), int(ly));
 			}
 		}
-		const bool level = std::string_view(name).starts_with("Level") || std::string_view(name).starts_with("Race");
+		const bool level = gameStateFor(name) == GameState::Level;
 		// The objects made and run for a second (250 ticks), then drawn
 		const ObjectWorld::SheetLoader sheets = load;
 		ObjectWorld world;

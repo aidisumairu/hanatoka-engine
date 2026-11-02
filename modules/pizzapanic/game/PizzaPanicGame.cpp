@@ -1,6 +1,7 @@
 #include "pizzapanic/game/PizzaPanicGame.h"
 #include "pizzapanic/game/DevPanels.h"
 #include "pizzapanic/game/MapView.h"
+#include "pizzapanic/formats/Sound.h"
 #include "pizzapanic/formats/WordList.h"
 #include "hanatoka/app/Application.h"
 
@@ -33,6 +34,13 @@ namespace hanatoka::pizzapanic
 		mSheets = [this](const std::string& path) { return loadGfx(path); };
 		mSounds = std::make_unique<GameSounds>(mMixer, gameFolder);
 		mObjects.setSoundOut(mSounds.get());
+		// The music: the one module, looping; its tunes are start orders (Music_Play)
+		if (const std::optional<std::vector<uint8>> music = file::readBinary(gameFolder / MUSIC_FILE))
+		{
+			std::string musicError;
+			if (!mMusic.load(*music, true, musicError))
+				HANAHANU_LOG_ERROR("Music {}: {}", MUSIC_FILE, musicError);
+		}
 
 		// Settings_Read: settings.bin in the user folder, else the defaults (the profiles named after text 21)
 		const std::optional<std::vector<uint8>> words = file::readBinary(gameFolder / "wordlist.txt");
@@ -77,12 +85,14 @@ namespace hanatoka::pizzapanic
 		}
 		mMap = std::move(map);
 		mMapName = name;
-		// shortcut: a level by its name (Level*, Race*), until Fade_Update's states are read; only levels make _DrawDecors
-		const bool level = name.starts_with("Level") || name.starts_with("Race");
-
+		// The game's state by the map's name (any other map a level); only levels make _DrawDecors
+		const GameState gameState = gameStateFor(name);
+		const bool level = gameState == GameState::Level;
+		mObjects.setGameState(gameState);
 		mObjects.begin(mMap, level, 640, 480, mSheets);
 		LevelState& state = mObjects.getLevel();
-		state.mRace = name.starts_with("Race");
+		state.mRace = level && name.starts_with("Race");
+		// shortcut: the level's number from its name, until the world map sets it
 		if (name.starts_with("Level"))
 			state.mNumber = std::atoi(name.c_str() + 5);
 		mHeld = 0;
@@ -127,9 +137,10 @@ namespace hanatoka::pizzapanic
 		}
 		// The objects after the last layer (g_objectLayer)
 		mObjects.draw(image, mSheets, int(cameraX), int(cameraY));
-		// Game_DrawHud
+		// Game_DrawHud, the fade over all
 		if (mObjects.isLevel())
 			drawLevelHud(mObjects, image, mSheets, int(cameraX), int(cameraY));
+		mObjects.drawFade(image, mSheets);
 	}
 
 	void PizzaPanicGame::runFrame(app::FrameContext& context)
@@ -156,13 +167,17 @@ namespace hanatoka::pizzapanic
 		}
 		mObjects.setButtons(held, held & ~mHeld);
 		mHeld = held;
-		const bool exitReached = mObjects.getLevel().mExitReached;
 		for (uint32 n = 0; n < mTicks; ++n)
 			mObjects.tick();
-		// shortcut: the level's end (0x8fc6fc: the end panel, the fade to the world map) only logged
-		if (!exitReached && mObjects.getLevel().mExitReached)
-			HANAHANU_LOG_INFO("Map {}: the exit reached, {} customers served, {} tips", mMapName,
-				mObjects.getLevel().mDelivered, mObjects.getLevel().mTips);
+		// The fade's map switch (applied next frame, as Map_ApplyPending), the tune asked for (Music_Play: the same again
+		// does nothing)
+		if (std::string next = mObjects.takePendingMap(); !next.empty())
+			mPendingMap = std::move(next);
+		if (const int32 tune = mObjects.takeTune(); tune >= 0 && tune < int32(MUSIC_TUNE_ORDERS.size()) && tune != mTune)
+		{
+			mTune = tune;
+			mMusic.setOrder(MUSIC_TUNE_ORDERS[size_t(tune)]);
+		}
 
 		drawView(*context.mImage);
 

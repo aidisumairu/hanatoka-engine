@@ -44,6 +44,10 @@ namespace hanatoka::pizzapanic
 	void ObjectWorld::begin(const MapFile& map, bool level, int viewWidth, int viewHeight, const SheetLoader& sheets)
 	{
 		mObjects.clear();
+		// Level_Begin: the map's tune; the fade's switch done
+		mFadeSwitched = false;
+		if (mTuneOnBegin >= 0)
+			mTune = std::exchange(mTuneOnBegin, -1);
 		// Game_LeaveMap's Snd_MuteLoops, Level_Begin's Snd_ResetLoops
 		muteLoops();
 		resetLoops();
@@ -192,11 +196,118 @@ namespace hanatoka::pizzapanic
 		// shortcut: the subway train's sounds (TrainLoop, TrainWagon1) with the subway
 		if (mLevel)
 			updateLoops();
+		updateFade();
 		// Camera_Set: kept in Main
 		if (nullptr != mMainLayer)
 			std::tie(mCameraX, mCameraY) = clampScroll(*mMainLayer, mCameraX, mCameraY, mViewWidth, mViewHeight);
 		mPressed = 0;
 		++mTickCount;
+	}
+
+	GameState gameStateFor(std::string_view mapName)
+	{
+		static constexpr std::pair<std::string_view, GameState> STATES[] = { { "Map", GameState::Map },
+			{ "Loading", GameState::Loading }, { "Trial", GameState::Trial }, { "Title", GameState::Title },
+			{ "Options", GameState::Options }, { "Profiles", GameState::Profiles }, { "Help", GameState::Help },
+			{ "Shop", GameState::Shop }, { "End", GameState::End } };
+		for (const auto& [name, state] : STATES)
+			if (mapName == name)
+				return state;
+		return GameState::Level;
+	}
+
+	void ObjectWorld::leaveMap(std::string_view next)
+	{
+		mFadeState = 2;
+		mFade = 24.0f;
+		mFadeAcross = 0.6f;
+		mFadeDown = 0.5f;
+		muteLoops();
+		mNextMap = next;
+	}
+
+	namespace
+	{
+		// 0x4027d0: a cell's frame of System.gfx, 459 (black) … 483 (clear)
+		float fadeFrame(float fade, float across, float down, int column, int row)
+		{
+			const float frame = fade + 459.0f + float(int32(float(column) * across + float(row) * down));
+			return (frame >= 483.0f) ? 483.0f : (frame <= 459.0f) ? 459.0f : frame;
+		}
+	}
+
+	bool ObjectWorld::isFadeDone() const
+	{
+		const float end = (mFadeState == 1) ? 483.0f : 459.0f;
+		for (int row = 0; row < 15; ++row)
+			for (int column = 0; column < 20; ++column)
+				if (fadeFrame(mFade, mFadeAcross, mFadeDown, column, row) != end)
+					return false;
+		return true;
+	}
+
+	void ObjectWorld::drawFade(Framebuffer& image, const SheetLoader& sheets) const
+	{
+		const GfxImage* system = sheets(SYSTEM_GFX);
+		if (mFadeState == 0 || nullptr == system)
+			return;
+		for (int row = 0; row < 15; ++row)
+			for (int column = 0; column < 20; ++column)
+				drawSprite(image, *system, int(fadeFrame(mFade, mFadeAcross, mFadeDown, column, row)), float(column * 32),
+					float(row * 32), 0.0f, 0.0f, false, 0, 0);
+	}
+
+	void ObjectWorld::updateFade()
+	{
+		if (mFadeState == 2)
+			mFade -= 0.2f;
+		else if (mFadeState == 1)
+			mFade += 0.2f;
+		// In the shop a fade is over at once until the fade itself switched to it
+		const bool done = (mGameState == GameState::Shop && !mFadeSwitched) || (mFadeState != 0 && isFadeDone());
+		if (!done)
+			return;
+		if (mFadeState == 2)
+		{
+			// Black: the map switched to, its tune by its name (the shop's kept), then the fade in
+			mFadeState = 1;
+			mFadeAcross = -mFadeAcross;
+			mFadeDown = -mFadeDown;
+			mFade = 0.0f;
+			mPendingMap = mNextMap;
+			mFadeSwitched = true;
+			const GameState next = gameStateFor(mNextMap);
+			if (mNextMap.starts_with("Title"))
+				mTuneOnBegin = 5;
+			else if (mNextMap.starts_with("Help"))
+				mTuneOnBegin = 6;		// shortcut: 5 when 0x911e20 is set (to read)
+			else if (next == GameState::Options || next == GameState::Profiles)
+				mTuneOnBegin = 7;
+			else if (mNextMap.starts_with("End"))
+				mTuneOnBegin = 10;
+			else if (!mNextMap.starts_with("Shop"))
+				mTuneOnBegin = 12;
+		}
+		else if (mFadeState == 1)
+		{
+			// Faded in: the world map's tune, a level's in turn (a race's its own), the shop's (shortcut: 13, until it is read)
+			mFadeState = 0;
+			if (mGameState == GameState::Map)
+				mTune = 1;
+			else if (mGameState == GameState::Level)
+			{
+				static constexpr int32 LEVEL_TUNES[] = { 2, 3, 9 };
+				if (mLevelState.mRace)
+					mTune = 4;
+				else
+				{
+					mTune = LEVEL_TUNES[mLevelTune];
+					mLevelTune = (mLevelTune + 1) % 3;
+				}
+			}
+			else if (mGameState == GameState::Shop)
+				mTune = 13;
+		}
 	}
 
 	void ObjectWorld::levelMessages()

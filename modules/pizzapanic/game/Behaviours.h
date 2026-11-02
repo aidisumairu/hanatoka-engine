@@ -41,7 +41,6 @@ namespace hanatoka::pizzapanic::behaviour
 
 	// 0x421870, 0x4218c0: text in a sheet's frames (System.gfx, 0x903308; its fonts from their first frame: 1, 225 …),
 	// a character's frame its code − 32 + first, each frame's rectangle at its offset, the next at its full width on
-	inline constexpr const char* SYSTEM_GFX = "Graphics/System.gfx";
 
 	inline int textWidth(const GfxImage& font, std::string_view text, int first)
 	{

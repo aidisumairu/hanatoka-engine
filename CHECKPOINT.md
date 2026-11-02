@@ -275,6 +275,16 @@ also on levels already done (no profiles yet). 3 names. A test (193 in all). **T
 name slides up at the bottom after a moment; run into an enemy: "OUCH"-style text 2 blinks over the skater; Level01's
 chili and last customer show their texts.
 
+**P4, leaving a level (2026-11-02)**: the game's state by the map's name (`Game_StateFromMap`: Map, Loading, Trial,
+Title, Options, Profiles, Shop, Help, End; any other map a level: replaces the "Level*/Race*" shortcut); `Game_LeaveMap`
+and `Fade_Update` / `Fade_Draw` (the 20 × 15 grid of System.gfx 459-483, cells lagging by their place; the map switched
+when black, then the fade in; at once in the shop); the music (`Music_Play`: the module loaded at the start, a map's tune
+on its begin and the state's when faded in). The exit reached, the skater leans right all the way and, off the view's
+right side, the level fades to `Shop` (as the original: the shop between levels). Shortcuts: the level's result in the
+profile (no profiles yet), the shop's own tunes (14, 8). 2 names. A test (194 in all). **To test (the user)**:
+`-map=Level01`: serve both customers, touch the exit: the skater skates off right, the screen fades out in a sweep of
+tiles and in on the shop (still only its map); the music: a level's tune after the fade in, the shop's.
+
 1. **P4 next**: the subway's fall (`Tiles2`, the place the skater comes back to); the level's end (0x8fc6fc:
    `Level_SetDone`, the end panel with `_StarParticles`, the fade back to the world map); the level's texts
    (`Level_Messages`, the message above the player); the start panel. Then P5's world map (its objects above) and shop.
