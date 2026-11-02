@@ -272,7 +272,7 @@ gulls' cries quieter further off, a saw's or drill's loop fading in as the skate
 (50) and the last pizza's (51) with their chimes 400 ticks later; the text over the skater (`Game_DrawHud`: hurt 2, the
 exit open 5, blinking with a blip; sped up 4). `ObjectWorld::setWords`; the tool's `render` shows them. Shortcut: the hint
 also on levels already done (no profiles yet). 3 names. A test (193 in all). **To test (the user)**: `-map=Level05`: its
-name slides up at the bottom after a moment; run into an enemy: "OUCH"-style text 2 blinks over the skater; Level01's
+name slides up at the bottom after a moment; run into an enemy: "PLAYER HIT" (text 2) blinks over the skater; Level01's
 chili and last customer show their texts.
 
 **P4, leaving a level (2026-11-02)**: the game's state by the map's name (`Game_StateFromMap`: Map, Loading, Trial,
