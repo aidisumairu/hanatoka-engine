@@ -12,16 +12,20 @@
 namespace hanatoka::pizzapanic
 {
 
+	SettingsProfile makeDefaultProfile(std::string_view defaultName, size_t number)
+	{
+		SettingsProfile profile;
+		profile.mName = std::format("{} {}", defaultName, number + 1);
+		profile.mLevels[0].fill(-1);
+		profile.mObstacles.fill(-1);
+		return profile;
+	}
+
 	SettingsFile makeDefaultSettings(std::string_view defaultName)
 	{
 		SettingsFile settings;
 		for (size_t n = 0; n < SETTINGS_PROFILES; ++n)
-		{
-			SettingsProfile& profile = settings.mProfiles[n];
-			profile.mName = std::format("{} {}", defaultName, n + 1);
-			profile.mLevels[0].fill(-1);
-			profile.mObstacles.fill(-1);
-		}
+			settings.mProfiles[n] = makeDefaultProfile(defaultName, n);
 		return settings;
 	}
 

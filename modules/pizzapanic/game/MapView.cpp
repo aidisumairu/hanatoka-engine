@@ -167,6 +167,18 @@ namespace hanatoka::pizzapanic
 		}
 	}
 
+	void blitImage(Framebuffer& image, const GfxImage& sheet)
+	{
+		const int width = std::min(image.getWidth(), int(sheet.mWidth));
+		for (int y = 0; y < std::min(image.getHeight(), int(sheet.mHeight)); ++y)
+		{
+			uint32* out = image.getRow(y);
+			const uint8* in = &sheet.mPixels[size_t(y) * sheet.mWidth * 4];
+			for (int x = 0; x < width; ++x, in += 4)
+				out[x] = (uint32(in[0]) << 16) | (uint32(in[1]) << 8) | in[2];
+		}
+	}
+
 	void drawBox(Framebuffer& image, const GfxImage& sheet, int x, int y, int width, int height, int first, int stride)
 	{
 		const auto size = [&](int frame) -> std::pair<int, int>

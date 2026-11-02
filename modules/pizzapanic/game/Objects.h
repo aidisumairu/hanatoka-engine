@@ -247,6 +247,28 @@ namespace hanatoka::pizzapanic
 		mutable bool mStarBlink = false;			// 0x911e40: a stars obstacle named: the HUD's star blinks
 	};
 
+	// The menus' (Game_Tick's states 2-6, 8, 9: Menus.cpp): the name typed (0x90332c, into 0x90e4fc; 0x903328 the
+	// length last checked), the profiles screen's clear asked (0x903464), the ticks the mouse stayed put there
+	// (0x911ea4, at 0x911ea8, 0x911eac), the options' slider held (0x911eb0: 1 music, 2 effects); kept across maps: no
+	// settings.bin read (0x911e18: Play names the first profile), the help screen leads to the shop (0x911e20: a new
+	// profile), the shop's first visit (0x911e24)
+	struct MenuState
+	{
+		bool mTyping = false;
+		std::string mTyped;
+		size_t mTypedChecked = 0;
+		bool mConfirmClear = false;
+		int32 mStill = 0;
+		float mStillX = 0.0f;
+		float mStillY = 0.0f;
+		int32 mSlider = 0;
+		size_t mProfile = 0;						// the profile the screen acts on (0x911dc0 while it is hovered)
+		bool mFirstRun = false;
+		bool mHelpToShop = false;
+		bool mShopFirst = false;
+		bool mQuit = false;							// 0x41e130: the game asked to end
+	};
+
 	// 0x433bcc: the delivery's rating, only ever 3 in 1.02 (the pizza's frame 15 − it, the receipt's lines, 5 coins at 3)
 	inline constexpr int32 DELIVERY_RATING = 3;
 
@@ -297,10 +319,15 @@ namespace hanatoka::pizzapanic
 		uint32 getPressed() const						{ return mPressed; }
 		// The mouse in the view (0x912878, 0x91287c) and the left button pressed this frame (View_MousePressed: seen by
 		// the frame's first tick only)
-		void setMouse(float x, float y, bool pressed)	{ mMouseX = x; mMouseY = y; mMousePressed = pressed; }
+		void setMouse(float x, float y, bool pressed, bool held = false)	{ mMouseX = x; mMouseY = y; mMousePressed = pressed; mMouseHeld = held; }
 		float getMouseX() const							{ return mMouseX; }
 		float getMouseY() const							{ return mMouseY; }
 		bool isMousePressed() const						{ return mMousePressed; }
+		bool isMouseHeld() const						{ return mMouseHeld; }		// View_MouseHeld
+		// The keys typed this frame as characters, Enter '\r', Escape '\x1b', backspace '\b' (the name typing's;
+		// seen by the frame's first tick only)
+		void setTyped(std::string typed)				{ mTyped = std::move(typed); }
+		const std::string& getTyped() const				{ return mTyped; }
 		// View_MouseInRect (0x419ba0): the mouse inside the view's rectangle
 		bool isMouseIn(float x, float y, float width, float height) const
 		{
@@ -402,6 +429,7 @@ namespace hanatoka::pizzapanic
 		// The settings and saves (settings.bin), the profile in use (0x911dc0, not saved); a level's result kept in it
 		// (Level_Begin, Game_LeaveMap, a race's end), the game writes them at exit
 		SettingsFile& getSettings()						{ return mSettings; }
+		const SettingsFile& getSettings() const		{ return mSettings; }
 		// Picking it (the profiles screen, 0x4126c0): its states seen as they are; a new one (no score) with the hint
 		void setProfile(size_t profile);
 		SettingsProfile& getProfile()					{ return mSettings.mProfiles[mProfile]; }
@@ -415,6 +443,10 @@ namespace hanatoka::pizzapanic
 		bool isMapHint() const							{ return mMapHint; }
 		WorldMapState& getWorldMap()					{ return mWorldMap; }
 		const WorldMapState& getWorldMap() const		{ return mWorldMap; }
+		MenuState& getMenu()							{ return mMenu; }
+		const MenuState& getMenu() const				{ return mMenu; }
+		// The sheets by path (begin's loader; null before)
+		const GfxImage* getSheet(const std::string& path) const	{ return mSheets ? mSheets(path) : nullptr; }
 		LevelState& getLevel()							{ return mLevelState; }
 		const LevelState& getLevel() const				{ return mLevelState; }
 		bool isLevel() const							{ return mLevel; }
@@ -502,6 +534,10 @@ namespace hanatoka::pizzapanic
 		float mMouseX = -1.0f;
 		float mMouseY = -1.0f;
 		bool mMousePressed = false;
+		bool mMouseHeld = false;
+		std::string mTyped;
+		MenuState mMenu;
+		SheetLoader mSheets;
 		float mCameraX = 0.0f;
 		float mCameraY = 0.0f;
 		bool mCameraFixed = false;
@@ -556,5 +592,15 @@ namespace hanatoka::pizzapanic
 	void drawMapHud(const ObjectWorld& world, Framebuffer& image, const ObjectWorld::SheetLoader& sheets);
 
 	void drawEndPanel(const ObjectWorld& world, Framebuffer& image, const ObjectWorld::SheetLoader& sheets);
+
+	// The menus (Menus.cpp): a tick of the loading screen (to the title after 1250 ticks), the title, the options, the
+	// profiles, the help and the end screen (Game_Tick, once the fade is over); their drawing (Game_DrawHud). Shortcuts:
+	// the options' full screen switch (kept in the settings, the window not switched), the loading screen's version
+	// frame (0x911e9c, never set in 1.02)
+	void menuTick(ObjectWorld& world);
+	void drawMenu(const ObjectWorld& world, Framebuffer& image, const ObjectWorld::SheetLoader& sheets);
+
+	// Profile_Clear (0x4160f0): the profile's defaults, named after text 21 and its number
+	void clearProfile(ObjectWorld& world, size_t profile);
 
 }

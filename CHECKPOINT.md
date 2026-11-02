@@ -1,4 +1,4 @@
-# Checkpoint — 2026-11-02 (Pizza Panic: P0 to P3 done; P4 nearly done; P5: the profile kept, the world map whole with the mouse; next the profiles screen, the shop)
+# Checkpoint — 2026-11-02 (Pizza Panic: P0 to P3 done; P4 nearly done; P5: the profile kept, the world map whole with the mouse, the menus; next the shop)
 
 Start here each session. Then [docs/design.md](docs/design.md), [TASKS.md](TASKS.md) and
 [docs/reverse-engineering.md](docs/reverse-engineering.md).
@@ -353,10 +353,29 @@ click a path tile far off: the skater walks there; click a marker: it walks ther
 standing on it). With slot 2 done (play Level02 … from the map) the cone near the start gets its sign: walk into it, it
 puffs away (sound), and stays gone next time. Compare the obstacle texts and the present opening with the original.
 
-1. **P5 next: the profiles screen, then the shop** (2026-11-02): the title and profiles screens (`Profiles_Draw`
-   0x412b80, its update; the game uses the first profile until then), then the shop (`Shop_Func` 0x413c90,
-   `SkaterShop_Func` 0x415780, `_ShopCoin`; its tunes 14 / 8). Also: the level's start panel (`Level_StartPanel`
-   0x411580 and its drawing in `Level_DrawHud`), the pause (`Pause_Update`, `Pause_Draw`).
+**P5, the menus (2026-11-02)**: `game/Menus.cpp` (`menuTick` from `ObjectWorld::tick` once the fade is over,
+`drawMenu` as `Game_DrawHud`'s): the loading screen (Arcade Lab's logo on 56, 56, 96; to the title at tick 1250), the
+title (Start, Options, Help, Exit by the mouse, lit by its nearness; a first run, no settings.bin, names the first
+profile, then its help leads to the shop), the profiles (six players' names, stars, money and score; the pizza plays
+(a new profile through the help to the shop, else the world map), the cross asks to clear (Enter / Escape or the
+buttons), the name renames; the hints after the mouse stays put 80 ticks; back by the corner or Escape), the name
+typing (the keys typed as the layout gives them, Enter keeps, Escape leaves, backspace; a character without a glyph or
+past 116 pixels taken back), the options (the music and sound volumes dragged, live; full screen and joystick
+switches kept in settings.bin; OK or Escape), help and end (any key or click on). The backgrounds are sheets without
+frames (`blitImage`); the pieces `blitFrame` (0x424b00) or `Obj_DrawFrame` as the game. The game quits from the title's
+Exit. The tool's `render` draws the menus. Shortcuts (in the code): the full screen switch doesn't switch our window,
+the game's own cursor in full screen not drawn. 29 names (487, applied). A test (199 in all).
+
+**To test (the user)**: `pizzapanic.exe` with no `settings.bin` in the user folder: the loading screen for 5 seconds,
+the title; Start: the name panel, type a name, Enter: the help screen, a click: the shop (only its map until the shop is
+written). Start again (`settings.bin` now written): the profiles: hover parts and wait (the hints), rename one, clear
+one (the cross, then yes / no), play one with a score (the world map). Options: drag the volumes (the music changes at
+once), OK. Exit quits. Compare with the original's screens.
+
+1. **P5 next: the shop** (2026-11-02): `Shop_Func` 0x413c90, `SkaterShop_Func` 0x415780, `_ShopCoin`; its tunes 14 / 8
+   (0x911e24, `MenuState::mShopFirst`; the help sets the tips needed −1 for it); its results in the profile (money,
+   tips, chili, served, the stars kept). Also: the level's start panel (`Level_StartPanel` 0x411580 and its drawing in
+   `Level_DrawHud`), the pause (`Pause_Update`, `Pause_Draw`: back to the map, the main menu).
 
 Known so far (first look, 2026-10-28): `PizzaPanic.exe` 311 KB, not packed, linked 2007-01-30, imports DirectDraw,
 FMOD 3 (`fmod.dll` beside it), winmm; data loose: `Maps/` (72: Level01-47 without 38-40, Race51-69, the menus),

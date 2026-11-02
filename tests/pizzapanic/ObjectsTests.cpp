@@ -720,3 +720,60 @@ HANATOKA_TEST(Objects_WorldMapObstacles)
 		world.tick();
 	HANATOKA_CHECK(count("MapObject") == 0 && count("MapObject24") == 0 && count("MapCat") == 1);
 }
+
+HANATOKA_TEST(Objects_Menus)
+{
+	// A first run: the title's Play names the first profile (typed, Enter), then its help leads to the shop
+	MapFile empty;
+	ObjectWorld world;
+	world.getSettings() = makeDefaultSettings("PLAYER");
+	world.setProfile(0);
+	world.getMenu().mFirstRun = true;
+	const auto none = [](const std::string&) -> const GfxImage* { return nullptr; };
+	const auto open = [&](const char* name)
+	{
+		world.setGameState(gameStateFor(name));
+		world.begin(empty, false, 640, 480, none);
+		for (int n = 0; n < 2000 && world.isFading(); ++n)
+			world.tick();
+	};
+	const auto leave = [&]
+	{
+		std::string next;
+		for (int n = 0; n < 2000 && next.empty(); ++n)
+			next = (world.tick(), world.takePendingMap());
+		return next;
+	};
+	const auto click = [&](float x, float y)
+	{
+		world.setMouse(x, y, true, true);
+		world.tick();
+		world.setMouse(x, y, false, false);
+	};
+	open("Title");
+	click(100.0f, 350.0f);
+	HANATOKA_CHECK(world.getMenu().mTyping && world.getMenu().mTyped == "PLAYER 1");
+	world.setTyped(std::string(8, '\b') + "Mo\b\bAnna\r");
+	world.tick();
+	HANATOKA_CHECK(!world.getMenu().mTyping && world.getSettings().mProfiles[0].mName == "Anna");
+	HANATOKA_CHECK_EQUAL(leave(), std::string("Help"));
+	open("Help");
+	world.setButtons(BUTTON_SPACE, BUTTON_SPACE);
+	world.tick();
+	HANATOKA_CHECK_EQUAL(leave(), std::string("Shop"));
+
+	// The profiles: the fifth's cross asks, Enter clears it; its pizza plays it (a score: the world map)
+	SettingsProfile& fifth = world.getSettings().mProfiles[4];
+	fifth.mName = "Bo";
+	fifth.mValues[VALUE_SCORE] = 100;
+	open("Profiles");
+	click(226.0f + 136.0f, 264.0f + 101.0f);
+	HANATOKA_CHECK(world.isFading() && world.getProfile().mName == "Bo");
+	HANATOKA_CHECK_EQUAL(leave(), std::string("Map"));
+	open("Profiles");
+	click(226.0f + 163.0f, 264.0f + 29.0f);
+	HANATOKA_CHECK(world.getMenu().mConfirmClear);
+	world.setButtons(BUTTON_ENTER, BUTTON_ENTER);
+	world.tick();
+	HANATOKA_CHECK(!world.getMenu().mConfirmClear && fifth.mName == "PLAYER 5" && fifth.mValues[VALUE_SCORE] == 0);
+}

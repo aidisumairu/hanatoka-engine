@@ -106,7 +106,27 @@ The `File_*` readers take a `FILE*`, or the handle 0x101010 for an in-memory buf
 | 0x416240 | `Settings_Read` | `settings.bin` (docs/formats/settings-bin.md): the music and effects volumes (0x433b84, 0x433b88), `g_fullscreen`, 0x915250, the trial time (0x433b8c), six profiles (names at 0x9035ac, 32 bytes each; six dwords, 255 × 9 per-level dwords, 128 and 100 dwords); missing: the defaults, every profile `Profile_Clear`ed; then the volumes set |
 | 0x4164b0 | `Settings_Write` | Writes the same, in the same order ("Couldn't Write Settings"); only at exit (`Game_Exit`) |
 | 0x4178e0 | `Game_Exit` | `Settings_Write`, `Snd_Shutdown`: the profiles are saved only here |
-| 0x412b80 | `Profiles_Draw` | The profiles screen: the six profiles' names, stars (as the world map's total), money (0x9081b8) and score (0x8fc890); the popups' texts 22-27 |
+| 0x412b80 | `Profiles_Draw` | `Profiles.gfx` whole; each profile at x 24 / 226 / 428, y 50 / 264: its name at + 30, + 20 (TitleSprites font 97, spacing −1), its stars (as the world map's total) and money at + 49, + 68 / + 112 (font 18 + 10 × profile), its score right-aligned to + 162, + 162 (font 4, spacing 1); not typing nor asking: the pizza lit (30 at + 99, + 64) within 37 of + 136, + 101, the cross (31 at + 150, + 16) within 14 of + 163, + 29; once the mouse stayed put 80 ticks (0x911ea4) what it is over (texts 22 the name, 23 the cross, 24 the pizza, 25 the score box + 53, + 158, 114 × 30, 26 the stars within 20 of + 27, + 77, 27 the money within 20 of + 27, + 127; the profile's name for %s) in the yellow box by the mouse; the corner's back lit (19 at 7, 8); the typing panel as the title's; the clear question (16 at 181, 201; yes 17, no 18 lit) |
+| 0x4169e0 | `Level_LoadSheets` | (`Level_Begin`) The state's sheets: `System.gfx` always; loading `Loading.bmp` (when there is one) and `Loading.gfx`; title `Title.gfx`, `TitleSprites.gfx`; a level `Arrow.gfx`, `Sprites.gfx`; the world map `MapSprites.gfx`, `TitleSprites.gfx`; options `Options.gfx`; profiles `Profiles.gfx`; help `Help.gfx`; the shop `Shop.gfx`, `PizzaChef.gfx`, `PizzaChefIdle.gfx`, `ShopSprites.gfx`, `Sprites.gfx`; end `End.gfx` (the backgrounds are sheets without frames, blitted whole) |
+| 0x411c90 | `Loading_Tick` | After the screen's fourth drawing the sound set up; at tick 1250 to `Title` (0x911e2c set) |
+| 0x411ce0 | `Loading_Draw` | Without `Loading.bmp` (1.02): a 56, 56, 96 fill, `Loading.gfx` 0 centred on 315 at y 160, 1 at 319, 264; with it, it on top and 2; 4 at the bottom right when 0x911e9c (never set); counts its drawings (0x90b1c0) |
+| 0x412220 | `Title_Tick` | Once the fade is over. Typing: the OK button (408, 260, 27 × 27) ends it, `Name_CheckTyped`. Else clicks: Start (65, 310, 140 × 140): a first run (0x911e18) names profile 0 (`Name_StartTyping`, `snd_Menu`), else `Profiles`; Options (480, 225, 140 × 140); Help (18, 196, 106 × 106; 0x911e20 0: back to the title); Exit (420, 355, 103 × 103: 0x41e130 ends the game); each `snd_Mark` |
+| 0x4123f0 | `Title_Draw` | `Title.gfx` whole; not typing: TitleSprites 0 at 18, 196 within 54 of 72, 250 (help), 1 at 61, 310 within 70 of 131, 379 (start), 2 at 420, 355 within 50 of 471, 406 (exit), 3 at 476, 222 within 70 of 546, 292 (options); typing: the panel (32 at 180, 210; OK lit 33 at 408, 260), the name at 215, 265 (font 97, spacing −1), the caret (160) after it at 279 while tick & 63 > 32; text 0 (the version) right-aligned to 632, 462 (`System.gfx` font 1033, spacing −1) |
+| 0x412060 | `Name_EndTyping` | (the typing's callback: Enter 0, Escape −1) Typing off; the name kept unless empty or Escape; on the title (a first run) 0x911e20, 0x911e24, 0x911e28 set and to `Help`; `snd_Menu` |
+| 0x4120f0 | `Name_StartTyping` | The keys cleared, typing on (0x90332c), the profile's name copied to the typed text (0x90e4fc), its checked length 0 (0x903328); `Input_StartTyping` (13, `Name_EndTyping`, up to 255) |
+| 0x412150 | `Name_CheckTyped` | The typed text's length changed: a new character above space without a glyph (`System.gfx` frame code − 32 under 3 wide) or making the name wider than 116 (TitleSprites font 97) taken back (`snd_PizzaBlink` 44100, 128); else `snd_Type` |
+| 0x4126c0 | `Profiles_Tick` | Once the fade is over: the mouse's still ticks (0x911ea4). Typing: OK (407, 259, 27 × 27) ends it, `Name_CheckTyped`. Asking (0x903464): yes (239, 271, 74 × 32) or Enter `Profile_Clear` (`snd_Confirm`), no (331, 271) or Escape (`snd_Menu`). Else the profile under the mouse (0x911dc0; rects at 35 / 230 / 435, 55 / 271, 175 × 190, else −1); a click within 37 of its + 136, + 101 plays it (a new one, no score: 0x911e24, 0x911e28, 0x911e20 set, to `Help`; else `Map_SeeStates`, `Map`; `snd_PizzaFly` 44100, 200), within 14 of + 163, + 29 asks to clear it, on its name (+ 20, + 15, 110 × 30) renames it (`snd_Menu`); the corner (0, 0, 60 × 20) or Escape back to `Title` (`snd_Swosch`) |
+| 0x413470 | `Help_Tick` | Once the fade is over: a click, Escape, space, Enter or a button past the cursors: a new profile's (0x911e20) `Map_SeeStates`, the tips needed −1, to `Shop`; else `Title`; `snd_Mark` |
+| 0x413540 | `Help_Draw` | `Help.gfx` whole |
+| 0x4135a0 | `End_Tick` | As `Help_Tick`'s keys: to `Map` |
+| 0x413610 | `End_Draw` | `End.gfx` whole |
+| 0x413680 | `Options_Tick` | Once the fade is over. The left button held over the music bar (62, 100, 517 × 87) or the sound bar (62, 210) holds that slider (0x911eb0) until let go (the sound's: `snd_EnemyFish` 44100, 200): the volume (mouse x − 61) / 23 in 0-21 (music × 7, effects × 12); clicks: full screen (62, 320, 271 × 62; 0x413650, `snd_BubblePop`), joystick (62, 400; 0x915250, `snd_ItemFloor2`); within 45 of 568, 397 or Escape back to `Title` (`snd_Mark`) |
+| 0x4138e0 | `Options_Draw` | `Options.gfx` whole; lit by the mouse or the slider held: 4, 5 at 62 / 574, 100 (music), 6, 7 at 62 / 574, 210 (sound), 8 at 62, 320, 94 at 62, 400, 9 at 523, 352 (OK); the 21 notches at 80 + 23 n, 132 (10, lit 11 below the music's volume) and 241 (12, lit 13); full screen 15 / 14 and joystick 96 / 95 at 73, 329 / 409 (all `Obj_DrawFrame`) |
+| 0x413650 | `Options_SwitchScreen` | With a display of more than 14 bits: the display reset windowed (24 bits) or full screen (16) |
+| 0x41dca0 | `Input_Clear` | The keys' states, the buttons held and pressed, the mouse's buttons cleared |
+| 0x41dd50 | `Input_StartTyping` | (text, its buffer's size, the callback, the highest character, …) Typing on (0x913564): `Input_EndFrame` then turns the keys pressed into the text (Enter, Escape end it through the callback; backspace takes one back) |
+| 0x421960 | `Text_DrawRight` | `Text_Draw` with the text's right end at x |
+| 0x424b00 | `Gfx_BlitFrame` | (x, y, sheet, frame): the frame's rectangle keyed with its top left at x, y (no offset, no camera) |
 | 0x4160f0 | `Profile_Clear` | A profile's defaults: the name "%s %d" (text 21 and the number), the values 0 (the sixth −1), the first level table and the 128 table −1, the rest 0 |
 | 0x41ac40 | `Img_Find` | The loaded image with a name (the 256 slots) |
 | 0x41ad90 | `Img_LoadFile` | Tries the loaders by their headers: BMP, ILBM, GFX, TGA; "Can't load image %s" |
@@ -360,6 +380,15 @@ after the object's frame). The object's own values from +0xc8 on are the type's.
 | 0x911db4 | `g_mapStars` | The profile's stars (`Level_Begin` on the world map: slots 2-254 done, a race's table 9, else 1 + all tips + the chili + all coins); drawn at the world map's top left once slot 2 is done (`Game_DrawHud`) |
 | 0x911e6c | `g_miniTileX` | The world map skater's tile centre (0x911e70 its y) |
 | 0x911e80 | `g_mapKeyWalk` | Set by a key's walk, cleared when the mouse moves 4 pixels; 0x911e7c counts from −50 (the marker under the skater named once above 0) |
+| 0x90332c | `g_typing` | A name being typed (0x90e4fc the text, 0x903328 its length last checked) |
+| 0x903464 | `g_profileAsk` | The profiles screen asks whether to clear the profile |
+| 0x911e18 | `g_firstRun` | No settings.bin was read: the title's Start names the first profile |
+| 0x911e20 | `g_helpToShop` | A new profile: the help screen goes on to the shop |
+| 0x911e24 | `g_shopFirst` | A new profile's first shop |
+| 0x911ea4 | `g_mouseStill` | The profiles screen: ticks the mouse stayed at 0x911ea8, 0x911eac |
+| 0x911eb0 | `g_optionsSlider` | The options' slider held: 1 music, 2 sound |
+| 0x433b84 | `g_musicVolume` | 0-21 (FMOD's × 7; 0x433b88 the effects' × 12) |
+| 0x9035ac | `g_profileNames` | The six profiles' names, 0x20 each |
 | 0x433be0 | `g_mapHint` | The world map's `MapObject` (its number) whose text stays shown: the obstacle the skater ran into after a key's walk; −1 at a click or a key's walk |
 | 0x433bd8 | `g_mapAnchor` | The mouse at a key's walk (0x433bdc its y); off by 4 pixels, 0x911e80 cleared |
 | 0x911e8c | `g_mapClickWalk` | Set by a click's walk; the marker the skater stops on is then chosen |

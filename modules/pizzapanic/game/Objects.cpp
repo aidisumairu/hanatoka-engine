@@ -52,7 +52,13 @@ namespace hanatoka::pizzapanic
 		muteLoops();
 		resetLoops();
 		mMap = &map;
+		mSheets = sheets;
 		mLevel = level;
+		// The menus' screen state starts over (what is kept across maps stays)
+		mMenu.mTyping = false;
+		mMenu.mConfirmClear = false;
+		mMenu.mStill = 0;
+		mMenu.mSlider = 0;
 		mViewWidth = viewWidth;
 		mViewHeight = viewHeight;
 		mMain = map.mLayers.empty() ? MapLayer() : map.mLayers[findMainLayer(map)];
@@ -227,11 +233,14 @@ namespace hanatoka::pizzapanic
 		updateFade();
 		if (mLevel)
 			updateEndPanel();
+		else if (mGameState != GameState::Map && mGameState != GameState::Shop && !isFading())
+			menuTick(*this);
 		// Camera_Set: kept in Main
 		if (nullptr != mMainLayer)
 			std::tie(mCameraX, mCameraY) = clampScroll(*mMainLayer, mCameraX, mCameraY, mViewWidth, mViewHeight);
 		mPressed = 0;
 		mMousePressed = false;
+		mTyped.clear();
 		++mTickCount;
 	}
 

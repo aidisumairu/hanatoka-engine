@@ -348,9 +348,9 @@ namespace
 			{
 				const std::optional<std::vector<uint8>> bytes = hanatoka::file::readBinary(folder / file);
 				if (file.empty() || !bytes || !parseGfx(file, *bytes, it->second, error))
-					it->second.mFrames.clear();
+					it->second = GfxImage();
 			}
-			return it->second.mFrames.empty() ? nullptr : &it->second;
+			return it->second.mPixels.empty() ? nullptr : &it->second;
 		};
 
 		float x = 0.0f;
@@ -409,6 +409,8 @@ namespace
 			drawLevelHud(world, image, sheets, int(x), int(y));
 		else if (world.getGameState() == GameState::Map)
 			drawMapHud(world, image, sheets);
+		else
+			drawMenu(world, image, sheets);
 		const size_t drawn = world.getObjects().size();
 		if (!hanahanu::image::writePng(output, image))
 		{

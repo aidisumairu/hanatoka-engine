@@ -52,18 +52,17 @@ namespace hanatoka::pizzapanic
 		SettingsFile settings = makeDefaultSettings(defaultName);
 		const std::filesystem::path settingsPath = application.getUserDataPath() / "settings.bin";
 		std::string error;
-		if (const std::optional<std::vector<uint8>> data = file::readBinary(settingsPath);
-			!data || !parseSettingsFile(*data, settings, error))
+		const std::optional<std::vector<uint8>> data = file::readBinary(settingsPath);
+		if (!data || !parseSettingsFile(*data, settings, error))
 		{
 			HANAHANU_LOG_INFO("No settings.bin ({}): the defaults", error.empty() ? "none" : error);
 			settings = makeDefaultSettings(defaultName);
 		}
-		// FMOD's volumes: the song's this × 7 of 256, the effects' this × 12 of 255
-		mMusicGain = std::min(float(settings.mMusicVolume * 7) / 256.0f, 1.0f);
-		mEffectsGain = std::min(float(settings.mEffectsVolume * 12) / 255.0f, 1.0f);
 		mSettingsPath = settingsPath;
 		mObjects.getSettings() = std::move(settings);
-		mObjects.setProfile(0);		// shortcut: the first profile, until the profiles screen picks one
+		// The first profile until the profiles screen picks one; without a file the title's Play names it first
+		mObjects.setProfile(0);
+		mObjects.getMenu().mFirstRun = !data.has_value();
 
 		// Sys_SetDefaults: the first map; -map=<name> starts at another (Level01, Map, …)
 		mPendingMap = application.getCommandLine().getString("map", "Loading");
@@ -168,6 +167,8 @@ namespace hanatoka::pizzapanic
 			drawLevelHud(mObjects, image, mSheets, int(cameraX), int(cameraY));
 		else if (mObjects.getGameState() == GameState::Map)
 			drawMapHud(mObjects, image, mSheets);
+		else
+			drawMenu(mObjects, image, mSheets);
 		mObjects.drawFade(image, mSheets);
 		if (mObjects.isLevel())
 			drawEndPanel(mObjects, image, mSheets);
@@ -189,8 +190,25 @@ namespace hanatoka::pizzapanic
 			const bool down = input->isMouseDown(SDL_BUTTON_LEFT - 1);
 			if (nullptr != context.mImage)
 				mouseInImage(*input, context.mImage->getWidth(), context.mImage->getHeight(), x, y);
-			mObjects.setMouse(x, y, down && !mMouseHeld);
+			mObjects.setMouse(x, y, down && !mMouseHeld, down);
 			mMouseHeld = down;
+			// The keys typed (a name's): the characters as the keyboard's layout gives them, Enter, Escape, backspace
+			std::string typed;
+			const SDL_Keymod shift = (input->isKeyDown(SDL_SCANCODE_LSHIFT) || input->isKeyDown(SDL_SCANCODE_RSHIFT)) ? SDL_KMOD_SHIFT : SDL_KMOD_NONE;
+			for (int scancode = 0; scancode < platform::KEY_COUNT; ++scancode)
+			{
+				if (!input->wasKeyPressed(scancode))
+					continue;
+				if (scancode == SDL_SCANCODE_RETURN || scancode == SDL_SCANCODE_KP_ENTER)
+					typed += '\r';
+				else if (scancode == SDL_SCANCODE_ESCAPE)
+					typed += '\x1b';
+				else if (scancode == SDL_SCANCODE_BACKSPACE)
+					typed += '\b';
+				else if (const SDL_Keycode key = SDL_GetKeyFromScancode(SDL_Scancode(scancode), shift, false); key >= 32 && key < 256)
+					typed += char(key);
+			}
+			mObjects.setTyped(std::move(typed));
 			const std::pair<uint32, std::initializer_list<int>> keys[] = {
 				{ BUTTON_LEFT, { SDL_SCANCODE_LEFT } }, { BUTTON_RIGHT, { SDL_SCANCODE_RIGHT } },
 				{ BUTTON_UP, { SDL_SCANCODE_UP } }, { BUTTON_DOWN, { SDL_SCANCODE_DOWN } },
@@ -206,6 +224,12 @@ namespace hanatoka::pizzapanic
 		mHeld = held;
 		for (uint32 n = 0; n < mTicks; ++n)
 			mObjects.tick();
+		if (mObjects.getMenu().mQuit && nullptr != mApplication)
+			mApplication->requestQuit();
+		// FMOD's volumes (the options change them): the song's this × 7 of 256, the effects' this × 12 of 255
+		const SettingsFile& settings = mObjects.getSettings();
+		mMusicGain = std::min(float(settings.mMusicVolume * 7) / 256.0f, 1.0f);
+		mEffectsGain = std::min(float(settings.mEffectsVolume * 12) / 255.0f, 1.0f);
 		// The fade's map switch (applied next frame, as Map_ApplyPending), the tune asked for (Music_Play: the same again
 		// does nothing)
 		if (std::string next = mObjects.takePendingMap(); !next.empty())

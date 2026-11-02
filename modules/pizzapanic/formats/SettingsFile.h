@@ -66,6 +66,8 @@ namespace hanatoka::pizzapanic
 
 	// The game's defaults: each profile named "<default name> <n>" (text 21 of the word list), cleared
 	SettingsFile makeDefaultSettings(std::string_view defaultName);
+	// Profile_Clear (0x4160f0): profile `number` (0-5) cleared, named "<default name> <number + 1>"
+	SettingsProfile makeDefaultProfile(std::string_view defaultName, size_t number);
 
 	// False with `error` for a file cut short (the game would read garbage on; the caller falls back to defaults)
 	bool parseSettingsFile(const std::vector<uint8>& data, SettingsFile& settings, std::string& error);

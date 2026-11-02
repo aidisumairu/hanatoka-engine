@@ -73,6 +73,9 @@ namespace hanatoka::pizzapanic
 	// offset: the menus' and panels' pieces (0x424b00)
 	void blitFrame(Framebuffer& image, const GfxImage& sheet, int frame, int x, int y, int width = -1, int height = -1);
 
+	// Gfx_BltOpaque of a whole sheet at the top left (the menus' backgrounds: sheets without frames)
+	void blitImage(Framebuffer& image, const GfxImage& sheet);
+
 	// 0x421750: a box of a sheet's 3 × 3 frames from first (rows `stride` apart: corners, edges repeated, the middle tiled)
 	void drawBox(Framebuffer& image, const GfxImage& sheet, int x, int y, int width, int height, int first, int stride);
 	void drawSprite(Framebuffer& image, const GfxImage& sheet, int frame, float x, float y, float originX, float originY,
