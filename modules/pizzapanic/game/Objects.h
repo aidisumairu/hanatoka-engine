@@ -166,6 +166,26 @@ namespace hanatoka::pizzapanic
 		const GameObject* mCurrent = nullptr;		// 0x90fd5c: the current customer (its bubble)
 		const GameObject* mPizza = nullptr;			// 0x8fc87c: the _DeliveredPizza
 		const GameObject* mReceipt = nullptr;		// 0x9032f8: the _Reciept
+		int32 mCoinsInLevel = 0;					// g_coinsInLevel (0x8fc888): Main's coin tiles at the start
+		// The message at the screen's bottom (Level_ShowMessage 0x4035c0): its text (0x90e3fc), the ticks it stays
+		// (0x8fc8ac; −1: none), the ticks before it (0x90359c), its slide 0 … 1 up, 1 … 2 down (0x903598)
+		std::string mMessage;
+		int32 mMessageTicks = -1;
+		int32 mMessageDelay = 0;
+		float mMessageSlide = 0.0f;
+		bool mAllCoinsShown = false;				// 0x911e44: text 49 shown
+		bool mChiliChime = false;					// 0x911e48, 0x911e4c: MapBonus once the message's wait is over
+		bool mLastPizzaChime = false;
+		std::string mPlayerText;					// 0x90333c: over the skater, blinking, while mPlayerTextTicks (0x911e3c)
+		int32 mPlayerTextTicks = 0;
+
+		void showMessage(std::string_view text, int32 ticks, int32 delay)
+		{
+			mMessage = text;
+			mMessageTicks = ticks;
+			mMessageDelay = delay;
+			mMessageSlide = 0.0f;
+		}
 	};
 
 	// 0x433bcc: the delivery's rating, only ever 3 in 1.02 (the pizza's frame 15 − it, the receipt's lines, 5 coins at 3)
@@ -220,6 +240,10 @@ namespace hanatoka::pizzapanic
 		float getCameraY() const						{ return mCameraY; }
 		int getViewWidth() const						{ return mViewWidth; }
 		int getViewHeight() const						{ return mViewHeight; }
+
+		// The word list's texts (Words_Get 0x4020b0: past its end, or none, empty)
+		void setWords(const std::vector<std::string>* words)	{ mWords = words; }
+		std::string_view getWord(size_t n) const		{ return (nullptr != mWords && n < mWords->size()) ? std::string_view((*mWords)[n]) : std::string_view(); }
 
 		// The sounds (none: silent); the samples by name (Sound.h's SOUND_SAMPLES)
 		void setSoundOut(SoundOut* out)					{ mSoundOut = out; }
@@ -335,6 +359,7 @@ namespace hanatoka::pizzapanic
 	private:
 		int32 tileSides(int column, int row) const;		// Main's tile's; outside the layer 0
 		void updateLoops();								// Snd_UpdateLoops (0x402210): one loop a tick
+		void levelMessages();							// Level_Messages (0x403600)
 
 	private:
 		std::list<GameObject> mObjects;				// in drawing order
@@ -367,6 +392,7 @@ namespace hanatoka::pizzapanic
 		std::array<Splash, MAX_SPLASHES> mSplashes {};
 		uint32 mNextSplash = 0;
 		SoundOut* mSoundOut = nullptr;
+		const std::vector<std::string>* mWords = nullptr;
 		std::array<int32, size_t(SoundLoop::Count)> mLoopChannels { -1, -1, -1, -1, -1, -1, -1, -1, -1 };		// 0x90b1dc (−1: not playing)
 		std::array<int32, size_t(SoundLoop::Count)> mLoopNearest { 999, 999, 999, 999, 999, 999, 999, 999, 999 };		// 0x8fc690 (999: none)
 		uint32 mNextLoop = 0;						// 0x8fc6f0
@@ -376,7 +402,8 @@ namespace hanatoka::pizzapanic
 
 	// Level_DrawHud (0x4116f0), over the map in a level: the overlays (the current customer's, the pizza's, the
 	// receipt's), the score, the tips taken and needed, a pizza for each customer left, the arrow to the next one or the
-	// exit. Shortcut: the level's start panel (0x9115b0)
+	// exit; before them (Game_DrawHud) the text over the skater and the message at the bottom. Shortcut: the level's
+	// start panel (0x9115b0)
 	void drawLevelHud(const ObjectWorld& world, Framebuffer& image, const ObjectWorld::SheetLoader& sheets, int cameraX, int cameraY);
 
 }

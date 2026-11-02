@@ -32,6 +32,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <filesystem>
 #include <map>
 #include <string>
@@ -391,7 +392,12 @@ namespace
 		// The objects made and run for a second (250 ticks), then drawn
 		const ObjectWorld::SheetLoader sheets = load;
 		ObjectWorld world;
+		const std::optional<std::vector<uint8>> wordData = hanatoka::file::readBinary(std::filesystem::path(gameFolder) / "wordlist.txt");
+		const std::vector<std::string> words = wordData ? hanatoka::pizzapanic::parseWordList(*wordData) : std::vector<std::string>();
+		world.setWords(&words);
 		world.begin(map, level, 640, 480, sheets);
+		if (std::string_view(name).starts_with("Level"))
+			world.getLevel().mNumber = std::atoi(name + 5);
 		world.setCamera(x, y, true);
 		for (int n = 0; n < 250; ++n)
 			world.tick();

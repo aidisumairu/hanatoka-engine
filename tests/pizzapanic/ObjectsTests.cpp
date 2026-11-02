@@ -437,3 +437,41 @@ HANATOKA_TEST(Objects_Sounds)
 		world.tick();
 	HANATOKA_CHECK(std::find(sounds.mStopped.begin(), sounds.mStopped.end(), channel) != sounds.mStopped.end());
 }
+
+HANATOKA_TEST(Objects_LevelMessages)
+{
+	// Level 2: its name (text 97) at tick 150, sliding up over 100 ticks, held 1000, down over 100, then gone; no coins in
+	// the level: text 49 at once
+	std::vector<std::string> words(100);
+	words[49] = "ALL COINS";
+	words[97] = "LEVEL TWO";
+	MapFile map;
+	ObjectWorld world;
+	world.setWords(&words);
+	world.begin(map, true, 640, 480, [](const std::string&) { return nullptr; });
+	world.getLevel().mNumber = 2;
+	world.tick();
+	HANATOKA_CHECK_EQUAL(world.getLevel().mMessage, std::string("ALL COINS"));
+	while (world.getTickCount() <= 150)
+		world.tick();
+	const LevelState& level = world.getLevel();
+	HANATOKA_CHECK_EQUAL(level.mMessage, std::string("LEVEL TWO"));
+	HANATOKA_CHECK_EQUAL(level.mMessageTicks, 1000);
+	for (int n = 0; n < 101; ++n)
+		world.tick();
+	HANATOKA_CHECK(level.mMessageSlide >= 1.0f && level.mMessageTicks > 990 && level.mMessageTicks < 1000);
+	int held = 0;
+	while (level.mMessageTicks > 0 && held < 2000)
+	{
+		world.tick();
+		++held;
+	}
+	HANATOKA_CHECK(held > 990 && held < 1000);
+	int down = 0;
+	while (level.mMessageTicks == 0 && down < 2000)
+	{
+		world.tick();
+		++down;
+	}
+	HANATOKA_CHECK(down > 99 && down < 103 && level.mMessageTicks == -1);
+}

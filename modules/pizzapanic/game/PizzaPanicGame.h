@@ -71,6 +71,7 @@ namespace hanatoka::pizzapanic
 		std::string mPendingMap;					// empty: none
 		std::string mMapName;
 		MapFile mMap;
+		std::vector<std::string> mWords;			// wordlist.txt's texts
 		ObjectWorld mObjects;						// and the camera
 		uint32 mHeld = 0;							// the buttons held last frame
 		ObjectWorld::SheetLoader mSheets;			// loadGfx

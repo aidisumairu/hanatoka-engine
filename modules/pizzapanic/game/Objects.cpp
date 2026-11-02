@@ -56,6 +56,10 @@ namespace hanatoka::pizzapanic
 		mCoins = 0;
 		mChiliTaken = false;
 		mLevelState = LevelState();
+		// Level_Begin: Main's coins counted
+		if (level)
+			mLevelState.mCoinsInLevel = int32(std::count_if(mMain.mTiles.begin(), mMain.mTiles.end(),
+				[](uint16 tile) { return tile >= 300 && tile < 312; }));
 		mMainTiles = (nullptr != mMainLayer) ? sheets(mMainLayer->mTileSet) : nullptr;
 		mPlayer = nullptr;
 		mTickCount = 0;
@@ -171,6 +175,7 @@ namespace hanatoka::pizzapanic
 		}
 		if (mLevel)
 		{
+			levelMessages();
 			// Level_Tips (0x403a60): the coins paid counted in one every 25 ticks
 			LevelState& level = mLevelState;
 			if (level.mTipsPending > 0 && level.mTipsTimer == 0)
@@ -192,6 +197,46 @@ namespace hanatoka::pizzapanic
 			std::tie(mCameraX, mCameraY) = clampScroll(*mMainLayer, mCameraX, mCameraY, mViewWidth, mViewHeight);
 		mPressed = 0;
 		++mTickCount;
+	}
+
+	void ObjectWorld::levelMessages()
+	{
+		// The level's name (95 + its number) at tick 150 from level 2; on levels 2 and 3 a hint at 1450 (shortcut: also
+		// once they're done, until the profiles are read); every coin taken: text 49 and a chime
+		LevelState& level = mLevelState;
+		if (mTickCount == 150 && level.mNumber > 1 && level.mNumber < 255)
+			level.showMessage(getWord(size_t(95 + level.mNumber)), 1000, 0);
+		else if (level.mNumber > 1 && level.mNumber < 4 && mTickCount == 1450)
+			level.showMessage(getWord(48), 1750, 0);
+		if (int32(mCoins) == level.mCoinsInLevel && !level.mAllCoinsShown)
+		{
+			level.showMessage(getWord(49), 1000, 0);
+			playSound("MapBonus");
+			level.mAllCoinsShown = true;
+		}
+		// Waiting, then a chime for the chili's or the last pizza's; then up (0.01 a tick), held, and down again
+		if (level.mMessageDelay > 0)
+		{
+			--level.mMessageDelay;
+			return;
+		}
+		for (bool* chime : { &level.mChiliChime, &level.mLastPizzaChime })
+			if (std::exchange(*chime, false))
+				playSound("MapBonus");
+		if (level.mMessageTicks > 0)
+		{
+			if (level.mMessageSlide >= 1.0f)
+				--level.mMessageTicks;
+			else
+				level.mMessageSlide += 0.01f;
+		}
+		else if (level.mMessageTicks == 0)
+		{
+			if (level.mMessageSlide < 2.0f)
+				level.mMessageSlide += 0.01f;
+			else
+				level.mMessageTicks = -1;
+		}
 	}
 
 	int32 ObjectWorld::playSound(std::string_view sample, int32 frequency, int32 volume, int32 pan)

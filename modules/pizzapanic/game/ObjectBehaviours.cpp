@@ -129,8 +129,8 @@ namespace hanatoka::pizzapanic
 		// Chili (0x4066e0): the level's chili (a goal the end panel counts), bobbing 10 pixels round its place, a ring of
 		// 10 stars (frame 182, centred) turning round it inside the update range. Touched by the player (its box −30, −30,
 		// 60 × 60, list 2) it is taken (0x90817c) and for 700 ticks blinks, the ring spinning faster, closing in and opening
-		// out; then _EnemySmoke (no points) and gone. The first touch sounds (Chili). Shortcut: text 50, until the game
-		// shows the level's texts
+		// out; then _EnemySmoke (no points) and gone. The first touch sounds (Chili) and shows text 50 (400 ticks later,
+		// a chime)
 		enum Chili { CHILI_TAKEN, CHILI_PHASE, CHILI_BOB, CHILI_HOME_Y, CHILI_RADIUS, CHILI_RADIUS_SPEED, CHILI_ANGLE, CHILI_SPIN, CHILI_SOUNDED };
 
 		void chiliCreate(ObjectWorld&, GameObject& object)
@@ -157,7 +157,11 @@ namespace hanatoka::pizzapanic
 				if (v[CHILI_TAKEN] == 0.0f)
 					v[CHILI_TAKEN] = 1.0f;
 				if (v[CHILI_SOUNDED] == 0.0f)
+				{
 					world.playSound("Chili");
+					world.getLevel().showMessage(world.getWord(50), 1000, 400);
+					world.getLevel().mChiliChime = true;
+				}
 				v[CHILI_SOUNDED] = 1.0f;
 			}
 			if (v[CHILI_TAKEN] == 0.0f)
@@ -351,10 +355,12 @@ namespace hanatoka::pizzapanic
 				world.playSingle("PickUpB", 40000 + int32(world.random() * 4099.0f));
 		}
 
-		// Skater_Hurt (0x403df0): a tip coin lost, falling from above the skater (_LostCoin). Shortcut: text 2 shown
+		// Skater_Hurt (0x403df0): text 2 over the skater; a tip coin lost, falling from above it (_LostCoin)
 		void skaterHurt(ObjectWorld& world, const GameObject& skater)
 		{
 			LevelState& level = world.getLevel();
+			level.mPlayerText = world.getWord(2);
+			level.mPlayerTextTicks = 500;
 			world.playSound("PlayerHit");
 			if (level.mTips <= 0)
 				return;
@@ -371,7 +377,7 @@ namespace hanatoka::pizzapanic
 		// safe, a tip lost); else it lands on them (they're gone, it bounces off; a hedgehog or crab hurts all the same).
 		// Shortcuts, until their parts are read or written: the subway's fall and the place it comes back, a race (its
 		// running start, a hit sending it back to the world map), the level's end (0x911e1c), the
-		// cheats, the mouse (its steering and buttons), the message above it (speed-up: text 4), the subway's splash
+		// cheats, the mouse (its steering and buttons), the subway's splash
 		enum Skater { SKATER_DUCKING, SKATER_JUMP_HOLD, SKATER_PUSHING, SKATER_PUSHES, SKATER_ON_GROUND, SKATER_LAST_FRAME,
 			SKATER_BUMPED, SKATER_LEAN, SKATER_Y_BEFORE, SKATER_HURT, SKATER_STEERED = 13, SKATER_STOPPED };
 
@@ -421,11 +427,10 @@ namespace hanatoka::pizzapanic
 			if (level.mSafe > 0)
 				--level.mSafe;
 			if (v[SKATER_HURT] > 0.0f)
-			{
 				v[SKATER_HURT] -= 1.0f;
-				if ((int32(v[SKATER_HURT]) & 63) == 32)
-					world.playSound("Mark", 44100, 160);
-			}
+			// The text over it: a blip each time it blinks on
+			if (level.mPlayerTextTicks > 0 && (--level.mPlayerTextTicks & 63) == 32)
+				world.playSound("Mark", 44100, 160);
 
 			// The enemies touched (list 4), each above its ground (the first solid tile down from it)
 			const auto hurt = [&]
@@ -1087,8 +1092,7 @@ namespace hanatoka::pizzapanic
 		// rating, the tip, a stamp, a line), at 900 the coins (_BonusCoins) thrown from below it, at 1000 rolled up
 		// again; then three sparks, the next customer current, the skater free, the camera back. Shift, control or
 		// space jumps to the coins. Its sounds: rolled out, each line written, stamped, the till; the last customer's
-		// (PlayerLastPizza). Shortcuts: the Enter key and the mouse skipping it, the text when the last one is served (51)
-		// and its flag (0x911e4c)
+		// (PlayerLastPizza, text 51 and 400 ticks later a chime). Shortcut: the Enter key and the mouse skipping it
 		enum Receipt { RECEIPT_OPEN, RECEIPT_TICKS, RECEIPT_STAGE, RECEIPT_BOB_PHASE, RECEIPT_BOB, RECEIPT_HOME_X,
 			RECEIPT_HOME_Y, RECEIPT_CUSTOMER_Y };
 
@@ -1143,7 +1147,11 @@ namespace hanatoka::pizzapanic
 					--level.mDropOffs;
 					++level.mDelivered;
 					if (level.mDropOffs == 0)
+					{
 						world.playSound("PlayerLastPizza");
+						level.showMessage(world.getWord(51), 1000, 400);
+						level.mLastPizzaChime = true;
+					}
 					level.mPizza = nullptr;
 					level.mLookX = level.mLookY = level.mLookTicks = 0.0f;
 					level.mHold = 0;
@@ -1313,7 +1321,7 @@ namespace hanatoka::pizzapanic
 
 		// Exit (0x408c10): the level's end, a box from its place to its path's first point (else 65 wide), 50 high. Once
 		// every customer is served (level 1 also needs 6 tips) it blinks (frames 36, 37 every 32 ticks), the arrow points
-		// to it, and touching it ends the level. Shortcut: its text the first time (5)
+		// to it (text 5 over the skater when it first does), and touching it ends the level
 		void exitCreate(ObjectWorld&, GameObject& object)
 		{
 			float width = 65.0f;
@@ -1327,6 +1335,11 @@ namespace hanatoka::pizzapanic
 			LevelState& level = world.getLevel();
 			if (level.mDropOffs != 0 || (level.mNumber == 1 && level.mTips < 6))
 				return;
+			if (level.mArrowX != int32(object.mX))
+			{
+				level.mPlayerText = world.getWord(5);
+				level.mPlayerTextTicks = 500;
+			}
 			level.mArrowX = int32(object.mX);
 			level.mArrowY = int32(object.mY);
 			if (nullptr != world.findOverlap(object, 1))
@@ -1658,15 +1671,39 @@ namespace hanatoka::pizzapanic
 		using namespace behaviour;
 		const LevelState& level = world.getLevel();
 		const DrawContext context { image, sheets, cameraX, cameraY, world.getTickCount() };
+		const DrawContext screen { image, sheets, 0, 0, world.getTickCount() };
+		const GfxImage* system = sheets(SYSTEM_GFX);
+		const GfxImage* sprites = sheets(SPRITES_GFX);
+		const GameObject* player = world.getPlayer();
+
+		// Game_DrawHud: the text over the skater (System.gfx's font from 225, 100 above its feet): a message blinking, or
+		// while sped up text 4 blinking slower; the message at the bottom (its font from 1) sliding up to 455 and back
+		if (nullptr != system && nullptr != player)
+		{
+			std::string_view text;
+			if (level.mPlayerTextTicks > 0)
+			{
+				if ((world.getTickCount() & 63) > 32)
+					text = level.mPlayerText;
+			}
+			else if (level.mSpeedUp > 0 && (world.getTickCount() & 127) > 64)
+				text = world.getWord(4);
+			if (!text.empty())
+				drawText(screen, *system, text, player->mX - float(cameraX) - float(textWidth(*system, text, 225) / 2),
+					player->mY - float(cameraY) - 100.0f, 225);
+		}
+		if (nullptr != system && level.mMessageTicks >= 0)
+		{
+			const float y = (sine(level.mMessageSlide * 3.1415927f + 1.5f) + 1.0f) * 0.5f * 30.0f + 455.0f;
+			drawText(screen, *system, level.mMessage, 320.0f - float(textWidth(*system, level.mMessage, 1) / 2), y, 1);
+		}
+
 		for (const GameObject* object : { level.mRace ? nullptr : level.mCurrent, level.mPizza, level.mReceipt })
 			if (nullptr != object && nullptr != object->mBehaviour && nullptr != object->mBehaviour->mOverlay)
 				object->mBehaviour->mOverlay(world, *object, context);
 
 		// The HUD on the screen: the score (System.gfx 484, its font from 489), the tips (485, 486 blinking, 487) and
 		// those needed (Sprites.gfx 228, its font from 213)
-		const DrawContext screen { image, sheets, 0, 0, world.getTickCount() };
-		const GfxImage* system = sheets(SYSTEM_GFX);
-		const GfxImage* sprites = sheets(SPRITES_GFX);
 		if (nullptr != system)
 		{
 			drawFrame(screen, 484, 10.0f, 10.0f, 0.0f, 0.0f, INT_MAX, SYSTEM_GFX);
@@ -1688,7 +1725,6 @@ namespace hanatoka::pizzapanic
 				drawFrame(screen, 12, float(world.getViewWidth() - 40) - float(n) * 35.0f, 10.0f);
 
 		// The arrow (Arrow.gfx, 32 frames round from straight up) from the player to the next customer or the exit
-		const GameObject* player = world.getPlayer();
 		if (!level.mRace && !level.mDelivering && level.mArrowX != 0 && !level.mExitReached && nullptr != player)
 		{
 			const float fromY = float(cameraY) + 32.0f;

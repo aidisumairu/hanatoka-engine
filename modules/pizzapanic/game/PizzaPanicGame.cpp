@@ -36,8 +36,9 @@ namespace hanatoka::pizzapanic
 
 		// Settings_Read: settings.bin in the user folder, else the defaults (the profiles named after text 21)
 		const std::optional<std::vector<uint8>> words = file::readBinary(gameFolder / "wordlist.txt");
-		const std::vector<std::string> wordList = words ? parseWordList(*words) : std::vector<std::string>();
-		const std::string defaultName = (wordList.size() > WORD_PLAYER) ? wordList[WORD_PLAYER] : "PLAYER";
+		mWords = words ? parseWordList(*words) : std::vector<std::string>();
+		mObjects.setWords(&mWords);
+		const std::string defaultName = (mWords.size() > WORD_PLAYER) ? mWords[WORD_PLAYER] : "PLAYER";
 		SettingsFile settings = makeDefaultSettings(defaultName);
 		const std::filesystem::path settingsPath = application.getUserDataPath() / "settings.bin";
 		std::string error;
