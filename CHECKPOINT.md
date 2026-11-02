@@ -1,4 +1,4 @@
-# Checkpoint — 2026-11-02 (Pizza Panic: P0 to P3 done; P4 nearly done: every level object, sounds, texts, leaving a level, races; next the profile and the world map)
+# Checkpoint — 2026-11-02 (Pizza Panic: P0 to P3 done; P4 nearly done; P5 started: the profile kept; next the world map)
 
 Start here each session. Then [docs/design.md](docs/design.md), [TASKS.md](TASKS.md) and
 [docs/reverse-engineering.md](docs/reverse-engineering.md).
@@ -300,11 +300,23 @@ splashes (a race is over), and the skater is back 250 ticks later at the last fl
 take the coins; run into an enemy: thrown up, falling through, back to the world map; reach the end: the panel opens,
 counts the pickups, stars burst at 100 / 250 / 300; space closes it. A subway level (Race51 has the water): fall in.
 
-1. **P5 next: the profile, then the world map and the shop** (2026-11-02). The world map's markers, its other objects and
-   the shop read and write the player profile's per-level tables, so first: the profile in memory (`SettingsFile`'s
-   profile in use: 0x911dc0, its tables named as mapped in docs/formats/settings-bin.md "The profile's values in the
-   game"), `Game_LeaveMap`'s results kept in it (a level done, best coins, a race's stars), `Settings_Write` when the
-   game does. Then the world map's state (`Game_Tick` state 1, `Game_DrawHud` state 1: the profile's stars total) and
+**P5, the profile (2026-11-02)**: settings.bin's profiles kept in `ObjectWorld` (`getSettings`, `setProfile`,
+`getProfile`, `levelValue` by the level's slot; the values and tables named: `SettingsValue`, `SettingsLevelTable`),
+written whole at exit as the game (`Game_Exit` 0x4178e0 is `Settings_Write`'s only caller; `PizzaPanicGame::shutdown`).
+Written as the game does: `Level_Begin` (the level's coins, its possible tips 0, a race's slot), the customers' + 5, the
+score (the profile's), the race's end (the best before for the panel, the best coins, done, once: `isRaceDone` replaces
+`mRaceDone`), `Game_LeaveMap` (a race's stars, its tune 0; a level done when served with the tips needed, its best
+coins; to the world map with no level open, more than one done and a score: `End`, tune 11). The level's hint only while
+open. The level chosen (slot, race, thresholds) is set before `begin` and kept by it. Read for later: the shop's writes
+(money, tips, chili, served, the result's stars kept), the world map's star total, the profiles screen (`Profiles_Draw`
+0x412b80). Read with a scratch headless Ghidra script decompiling everything (rea didn't connect). 2 names (437). A test
+(196 in all).
+
+**To test (the user)**: `-map=Level01`, serve both customers, leave by the exit; quit: `settings.bin` appears in the user
+folder; `hanatoka-pizzapanic settings <it>` shows PLAYER 1's score and level 1 done, best coins. Note: a level started
+with `-map=` is still "locked" in the profile (the world map opens it), so levels 2-3's hint no longer shows that way.
+
+1. **P5 next: the world map, then the shop** (2026-11-02). Then the world map's state (`Game_Tick` state 1, `Game_DrawHud` state 1: the profile's stars total) and
    its objects: `MapMarker_Func` (0x40ef40: its drawing and choosing; the level's number and a race's thresholds from
    it, replacing the name and `Maps/Map` shortcuts), `SkaterMini_Func` (0x405280), `MapObject_Func` (0x40ff50: the
    obstacles, text 47, the 128 table?), `MapPresentBox_Func`, `MapStarPuff_Func`, `MapCat_Func`; then the shop

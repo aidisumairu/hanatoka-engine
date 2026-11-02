@@ -27,14 +27,31 @@ namespace hanatoka::pizzapanic
 	inline constexpr size_t SETTINGS_LEVEL_SLOTS = 255;
 	inline constexpr size_t SETTINGS_LEVEL_TABLES = 9;
 
+	// A profile's values (docs/formats/settings-bin.md "The profile's values in the game")
+	enum SettingsValue : size_t { VALUE_MONEY, VALUE_SCORE, VALUE_3, VALUE_4, VALUE_END_SEEN, VALUE_6 };
+
+	// The per-level tables, by the level's slot (0x433b98)
+	enum SettingsLevelTable : size_t
+	{
+		LEVEL_STATE,				// −1 locked, 0 open, 1 done
+		LEVEL_TIPS,					// the tips taken (the shop's)
+		LEVEL_TIPS_POSSIBLE,		// 5 a customer (Level_Begin's 0, DropOffPoint's + 5)
+		LEVEL_CHILI,				// 1: the chili's star
+		LEVEL_BEST_COINS,
+		LEVEL_COINS,				// Main's coin tiles (Level_Begin)
+		LEVEL_SERVED,				// the customers served (the shop's)
+		LEVEL_RACE,					// 1: a race (its stars in LEVEL_RACE_STARS)
+		LEVEL_RACE_STARS,			// 1 + a threshold met each (Game_LeaveMap)
+	};
+
 	struct SettingsProfile
 	{
 		std::string mName;
-		std::array<int32, 6> mValues { 0, 0, 0, 0, 0, -1 };		// score, stars, coins, …? (P5)
-		// Nine tables of 255 per-level values (the first defaults to −1, the others to 0)
+		std::array<int32, 6> mValues { 0, 0, 0, 0, 0, -1 };		// by SettingsValue
+		// Nine tables of 255 per-level values by SettingsLevelTable (the first defaults to −1, the others to 0)
 		std::array<std::array<int32, SETTINGS_LEVEL_SLOTS>, SETTINGS_LEVEL_TABLES> mLevels {};
 		std::array<int32, 128> mTable128 {};						// defaults to −1
-		std::array<int32, 100> mTable100 {};						// defaults to 0
+		std::array<int32, 100> mTable100 {};						// defaults to 0; Level_SetDone's slots (−1: done)
 	};
 
 	struct SettingsFile
@@ -42,7 +59,7 @@ namespace hanatoka::pizzapanic
 		uint32 mMusicVolume = 16;					// FMOD's song volume = this × 7
 		uint32 mEffectsVolume = 21;					// the effects' = this × 12
 		int32 mFullscreen = -1;						// non-zero: full screen
-		int32 mValue = 0;							// 0x915250 (the current profile? P5)
+		int32 mValue = 0;							// 0x915250: the joystick flag (Game_ViewDraw)
 		uint32 mTrialTime = 450000;					// the trial's time left (7.5 minutes in ms?); full version: unused
 		std::array<SettingsProfile, SETTINGS_PROFILES> mProfiles;
 	};

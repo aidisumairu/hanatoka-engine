@@ -6,8 +6,8 @@
 *	2026-10-28), later starts play from that copy. The frame as the original's `Game_Frame`: the time step in 4 ms ticks
 *	(TimeStep.h), the pending map switched to (from `Loading`, or `-map=<name>`), the map's layers drawn by the
 *	camera (MapView.h) and the objects over them, run tick by tick (Objects.h) with the keys as the game's buttons; the
-*	camera following the player; the volumes from
-*	settings.bin (the user folder's, else the defaults). The dev mode's Files panel (DevPanels.h) views the formats and
+*	camera following the player; the volumes and
+*	the profiles from settings.bin (the user folder's, else the defaults), written back at exit. The dev mode's Files panel (DevPanels.h) views the formats and
 *	plays the sounds through the game's mixer.
 *
 *	  int main(int argc, char* argv[])
@@ -56,6 +56,7 @@ namespace hanatoka::pizzapanic
 
 		bool startup(app::Application& application, const std::filesystem::path& gameFolder, const app::GameVersion* version) override;
 		void runFrame(app::FrameContext& context) override;
+		void shutdown(app::Application& application) override;
 
 	private:
 		void applyPendingMap();
@@ -65,6 +66,7 @@ namespace hanatoka::pizzapanic
 	private:
 		PizzaPanicTitle mTitle;
 		std::filesystem::path mGameFolder;
+		std::filesystem::path mSettingsPath;		// written at exit
 		TimeStep mTimeStep;
 		double mClockMs = 0.0;						// the game's clock: the frames' time summed
 		uint32 mTicks = 0;							// this frame's step

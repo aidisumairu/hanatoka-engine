@@ -719,7 +719,7 @@ namespace hanatoka::pizzapanic
 				{
 					splashInView(world, object.mX, object.mY);
 					world.playSound("Water");
-					if (level.mRace && !world.isFading() && !level.mRaceDone)
+					if (level.mRace && !world.isFading() && !world.isRaceDone())
 						world.leaveMap("Map");
 				}
 				v[SKATER_FALL] += 1.0f;
@@ -890,7 +890,7 @@ namespace hanatoka::pizzapanic
 		// tips needed). Served by the map object's first int (0, 1, …): the current one shows, its speech bubble over the
 		// map, the arrow pointing to it; touched, the pizza delivered (_DeliveredPizza, the skater held, the camera looking
 		// at it), 450 ticks later the receipt (_Reciept, which brings on the next one) and, at a window or door, the
-		// customer gone. The eyes look at the player. Shortcut: the profile's per-level count (0x9099d0 + 5)
+		// customer gone. The eyes look at the player
 		enum DropOff { DROPOFF_FACE, DROPOFF_WAIT, DROPOFF_TOUCHED, DROPOFF_LOOK_LEFT, DROPOFF_LOOK_RIGHT, DROPOFF_LOOK_DOWN,
 			DROPOFF_LEFT_EYE, DROPOFF_RIGHT_EYE, DROPOFF_EYES_Y, DROPOFF_SWING_PHASE = 10, DROPOFF_SWING, DROPOFF_BUBBLE_X = 13,
 			DROPOFF_BUBBLE_Y };
@@ -947,6 +947,7 @@ namespace hanatoka::pizzapanic
 			LevelState& level = world.getLevel();
 			level.mTipsNeeded += 3;
 			++level.mDropOffs;
+			world.levelValue(LEVEL_TIPS_POSSIBLE) += 5;
 			auto& v = object.mVars;
 			switch (dropOffLook(object))
 			{

@@ -20,6 +20,7 @@
 
 #include "pizzapanic/formats/GfxImage.h"
 #include "pizzapanic/formats/MapFile.h"
+#include "pizzapanic/formats/SettingsFile.h"
 #include "pizzapanic/game/MapView.h"
 #include "pizzapanic/game/ObjectTypes.h"
 #include "hanatoka/Hanahanu.h"
@@ -188,13 +189,12 @@ namespace hanatoka::pizzapanic
 
 		// A race: the coins for its stars (0x903670, 0x9032f0, 0x8fc88c: the world map's Race marker's second to fourth
 		// ints); hit (the skater's +0x104, +0x10c, +0x108): it falls through the floors, smoking, back to the world map
-		// after 450 ticks; its end reached (0x8fc8b4: once)
+		// after 450 ticks; its end reached once (the profile's 0x8fc8b4: isRaceDone)
 		std::array<int32, 3> mStarCoins {};
 		bool mRaceHit = false;
 		int32 mRaceHitTicks = 0;
 		int32 mRaceSmoke = 25;
-		bool mRaceDone = false;
-		int32 mBestCoins = 0;						// 0x9081d4: the best before this run (shortcut: 0, no profiles yet)
+		int32 mBestCoins = 0;						// 0x9081d4: the best before this run (the profile's, at the race's end)
 		// The race's end panel (Level_SetDone 0x4028f0, Race_EndPanel 0x402980) while mDone (g_levelDone): its ticks
 		// (0x8fc824; its first skipped: 0x908180), its parts' places eased in (the title 0x8fc848, the count 0x8fc84c,
 		// the coin 0x8fc83c, the lines 0x8fc840, the stars 0x8fc850, the labels 0x8fc854), the coins counted up
@@ -311,7 +311,8 @@ namespace hanatoka::pizzapanic
 
 		// Game_LeaveMap (0x402390): the loops muted, the screen faded out (a 20 × 15 grid of System.gfx's frames 483 …
 		// 459, each cell later by its place); then Fade_Update (0x402550) has the map switched to (takePendingMap: the
-		// game calls begin, which the fade outlasts) and fades in. Shortcut: a level's result kept in the profile
+		// game calls begin, which the fade outlasts) and fades in. A level's result kept in the profile first; to the world
+		// map with every level done (and the score not 0, the end not seen yet) to `End` instead
 		void leaveMap(std::string_view next);
 		std::string takePendingMap()					{ return std::exchange(mPendingMap, std::string()); }
 		bool isFading() const							{ return mFadeState != 0; }
@@ -345,8 +346,8 @@ namespace hanatoka::pizzapanic
 		// value (0x9081b4), added to the score when it is made
 		uint32 getCoins() const							{ return mCoins; }
 		void addCoin()									{ ++mCoins; }
-		int32 getScore() const							{ return mScore; }
-		void addScore(int32 points)						{ mScore += points; }
+		int32 getScore() const							{ return getProfile().mValues[VALUE_SCORE]; }
+		void addScore(int32 points)						{ getProfile().mValues[VALUE_SCORE] += points; }
 		int32 getPopupValue() const						{ return mPopupValue; }
 		void setPopupValue(int32 points)				{ mPopupValue = points; }
 		// The next _EnemySmoke's points (0x90b1b8; −1: none shown nor scored)
@@ -355,6 +356,14 @@ namespace hanatoka::pizzapanic
 		// 0x90817c: the level's chili taken (the end panel counts it)
 		bool isChiliTaken() const						{ return mChiliTaken; }
 		void setChiliTaken()							{ mChiliTaken = true; }
+		// The settings and saves (settings.bin), the profile in use (0x911dc0, not saved); a level's result kept in it
+		// (Level_Begin, Game_LeaveMap, a race's end), the game writes them at exit
+		SettingsFile& getSettings()						{ return mSettings; }
+		void setProfile(size_t profile)					{ mProfile = profile % SETTINGS_PROFILES; }
+		SettingsProfile& getProfile()					{ return mSettings.mProfiles[mProfile]; }
+		const SettingsProfile& getProfile() const		{ return mSettings.mProfiles[mProfile]; }
+		// The level's value in a profile table (the level's slot, mNumber, kept inside the table)
+		int32& levelValue(SettingsLevelTable table)		{ return getProfile().mLevels[table][size_t(mLevelState.mNumber) % SETTINGS_LEVEL_SLOTS]; }
 		LevelState& getLevel()							{ return mLevelState; }
 		const LevelState& getLevel() const				{ return mLevelState; }
 		bool isLevel() const							{ return mLevel; }
@@ -377,6 +386,7 @@ namespace hanatoka::pizzapanic
 
 		// Level_SetDone (0x4028f0): a race's end reached: the end panel shown (once)
 		void setRaceDone();
+		bool isRaceDone() const							{ return getProfile().mTable100[0] == -1; }
 
 		// 0x423430: Main's tile at a map pixel is solid (its frame's tenth CTBL dword non-zero); outside: not
 		bool isTileSolid(float x, float y) const		{ return getTileSides(x, y) != 0; }
@@ -445,11 +455,12 @@ namespace hanatoka::pizzapanic
 		float mUpdateMax = 0.0f;
 		std::minstd_rand mRandom;
 		uint32 mCoins = 0;
-		int32 mScore = 0;
 		int32 mPopupValue = 0;
 		int32 mSmokePoints = -1;
 		bool mChiliTaken = false;
 		LevelState mLevelState;
+		SettingsFile mSettings;
+		size_t mProfile = 0;
 		float mStoneDrift = 0.0f;
 		std::array<Splash, MAX_SPLASHES> mSplashes {};
 		uint32 mNextSplash = 0;

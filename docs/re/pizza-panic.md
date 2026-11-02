@@ -104,7 +104,9 @@ The `File_*` readers take a `FILE*`, or the handle 0x101010 for an in-memory buf
 | 0x41ef90 | `File_WriteI32` | A dword |
 | 0x41efe0 | `File_WriteString` | A string and its zero |
 | 0x416240 | `Settings_Read` | `settings.bin` (docs/formats/settings-bin.md): the music and effects volumes (0x433b84, 0x433b88), `g_fullscreen`, 0x915250, the trial time (0x433b8c), six profiles (names at 0x9035ac, 32 bytes each; six dwords, 255 × 9 per-level dwords, 128 and 100 dwords); missing: the defaults, every profile `Profile_Clear`ed; then the volumes set |
-| 0x4164b0 | `Settings_Write` | Writes the same, in the same order ("Couldn't Write Settings") |
+| 0x4164b0 | `Settings_Write` | Writes the same, in the same order ("Couldn't Write Settings"); only at exit (`Game_Exit`) |
+| 0x4178e0 | `Game_Exit` | `Settings_Write`, `Snd_Shutdown`: the profiles are saved only here |
+| 0x412b80 | `Profiles_Draw` | The profiles screen: the six profiles' names, stars (as the world map's total), money (0x9081b8) and score (0x8fc890); the popups' texts 22-27 |
 | 0x4160f0 | `Profile_Clear` | A profile's defaults: the name "%s %d" (text 21 and the number), the values 0 (the sixth −1), the first level table and the 128 table −1, the rest 0 |
 | 0x41ac40 | `Img_Find` | The loaded image with a name (the 256 slots) |
 | 0x41ad90 | `Img_LoadFile` | Tries the loaders by their headers: BMP, ILBM, GFX, TGA; "Can't load image %s" |

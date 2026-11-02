@@ -6,6 +6,7 @@
 
 #include "framework/Test.h"
 #include "pizzapanic/game/Objects.h"
+#include "pizzapanic/formats/SettingsFile.h"
 
 #include <algorithm>
 #include <cmath>
@@ -535,4 +536,56 @@ HANATOKA_TEST(Objects_RaceEndPanel)
 	world.setButtons(BUTTON_SPACE, BUTTON_SPACE);
 	world.tick();
 	HANATOKA_CHECK(!level.mDone && world.isFading());
+}
+
+HANATOKA_TEST(Objects_ProfileResults)
+{
+	// A level's result kept in the profile in use: Level_Begin's counts in its slot, a race's end (the best coins, done,
+	// once), its stars on leaving; a level served with the tips needed done; to the world map with none open: the end
+	const auto none = [](const std::string&) { return nullptr; };
+	MapFile map;
+	ObjectWorld world;
+	world.getSettings() = makeDefaultSettings("PLAYER");
+	world.setProfile(1);
+	SettingsProfile& profile = world.getProfile();
+	auto& states = profile.mLevels[LEVEL_STATE];
+	LevelState& level = world.getLevel();
+	level.mNumber = 51;
+	level.mRace = true;
+	level.mStarCoins = { 2, 3, 100 };
+	profile.mLevels[LEVEL_BEST_COINS][51] = 2;
+	profile.mLevels[LEVEL_TIPS_POSSIBLE][51] = 7;
+	world.begin(map, true, 640, 480, none);
+	HANATOKA_CHECK(level.mRace && level.mNumber == 51 && level.mStarCoins[1] == 3);
+	HANATOKA_CHECK(profile.mLevels[LEVEL_TIPS_POSSIBLE][51] == 0 && !world.isRaceDone());
+	for (int n = 0; n < 3; ++n)
+		world.addCoin();
+	world.setRaceDone();
+	world.setRaceDone();
+	HANATOKA_CHECK(world.isRaceDone() && level.mBestCoins == 2 && profile.mLevels[LEVEL_BEST_COINS][51] == 3);
+	HANATOKA_CHECK_EQUAL(states[51], 1);
+	world.leaveMap("Map");
+	HANATOKA_CHECK_EQUAL(profile.mLevels[LEVEL_RACE_STARS][51], 3);
+	HANATOKA_CHECK_EQUAL(world.takeTune(), 0);
+
+	// Level 2 open, served with the tips needed: done; then nothing open, a score: the end instead of the world map
+	states[2] = 0;
+	level = LevelState();
+	level.mNumber = 2;
+	world.begin(map, true, 640, 480, none);
+	level.mTips = 3;
+	level.mTipsNeeded = 3;
+	world.addScore(10);
+	world.leaveMap("Map");
+	HANATOKA_CHECK_EQUAL(states[2], 1);
+	HANATOKA_CHECK_EQUAL(profile.mValues[VALUE_SCORE], 10);
+	HANATOKA_CHECK_EQUAL(world.takeTune(), 11);
+	std::string next;
+	for (int n = 0; n < 1000 && next.empty(); ++n)
+	{
+		world.tick();
+		next = world.takePendingMap();
+	}
+	HANATOKA_CHECK_EQUAL(next, std::string("End"));
+	HANATOKA_CHECK(world.getSettings().mProfiles[0].mValues[VALUE_SCORE] == 0);
 }

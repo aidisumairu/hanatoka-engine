@@ -71,14 +71,14 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
       sweeps by the tiles' sides; the camera following; the keys as buttons; a test; 2026-11-01 the coins: Main's working copy, `Skater_TakeCoins`, `_Particles`, `_ScorePopup` in the System font, a test), customers and pizzas (2026-11-02: `DropOffPoint`, `_DeliveredPizza`, `_Reciept`, `_BonusCoins`, `_FlyingCoin`, the tips, the delivery hold, the camera's look; two tests), being
       hurt (2026-11-02: the list-4 check, `Skater_Hurt`, `_LostCoin`, landing on enemies; a test), the subway and races
       (2026-11-02: the fall and return; the running start, a hit, the end panel with `_StarParticles`; a test), the enemies of the first levels (2026-11-02: Cat, Bird, Fish; a test; Level02's lifts, boat, ducks; a test), the original's rules as read
-- [ ] The HUD, the level's end (score, coins, retry) (2026-11-02: `Level_DrawHud`: the overlays, score, tips, pizzas left, the arrow; the exit opening and reached; the level texts, the text over the skater, the hit flash; leaving: `Game_LeaveMap`, the fade, the music; the race's end panel. Left: the start panel, the pause and its retry, the results kept in the profile)
+- [ ] The HUD, the level's end (score, coins, retry) (2026-11-02: `Level_DrawHud`: the overlays, score, tips, pizzas left, the arrow; the exit opening and reached; the level texts, the text over the skater, the hit flash; leaving: `Game_LeaveMap`, the fade, the music; the race's end panel. the results kept in the profile (2026-11-02). Left: the start panel, the pause and its retry)
 - [ ] Sound effects and music (2026-11-02: every level object's effects, the loops by distance, `GameSounds` on the mixer; the menus', end panel's and train's with their parts; the music by state)
 
 ## P5 — The whole game
 - [ ] Every level (01-47) and race (51-69), every enemy and item (2026-11-02: every object type the levels and races
       place, from the game's functions; the world map's, the shop's and the end panel's objects with their screens)
 - [ ] The menus: title, map, shop, options, profiles, help, loading, end (from their maps, as the original)
-- [ ] Saves, profiles, high scores
+- [ ] Saves, profiles, high scores (2026-11-02: the profile in use kept and written at exit, a level's and race's results in it as the game, a test; left: the profiles screen, the shop's results)
 - [ ] Compared against the original running (the user's copy) level by level
 
 ## P6 — Enhancements (each an option, off by default unless the user says otherwise)

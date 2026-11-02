@@ -59,12 +59,23 @@ namespace hanatoka::pizzapanic
 		// FMOD's volumes: the song's this × 7 of 256, the effects' this × 12 of 255
 		mMusicGain = std::min(float(settings.mMusicVolume * 7) / 256.0f, 1.0f);
 		mEffectsGain = std::min(float(settings.mEffectsVolume * 12) / 255.0f, 1.0f);
+		mSettingsPath = settingsPath;
+		mObjects.getSettings() = std::move(settings);
 
 		// Sys_SetDefaults: the first map; -map=<name> starts at another (Level01, Map, …)
 		mPendingMap = application.getCommandLine().getString("map", "Loading");
 		if (dev::DevMode* const devMode = application.getDevMode())
 			addDevPanels(*devMode, application.getWindow(), gameFolder, mMixer, mMusic);
 		return true;
+	}
+
+	void PizzaPanicGame::shutdown(app::Application& application)
+	{
+		// Settings_Write at exit (0x4178e0), the whole file
+		(void)application;
+		const std::vector<uint8> data = writeSettingsFile(mObjects.getSettings());
+		if (!mSettingsPath.empty() && !file::writeText(mSettingsPath, std::string_view(reinterpret_cast<const char*>(data.data()), data.size())))
+			HANAHANU_LOG_ERROR("Couldn't Write Settings: {}", platform::pathToUtf8(mSettingsPath));
 	}
 
 	void PizzaPanicGame::applyPendingMap()
@@ -89,11 +100,11 @@ namespace hanatoka::pizzapanic
 		const GameState gameState = gameStateFor(name);
 		const bool level = gameState == GameState::Level;
 		mObjects.setGameState(gameState);
-		mObjects.begin(mMap, level, 640, 480, mSheets);
+		// The level chosen before it begins (Level_Begin keeps its result in the profile's slot). Shortcut: the level's
+		// number from its name, a race's star thresholds from the world map's Race marker of its number, until the
+		// world map sets them
 		LevelState& state = mObjects.getLevel();
 		state.mRace = level && name.starts_with("Race");
-		// shortcut: the level's number from its name, a race's star thresholds from the world map's Race marker of its
-		// number, until the world map sets them
 		if (name.starts_with("Level"))
 			state.mNumber = std::atoi(name.c_str() + 5);
 		if (state.mRace)
@@ -107,6 +118,7 @@ namespace hanatoka::pizzapanic
 					if (marker.mType == "Race" && marker.mInts[0] == state.mNumber)
 						state.mStarCoins = { marker.mInts[1], marker.mInts[2], marker.mInts[3] };
 		}
+		mObjects.begin(mMap, level, 640, 480, mSheets);
 		mHeld = 0;
 		HANAHANU_LOG_INFO("Map {}: {} layers, {} objects", name, mMap.mLayers.size(), mMap.mObjects.size());
 	}

@@ -20,14 +20,14 @@ a short one is read on regardless (`fread` failing leaves garbage), which the re
 | Music volume | 16 | FMOD's song volume = × 7 (`Music_SetVolume`) |
 | Effects volume | 21 | The effects' = × 12 (`Snd_SetEffectsVolume`) |
 | Full screen | −1 | `g_fullscreen` (non-zero: full screen) |
-| A value (0x915250) | 0 | The current profile? (P5) |
+| A value (0x915250) | 0 | The joystick flag (`Game_ViewDraw`) |
 | Trial time (0x433b8c) | 450,000 | The trial's time left (7.5 minutes in ms?; not used in the full version) |
 | Six profiles | | Below |
 
 **A profile**: the name (zero-terminated; 32-byte slots in memory, unchecked; at most 8 characters by the word list's
-note), six dwords (defaults 0, 0, 0, 0, 0, −1; total score, stars, coins, …: to read with the profiles screen, P5),
+note), six dwords (defaults 0, 0, 0, 0, 0, −1: the money, the score, …; below),
 then 255 level slots of nine dwords each (stored level by level, the nine values together; defaults −1 for the first,
-0 for the others: best score, pickups, stars, …? P5), 128 dwords (default −1) and 100 dwords (default 0). That is
+0 for the others: below), 128 dwords (default −1) and 100 dwords (default 0). That is
 (6 + 255 × 9 + 128 + 100) × 4 = 10,116 bytes after the name; a whole file of six default profiles ("PLAYER 1" …
 "PLAYER 6": text 21 of the word list and the number) is 60,770 bytes.
 
@@ -39,21 +39,29 @@ level's or race's number).
 
 | In the file | In memory | Use (as read so far) |
 |---|---|---|
-| Value 1 | 0x9081b8 | ? |
+| Value 1 | 0x9081b8 | The money: table 2 summed (`Shop_Func`; the profiles screen) |
 | Value 2 | 0x8fc890 | The score (`Level_DrawHud`'s number) |
 | Value 3, 4 | 0x90fd04, 0x90fd1c | ? |
-| Value 5 | 0x90b408 | Set once the end was seen (`Game_LeaveMap` sends to `End` while clear) |
+| Value 5 | 0x90b408 | Set once the end was seen (`Game_LeaveMap` sends to `End` while clear: no slot open, more than one done, a score) |
 | Value 6 | 0x90344c | ? (default −1) |
 | Level table 1 | 0x90e51c | The level's state: −1 locked, 0 open, 1 done (`Game_LeaveMap`: every customer served and the tips needed taken; the world map's markers) |
-| Level table 2 | 0x9002e0 | Compared with table 3 for a star on the world map's marker |
+| Level table 2 | 0x9002e0 | The tips taken (`Shop_Func`); equal to table 3: a star |
 | Level table 3 | 0x9099d0 | Reset by `Level_Begin`; each customer adds 5 (`DropOffPoint_Func`) |
-| Level table 4 | 0x8fd214 | The chili found (1: a star) |
+| Level table 4 | 0x8fd214 | The chili found (1: a star; `Shop_Func`) |
 | Level table 5 | 0x90b428 | The best coins (`Game_LeaveMap`, a race's end; a race marker's stars by its thresholds) |
 | Level table 6 | 0x90fd78 | The level's coins (`Level_Begin`: Main's coin tiles); best = all: a star |
-| Level table 7, 8 | 0x90cc14, 0x901ad4 | ? |
+| Level table 7 | 0x90cc14 | The customers served (`Shop_Func`) |
+| Level table 8 | 0x901ad4 | 1: a race (its stars from table 9; the world map's `MapMarker_Func` / `MapObject_Func`) |
 | Level table 9 | 0x8feae4 | A race's stars (1 + one per threshold met; `Game_LeaveMap`) |
 | 128 dwords | 0x907578 | ? (default −1; the world map's obstacles?) |
-| 100 dwords | 0x8fc8b4 | `Level_SetDone`'s slots (slot 0: a race's end panel shown) |
+| 100 dwords | 0x8fc8b4 | `Level_SetDone`'s slots, −1 once done (slot 0: a race's end reached; `Level_Begin` clears it for a race) |
 
-A level marker's four stars on the world map: done, table 2 = table 3, the chili, every coin.
+A level marker's four stars on the world map: done, table 2 = table 3, the chili, every coin. The world map's total
+(0x911db4, `Level_Begin` state 1; the profiles screen the same): over slots 2-254 done (table 1 > 0), a race's table 9,
+else those four; 0x911db0 the most (4 a slot opened: table 1 ≥ 0).
+
+Written: `Level_Begin` (table 6, table 3 cleared, a race's slot 0), `DropOffPoint_Func` (table 3), `Game_LeaveMap`
+(tables 1, 5, 9), the race's end (`Skater_Func`: tables 1, 5, `Level_SetDone`), the score popups (value 2), the shop
+(values 1, tables 2, 4, 5, 7: the result's stars kept when more than before), the world map's markers (table 1
+opened). The file is written only at exit (`Game_Exit` 0x4178e0); the engine does the same (`PizzaPanicGame::shutdown`).
 

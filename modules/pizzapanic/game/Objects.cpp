@@ -59,11 +59,21 @@ namespace hanatoka::pizzapanic
 		mMainLayer = map.mLayers.empty() ? nullptr : &mMain;
 		mCoins = 0;
 		mChiliTaken = false;
-		mLevelState = LevelState();
-		// Level_Begin: Main's coins counted
+		// Level_Begin: the level's counts reset (the level chosen kept: its slot, a race and its thresholds), Main's
+		// coins counted into the profile, its possible tips 0; a race's end not reached
+		LevelState chosen = std::exchange(mLevelState, LevelState());
+		mLevelState.mNumber = chosen.mNumber;
+		mLevelState.mRace = chosen.mRace;
+		mLevelState.mStarCoins = chosen.mStarCoins;
 		if (level)
+		{
 			mLevelState.mCoinsInLevel = int32(std::count_if(mMain.mTiles.begin(), mMain.mTiles.end(),
 				[](uint16 tile) { return tile >= 300 && tile < 312; }));
+			levelValue(LEVEL_COINS) = mLevelState.mCoinsInLevel;
+			levelValue(LEVEL_TIPS_POSSIBLE) = 0;
+			if (mLevelState.mRace)
+				getProfile().mTable100[0] = 0;
+		}
 		mMainTiles = (nullptr != mMainLayer) ? sheets(mMainLayer->mTileSet) : nullptr;
 		mPlayer = nullptr;
 		mTickCount = 0;
@@ -228,6 +238,33 @@ namespace hanatoka::pizzapanic
 		mFadeDown = 0.5f;
 		muteLoops();
 		mNextMap = next;
+		// A level's result: a race's stars (the best kept; its tune stopped), a level with every customer served done
+		// when the tips needed were taken, its best coins
+		SettingsProfile& profile = getProfile();
+		const LevelState& level = mLevelState;
+		if (mGameState == GameState::Level && level.mRace)
+		{
+			int32 stars = 1;
+			for (const int32 coins : level.mStarCoins)
+				if (coins <= int32(mCoins))
+					++stars;
+			levelValue(LEVEL_RACE_STARS) = std::max(levelValue(LEVEL_RACE_STARS), stars);
+			mTune = 0;
+		}
+		else if (mGameState == GameState::Level && level.mDropOffs == 0)
+		{
+			if (level.mTips >= level.mTipsNeeded)
+				levelValue(LEVEL_STATE) = 1;
+			levelValue(LEVEL_BEST_COINS) = std::max(levelValue(LEVEL_BEST_COINS), int32(mCoins));
+		}
+		// To the world map with no level open and more than one done (a score, the end not seen): the end instead
+		const auto& states = profile.mLevels[LEVEL_STATE];
+		if (mNextMap == "Map" && profile.mValues[VALUE_SCORE] != 0 && profile.mValues[VALUE_END_SEEN] == 0
+			&& std::find(states.begin(), states.end(), 0) == states.end() && std::count(states.begin(), states.end(), 1) > 1)
+		{
+			mNextMap = "End";
+			mTune = 11;
+		}
 	}
 
 	namespace
@@ -322,10 +359,14 @@ namespace hanatoka::pizzapanic
 
 	void ObjectWorld::setRaceDone()
 	{
+		// Skater_Func: once (its slot 0 in the profile), the best before kept for the panel, the best coins and the race done
 		LevelState& level = mLevelState;
-		if (level.mRaceDone)
+		if (isRaceDone())
 			return;
-		level.mRaceDone = true;
+		level.mBestCoins = levelValue(LEVEL_BEST_COINS);
+		levelValue(LEVEL_BEST_COINS) = std::max(level.mBestCoins, int32(mCoins));
+		levelValue(LEVEL_STATE) = 1;
+		getProfile().mTable100[0] = -1;
 		level.mDone = true;
 		level.mPanelFresh = true;
 		level.mPanelTicks = 0;
@@ -401,12 +442,12 @@ namespace hanatoka::pizzapanic
 
 	void ObjectWorld::levelMessages()
 	{
-		// The level's name (95 + its number) at tick 150 from level 2; on levels 2 and 3 a hint at 1450 (shortcut: also
-		// once they're done, until the profiles are read); every coin taken: text 49 and a chime
+		// The level's name (95 + its number) at tick 150 from level 2; on levels 2 and 3 not done yet a hint at 1450;
+		// every coin taken: text 49 and a chime
 		LevelState& level = mLevelState;
 		if (mTickCount == 150 && level.mNumber > 1 && level.mNumber < 255)
 			level.showMessage(getWord(size_t(95 + level.mNumber)), 1000, 0);
-		else if (level.mNumber > 1 && level.mNumber < 4 && mTickCount == 1450)
+		else if (level.mNumber > 1 && level.mNumber < 4 && levelValue(LEVEL_STATE) == 0 && mTickCount == 1450)
 			level.showMessage(getWord(48), 1750, 0);
 		if (int32(mCoins) == level.mCoinsInLevel && !level.mAllCoinsShown)
 		{
