@@ -144,7 +144,7 @@ namespace hanatoka::pizzapanic
 	}
 
 	void drawSprite(Framebuffer& image, const GfxImage& sheet, int frameNumber, float x, float y, float originX, float originY,
-		bool mirrored, int cameraX, int cameraY, int clipBottom, int clipTop)
+		bool mirrored, int cameraX, int cameraY, int clipBottom, int clipTop, bool flash)
 	{
 		if (frameNumber < 0 || frameNumber >= int(sheet.mFrames.size()))
 			return;
@@ -171,7 +171,7 @@ namespace hanatoka::pizzapanic
 			{
 				const uint8* pixel = in + size_t(flip ? frame.mWidth - 1 - px : px) * 4;
 				if (pixel[3] != 0)
-					out[px] = (uint32(pixel[0]) << 16) | (uint32(pixel[1]) << 8) | pixel[2];
+					out[px] = flash ? FLASH_COLOUR : (uint32(pixel[0]) << 16) | (uint32(pixel[1]) << 8) | pixel[2];
 			}
 		}
 	}

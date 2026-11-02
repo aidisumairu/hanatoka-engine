@@ -246,8 +246,13 @@ Compare with the original level by level.
 **Not yet (the screens they belong to)**: the world map's objects (`SkaterMini` 0x405280: the tile-path walking, the
 mouse target; `Level` / `Home` / `Race` 0x40ef40; `MapObject` 0x40ff50; `MapPresentBox`, `MapStarPuff`, the `MapCat`s;
 they need the world map's state: the profile's progress, its popups 0x911e7c / 0x911e80), the shop's (`_Shop`
-0x413c90, `_ShopCoin`, `_SkaterShop`), the end panel's `_StarParticles` (0x403910). The flash draw (+0x2c), the
-sounds and the level texts are still shortcuts.
+0x413c90, `_ShopCoin`, `_SkaterShop`), the end panel's `_StarParticles` (0x403910). The sounds and the level texts are
+still shortcuts.
+
+**P4, the hit flash (2026-11-02)**: an object's +0x2c draws its frame as a silhouette of 240, 240, 240
+(`Obj_DrawFrameFlash`, `Gfx_DrawFlash`), counted down to 1 by its ticks and cleared after its draw (`drawSprite`'s
+flash, a test). 3 names (311). **To test (the user)**: `-map=Level02`, run into a cat: the skater flashes white, then
+blinks.
 
 1. **P4 next**: the subway's fall (`Tiles2`, the place the skater comes back to); the level's end (0x8fc6fc:
    `Level_SetDone`, the end panel with `_StarParticles`, the fade back to the world map); the level's texts

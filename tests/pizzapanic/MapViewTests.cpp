@@ -169,6 +169,12 @@ HANATOKA_TEST(MapView_DrawSprite)
 	image.fill(background);
 	drawSprite(image, sheet, 0, 2.0f, 1.0f, 0.5f, 0.5f, false, 0, 0, INT_MAX, -50);
 	HANATOKA_CHECK_EQUAL(image.getRow(0)[0], color(3, 0));
+
+	// Flashing: the frame's pixels all the flash colour, the keyed ones left
+	image.fill(background);
+	drawSprite(image, sheet, 0, 25.0f, 22.0f, 0.5f, 0.5f, false, 5, 2, INT_MAX, 0, true);
+	HANATOKA_CHECK_EQUAL(image.getRow(19)[17], FLASH_COLOUR);
+	HANATOKA_CHECK_EQUAL(image.getRow(20)[18], background);
 }
 
 HANATOKA_TEST(MapView_ListMapSprites)

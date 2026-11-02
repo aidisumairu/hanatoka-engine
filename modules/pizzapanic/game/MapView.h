@@ -65,8 +65,10 @@ namespace hanatoka::pizzapanic
 
 	// `Obj_DrawFrame`: a frame keyed into the image, its full box's (originX, originY) fraction at the map's (x, y); mirrored
 	// from the sheet's mirrored copy (each frame mirrored in place but those of flags bit 0) when it has one; nothing at
-	// or below the image's row clipBottom, nor above clipTop (`Gfx_SetClip`)
+	// or below the image's row clipBottom, nor above clipTop (`Gfx_SetClip`); flashing (`Obj_DrawFrameFlash`), its pixels
+	// all FLASH_COLOUR
+	inline constexpr uint32 FLASH_COLOUR = 0xf7f3f7;		// 240, 240, 240 in the screen's RGB565
 	void drawSprite(Framebuffer& image, const GfxImage& sheet, int frame, float x, float y, float originX, float originY,
-		bool mirrored, int cameraX, int cameraY, int clipBottom = INT_MAX, int clipTop = 0);
+		bool mirrored, int cameraX, int cameraY, int clipBottom = INT_MAX, int clipTop = 0, bool flash = false);
 
 }

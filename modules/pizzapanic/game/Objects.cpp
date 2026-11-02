@@ -117,7 +117,7 @@ namespace hanatoka::pizzapanic
 				--it->mDelay;
 			else
 			{
-				if (it->mFlash > 0)
+				if (it->mFlash > 1)
 					--it->mFlash;
 				if (nullptr != it->mBehaviour && nullptr != it->mBehaviour->mTick)
 					it->mBehaviour->mTick(*this, *it);
@@ -203,8 +203,12 @@ namespace hanatoka::pizzapanic
 		{
 			if (object.mVisible && object.mDelay == 0 && !object.mType->mGfx.empty())
 				if (const GfxImage* sheet = sheets(object.mType->mGfx))
+				{
 					drawSprite(image, *sheet, int(object.mFrame), object.mX, object.mY, object.mType->mOriginX,
-						object.mType->mOriginY, object.mMirrored, cameraX, cameraY);
+						object.mType->mOriginY, object.mMirrored, cameraX, cameraY, INT_MAX, 0, object.mFlash > 0);
+					if (object.mFlash == 1)
+						object.mFlash = 0;
+				}
 			if (nullptr != object.mBehaviour && nullptr != object.mBehaviour->mDraw)
 				object.mBehaviour->mDraw(*this, object, context);
 		}
