@@ -655,3 +655,68 @@ HANATOKA_TEST(Objects_WorldMap)
 		next = (world.tick(), world.takePendingMap());
 	HANATOKA_CHECK_EQUAL(next, std::string("Level03"));
 }
+
+HANATOKA_TEST(Objects_WorldMapObstacles)
+{
+	// A path of tile 20 along row 2 (columns 1-8); the skater at column 1, a cone at column 3 (removed with one level
+	// done: slot 2 is), a cat's cage at column 6 (10 stars: locked)
+	GfxImage tiles;
+	tiles.mFrames.resize(21);
+	tiles.mFrames[1].mProperty = SIDE_WALLS | SIDE_FLOOR | SIDE_CEILING;
+	MapFile map;
+	MapLayer& main = map.mLayers.emplace_back();
+	main.mName = "Main";
+	main.mTileSet = "Tiles";
+	main.mWidth = 10;
+	main.mHeight = 5;
+	main.mTiles.assign(50, 1);
+	for (size_t x = 1; x <= 8; ++x)
+		main.mTiles[2 * 10 + x] = 20;
+	map.mObjects.push_back(makeObject("SkaterMini", 48.0f, 80.0f));
+	map.mObjects.emplace_back(makeObject("MapObject", 112.0f, 80.0f)).mInts[1] = 1;
+	map.mObjects.emplace_back(makeObject("MapObject24", 208.0f, 80.0f)).mInts[0] = 10;
+	ObjectWorld world;
+	world.getSettings() = makeDefaultSettings("PLAYER");
+	world.setProfile(0);
+	SettingsProfile& profile = world.getProfile();
+	profile.mLevels[LEVEL_STATE][2] = 1;
+	world.setGameState(GameState::Map);
+	const auto sheets = [&](const std::string& path) { return (path == "Tiles") ? &tiles : nullptr; };
+	world.begin(map, false, 640, 480, sheets);
+	const GameObject& skater = *world.getPlayer();
+	const auto count = [&](std::string_view type)
+	{
+		return std::count_if(world.getObjects().begin(), world.getObjects().end(), [&](const GameObject& o) { return o.mType->mName == type; });
+	};
+	const auto click = [&](float x, float y)
+	{
+		world.setMouse(x - world.getCameraX(), y - world.getCameraY(), true);
+		world.tick();
+		world.setMouse(x - world.getCameraX(), y - world.getCameraY(), false);
+		for (int n = 0; n < 1000; ++n)
+			world.tick();
+	};
+
+	// A click at the end: the cone stops the skater before it and goes (kept removed in the profile)
+	click(272.0f, 80.0f);
+	HANATOKA_CHECK(near(skater.mX, 80.0f) && near(skater.mY, 80.0f));
+	HANATOKA_CHECK_EQUAL(count("MapObject"), 0);
+	HANATOKA_CHECK(profile.mObstacles[0] == 1 && profile.mObstacles[1] == 0);
+	// Again: on past the locked cage (a click's walk isn't stopped by it) to the end
+	click(272.0f, 80.0f);
+	HANATOKA_CHECK(near(skater.mX, 272.0f) && world.getWorldMap().mClickWalk);
+	// A key's walk back stops on the cage's tile, its text kept
+	world.setButtons(BUTTON_LEFT, BUTTON_LEFT);
+	world.tick();
+	world.setButtons(0, 0);
+	for (int n = 0; n < 1000; ++n)
+		world.tick();
+	HANATOKA_CHECK(near(skater.mX, 208.0f) && world.getWorldMap().mHint == 1);
+
+	// Next visit with the cage opened before: the cone and the cage gone again at once, the cage's cat out
+	profile.mObstacles[1] = 1;
+	world.begin(map, false, 640, 480, sheets);
+	for (int n = 0; n < 60; ++n)
+		world.tick();
+	HANATOKA_CHECK(count("MapObject") == 0 && count("MapObject24") == 0 && count("MapCat") == 1);
+}

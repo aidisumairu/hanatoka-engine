@@ -20,11 +20,11 @@ namespace hanatoka::pizzapanic::behaviour
 {
 
 	inline void drawFrame(const DrawContext& context, int frame, float x, float y, float originX = 0.0f, float originY = 0.0f,
-		int clipBottom = INT_MAX, const char* sheetPath = SPRITES_GFX, int clipTop = 0)
+		int clipBottom = INT_MAX, const char* sheetPath = SPRITES_GFX, int clipTop = 0, int clipRight = INT_MAX)
 	{
 		if (const GfxImage* sheet = context.mSheets(sheetPath))
 			drawSprite(context.mImage, *sheet, frame, x, y, originX, originY, false, context.mCameraX, context.mCameraY,
-				clipBottom, clipTop);
+				clipBottom, clipTop, false, clipRight);
 	}
 
 	// The eased moves' curve (0x4061b0, 0x406ac0, 0x408820, Game_Tick): 0 … 1 over t 0 … 1, slow at both ends

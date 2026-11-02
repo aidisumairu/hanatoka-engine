@@ -9,8 +9,9 @@
 #include "hanahanu/core/Log.h"
 #include "hanahanu/platform/Input.h"
 #include "hanahanu/platform/Platform.h"
+#include "hanahanu/platform/gpu/GpuBackend.h"
 
-#include <SDL3/SDL_scancode.h>
+#include <SDL3/SDL.h>
 
 #include <algorithm>
 #include <cstdlib>
@@ -31,6 +32,7 @@ namespace hanatoka::pizzapanic
 		HANAHANU_LOG_INFO("{} {}: the game's files in {}", mTitle.mInfo.mName, (nullptr != version) ? version->mName : "?",
 			platform::pathToUtf8(gameFolder));
 		mGameFolder = gameFolder;
+		mApplication = &application;
 		mSheets = [this](const std::string& path) { return loadGfx(path); };
 		mSounds = std::make_unique<GameSounds>(mMixer, gameFolder);
 		mObjects.setSoundOut(mSounds.get());
@@ -178,11 +180,17 @@ namespace hanatoka::pizzapanic
 		mTicks = mTimeStep.advance(int64(mClockMs));
 		applyPendingMap();
 
-		// Game_ViewDraw: the buttons (shortcut: the default keys, not the settings' own; no joystick or mouse yet), then
-		// the objects' ticks
+		// Game_ViewDraw: the buttons (shortcut: the default keys, not the settings' own; no joystick yet) and the mouse,
+		// then the objects' ticks
 		uint32 held = 0;
 		if (const platform::Input* input = context.mInput)
 		{
+			float x = -1.0f, y = -1.0f;
+			const bool down = input->isMouseDown(SDL_BUTTON_LEFT - 1);
+			if (nullptr != context.mImage)
+				mouseInImage(*input, context.mImage->getWidth(), context.mImage->getHeight(), x, y);
+			mObjects.setMouse(x, y, down && !mMouseHeld);
+			mMouseHeld = down;
 			const std::pair<uint32, std::initializer_list<int>> keys[] = {
 				{ BUTTON_LEFT, { SDL_SCANCODE_LEFT } }, { BUTTON_RIGHT, { SDL_SCANCODE_RIGHT } },
 				{ BUTTON_UP, { SDL_SCANCODE_UP } }, { BUTTON_DOWN, { SDL_SCANCODE_DOWN } },
@@ -222,6 +230,23 @@ namespace hanatoka::pizzapanic
 			mMusic.mixInto(mAudioBuffer.data(), frames, context.mAudioSampleRate, mMusicGain);
 			audio::appendPcm16(*context.mAudio, mAudioBuffer);
 		}
+	}
+
+	bool PizzaPanicGame::mouseInImage(const platform::Input& input, int imageWidth, int imageHeight, float& x, float& y) const
+	{
+		int pixelsWide = 0, pixelsHigh = 0;
+		SDL_Window* const window = (nullptr != mApplication) ? mApplication->getWindow().getSdlWindow() : nullptr;
+		if (nullptr == window || imageWidth <= 0 || imageHeight <= 0 || !SDL_GetWindowSizeInPixels(window, &pixelsWide, &pixelsHigh)
+			|| pixelsWide <= 0 || pixelsHigh <= 0)
+			return false;
+		const platform::gpu::Rect rect = platform::gpu::computeGameRect(pixelsWide, pixelsHigh, imageWidth, imageHeight,
+			mApplication->getWindow().getPresentation());
+		if (rect.mWidth <= 0.0f || rect.mHeight <= 0.0f)
+			return false;
+		const float density = std::max(SDL_GetWindowPixelDensity(window), 0.01f);
+		x = (input.getMouseX() * density - rect.mX) * float(imageWidth) / rect.mWidth;
+		y = (input.getMouseY() * density - rect.mY) * float(imageHeight) / rect.mHeight;
+		return true;
 	}
 
 }

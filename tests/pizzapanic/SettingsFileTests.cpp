@@ -19,7 +19,7 @@ HANATOKA_TEST(SettingsFile_Defaults)
 	HANATOKA_CHECK_EQUAL(settings.mProfiles[5].mName, "PLAYER 6");
 	HANATOKA_CHECK(settings.mProfiles[0].mValues[5] == -1 && settings.mProfiles[0].mValues[0] == 0);
 	HANATOKA_CHECK(settings.mProfiles[2].mLevels[0][254] == -1 && settings.mProfiles[2].mLevels[1][0] == 0);
-	HANATOKA_CHECK(settings.mProfiles[3].mTable128[127] == -1 && settings.mProfiles[3].mTable100[99] == 0);
+	HANATOKA_CHECK(settings.mProfiles[3].mObstacles[127] == -1 && settings.mProfiles[3].mTable100[99] == 0);
 }
 
 HANATOKA_TEST(SettingsFile_Layout)
@@ -44,7 +44,7 @@ HANATOKA_TEST(SettingsFile_Layout)
 	HANATOKA_CHECK(parseSettingsFile(bytes, read, error));
 	HANATOKA_CHECK(read.mMusicVolume == 3 && read.mProfiles[0].mName == "ANNA" && read.mProfiles[4].mName == "P 5");
 	HANATOKA_CHECK(read.mProfiles[0].mLevels[1][0] == 0x11 && read.mProfiles[0].mLevels[0][1] == 0x22);
-	HANATOKA_CHECK(read.mProfiles[5].mTable100[99] == 7 && read.mProfiles[5].mTable128[0] == -1);
+	HANATOKA_CHECK(read.mProfiles[5].mTable100[99] == 7 && read.mProfiles[5].mObstacles[0] == -1);
 	HANATOKA_CHECK(writeSettingsFile(read) == bytes);
 
 	// Cut short: false, the settings untouched

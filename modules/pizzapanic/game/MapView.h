@@ -76,6 +76,6 @@ namespace hanatoka::pizzapanic
 	// 0x421750: a box of a sheet's 3 × 3 frames from first (rows `stride` apart: corners, edges repeated, the middle tiled)
 	void drawBox(Framebuffer& image, const GfxImage& sheet, int x, int y, int width, int height, int first, int stride);
 	void drawSprite(Framebuffer& image, const GfxImage& sheet, int frame, float x, float y, float originX, float originY,
-		bool mirrored, int cameraX, int cameraY, int clipBottom = INT_MAX, int clipTop = 0, bool flash = false);
+		bool mirrored, int cameraX, int cameraY, int clipBottom = INT_MAX, int clipTop = 0, bool flash = false, int clipRight = INT_MAX);
 
 }

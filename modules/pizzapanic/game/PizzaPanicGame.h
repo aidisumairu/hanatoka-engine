@@ -29,6 +29,7 @@
 #include "hanatoka/app/Game.h"
 #include "hanatoka/audio/Mixer.h"
 #include "hanatoka/audio/ModulePlayer.h"
+#include "hanahanu/platform/Input.h"
 #include "hanahanu/core/Framebuffer.h"
 
 #include <map>
@@ -62,9 +63,13 @@ namespace hanatoka::pizzapanic
 		void applyPendingMap();
 		void drawView(Framebuffer& image);
 		const GfxImage* loadGfx(const std::string& path);		// loaded once; null: doesn't load (or empty)
+		// The mouse in the image's pixels (over the rectangle the presentation draws it in); false: no window
+		bool mouseInImage(const platform::Input& input, int imageWidth, int imageHeight, float& x, float& y) const;
 
 	private:
 		PizzaPanicTitle mTitle;
+		app::Application* mApplication = nullptr;
+		bool mMouseHeld = false;					// the left button last frame
 		std::filesystem::path mGameFolder;
 		std::filesystem::path mSettingsPath;		// written at exit
 		TimeStep mTimeStep;

@@ -1796,6 +1796,10 @@ namespace hanatoka::pizzapanic
 			for (const Behaviour& behaviour : table)
 				if (typeName == behaviour.mName)
 					return &behaviour;
+		// A repeated name is numbered (MapObject1 …, Obj_RegisterType): the same function as the first
+		const size_t digits = typeName.find_last_not_of("0123456789") + 1;
+		if (digits > 0 && digits < typeName.size())
+			return findBehaviour(typeName.substr(0, digits));
 		return nullptr;
 	}
 

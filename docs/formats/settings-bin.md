@@ -53,7 +53,7 @@ level's or race's number).
 | Level table 7 | 0x90cc14 | The customers served (`Shop_Func`) |
 | Level table 8 | 0x901ad4 | 1: a race (its stars from table 9; the world map's `MapMarker_Func` / `MapObject_Func`) |
 | Level table 9 | 0x8feae4 | A race's stars (1 + one per threshold met; `Game_LeaveMap`) |
-| 128 dwords | 0x907578 | ? (default −1; the world map's obstacles?) |
+| 128 dwords | 0x907578 | The world map's `MapObject`s by the order they are made (0x9002d8): 1 removed (an obstacle cleared, a present opened, a cat let out), else 0 (default −1, made 0 when the map shows it) |
 | 100 dwords | 0x8fc8b4 | `Level_SetDone`'s slots, −1 once done (slot 0: a race's end reached; `Level_Begin` clears it for a race) |
 
 A level marker's four stars on the world map: done, table 2 = table 3, the chili, every coin. The world map's total

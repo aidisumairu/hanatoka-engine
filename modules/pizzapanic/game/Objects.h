@@ -237,6 +237,14 @@ namespace hanatoka::pizzapanic
 		int32 mInputWait = 0;						// 0x911e84: ticks the keys aren't read
 		int32 mStars = 0;							// 0x911db4: the profile's stars (Profiles_Draw's the same)
 		int32 mMostStars = 0;						// 0x911db0: 4 a slot opened
+		int32 mHint = -1;							// 0x433be0: the MapObject whose text stays shown (its number; −1 none)
+		float mAnchorX = 0.0f;						// 0x433bd8, 0x433bdc: the mouse at a key's walk; 4 pixels off, the
+		float mAnchorY = 0.0f;						// mouse names things again (mKeyWalk cleared)
+		bool mClickWalk = false;					// 0x911e8c: a click's walk; the marker it stops on is chosen
+		int32 mObstacles = 0;						// 0x9002d8: the MapObjects numbered as made (the profile's mObstacles)
+		int32 mCages = 0;							// 0x911dc8: the cats' cages numbered
+		int32 mNextCat = 0;							// 0x911dcc: the next MapCat's name (text 52 + it)
+		mutable bool mStarBlink = false;			// 0x911e40: a stars obstacle named: the HUD's star blinks
 	};
 
 	// 0x433bcc: the delivery's rating, only ever 3 in 1.02 (the pizza's frame 15 − it, the receipt's lines, 5 coins at 3)
@@ -264,6 +272,10 @@ namespace hanatoka::pizzapanic
 	enum class GameState { Level, Map, Loading, Trial, Title, Options, Profiles, Shop, Help, End };
 	GameState gameStateFor(std::string_view mapName);
 
+	// A done level's stars (the world map's): a race its own, else 1 and one each for all its tips, its chili and all
+	// its coins
+	int32 levelStars(const SettingsProfile& profile, size_t slot);
+
 	// Null for a type whose function isn't written yet (it stays as made: its first frame)
 	const Behaviour* findBehaviour(std::string_view typeName);
 
@@ -283,6 +295,17 @@ namespace hanatoka::pizzapanic
 		void setButtons(uint32 held, uint32 pressed)	{ mHeld = held; mPressed = pressed; }
 		uint32 getHeld() const							{ return mHeld; }
 		uint32 getPressed() const						{ return mPressed; }
+		// The mouse in the view (0x912878, 0x91287c) and the left button pressed this frame (View_MousePressed: seen by
+		// the frame's first tick only)
+		void setMouse(float x, float y, bool pressed)	{ mMouseX = x; mMouseY = y; mMousePressed = pressed; }
+		float getMouseX() const							{ return mMouseX; }
+		float getMouseY() const							{ return mMouseY; }
+		bool isMousePressed() const						{ return mMousePressed; }
+		// View_MouseInRect (0x419ba0): the mouse inside the view's rectangle
+		bool isMouseIn(float x, float y, float width, float height) const
+		{
+			return mMouseX >= x && mMouseX < x + width && mMouseY >= y && mMouseY < y + height;
+		}
 
 		// One tick: every object's (Obj_UpdateAll), then the camera following the player and a level's update range
 		// round it (Game_Tick), the camera kept in Main (Camera_Set)
@@ -334,6 +357,8 @@ namespace hanatoka::pizzapanic
 		void leaveMap(std::string_view next);
 		std::string takePendingMap()					{ return std::exchange(mPendingMap, std::string()); }
 		bool isFading() const							{ return mFadeState != 0; }
+		// 0x8fc6b8: the last fade over (every cell at its end); shortcut: taken as no fade going on
+		bool isFadeOver() const							{ return mFadeState == 0; }
 		void drawFade(Framebuffer& image, const SheetLoader& sheets) const;		// 0x4027d0, over everything
 		// Music_Play's tune (0-14) asked for since the last call (−1: none): a map's on its begin (by its name, set when
 		// the fade out ends: 0x433bd0), then the state's when the fade in ends
@@ -474,6 +499,9 @@ namespace hanatoka::pizzapanic
 		uint32 mTickCount = 0;						// g_tickCount: ticks since the map began
 		uint32 mHeld = 0;
 		uint32 mPressed = 0;
+		float mMouseX = -1.0f;
+		float mMouseY = -1.0f;
+		bool mMousePressed = false;
 		float mCameraX = 0.0f;
 		float mCameraY = 0.0f;
 		bool mCameraFixed = false;

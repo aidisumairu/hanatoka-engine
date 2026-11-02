@@ -20,7 +20,7 @@ namespace hanatoka::pizzapanic
 			SettingsProfile& profile = settings.mProfiles[n];
 			profile.mName = std::format("{} {}", defaultName, n + 1);
 			profile.mLevels[0].fill(-1);
-			profile.mTable128.fill(-1);
+			profile.mObstacles.fill(-1);
 		}
 		return settings;
 	}
@@ -58,7 +58,7 @@ namespace hanatoka::pizzapanic
 				for (auto& table : profile.mLevels)
 					table[level] = reader.i32();
 			}
-			for (int32& value : profile.mTable128)
+			for (int32& value : profile.mObstacles)
 				value = reader.i32();
 			for (int32& value : profile.mTable100)
 				value = reader.i32();
@@ -91,7 +91,7 @@ namespace hanatoka::pizzapanic
 				for (const auto& table : profile.mLevels)
 					put(table[level]);
 			}
-			for (int32 value : profile.mTable128)
+			for (int32 value : profile.mObstacles)
 				put(value);
 			for (int32 value : profile.mTable100)
 				put(value);

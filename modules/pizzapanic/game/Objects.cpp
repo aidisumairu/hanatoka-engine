@@ -85,9 +85,7 @@ namespace hanatoka::pizzapanic
 			for (size_t slot = 2; slot < SETTINGS_LEVEL_SLOTS; ++slot)
 			{
 				if (t[LEVEL_STATE][slot] > 0)
-					mWorldMap.mStars += (t[LEVEL_RACE][slot] == 1) ? t[LEVEL_RACE_STARS][slot]
-						: 1 + int32(t[LEVEL_TIPS][slot] == t[LEVEL_TIPS_POSSIBLE][slot]) + int32(t[LEVEL_CHILI][slot] == 1)
-							+ int32(t[LEVEL_BEST_COINS][slot] == t[LEVEL_COINS][slot]);
+					mWorldMap.mStars += levelStars(getProfile(), slot);
 				if (t[LEVEL_STATE][slot] >= 0)
 					mWorldMap.mMostStars += 4;
 			}
@@ -233,7 +231,17 @@ namespace hanatoka::pizzapanic
 		if (nullptr != mMainLayer)
 			std::tie(mCameraX, mCameraY) = clampScroll(*mMainLayer, mCameraX, mCameraY, mViewWidth, mViewHeight);
 		mPressed = 0;
+		mMousePressed = false;
 		++mTickCount;
+	}
+
+	int32 levelStars(const SettingsProfile& profile, size_t slot)
+	{
+		const auto& t = profile.mLevels;
+		slot %= SETTINGS_LEVEL_SLOTS;
+		return (t[LEVEL_RACE][slot] == 1) ? t[LEVEL_RACE_STARS][slot]
+			: 1 + int32(t[LEVEL_TIPS][slot] == t[LEVEL_TIPS_POSSIBLE][slot]) + int32(t[LEVEL_CHILI][slot] == 1)
+				+ int32(t[LEVEL_BEST_COINS][slot] == t[LEVEL_COINS][slot]);
 	}
 
 	GameState gameStateFor(std::string_view mapName)

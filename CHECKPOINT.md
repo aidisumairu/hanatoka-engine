@@ -1,4 +1,4 @@
-# Checkpoint — 2026-11-02 (Pizza Panic: P0 to P3 done; P4 nearly done; P5: the profile kept, the world map walked and chosen from; next its other objects)
+# Checkpoint — 2026-11-02 (Pizza Panic: P0 to P3 done; P4 nearly done; P5: the profile kept, the world map whole with the mouse; next the profiles screen, the shop)
 
 Start here each session. Then [docs/design.md](docs/design.md), [TASKS.md](TASKS.md) and
 [docs/reverse-engineering.md](docs/reverse-engineering.md).
@@ -334,12 +334,29 @@ on a marker (its name shows after a moment), press Enter or space: the level fad
 shop's map exit, not written yet: use `-map=Map` again after quitting): level 2 done shows its stars, the next markers
 blink in. Compare the walk's turns and speed, the markers' look with the original.
 
-1. **P5 next: the world map's other objects, then the shop** (2026-11-02): `MapObject_Func` (0x40ff50: the obstacles
-   (list 8, stopping SkaterMini), text 47, the 128 table?), `MapPresentBox_Func`, `MapStarPuff_Func` (its angles lost in
-   the decompile: read the assembly), `MapCat_Func`; the mouse (the click's target, the markers' hover); then the shop
-   (`Shop_Func` 0x413c90, `SkaterShop_Func` 0x415780, `_ShopCoin`; its tunes 14 / 8). Also: the level's start panel
-   (`Level_StartPanel` 0x411580 and its drawing in `Level_DrawHud`), the pause (`Pause_Update`, `Pause_Draw`), the
-   mouse.
+**P5, the world map's objects and the mouse (2026-11-02)**: the mouse (the window's position in the image's pixels,
+the left button) as the game's (`ObjectWorld::setMouse`, `isMouseIn` as `View_MouseInRect`). `SkaterMini`: a click on a
+path tile (20, 24, 31, 44, 4-7, 61-64) walks there (a click's walk: the marker it stops on is chosen); the mouse moved 4
+pixels off after a key's walk names things again; the obstacles stop it. The markers: lit and named by the mouse,
+chosen by a click on the skater's tile; a `MapStarPuff` when a new one is seen; the four stars' twinkle phase read
+(ticks − trunc(phase × −8)). `MapObject` (0x40ff50): cones and rocks (removed once ints[1] levels are done; they stop the
+skater), gates (43-64, drawn closed: ints[0] stars on the linked level once done, or in all) and cats' cages (72, 88,
+104, 120): open ones show a bobbing sign and go when the skater walks into them (50 ticks; kept in the profile's 128
+table, now `mObstacles`, so they are gone at once next visit); named by the mouse or the skater (texts 43-47), a stars
+one blinks the HUD's star. `MapPresentBox` (the gate's look rising out of a box, the lid flying off), `MapCat` (four
+looks: wandering the paths, named 52 +), `MapStarPuff` (two rings of stars; its angles from the assembly). A repeated
+type name (MapObject1 …) takes its first's behaviour. `drawSprite` gained a right clip. 12 names (458, applied). A test
+(198 in all).
+
+**To test (the user)**: `pizzapanic.exe -map=Map`: move the mouse over markers (lit, named), cones, the cage and cats;
+click a path tile far off: the skater walks there; click a marker: it walks there and enters it (or click it while
+standing on it). With slot 2 done (play Level02 … from the map) the cone near the start gets its sign: walk into it, it
+puffs away (sound), and stays gone next time. Compare the obstacle texts and the present opening with the original.
+
+1. **P5 next: the profiles screen, then the shop** (2026-11-02): the title and profiles screens (`Profiles_Draw`
+   0x412b80, its update; the game uses the first profile until then), then the shop (`Shop_Func` 0x413c90,
+   `SkaterShop_Func` 0x415780, `_ShopCoin`; its tunes 14 / 8). Also: the level's start panel (`Level_StartPanel`
+   0x411580 and its drawing in `Level_DrawHud`), the pause (`Pause_Update`, `Pause_Draw`).
 
 Known so far (first look, 2026-10-28): `PizzaPanic.exe` 311 KB, not packed, linked 2007-01-30, imports DirectDraw,
 FMOD 3 (`fmod.dll` beside it), winmm; data loose: `Maps/` (72: Level01-47 without 38-40, Race51-69, the menus),

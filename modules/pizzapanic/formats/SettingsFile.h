@@ -50,7 +50,7 @@ namespace hanatoka::pizzapanic
 		std::array<int32, 6> mValues { 0, 0, 0, 0, 0, -1 };		// by SettingsValue
 		// Nine tables of 255 per-level values by SettingsLevelTable (the first defaults to −1, the others to 0)
 		std::array<std::array<int32, SETTINGS_LEVEL_SLOTS>, SETTINGS_LEVEL_TABLES> mLevels {};
-		std::array<int32, 128> mTable128 {};						// defaults to −1
+		std::array<int32, 128> mObstacles {};						// the world map's MapObjects by number: 1 removed (defaults to −1)
 		std::array<int32, 100> mTable100 {};						// defaults to 0; Level_SetDone's slots (−1: done)
 	};
 
