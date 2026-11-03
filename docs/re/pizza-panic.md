@@ -209,6 +209,7 @@ after the object's frame). The object's own values from +0xc8 on are the type's.
 | 0x423430 | `Map_TileSolid` | Main's working tile at a map pixel (inside the layer, else 0): its tile set frame's tenth CTBL dword (+0x24): the sides it stops, bits 1 walls, 2 floor (landed on from above), 4 ceiling (hit from below); 0 none. 1.02's tile sets hold 0, 2 (ledges) and 7 |
 | 0x423390 | `Map_TileAt` | Main's working tile number at a map pixel (inside the layer, else 0) |
 | 0x4232f0 | `Map_SetTile` | Sets Main's working tile at a map pixel (inside the layer) |
+| 0x423270 | `Img_StepRemap` | (image, entry, first, count, step): the image's frame remap (+0x4c) at the entry stepped on by `step` while in first … first + (count − 1) × step, else back to `first`; `Game_Tick` steps `Tiles2.gfx`'s tile 1 (the water) 1 … 16 every 16 ticks |
 | 0x422120 | `Obj_HitLeft` | (object, push): moving left (x below the last x) into a wall: the platforms (list 16) with side bit 1 whose right was left of the box's last left (0.01 slack), the hit one to +0x60; then Main's tiles with bit 1 in the column of the box's left, if the box's last left was right of it (≥ column × 32 + 31): every 32 pixels down from the box's top, then its last row; push: x put against it. True when hit |
 | 0x422440 | `Obj_HitRight` | The same to the right (platforms to +0x64; the tile column of the box's right, the last right ≤ column × 32 + 1) |
 | 0x422750 | `Obj_HitCeiling` | The same upwards: platforms with bit 2 (to +0x68), tiles with bit 4 in the row of the box's top, across from its left every 32 pixels, then its last column; push: y below the tile |
@@ -455,6 +456,13 @@ after the object's frame). The object's own values from +0xc8 on are the type's.
 | 0x911e2c | `g_leaveTune11` | Set before `Game_LeaveMap` (a marker chosen, the race's panel closed, the loading screen's end, the profiles, help, the pause's world map): it plays tune 11 (and a race's tune isn't stopped), then clears it |
 | 0x9141a0 | `g_mapList` | The `Maps/` file list; its current entry the map being played |
 | 0x913988 | `g_tickCount` | Ticks since the map started |
+| 0x90fd64 | `g_subwayLayer` | A level's `Subway` layer's list entry (`Game_Tick`'s first tick; cleared by `Level_Begin`): its +0x1c set (scrolled by hand, not by `Layer_SetScroll`), its x scroll (+0x20) moved each tick by the camera's motion and the train's speed (only the speed while the camera's x ≤ 0) |
+| 0x8fc6c0 | `g_tiles2` | `TileSets/Tiles2.gfx` in a level (`Game_Tick`'s first tick): its water tile animated |
+| 0x911e30 | `g_trainTicks` | The train's ticks (never reset by a map): to 2500 its speed down 0.0025 a tick to 0, to 5000 up to 4, at 6000 round again |
+| 0x90cc10 | `g_trainSpeed` | The train's speed (pixels a tick) |
+| 0x911e34 | `g_trainCameraX` | The camera's x at the last tick (the subway moved by its change) |
+| 0x911db8 | `g_trainWagon` | The way since the last wagon: past 200 `snd_TrainWagon1` (21000 + 1000 × speed Hz, volume 200 − 30 × speed) |
+| 0x433b94 | `g_trainChannel` | `snd_TrainLoop`'s channel (−1 none): volume 64 + 30 × speed, 21000 + 1000 × speed Hz; stopped without a subway and by `Snd_MuteLoops` |
 | 0x91398c | `g_cameraX` | The camera (float; 0x913990 its y) |
 | 0x9141cc | `g_mainLayer` | The layer the camera stays in (`Main`) |
 | 0x93fb00 | `g_objectLayer` | The objects are drawn after this layer (the last) |

@@ -75,6 +75,7 @@
 | Next games | **A sequel very different from its predecessor is its own module** (user, 2026-10-28); the next game from the user's Pizza Panic, Diner Dash series, Lemonade Tycoon 1 & 2: analysed (CHECKPOINT.md); **Pizza Panic next** (user, 2026-10-28), its own module `modules/pizzapanic/` and repo `hanatoka-pizza-panic` |
 | Commits | **Commit and push after each task, no attribution lines** (user, 2026-10-28; was: the user commits) |
 | Pizza Panic | Data: `Maps/`, `Graphics/`, `TileSets/`, `Audio/`, `wordlist.txt`; full version only (`Maps/Trial` never shown); repo `aidisumairu/hanatoka-pizza-panic`, private (user, 2026-10-28) |
+| Pizza Panic testing | **The user tests once everything is done** (user, 2026-11-03): the work goes on through the shortcuts left, P6 and P7 without waiting for each test |
 
 ## Goals
 

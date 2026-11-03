@@ -13,7 +13,8 @@ namespace hanatoka::pizzapanic
 		int wrap(int value, int size)			{ return ((value % size) + size) % size; }
 	}
 
-	void drawLayer(Framebuffer& image, const MapLayer& layer, const GfxImage& tileSet, int scrollX, int scrollY)
+	void drawLayer(Framebuffer& image, const MapLayer& layer, const GfxImage& tileSet, int scrollX, int scrollY,
+		std::span<const uint16> remap)
 	{
 		if (layer.mWidth == 0 || layer.mHeight == 0)
 			return;
@@ -36,8 +37,12 @@ namespace hanatoka::pizzapanic
 					tx = wrap(tx, int(layer.mWidth));
 				else if (tx < 0 || tx >= int(layer.mWidth))
 					continue;
-				const uint16 tile = layer.mTiles[size_t(ty) * layer.mWidth + size_t(tx)];
+				uint16 tile = layer.mTiles[size_t(ty) * layer.mWidth + size_t(tx)];
 				if (tile == 0 || tile >= tileSet.mFrames.size())
+					continue;
+				if (tile < remap.size())
+					tile = remap[tile];
+				if (tile >= tileSet.mFrames.size())
 					continue;
 				const GfxFrame& frame = tileSet.mFrames[tile];
 				const bool opaque = (frame.mFlags == 2);

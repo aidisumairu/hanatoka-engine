@@ -72,7 +72,7 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
       hurt (2026-11-02: the list-4 check, `Skater_Hurt`, `_LostCoin`, landing on enemies; a test), the subway and races
       (2026-11-02: the fall and return; the running start, a hit, the end panel with `_StarParticles`; a test), the enemies of the first levels (2026-11-02: Cat, Bird, Fish; a test; Level02's lifts, boat, ducks; a test), the original's rules as read
 - [ ] The HUD, the level's end (score, coins, retry) (2026-11-02: `Level_DrawHud`: the overlays, score, tips, pizzas left, the arrow; the exit opening and reached; the level texts, the text over the skater, the hit flash; leaving: `Game_LeaveMap`, the fade, the music; the race's end panel. the results kept in the profile (2026-11-02). Left: the start panel, the pause and its retry)
-- [ ] Sound effects and music (2026-11-02: every level object's effects, the loops by distance, `GameSounds` on the mixer; the menus', end panel's and train's with their parts; the music by state)
+- [ ] Sound effects and music (2026-11-02: every level object's effects, the loops by distance, `GameSounds` on the mixer; the menus', end panel's with their parts; the music by state; 2026-11-03 the train's)
 
 ## P5 — The whole game
 - [ ] Every level (01-47) and race (51-69), every enemy and item (2026-11-02: every object type the levels and races
@@ -81,7 +81,7 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
       the world map: SkaterMini's walk by the keys, the markers shown, chosen, their stars and names, the star total, a
       test; its obstacles, gates, presents, cats' cages and cats, star puffs, the mouse (clicks, names), a test; the loading,
       title, profiles (name typing, clearing), options, help and end screens, a test; the shop, a test; 2026-11-03: the
-      level's start panel and the pause (a level's and the world map's), a test; the end screen shown once, a test)
+      level's start panel and the pause (a level's and the world map's), a test; the end screen shown once, a test; the subway's train and the water's animation, a test)
 - [ ] Saves, profiles, high scores (2026-11-02: the profile in use kept and written at exit, a level's and race's results in it as the game, a test; the profiles screen; the shop's results)
 - [ ] Compared against the original running (the user's copy) level by level
 

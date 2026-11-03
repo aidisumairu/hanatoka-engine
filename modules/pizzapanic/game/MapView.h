@@ -24,6 +24,7 @@
 #include "hanahanu/core/Framebuffer.h"
 
 #include <climits>
+#include <span>
 #include <utility>
 #include <vector>
 
@@ -33,8 +34,10 @@ namespace hanatoka::pizzapanic
 
 	inline constexpr int MAP_TILE_SIZE = 32;
 
-	// The layer's pixel (scrollX, scrollY) at the image's top left; a wrapping layer repeats, others are clipped
-	void drawLayer(Framebuffer& image, const MapLayer& layer, const GfxImage& tileSet, int scrollX, int scrollY);
+	// The layer's pixel (scrollX, scrollY) at the image's top left; a wrapping layer repeats, others are clipped; a tile
+	// below remap's size drawn as the frame it names (the tile set's remap, 0x4c: Layer_BuildGrid)
+	void drawLayer(Framebuffer& image, const MapLayer& layer, const GfxImage& tileSet, int scrollX, int scrollY,
+		std::span<const uint16> remap = {});
 
 	// `Layer_SetScroll`: a scroll kept so a view of viewWidth × viewHeight stays inside the layer (not along a wrapping
 	// side), then not below 0

@@ -899,3 +899,34 @@ HANATOKA_TEST(Objects_StartPanelAndPause)
 		next = (world.tick(), world.takePendingMap());
 	HANATOKA_CHECK_EQUAL(next, std::string("Title"));
 }
+
+HANATOKA_TEST(Objects_SubwayAndWater)
+{
+	// A level with a Subway layer on Tiles2: the water's tile 1 one frame on every 16 ticks, round from 16 to 1; the
+	// train still for 2500 ticks, then speeding up (0.0025 a tick) and moving the layer
+	MapFile map;
+	map.mLayers.resize(2);
+	map.mLayers[0].mName = "Main";
+	map.mLayers[0].mTileSet = "TileSets/Tiles2.gfx";
+	map.mLayers[1].mName = "Subway";
+	map.mLayers[1].mValues[0] = 100.0f;
+	ObjectWorld world;
+	const auto none = [](const std::string&) -> const GfxImage* { return nullptr; };
+	world.setMapName("Level06");
+	world.begin(map, true, 640, 480, none);
+	HANATOKA_CHECK(world.getSubway() == &map.mLayers[1] && near(world.getSubwayX(), 100.0f));
+	HANATOKA_CHECK_EQUAL(world.getTileRemap("TileSets/Tiles2.gfx")[1], uint16(1));
+	HANATOKA_CHECK(world.getTileRemap("TileSets/Tiles3.gfx").empty());
+	for (int n = 0; n < 17; ++n)
+		world.tick();
+	HANATOKA_CHECK_EQUAL(world.getTileRemap("TileSets/Tiles2.gfx")[1], uint16(2));
+	for (int n = 17; n < 16 * 16 + 1; ++n)
+		world.tick();
+	HANATOKA_CHECK_EQUAL(world.getTileRemap("TileSets/Tiles2.gfx")[1], uint16(1));
+	for (int n = 16 * 16 + 1; n < 2501; ++n)
+		world.tick();
+	HANATOKA_CHECK(near(world.getSubwayX(), 100.0f));
+	for (int n = 0; n < 100; ++n)
+		world.tick();
+	HANATOKA_CHECK(near(world.getSubwayX(), 100.0f + 0.0025f * 100.0f * 101.0f / 2.0f));
+}

@@ -31,6 +31,7 @@
 #include <functional>
 #include <list>
 #include <random>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -433,6 +434,14 @@ namespace hanatoka::pizzapanic
 		// 0x423390 Map_TileAt, 0x4232f0 Map_SetTile: Main's working tile at a map pixel (outside the layer: 0, not set)
 		uint16 getTileAt(float x, float y) const;
 		void setTileAt(float x, float y, uint16 tile);
+		// A level's `Subway` layer (0x90fd64): scrolled by the train (its +0x1c set, not by the camera), its x scroll
+		const MapLayer* getSubway() const				{ return mSubway; }
+		float getSubwayX() const						{ return mSubwayX; }
+		// A tile set's frame remap (0x4c): Tiles2's tile 1 (the water) cycles through frames 1-16 in a level
+		std::span<const uint16> getTileRemap(std::string_view tileSet) const
+		{
+			return (mLevel && tileSet == "TileSets/Tiles2.gfx") ? std::span<const uint16>(mWaterRemap) : std::span<const uint16>();
+		}
 
 		// g_coins (0x9081b0): the coins taken in the level; the score (the profile's, 0x8fc890); the next _ScorePopup's
 		// value (0x9081b4), added to the score when it is made
@@ -533,6 +542,7 @@ namespace hanatoka::pizzapanic
 	private:
 		int32 tileSides(int column, int row) const;		// Main's tile's; outside the layer 0
 		void updateLoops();								// Snd_UpdateLoops (0x402210): one loop a tick
+		void updateSubway();							// Game_Tick's: Tiles2's animation, the train's scroll and sounds
 		void levelMessages();							// Level_Messages (0x403600)
 		void startPanel();								// Level_StartPanel (0x411580)
 		void updateFade();								// Fade_Update (0x402550)
@@ -598,7 +608,16 @@ namespace hanatoka::pizzapanic
 		std::array<int32, size_t(SoundLoop::Count)> mLoopNearest { 999, 999, 999, 999, 999, 999, 999, 999, 999 };		// 0x8fc690 (999: none)
 		uint32 mNextLoop = 0;						// 0x8fc6f0
 		int32 mRollChannel = -1;
-		int32 mTrainChannel = -1;
+		int32 mTrainChannel = -1;					// 0x433b94
+		const MapLayer* mSubway = nullptr;
+		float mSubwayX = 0.0f;
+		std::array<uint16, 2> mWaterRemap { 0, 1 };
+		// The train (never reset, as the game's): its ticks round 6000 (0x911e30), speed (0x90cc10), the camera's last x
+		// (0x911e34), the way since the last wagon's sound (0x911db8)
+		int32 mTrainTicks = 0;
+		float mTrainSpeed = 0.0f;
+		float mTrainCameraX = 0.0f;
+		float mTrainWagon = 0.0f;
 	};
 
 	// Level_DrawHud (0x4116f0), over the map in a level: the overlays (the current customer's, the pizza's, the

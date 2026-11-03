@@ -66,6 +66,11 @@ namespace hanatoka::pizzapanic
 		mViewHeight = viewHeight;
 		mMain = map.mLayers.empty() ? MapLayer() : map.mLayers[findMainLayer(map)];
 		mMainLayer = map.mLayers.empty() ? nullptr : &mMain;
+		// Map_Begin: the remaps reset; Level_Begin: no subway until Game_Tick's first tick looks it up
+		mWaterRemap = { 0, 1 };
+		const auto subway = std::find_if(map.mLayers.begin(), map.mLayers.end(), [](const MapLayer& layer) { return layer.mName == "Subway"; });
+		mSubway = (level && subway != map.mLayers.end()) ? &*subway : nullptr;
+		mSubwayX = (nullptr != mSubway) ? mSubway->mValues[0] : 0.0f;
 		// Level_Begin, a level's: its counts reset (the level chosen kept: its slot, a race and its thresholds), Main's
 		// coins counted into the profile, its possible tips 0; a race's end not reached. Other maps keep the last level's
 		// counts (the shop shows them)
@@ -259,9 +264,10 @@ namespace hanatoka::pizzapanic
 			if (level.mTipsBlink > 0)
 				--level.mTipsBlink;
 		}
-		// shortcut: the subway train's sounds (TrainLoop, TrainWagon1) with the subway
 		if (mLevel && !mMenu.mPaused)
 			updateLoops();
+		if (mLevel && mTickCount >= 1)
+			updateSubway();
 		updateFade();
 		if (mLevel)
 			updateEndPanel();
@@ -396,7 +402,7 @@ namespace hanatoka::pizzapanic
 			if (mNextMap.starts_with("Title"))
 				mTuneOnBegin = 5;
 			else if (mNextMap.starts_with("Help"))
-				mTuneOnBegin = 6;		// shortcut: 5 when 0x911e20 is set (to read)
+				mTuneOnBegin = mMenu.mHelpToShop ? 5 : 6;
 			else if (next == GameState::Options || next == GameState::Profiles)
 				mTuneOnBegin = 7;
 			else if (mNextMap.starts_with("End"))
@@ -406,7 +412,7 @@ namespace hanatoka::pizzapanic
 		}
 		else if (mFadeState == 1)
 		{
-			// Faded in: the world map's tune, a level's in turn (a race's its own), the shop's (shortcut: 13, until it is read)
+			// Faded in: the world map's tune, a level's in turn (a race's its own), the shop's
 			mFadeState = 0;
 			if (mGameState == GameState::Map)
 				mTune = 1;
@@ -620,6 +626,43 @@ namespace hanatoka::pizzapanic
 				setSoundVolume(channel, 0);
 		stopSound(std::exchange(mTrainChannel, -1));
 		stopSound(std::exchange(mRollChannel, -1));
+	}
+
+	void ObjectWorld::updateSubway()
+	{
+		// Tiles2's tile 1 one frame on every 16 ticks (0x423270: 1 … 16, then 1 again)
+		if (usesTileSet("TileSets/Tiles2.gfx") && (mTickCount & 15) == 0)
+			mWaterRemap[1] = (mWaterRemap[1] >= 1 && mWaterRemap[1] < 16) ? uint16(mWaterRemap[1] + 1) : uint16(1);
+		if (nullptr == mSubway)
+		{
+			stopSound(std::exchange(mTrainChannel, -1));
+			return;
+		}
+		// The train: still to tick 2500 (slowing 0.0025 a tick to 0), speeding up to 4 until 5000, round again at 6000;
+		// the layer moved with the camera plus its speed (only its speed while the camera is at 0)
+		++mTrainTicks;
+		if (mTrainTicks <= 2500)
+			mTrainSpeed = std::max(mTrainSpeed - 0.0025f, 0.0f);
+		else if (mTrainTicks <= 5000)
+			mTrainSpeed = std::min(mTrainSpeed + 0.0025f, 4.0f);
+		else if (mTrainTicks >= 6000)
+			mTrainTicks = 0;
+		mSubwayX += (mCameraX <= 0.0f) ? mTrainSpeed : mCameraX - mTrainCameraX + mTrainSpeed;
+		mTrainCameraX = mCameraX;
+		// A wagon's clatter every 200 pixels, higher and quieter as it speeds up; the loop's louder and higher
+		mTrainWagon += mTrainSpeed;
+		if (mTrainWagon > 200.0f)
+		{
+			playSingle("TrainWagon1", 21000 - int32(mTrainSpeed * -1000.0f), 200 - int32(mTrainSpeed * 30.0f), -1);
+			mTrainWagon = 0.0f;
+		}
+		if (mTrainChannel < 0)
+			mTrainChannel = playSound("TrainLoop");
+		else
+		{
+			setSoundVolume(mTrainChannel, 64 - int32(mTrainSpeed * -30.0f));
+			setSoundFrequency(mTrainChannel, 21000 - int32(mTrainSpeed * -1000.0f));
+		}
 	}
 
 	void ObjectWorld::updateLoops()

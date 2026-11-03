@@ -1,4 +1,4 @@
-# Checkpoint — 2026-11-03 (Pizza Panic: P0 to P3 done; P4 nearly done; P5: the profile, the world map, the menus, the shop, the start panel, the pause and the end screen; next every level compared)
+# Checkpoint — 2026-11-03 (Pizza Panic: P0 to P3 done; P4 nearly done; P5: the profile, the world map, the menus, the shop, the start panel, the pause, the end screen, the subway; the user tests at the end; next the shortcuts left, P6, P7)
 
 Start here each session. Then [docs/design.md](docs/design.md), [TASKS.md](TASKS.md) and
 [docs/reverse-engineering.md](docs/reverse-engineering.md).
@@ -415,6 +415,19 @@ test extended (201 in all).
 
 **To test (the user)**: with a profile that has every level done (none open), finish a level: the End screen (its
 tune); a click: the world map; play another level and return: the world map, not the End screen again.
+
+**The subway, the water, the help's tune (2026-11-03)**: the user tests once everything is done (user, 2026-11-03:
+"I will skip all my tests before all completed"), so the remaining shortcuts and P6 / P7 go on meanwhile. `Game_Tick`'s
+level part read whole: a `Subway` layer (Level06, 14, 21, 30, Race53, 62, 66) is scrolled by the train, not by the
+camera (the layer's +0x1c): its x moves with the camera's motion plus the train's speed (still for 2500 ticks, speeding
+up 0.0025 a tick to 4 until 5000, round at 6000; never reset by a map, as the game's); `snd_TrainLoop` louder and higher
+with the speed, `snd_TrainWagon1` every 200 pixels. `Tiles2.gfx`'s tile 1 (the water's surface) cycles frames 1-16 every
+16 ticks (`Img_StepRemap`, the tile set's frame remap: `drawLayer`'s new `remap`). The help's tune is 5 when it leads
+to the shop (`g_helpToShop`), else 6. 8 names (529, applied). A test (202 in all).
+
+**To test (the user)**: `-map=Level06`: the train in the subway behind stands, then rolls off faster and faster with
+its sound (wagons clattering), slows and stops; `-map=Level02`: the water's surface ripples. A first run's help screen:
+tune 5.
 
 1. **P5 next: every level compared with the original** (P5's last task): the user's list of differences, level by
    level.

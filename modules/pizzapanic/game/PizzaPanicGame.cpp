@@ -157,9 +157,12 @@ namespace hanatoka::pizzapanic
 			const GfxImage* tiles = loadGfx(layer.mTileSet);
 			if (nullptr == tiles)
 				continue;
-			const auto [x, y] = clampScroll(layer, float(int(cameraX)) * layer.mValues[2], float(int(cameraY)) * layer.mValues[3],
+			auto [x, y] = clampScroll(layer, float(int(cameraX)) * layer.mValues[2], float(int(cameraY)) * layer.mValues[3],
 				image.getWidth(), image.getHeight());
-			drawLayer(image, layer, *tiles, int(x), int(y));
+			// The subway's scroll is the train's (Layer_SetScroll skipped)
+			if (&mapLayer == mObjects.getSubway())
+				std::tie(x, y) = std::pair(mObjects.getSubwayX(), layer.mValues[1]);
+			drawLayer(image, layer, *tiles, int(x), int(y), mObjects.getTileRemap(layer.mTileSet));
 		}
 		// The objects after the last layer (g_objectLayer)
 		mObjects.draw(image, mSheets, int(cameraX), int(cameraY));
