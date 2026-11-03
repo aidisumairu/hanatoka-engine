@@ -588,6 +588,15 @@ HANATOKA_TEST(Objects_ProfileResults)
 	}
 	HANATOKA_CHECK_EQUAL(next, std::string("End"));
 	HANATOKA_CHECK(world.getSettings().mProfiles[0].mValues[VALUE_SCORE] == 0);
+
+	// The end begun: seen (tune 10), so the world map is the world map again
+	world.setGameState(GameState::End);
+	world.begin(map, false, 640, 480, none);
+	HANATOKA_CHECK_EQUAL(profile.mValues[VALUE_END_SEEN], 1);
+	HANATOKA_CHECK_EQUAL(world.takeTune(), 10);
+	world.setGameState(GameState::Level);
+	world.leaveMap("Map");
+	HANATOKA_CHECK_EQUAL(world.takeTune(), -1);
 }
 
 HANATOKA_TEST(Objects_WorldMap)

@@ -119,6 +119,7 @@ The `File_*` readers take a `FILE*`, or the handle 0x101010 for an in-memory buf
 | 0x413470 | `Help_Tick` | Once the fade is over: a click, Escape, space, Enter or a button past the cursors: a new profile's (0x911e20) `Map_SeeStates`, the tips needed −1, to `Shop`; else `Title`; `snd_Mark` |
 | 0x413540 | `Help_Draw` | `Help.gfx` whole |
 | 0x4135a0 | `End_Tick` | As `Help_Tick`'s keys: to `Map` |
+| 0x413580 | `End_Begin` | (`Level_Begin`, state 9) The profile's end seen (0x90b408 by 0x911dc0: `Game_LeaveMap` no longer goes to `End`), `Music_Play(10)` |
 | 0x413610 | `End_Draw` | `End.gfx` whole |
 | 0x413680 | `Options_Tick` | Once the fade is over. The left button held over the music bar (62, 100, 517 × 87) or the sound bar (62, 210) holds that slider (0x911eb0) until let go (the sound's: `snd_EnemyFish` 44100, 200): the volume (mouse x − 61) / 23 in 0-21 (music × 7, effects × 12); clicks: full screen (62, 320, 271 × 62; 0x413650, `snd_BubblePop`), joystick (62, 400; 0x915250, `snd_ItemFloor2`); within 45 of 568, 397 or Escape back to `Title` (`snd_Mark`) |
 | 0x4138e0 | `Options_Draw` | `Options.gfx` whole; lit by the mouse or the slider held: 4, 5 at 62 / 574, 100 (music), 6, 7 at 62 / 574, 210 (sound), 8 at 62, 320, 94 at 62, 400, 9 at 523, 352 (OK); the 21 notches at 80 + 23 n, 132 (10, lit 11 below the music's volume) and 241 (12, lit 13); full screen 15 / 14 and joystick 96 / 95 at 73, 329 / 409 (all `Obj_DrawFrame`) |

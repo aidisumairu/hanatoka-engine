@@ -100,6 +100,12 @@ namespace hanatoka::pizzapanic
 					mWorldMap.mMostStars += 4;
 			}
 		}
+		// End_Begin (0x413580): the end seen (Game_LeaveMap no longer goes to it), tune 10
+		else if (mGameState == GameState::End)
+		{
+			getProfile().mValues[VALUE_END_SEEN] = 1;
+			mTune = 10;
+		}
 		mMainTiles = (nullptr != mMainLayer) ? sheets(mMainLayer->mTileSet) : nullptr;
 		mPlayer = nullptr;
 		mTickCount = 0;

@@ -1,4 +1,4 @@
-# Checkpoint — 2026-11-03 (Pizza Panic: P0 to P3 done; P4 nearly done; P5: the profile, the world map, the menus, the shop, the start panel and the pause; next every level compared)
+# Checkpoint — 2026-11-03 (Pizza Panic: P0 to P3 done; P4 nearly done; P5: the profile, the world map, the menus, the shop, the start panel, the pause and the end screen; next every level compared)
 
 Start here each session. Then [docs/design.md](docs/design.md), [TASKS.md](TASKS.md) and
 [docs/reverse-engineering.md](docs/reverse-engineering.md).
@@ -407,8 +407,17 @@ up / down light the items; Escape again continues; "RESTART LEVEL" starts it ove
 map, "EXIT TO MAIN MENU" to the title; click outside the box: it closes. `-map=Map`: Escape: continue, exit to main
 menu. `-map=Race51`: the race's start panel (no tips line). Compare with the original (places, timing, sounds).
 
+**P5, the end screen's way in (2026-11-03)**: checked against `Game_LeaveMap`: to the world map with no level open,
+more than one done, a score and the end not yet seen goes to `End` (tune 11), as ours did. What was missing:
+`End_Begin` (0x413580, from `Level_Begin` on `End`) marks the profile's end seen (value 4) and plays tune 10, so the
+end shows once; ours never set it (the end came back at every return to the world map). 1 name (521, applied). The
+test extended (201 in all).
+
+**To test (the user)**: with a profile that has every level done (none open), finish a level: the End screen (its
+tune); a click: the world map; play another level and return: the world map, not the End screen again.
+
 1. **P5 next: every level compared with the original** (P5's last task): the user's list of differences, level by
-   level; the end screen's way in checked.
+   level.
 
 Known so far (first look, 2026-10-28): `PizzaPanic.exe` 311 KB, not packed, linked 2007-01-30, imports DirectDraw,
 FMOD 3 (`fmod.dll` beside it), winmm; data loose: `Maps/` (72: Level01-47 without 38-40, Race51-69, the menus),
