@@ -71,7 +71,7 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
       sweeps by the tiles' sides; the camera following; the keys as buttons; a test; 2026-11-01 the coins: Main's working copy, `Skater_TakeCoins`, `_Particles`, `_ScorePopup` in the System font, a test), customers and pizzas (2026-11-02: `DropOffPoint`, `_DeliveredPizza`, `_Reciept`, `_BonusCoins`, `_FlyingCoin`, the tips, the delivery hold, the camera's look; two tests), being
       hurt (2026-11-02: the list-4 check, `Skater_Hurt`, `_LostCoin`, landing on enemies; a test), the subway and races
       (2026-11-02: the fall and return; the running start, a hit, the end panel with `_StarParticles`; a test), the enemies of the first levels (2026-11-02: Cat, Bird, Fish; a test; Level02's lifts, boat, ducks; a test), the original's rules as read
-- [ ] The HUD, the level's end (score, coins, retry) (2026-11-02: `Level_DrawHud`: the overlays, score, tips, pizzas left, the arrow; the exit opening and reached; the level texts, the text over the skater, the hit flash; leaving: `Game_LeaveMap`, the fade, the music; the race's end panel. the results kept in the profile (2026-11-02). Left: the start panel, the pause and its retry)
+- [ ] The HUD, the level's end (score, coins, retry) (2026-11-02: `Level_DrawHud`: the overlays, score, tips, pizzas left, the arrow; the exit opening and reached; the level texts, the text over the skater, the hit flash; leaving: `Game_LeaveMap`, the fade, the music; the race's end panel. the results kept in the profile (2026-11-02); the start panel, the pause and its retry (2026-11-03))
 - [ ] Sound effects and music (2026-11-02: every level object's effects, the loops by distance, `GameSounds` on the mixer; the menus', end panel's with their parts; the music by state; 2026-11-03 the train's)
 
 ## P5 — The whole game
@@ -82,11 +82,11 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
       test; its obstacles, gates, presents, cats' cages and cats, star puffs, the mouse (clicks, names), a test; the loading,
       title, profiles (name typing, clearing), options, help and end screens, a test; the shop, a test; 2026-11-03: the
       level's start panel and the pause (a level's and the world map's), a test; the end screen shown once, a test; the subway's train and the water's animation, a test)
-- [ ] Saves, profiles, high scores (2026-11-02: the profile in use kept and written at exit, a level's and race's results in it as the game, a test; the profiles screen; the shop's results)
+- [ ] Saves, profiles, high scores (2026-11-02: the profile in use kept and written at exit, a level's and race's results in it as the game, a test; the profiles screen; the shop's results; 2026-11-03 the input: the joystick switch, the mouse in a level, the cheats, the game's random numbers, the lists' order, full screen and its cursor)
 - [ ] Compared against the original running (the user's copy) level by level
 
 ## P6 — Enhancements (each an option, off by default unless the user says otherwise)
-- [ ] Widescreen / any window size, controllers, the dev mode's panels for the game (2026-11-03: widescreen as settings.json's
+- [ ] Widescreen / any window size, controllers, the dev mode's panels for the game (2026-11-03: the Play panel; widescreen as settings.json's
       Enhancements.AspectRatio, the game's view unchanged and the drawing wider; its switch's place open; the joystick
       switch takes a gamepad)
 
