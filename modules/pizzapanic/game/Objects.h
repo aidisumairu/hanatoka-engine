@@ -693,7 +693,7 @@ namespace hanatoka::pizzapanic
 	// The menus (Menus.cpp): a tick of the loading screen (to the title after 1250 ticks), the title, the options, the
 	// profiles, the help and the end screen (Game_Tick, once the fade is over); their drawing (Game_DrawHud). The options'
 	// full screen switch switches the window at once (Options_SwitchScreen; at the start the window keeps the engine's
-	// own setting). Not drawn: the loading screen's version frame (0x911e9c, never set in 1.02)
+	// own setting); in full screen the game's own cursor. Not drawn: the loading screen's version frame (0x911e9c, never set in 1.02)
 	void menuTick(ObjectWorld& world);
 	void drawMenu(const ObjectWorld& world, Framebuffer& image, const ObjectWorld::SheetLoader& sheets);
 

@@ -473,7 +473,11 @@ test (206).
 at the start the window keeps the engine's own setting (settings.json, F11), since settings.bin's default is full
 screen (my choice; say if the game's switch should rule at the start too). Stale shortcut notes corrected.
 
-**To test (the user)**: Options: the full screen switch: the window goes full screen and back.
+In full screen the system's cursor is hidden and the game draws its own (System.gfx's first frame, after the
+pause, under the fade; not while the mouse is held nor on the loading screen), as `Game_DrawHud`.
+
+**To test (the user)**: Options: the full screen switch: the window goes full screen and back; in full screen the
+game's own pointer.
 
 1. **P5 next: every level compared with the original** (P5's last task): the user's list of differences, level by
    level.

@@ -179,6 +179,10 @@ namespace hanatoka::pizzapanic
 			drawMenu(mObjects, image, mSheets);
 		if (mObjects.isLevel() || mObjects.getGameState() == GameState::Map)
 			drawPause(mObjects, image, mSheets);
+		// In full screen the game's own cursor (System.gfx's first frame) while the mouse isn't held, not on Loading
+		if (mGameCursor && !mObjects.isMouseCaptured() && mObjects.getGameState() != GameState::Loading)
+			if (const GfxImage* system = loadGfx(SYSTEM_GFX))
+				blitFrame(image, *system, 0, int(mObjects.getMouseX()), int(mObjects.getMouseY()));
 		mObjects.drawFade(image, mSheets);
 		if (mObjects.isLevel())
 			drawEndPanel(mObjects, image, mSheets);
@@ -268,6 +272,16 @@ namespace hanatoka::pizzapanic
 			if (mObjects.getGameState() == GameState::Options && nullptr != mApplication)
 				mApplication->getWindow().setFullscreen(fullscreen != 0);
 			mFullscreen = fullscreen;
+		}
+		// Full screen: the system's cursor hidden for the game's own
+		const bool gameCursor = nullptr != mApplication && mApplication->getWindow().isFullscreen() && nullptr != context.mInput;
+		if (gameCursor != mGameCursor)
+		{
+			mGameCursor = gameCursor;
+			if (gameCursor)
+				SDL_HideCursor();
+			else
+				SDL_ShowCursor();
 		}
 		// Mouse_Capture: the cursor hidden and the motion relative while the game holds the mouse (not while the dev UI
 		// has the input)
