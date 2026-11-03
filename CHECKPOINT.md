@@ -559,6 +559,11 @@ by window shots (16:9: the splash, both sweeps, Loading, Title, Options, Profile
 **To test (the user)**: start the game: the Arcade Lab screen fills the window, sweeps to the splash with its jingle,
 sweeps to the title (a key skips the splash). Options: WIDESCREEN cycles 16:9, AUTO, off; the menus without black bars.
 
+**The title black after the splash, fixed (2026-11-03, user: "crashed after the hanatoka splash, blackscreen title")**:
+the backends keep presenting the renderer's last frame once it drew one (setGameTexture is sticky), so the title's
+image was never shown; `Renderer::presentImage()` (all four renderers) hands the window back to the uploaded image when
+the splash is over. Checked by window shots on D3D12, Vulkan, D3D11 and OpenGL (the title after the splash).
+
 **P7, the AppImage and the APK (2026-11-03)**: `~/hanatoka-build/pizza-panic/package/pizzapanic-0.1.0-linux-x64.AppImage`
 (WSL, 9 MB, Release clean, `-version` runs) and `hanatoka-pizza-panic/build/android/package/pizzapanic-0.1.0-android-
 arm64-v8a.apk` (12 MB, **debug-key signed**; only SDL's own deprecation warning). The game repo's `hanatoka` submodule

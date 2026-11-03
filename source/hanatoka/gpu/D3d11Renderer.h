@@ -50,6 +50,7 @@ namespace hanatoka::gpu
 		void beginMarker(const char* name) override	{ mBackend.beginMarker(name); }
 		void endMarker() override					{ mBackend.endMarker(); }
 		void endFrame() override;
+		void presentImage() override						{ mBackend.setGameTexture(nullptr, 0, 0); }
 
 	private:
 		template<typename T>

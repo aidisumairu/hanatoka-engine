@@ -173,6 +173,9 @@ namespace hanatoka::gpu
 		virtual void beginMarker(const char* name) = 0;
 		virtual void endMarker() = 0;
 		virtual void endFrame() = 0;
+		// The game's uploaded image presented again (as before the first frame), until the next frame: a game that drew a
+		// frame (a splash) and goes on in its image
+		virtual void presentImage() = 0;
 
 	protected:
 		// For the implementations: at beginFrame, at each draw, made and freed textures, made pipelines (or state objects)

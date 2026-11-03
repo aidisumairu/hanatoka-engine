@@ -365,6 +365,7 @@ namespace hanatoka::pizzapanic
 				mMixer.stop(std::exchange(mJingle, 0));
 			if (gpu::Renderer* const renderer = context.mRenderer)
 			{
+				renderer->presentImage();
 				mSplash->release(*renderer);
 				if (mFadeRenderer == renderer && mFadeGeneration == platform::gpu::getGeneration())
 					for (const uint32 texture : mFadeTextures)

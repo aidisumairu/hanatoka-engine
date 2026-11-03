@@ -57,6 +57,7 @@ namespace hanatoka::gpu
 		void beginMarker(const char* name) override	{ mBackend.beginMarker(name); }
 		void endMarker() override					{ mBackend.endMarker(); }
 		void endFrame() override;
+		void presentImage() override						{ mBackend.setGameTexture(nullptr); }
 
 	private:
 		using Buffer = platform::gpu::VulkanBackend::Buffer;
