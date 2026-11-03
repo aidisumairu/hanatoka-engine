@@ -445,6 +445,10 @@ coins. A test extended (202).
 **To test (the user)**: `-map=Level01`: the cursor gone; moving the mouse right / left skates, a click jumps, the right
 button ducks; Escape: the cursor back for the pause menu; continue: hidden again.
 
+**The hidden popup (2026-11-03)**: a tip coin taken sets the popup's value 1 and its hidden flag (0x908194), so the
+next `_ScorePopup` made (a vegetable's: coins clear the flag first) is hidden and not scored, as in the game. Checked:
+the bee's buzz was already played; lift mode 3's switch is never set in 1.02 (no lift uses it). A test (203).
+
 1. **P5 next: every level compared with the original** (P5's last task): the user's list of differences, level by
    level.
 

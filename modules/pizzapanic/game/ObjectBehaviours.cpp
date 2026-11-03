@@ -297,16 +297,19 @@ namespace hanatoka::pizzapanic
 		}
 
 		// _ScorePopup (0x403ab0): the points of what was taken (the world's popup value, added to the score when made),
-		// rising half a pixel a tick for 200 ticks, then _Particles at its place. Not written: the game's flag (0x908194
-		// −1) that makes one hidden and not scored (no caller of it read yet)
-		enum ScorePopup { POPUP_POINTS, POPUP_TICKS };
+		// rising half a pixel a tick for 200 ticks, then _Particles at its place; hidden and not scored after a tip coin
+		// was taken (0x908194: as the game, the next one made, a vegetable's, is)
+		enum ScorePopup { POPUP_POINTS, POPUP_TICKS, POPUP_HIDDEN };
 
 		void scorePopupCreate(ObjectWorld& world, GameObject& object)
 		{
 			object.mVisible = false;
 			object.mVars[POPUP_TICKS] = 200.0f;
 			object.mVars[POPUP_POINTS] = float(world.getPopupValue());
-			world.addScore(world.getPopupValue());
+			object.mVars[POPUP_HIDDEN] = world.isPopupHidden() ? 1.0f : 0.0f;
+			if (!world.isPopupHidden())
+				world.addScore(world.getPopupValue());
+			world.setPopupHidden(false);
 		}
 
 		void scorePopupTick(ObjectWorld& world, GameObject& object)
@@ -323,7 +326,7 @@ namespace hanatoka::pizzapanic
 		void scorePopupDraw(const ObjectWorld&, const GameObject& object, const DrawContext& context)
 		{
 			const GfxImage* font = context.mSheets(SYSTEM_GFX);
-			if (nullptr == font)
+			if (nullptr == font || object.mVars[POPUP_HIDDEN] != 0.0f)
 				return;
 			const std::string text = std::to_string(int32(object.mVars[POPUP_POINTS]));
 			drawText(context, *font, text, object.mX - float(textWidth(*font, text, 1) / 2), object.mY, 1);
@@ -345,6 +348,7 @@ namespace hanatoka::pizzapanic
 			world.create(*findObjectType("_Particles"), centreX, centreY, false);
 			world.setPopupValue(COIN_POINTS[tile - 300]);
 			world.addCoin();
+			world.setPopupHidden(false);
 			world.create(*findObjectType("_ScorePopup"), centreX, centreY, false);
 			world.playSingle("PickUp", 34100 + int32(world.random() * 9999.0f));
 			if (tile < 304)
@@ -1361,7 +1365,7 @@ namespace hanatoka::pizzapanic
 		// _BonusCoins (0x406370): a tip coin thrown up (0.4 … 0.7 a tick to a random side, 0.1 … 0.19 for a slow
 		// customer's), falling, bouncing off the floors three times at half the speed and off walls and the screen's
 		// sides; after 100 ticks the player takes it (a _FlyingCoin of 1, CoinCollect). Each bounce sounds (CoinBounce,
-		// quieter each time). Shortcut: the popup flags it sets (0x9081b4, 0x908194: no popup is made)
+		// quieter each time). Taken, it sets the popup's value 1 and hides the next popup (0x9081b4, 0x908194)
 		enum BonusCoin { COIN_BOUNCES, COIN_BOUNCE_SPEED, COIN_WAIT, COIN_SPIN };
 
 		void bonusCoinCreate(ObjectWorld& world, GameObject& object)
@@ -1391,6 +1395,8 @@ namespace hanatoka::pizzapanic
 			else if (nullptr != world.findOverlap(object, 1))
 			{
 				object.mDead = true;
+				world.setPopupValue(1);
+				world.setPopupHidden(true);
 				world.create(*findObjectType("_FlyingCoin"), object.mX, object.mY, false);
 				world.playSingle("CoinCollect");
 			}
@@ -1592,7 +1598,7 @@ namespace hanatoka::pizzapanic
 
 		// Lift1, Lift2, BuoyLift (0x408d60): a platform (list 16; its box by its frame) along its path at its map
 		// object's first float, by its first int: 0 always, 1 while ridden, 2 from the first ride on, 3 switched on and off
-		// (+0x10: by what isn't read yet; shortcut: it stays)
+		// (+0x10: nothing in 1.02 sets it, and no lift is placed so, so it stays)
 		enum Lift { LIFT_STARTED, LIFT_SPEED };
 
 		void liftCreate(ObjectWorld&, GameObject& object)

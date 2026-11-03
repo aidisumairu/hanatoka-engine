@@ -458,6 +458,9 @@ namespace hanatoka::pizzapanic
 		void addScore(int32 points)						{ getProfile().mValues[VALUE_SCORE] += points; }
 		int32 getPopupValue() const						{ return mPopupValue; }
 		void setPopupValue(int32 points)				{ mPopupValue = points; }
+		// 0x908194: the next _ScorePopup hidden and not scored (set by a tip coin taken, cleared by a coin and a popup)
+		bool isPopupHidden() const						{ return mPopupHidden; }
+		void setPopupHidden(bool hidden)				{ mPopupHidden = hidden; }
 		// The next _EnemySmoke's points (0x90b1b8; −1: none shown nor scored)
 		int32 getSmokePoints() const					{ return mSmokePoints; }
 		void setSmokePoints(int32 points)				{ mSmokePoints = points; }
@@ -589,6 +592,7 @@ namespace hanatoka::pizzapanic
 		std::minstd_rand mRandom;
 		uint32 mCoins = 0;
 		int32 mPopupValue = 0;
+		bool mPopupHidden = false;
 		int32 mSmokePoints = -1;
 		bool mChiliTaken = false;
 		LevelState mLevelState;

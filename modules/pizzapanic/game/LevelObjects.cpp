@@ -838,8 +838,8 @@ namespace hanatoka::pizzapanic::behaviour
 		}
 
 		// Bumblebee (0x40b4e0): within the screen's width of the player, frames 0-23 at 0.2, along its path at its map
-		// object's first float, or, without points, chasing the player (`Obj_Chase`); 75 points. Box −18, −10, 36 × 20.
-		// Shortcut: its buzz
+		// object's first float, or, without points, chasing the player (`Obj_Chase`); 75 points. Box −18, −10, 36 × 20; its
+		// buzz (EnemyBeeLoop) near
 		enum Bumblebee { BEE_SAFE, BEE_SPEED };
 
 		void beeCreate(ObjectWorld&, GameObject& object)

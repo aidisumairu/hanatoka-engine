@@ -933,3 +933,20 @@ HANATOKA_TEST(Objects_SubwayAndWater)
 		world.tick();
 	HANATOKA_CHECK(near(world.getSubwayX(), 100.0f + 0.0025f * 100.0f * 101.0f / 2.0f));
 }
+
+HANATOKA_TEST(Objects_HiddenPopup)
+{
+	// After a tip coin is taken the next _ScorePopup is hidden and not scored; the one after it is again
+	MapFile map;
+	ObjectWorld world;
+	const auto none = [](const std::string&) -> const GfxImage* { return nullptr; };
+	world.setMapName("Level01");
+	world.begin(map, true, 640, 480, none);
+	const int32 score = world.getScore();
+	world.setPopupValue(75);
+	world.setPopupHidden(true);
+	world.create(*findObjectType("_ScorePopup"), 0.0f, 0.0f, false);
+	HANATOKA_CHECK(world.getScore() == score && !world.isPopupHidden());
+	world.create(*findObjectType("_ScorePopup"), 0.0f, 0.0f, false);
+	HANATOKA_CHECK_EQUAL(world.getScore(), score + 75);
+}
