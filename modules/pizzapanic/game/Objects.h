@@ -295,6 +295,7 @@ namespace hanatoka::pizzapanic
 
 	struct MenuState
 	{
+		bool mWidescreen = false;					// Hanatoka's (settings.json's Enhancements.Widescreen): the options' second switch
 		bool mTyping = false;
 		std::string mTyped;
 		size_t mTypedChecked = 0;

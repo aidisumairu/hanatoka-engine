@@ -69,6 +69,7 @@ namespace hanatoka::pizzapanic
 		mObjects.setProfile(0);
 		mObjects.getMenu().mFirstRun = !data.has_value();
 		mFullscreen = mObjects.getSettings().mFullscreen;		// the options' switch followed from here on
+		mObjects.getMenu().mWidescreen = application.getSettings().mEnhancements.getBool("Widescreen", false);
 
 		// Sys_SetDefaults: the first map; -map=<name> starts at another (Level01, Map, …)
 		mPendingMap = application.getCommandLine().getString("map", "Loading");
@@ -184,7 +185,15 @@ namespace hanatoka::pizzapanic
 			// The subway's scroll is the train's (Layer_SetScroll skipped)
 			if (&mapLayer == mObjects.getSubway())
 				std::tie(x, y) = std::pair(mObjects.getSubwayX() - float(mViewOffset), layer.mValues[1]);
-			drawLayer(image, layer, *tiles, int(x), int(y), mObjects.getTileRemap(layer.mTileSet));
+			// Widescreen: a layer narrower than the drawn view (Level01's sky, 640 wide) repeated across it
+			if (layer.mWrapX == 0 && drawX >= 0.0f && int(layer.mWidth) * MAP_TILE_SIZE < width)
+			{
+				MapLayer repeated = layer;
+				repeated.mWrapX = -1;
+				drawLayer(image, repeated, *tiles, int(x), int(y), mObjects.getTileRemap(layer.mTileSet));
+			}
+			else
+				drawLayer(image, layer, *tiles, int(x), int(y), mObjects.getTileRemap(layer.mTileSet));
 		}
 		// The objects after the last layer (g_objectLayer)
 		mObjects.draw(image, mSheets, int(drawX), int(cameraY));
@@ -227,29 +236,24 @@ namespace hanatoka::pizzapanic
 	{
 		// Game_Frame: the time step in 4 ms ticks, the map switch, the views drawn
 		mClockMs += context.mSeconds * 1000.0;
-		// Widescreen (Hanatoka's Enhancements.AspectRatio: 0 the game's 4:3, 1 16:9, 2 the window's): the image wider,
-		// 480 high
+		// Widescreen (Hanatoka's, the options' second switch: settings.json's Enhancements.Widescreen): the image the
+		// window's shape, 480 high
 		if (nullptr != context.mImage && nullptr != mApplication)
 		{
-			const int64 aspect = mApplication->getSettings().mEnhancements.getInt("AspectRatio", 0);
-			int pixelsWide = 4, pixelsHigh = 3;
-			if (aspect == 1)
-				std::tie(pixelsWide, pixelsHigh) = std::pair(16, 9);
-			else if (SDL_Window* window = mApplication->getWindow().getSdlWindow(); aspect == 2 && nullptr != window)
+			int pixelsWide = VIEW_WIDTH, pixelsHigh = VIEW_HEIGHT;
+			if (SDL_Window* window = mApplication->getWindow().getSdlWindow(); mObjects.getMenu().mWidescreen && nullptr != window)
 				SDL_GetWindowSizeInPixels(window, &pixelsWide, &pixelsHigh);
-			const int width = (aspect == 1 || aspect == 2) && pixelsHigh > 0
-				? std::clamp(int(int64(VIEW_HEIGHT) * pixelsWide / pixelsHigh) & ~1, VIEW_WIDTH, VIEW_WIDTH * 4) : VIEW_WIDTH;
+			const int width = (pixelsHigh > 0) ? std::clamp(int(int64(VIEW_HEIGHT) * pixelsWide / pixelsHigh) & ~1, VIEW_WIDTH, VIEW_WIDTH * 4)
+				: VIEW_WIDTH;
 			if (width != context.mImage->getWidth() || context.mImage->getHeight() != VIEW_HEIGHT)
 				context.mImage->resize(width, VIEW_HEIGHT);
 		}
 		mTicks = mTimeStep.advance(int64(mClockMs));
 		applyPendingMap();
 
-		// Game_ViewDraw: the buttons (the keys Sys_SetDefaults sets, or the joystick when the options' switch is on) and
-		// the mouse, then the objects' ticks
+		// Game_ViewDraw: the buttons (the keys Sys_SetDefaults sets, and every gamepad: user, 2026-11-03, always on through
+		// SDL, plugged in or out any time) and the mouse, then the objects' ticks
 		uint32 held = 0;
-		uint32 downMask = 0;			// the joystick's down, pressed its own way
-		bool joystickDown = false;
 		if (const platform::Input* input = context.mInput)
 		{
 			float x = -1.0f, y = -1.0f, scale = 0.0f;
@@ -262,6 +266,19 @@ namespace hanatoka::pizzapanic
 			const float motion = mMouseCaptured ? input->getMouseDeltaX() * scale + mMouseCarry : 0.0f;
 			mMouseCarry = motion - std::trunc(motion);
 			mObjects.setMouseMotion(int32(motion), input->isMouseDown(SDL_BUTTON_RIGHT - 1));
+			// The gamepads (0x41df40's joystick: the stick past 14000 / 50000 of 0 … 65535; here also the d-pad): A, B, X the
+			// buttons 1-3 (shift, control, space), Start Escape (the pause)
+			for (const platform::GamepadState& pad : input->getGamepads())
+			{
+				const float stickX = pad.mAxes[SDL_GAMEPAD_AXIS_LEFTX], stickY = pad.mAxes[SDL_GAMEPAD_AXIS_LEFTY];
+				const auto button = [&](SDL_GamepadButton b) { return pad.mButtons[size_t(b)]; };
+				held |= ((stickX < -0.5727f || button(SDL_GAMEPAD_BUTTON_DPAD_LEFT)) ? BUTTON_LEFT : 0)
+					| ((stickX > 0.5259f || button(SDL_GAMEPAD_BUTTON_DPAD_RIGHT)) ? BUTTON_RIGHT : 0)
+					| ((stickY < -0.5727f || button(SDL_GAMEPAD_BUTTON_DPAD_UP)) ? BUTTON_UP : 0)
+					| ((stickY > 0.5259f || button(SDL_GAMEPAD_BUTTON_DPAD_DOWN)) ? BUTTON_DOWN : 0)
+					| (button(SDL_GAMEPAD_BUTTON_SOUTH) ? BUTTON_SHIFT : 0) | (button(SDL_GAMEPAD_BUTTON_EAST) ? BUTTON_CONTROL : 0)
+					| (button(SDL_GAMEPAD_BUTTON_WEST) ? BUTTON_SPACE : 0) | (button(SDL_GAMEPAD_BUTTON_START) ? BUTTON_ESCAPE : 0);
+			}
 			// The keys typed (a name's): the characters as the keyboard's layout gives them, Enter, Escape, backspace
 			std::string typed;
 			const SDL_Keymod shift = (input->isKeyDown(SDL_SCANCODE_LSHIFT) || input->isKeyDown(SDL_SCANCODE_RSHIFT)) ? SDL_KMOD_SHIFT : SDL_KMOD_NONE;
@@ -278,6 +295,8 @@ namespace hanatoka::pizzapanic
 				else if (const SDL_Keycode key = SDL_GetKeyFromScancode(SDL_Scancode(scancode), shift, false); key >= 32 && key < 256)
 					typed += char(key);
 			}
+			if ((held & BUTTON_ESCAPE) != 0 && (mHeld & BUTTON_ESCAPE) == 0)
+				typed += '';
 			mObjects.setTyped(std::move(typed));
 			const std::pair<uint32, std::initializer_list<int>> keys[] = {
 				{ BUTTON_LEFT, { SDL_SCANCODE_LEFT } }, { BUTTON_RIGHT, { SDL_SCANCODE_RIGHT } },
@@ -285,37 +304,27 @@ namespace hanatoka::pizzapanic
 				{ BUTTON_SHIFT, { SDL_SCANCODE_LSHIFT, SDL_SCANCODE_RSHIFT } },
 				{ BUTTON_CONTROL, { SDL_SCANCODE_LCTRL, SDL_SCANCODE_RCTRL } }, { BUTTON_SPACE, { SDL_SCANCODE_SPACE } },
 				{ BUTTON_ENTER, { SDL_SCANCODE_RETURN, SDL_SCANCODE_KP_ENTER } }, { BUTTON_ESCAPE, { SDL_SCANCODE_ESCAPE } } };
-			const bool joystick = mObjects.getSettings().mValue != 0;
 			for (const auto& [button, scancodes] : keys)
 				for (const int scancode : scancodes)
-					if (input->isKeyDown(scancode) && !(joystick && button < BUTTON_ENTER))
+					if (input->isKeyDown(scancode))
 						held |= button;
-			// 0x41df40: the first joystick's position past 14000 / 50000 of 0 … 65535 (here its left stick, or the d-pad)
-			// and its first three buttons as the seven
-			if (joystick && !input->getGamepads().empty())
-			{
-				const platform::GamepadState& pad = input->getGamepads().front();
-				const float stickX = pad.mAxes[SDL_GAMEPAD_AXIS_LEFTX], stickY = pad.mAxes[SDL_GAMEPAD_AXIS_LEFTY];
-				const auto button = [&](SDL_GamepadButton b) { return pad.mButtons[size_t(b)]; };
-				held |= ((stickX < -0.5727f || button(SDL_GAMEPAD_BUTTON_DPAD_LEFT)) ? BUTTON_LEFT : 0)
-					| ((stickX > 0.5259f || button(SDL_GAMEPAD_BUTTON_DPAD_RIGHT)) ? BUTTON_RIGHT : 0)
-					| ((stickY < -0.5727f || button(SDL_GAMEPAD_BUTTON_DPAD_UP)) ? BUTTON_UP : 0)
-					| ((stickY > 0.5259f || button(SDL_GAMEPAD_BUTTON_DPAD_DOWN)) ? BUTTON_DOWN : 0)
-					| (button(SDL_GAMEPAD_BUTTON_SOUTH) ? BUTTON_SHIFT : 0) | (button(SDL_GAMEPAD_BUTTON_EAST) ? BUTTON_CONTROL : 0)
-					| (button(SDL_GAMEPAD_BUTTON_WEST) ? BUTTON_SPACE : 0);
-			}
-			// The joystick's down is pressed when up wasn't held the frame before (the game tests up's bit), so while it
-			// is held, every frame
-			if (joystick)
-			{
-				downMask = BUTTON_DOWN;
-				joystickDown = (held & BUTTON_DOWN) != 0 && (mHeld & BUTTON_UP) == 0;
-			}
 		}
-		mObjects.setButtons(held, (held & ~mHeld & ~downMask) | (joystickDown ? BUTTON_DOWN : 0));
+		mObjects.setButtons(held, held & ~mHeld);
 		mHeld = held;
 		for (uint32 n = 0; n < mTicks; ++n)
 			mObjects.tick();
+		// The widescreen switch kept in settings.json; switched in a window (not maximized), the window made 16:9 or 4:3 at
+		// its height, so the change shows (the image takes the window's shape)
+		if (const bool widescreen = mObjects.getMenu().mWidescreen;
+			nullptr != mApplication && widescreen != mApplication->getSettings().mEnhancements.getBool("Widescreen", false))
+		{
+			mApplication->getSettings().mEnhancements["Widescreen"] = widescreen;
+			SDL_Window* const window = mApplication->getWindow().getSdlWindow();
+			int width = 0, height = 0;
+			if (nullptr != window && !mApplication->getWindow().isFullscreen() && (SDL_GetWindowFlags(window) & SDL_WINDOW_MAXIMIZED) == 0
+				&& SDL_GetWindowSize(window, &width, &height) && height > 0)
+				SDL_SetWindowSize(window, widescreen ? std::max(width, height * 16 / 9) : std::min(width, height * 4 / 3), height);
+		}
 		// Options_SwitchScreen: the options' switch changed, the window switched
 		if (const int32 fullscreen = mObjects.getSettings().mFullscreen; fullscreen != mFullscreen)
 		{

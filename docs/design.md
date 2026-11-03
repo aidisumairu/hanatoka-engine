@@ -76,6 +76,7 @@
 | Commits | **Commit and push after each task, no attribution lines** (user, 2026-10-28; was: the user commits) |
 | Pizza Panic | Data: `Maps/`, `Graphics/`, `TileSets/`, `Audio/`, `wordlist.txt`; full version only (`Maps/Trial` never shown); repo `aidisumairu/hanatoka-pizza-panic`, private (user, 2026-10-28) |
 | Pizza Panic testing | **The user tests once everything is done** (user, 2026-11-03): the work goes on through the shortcuts left, P6 and P7 without waiting for each test |
+| Pizza Panic enhancements | **Widescreen the only one, in place of the Options screen's "Enable joystick" switch; gamepads always on** (user, 2026-11-03: SDL's, plugged in or out any time, with the keys): the switch drawn with the art's own letters, kept in settings.json's Enhancements.Widescreen; on, the image takes the window's shape (a window switched widens to 16:9 / narrows to 4:3); settings.bin's joystick flag read and written, unused |
 
 ## Goals
 

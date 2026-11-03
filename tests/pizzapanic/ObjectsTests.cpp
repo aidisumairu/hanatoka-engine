@@ -1020,3 +1020,23 @@ HANATOKA_TEST(Objects_ListOrder)
 	ObjectWorld::setBox(*first, -5.0f, -5.0f, 10.0f, 10.0f, 2);
 	HANATOKA_CHECK(near(first->mBox[2], 10.0f));
 }
+
+HANATOKA_TEST(Objects_WidescreenSwitch)
+{
+	// The options' second switch (the original's joystick) is the widescreen's; the joystick flag in settings.bin stays
+	MapFile map;
+	ObjectWorld world;
+	const auto none = [](const std::string&) -> const GfxImage* { return nullptr; };
+	world.setGameState(GameState::Options);
+	world.setMapName("Options");
+	world.begin(map, false, 640, 480, none);
+	const int32 joystick = world.getSettings().mValue;
+	world.setMouse(100.0f, 420.0f, true, true);
+	world.tick();
+	HANATOKA_CHECK(world.getMenu().mWidescreen && world.getSettings().mValue == joystick);
+	world.setMouse(100.0f, 420.0f, false, false);
+	world.tick();
+	world.setMouse(100.0f, 420.0f, true, true);
+	world.tick();
+	HANATOKA_CHECK(!world.getMenu().mWidescreen);
+}

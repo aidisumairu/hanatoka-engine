@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <vector>
 
 
 namespace hanatoka::pizzapanic
@@ -232,7 +233,8 @@ namespace hanatoka::pizzapanic
 		}
 
 		// 0x413680: the volume sliders dragged (0-21 by 23 pixels from 61; the effects' let go: EnemyFish), the full
-		// screen and joystick switches, back by the pizza (45 round 568, 397) or Escape
+		// screen switch, back by the pizza (45 round 568, 397) or Escape. The joystick switch is Hanatoka's widescreen
+		// (user, 2026-11-03: gamepads always on, through SDL)
 		void optionsTick(ObjectWorld& world)
 		{
 			MenuState& menu = world.getMenu();
@@ -262,7 +264,7 @@ namespace hanatoka::pizzapanic
 			}
 			if (clicked(world, 62.0f, 400.0f, 271.0f, 62.0f))
 			{
-				settings.mValue = (settings.mValue != -1) ? -1 : 0;
+				menu.mWidescreen = !menu.mWidescreen;
 				world.playSound("ItemFloor2");
 			}
 			if ((world.isMousePressed() && mouseDistance(world, 568.0f, 397.0f) < 45.0f) || (world.getPressed() & BUTTON_ESCAPE) != 0)
@@ -403,6 +405,85 @@ namespace hanatoka::pizzapanic
 			}
 		}
 
+		// The second switch's label (Hanatoka's): "ENABLE JOYSTICK" painted over by each row's bar colour left of it (the
+		// bar is shaded top to bottom only), then "WIDESCREEN" from the Options.gfx labels' own letters (W: MUSIC's M
+		// turned round): each letter's piece by its share of the labels' yellow over its bar, blended onto this bar
+		void drawWidescreenLabel(const DrawContext& screen)
+		{
+			Framebuffer& image = screen.mImage;
+			for (int y = 414; y < 450; ++y)
+				std::fill(image.getRow(y) + 122, image.getRow(y) + 330, image.getRow(y)[90]);
+			const GfxImage* art = screen.mSheets("Graphics/Options.gfx");
+			if (nullptr == art || art->mWidth < 640 || art->mHeight < 480)
+				return;
+			constexpr int YELLOW[3] = { 231, 247, 107 };
+			const auto rgb = [&](int x, int y, int c) { return int(art->mPixels[(size_t(y) * art->mWidth + size_t(x)) * 4 + size_t(c)]); };
+			// The yellow's share of a pixel over its bar (the bar's colour at barX on its row), by the channel that differs most
+			const auto share = [&](int x, int y, int barX)
+			{
+				int channel = 0;
+				for (int c = 1; c < 3; ++c)
+					if (std::abs(YELLOW[c] - rgb(barX, y, c)) > std::abs(YELLOW[channel] - rgb(barX, y, channel)))
+						channel = c;
+				const int range = YELLOW[channel] - rgb(barX, y, channel);
+				return (range == 0) ? 0.0f : std::clamp(float(rgb(x, y, channel) - rgb(barX, y, channel)) / float(range), 0.0f, 1.0f);
+			};
+			// The letters: their box in Options.gfx (left, top, right, bottom: the label's baseline), the bar's text-free column
+			struct Letter { int mLeft, mTop, mRight, mBottom, mBarX; bool mTurned; };
+			constexpr Letter W { 246, 108, 262, 123, 100, true }, I { 271, 423, 277, 438, 90, false }, D { 297, 218, 310, 233, 100, false },
+				E { 219, 343, 232, 358, 90, false }, S { 179, 343, 191, 358, 90, false }, C { 193, 343, 205, 358, 90, false },
+				R { 205, 343, 218, 358, 90, false }, N { 245, 343, 259, 358, 90, false };
+			int penX = 125;
+			for (const Letter& letter : { W, I, D, E, S, C, R, E, E, N })
+			{
+				const int width = letter.mRight - letter.mLeft, height = letter.mBottom - letter.mTop;
+				std::vector<float> alpha(size_t(width * height));
+				for (int y = 0; y < height; ++y)
+					for (int x = 0; x < width; ++x)
+						alpha[size_t(y * width + x)] = share(letter.mLeft + x, letter.mTop + y, letter.mBarX);
+				// Only the letter's own piece (the most ink of the box's connected pieces): no slivers of its neighbours
+				std::vector<int> piece(alpha.size(), -1);
+				std::vector<float> ink;
+				for (size_t start = 0; start < alpha.size(); ++start)
+				{
+					if (alpha[start] < 0.05f || piece[start] >= 0)
+						continue;
+					ink.push_back(0.0f);
+					std::vector<size_t> stack { start };
+					piece[start] = int(ink.size()) - 1;
+					while (!stack.empty())
+					{
+						const size_t at = stack.back();
+						stack.pop_back();
+						ink.back() += alpha[at];
+						const int ax = int(at) % width, ay = int(at) / width;
+						for (int dy = -1; dy <= 1; ++dy)
+							for (int dx = -1; dx <= 1; ++dx)
+								if (const int nx = ax + dx, ny = ay + dy; nx >= 0 && nx < width && ny >= 0 && ny < height)
+									if (const size_t next = size_t(ny * width + nx); alpha[next] >= 0.05f && piece[next] < 0)
+									{
+										piece[next] = piece[start];
+										stack.push_back(next);
+									}
+					}
+				}
+				const int letterPiece = int(std::max_element(ink.begin(), ink.end()) - ink.begin());
+				for (int y = 0; y < height; ++y)
+					for (int x = 0; x < width; ++x)
+					{
+						const size_t at = letter.mTurned ? size_t((height - 1 - y) * width + (width - 1 - x)) : size_t(y * width + x);
+						if (piece[at] != letterPiece)
+							continue;
+						uint32& out = image.getRow(438 - height + y)[penX + x];
+						const float a = alpha[at];
+						const auto mix = [&](int shift, int yellow)
+							{ return uint32(float((out >> shift) & 255) * (1.0f - a) + float(yellow) * a + 0.5f) << shift; };
+						out = mix(16, YELLOW[0]) | mix(8, YELLOW[1]) | mix(0, YELLOW[2]);
+					}
+				penX += width + 1;
+			}
+		}
+
 		void drawOptions(const ObjectWorld& world, const DrawContext& screen)
 		{
 			const MenuState& menu = world.getMenu();
@@ -422,6 +503,7 @@ namespace hanatoka::pizzapanic
 				drawAt(screen, TITLE_SPRITES, 8, 62.0f, 320.0f);
 			if (world.isMouseIn(62.0f, 400.0f, 271.0f, 62.0f) && menu.mSlider == 0)
 				drawAt(screen, TITLE_SPRITES, 94, 62.0f, 400.0f);
+			drawWidescreenLabel(screen);
 			if (mouseDistance(world, 568.0f, 397.0f) < 45.0f && menu.mSlider == 0)
 				drawAt(screen, TITLE_SPRITES, 9, 523.0f, 352.0f);
 			// The sliders' 21 notches, lit up to the volume
@@ -431,7 +513,7 @@ namespace hanatoka::pizzapanic
 				drawAt(screen, TITLE_SPRITES, (n < settings.mEffectsVolume) ? 13 : 12, float(n) * 23.0f + 80.0f, 241.0f);
 			}
 			drawAt(screen, TITLE_SPRITES, (settings.mFullscreen == -1) ? 15 : 14, 73.0f, 329.0f);
-			drawAt(screen, TITLE_SPRITES, (settings.mValue == -1) ? 96 : 95, 73.0f, 409.0f);
+			drawAt(screen, TITLE_SPRITES, menu.mWidescreen ? 96 : 95, 73.0f, 409.0f);
 		}
 	}
 

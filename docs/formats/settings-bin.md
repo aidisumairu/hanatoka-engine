@@ -20,7 +20,7 @@ a short one is read on regardless (`fread` failing leaves garbage), which the re
 | Music volume | 16 | FMOD's song volume = × 7 (`Music_SetVolume`) |
 | Effects volume | 21 | The effects' = × 12 (`Snd_SetEffectsVolume`) |
 | Full screen | −1 | `g_fullscreen` (non-zero: full screen) |
-| A value (0x915250) | 0 | The joystick flag (`Game_ViewDraw`) |
+| A value (0x915250) | 0 | The joystick flag (`Game_ViewDraw`; Hanatoka keeps it but reads every gamepad always) |
 | Trial time (0x433b8c) | 450,000 | The trial's time left (7.5 minutes in ms?; not used in the full version) |
 | Six profiles | | Below |
 

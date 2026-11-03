@@ -25,6 +25,8 @@ are in docs/design.md's decisions table. Feedback on the AirStrike games is work
   against this checkout and `E:\Code\libhanahanu`), never a scratchpad build, so the user can run what was checked.
 - Before reporting back once there is code: Debug build without warnings and the tests passing.
 - **A sequel very different from its predecessor is its own module** (user, 2026-10-28).
+- **Pizza Panic's one enhancement: widescreen, on the Options screen in place of "Enable joystick"; gamepads always on**
+  (user, 2026-11-03).
 - **Pizza Panic: data = `Maps/`, `Graphics/`, `TileSets/`, `Audio/`, `wordlist.txt`** (not the executable, `fmod.dll`
   or the ReadMe); **full version only** (no trial screen or logic, `Maps/Trial` never shown); **its repo private**
   (`aidisumairu/hanatoka-pizza-panic`) (user, 2026-10-28).
@@ -486,8 +488,7 @@ round the game's view and kept in Main (the menus' 640-wide maps centred), the H
 drawn where the game's view lies (a copy of that part: no HUD code changed), the mouse mapped back to it, the fade's
 edge columns over the sides, the decors' cells round both ends. At 16:9 the sides (107 pixels) stay inside the game's
 update range (−128 … +768), so nothing there stands still; wider windows (Auto) can show still objects at the far
-sides. **Open (the user)**: where its switch goes (the original's Options screen has no room; for now settings.json
-only).
+sides. (Superseded below: the switch is on the Options screen, settings.json's Enhancements.Widescreen.)
 
 **To test (the user)**: settings.json (the user folder) `"Enhancements": { "AspectRatio": 1 }`: levels and the world
 map wider, the HUD in the middle part (at a level's ends it sits where the game's view is); menus pillarboxed; the fade
@@ -512,7 +513,22 @@ sync started from 0 and switched the window full screen on the first frame (sett
 settings.bin. Checked by the game's own window shots (`-map=<name> -frames=400 -windowshot=…`): Loading, Title,
 Options, Profiles, Help, Shop, the world map and End all drawn, windowed.
 
-1. **Next**: the user's answers (widescreen switch's place, touch art and layout); then the AppImage, the APK, the touch
+**The widescreen switch, gamepads always on (2026-11-03, user: "replace the enable joystick with it ... the joystick
+itself it's always turned on and hotplug because we use sdl")**: the Options screen's second switch is now WIDESCREEN:
+"ENABLE JOYSTICK" painted over with its bar's colour, the word built from the labels' own letters in Options.gfx
+(S C R E N from SCREEN, I from JOYSTICK, D from SOUND, W MUSIC's M turned round; each letter's piece blended by its
+coverage), checked in a window shot against FULL SCREEN above it. Kept in settings.json `"Enhancements": { "Widescreen":
+true }` (replaces AspectRatio); on, the image takes the window's shape; switching it in a window widens it to 16:9 (or
+narrows it to 4:3) at its height. A narrower non-wrapping layer (Level01's 640-wide sky) repeats across a wider view.
+Every gamepad always adds to the keys (stick or d-pad, A B X the jump buttons, Start the pause); settings.bin's joystick
+flag is read and written but unused. Checked by window shots: Options, Level01, Level05, the world map, the title
+(pillarboxed). A test (207).
+
+**To test (the user)**: Options: click WIDESCREEN: the window widens to 16:9 and the levels and world map fill it;
+again: back to 4:3. In full screen on your 3440 × 1440 display: the whole width. A gamepad, plugged in any time: the
+stick skates, A jumps, Start pauses.
+
+1. **Next**: the user's answer on the touch art and layout; then the AppImage, the APK, the touch
    controls. **P5's last task: every level compared with the original** (the user, at the end): the user's list of differences, level by
    level.
 
