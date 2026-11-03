@@ -457,7 +457,9 @@ namespace hanatoka::pizzapanic
 		void playTune(int32 tune)						{ mTune = tune; }		// Music_Play
 
 		// Obj_DrawAll
-		void draw(Framebuffer& image, const SheetLoader& sheets, int cameraX, int cameraY) const;
+		// The objects whose type's draw order is in from … to (all by default)
+		void draw(Framebuffer& image, const SheetLoader& sheets, int cameraX, int cameraY, int32 fromOrder = INT32_MIN,
+			int32 toOrder = INT32_MAX) const;
 
 		const std::list<GameObject>& getObjects() const	{ return mObjects; }
 		uint32 getTickCount() const						{ return mTickCount; }

@@ -28,7 +28,8 @@ namespace hanatoka::pizzapanic
 	{
 		constexpr int VIEW_WIDTH = 640;				// the game's view (g_screenWidth, g_screenHeight)
 		constexpr int VIEW_HEIGHT = 480;
-		constexpr size_t WORD_PLAYER = 21;			// "PLAYER": the profiles' default name
+		constexpr size_t WORD_PLAYER = 21;
+		constexpr int32 SHOP_PICTURE_ORDER = 75;	// _Shop's draw order (the coins and the skater above it)			// "PLAYER": the profiles' default name
 	}
 
 	bool PizzaPanicGame::startup(app::Application& application, const std::filesystem::path& gameFolder, const app::GameVersion* version)
@@ -235,12 +236,13 @@ namespace hanatoka::pizzapanic
 			drawMapHud(mObjects, image, mSheets, mViewOffset);
 		if (nullptr == main)
 		{
+			// The shop: its picture (_Shop) in the game's view, the coins and the skater over the whole image after the
+			// sides, the shutter and the wipe across it
+			const bool shop = mObjects.getGameState() == GameState::Shop;
 			inView([&](Framebuffer& view)
 			{
-				mObjects.draw(view, mSheets, int(cameraX), int(cameraY));
-				if (mObjects.getGameState() == GameState::Shop)
-					drawShopCover(mObjects, view);
-				else if (!mObjects.isLevel() && mObjects.getGameState() != GameState::Map)
+				mObjects.draw(view, mSheets, int(cameraX), int(cameraY), INT32_MIN, shop ? SHOP_PICTURE_ORDER : INT32_MAX);
+				if (!shop)
 					drawMenu(mObjects, view, mSheets);
 			}, mViewOffset);
 			// Widescreen: the screen's edge columns drawn on across the sides (the menus' backgrounds are plain or shaded
@@ -250,6 +252,11 @@ namespace hanatoka::pizzapanic
 				uint32* const pixels = image.getRow(row);
 				std::fill(pixels, pixels + mViewOffset, pixels[mViewOffset]);
 				std::fill(pixels + mViewOffset + VIEW_WIDTH, pixels + width, pixels[mViewOffset + VIEW_WIDTH - 1]);
+			}
+			if (shop)
+			{
+				mObjects.draw(image, mSheets, int(drawX), int(cameraY), SHOP_PICTURE_ORDER + 1);
+				drawShopCover(mObjects, image);
 			}
 		}
 		inView([&](Framebuffer& view)

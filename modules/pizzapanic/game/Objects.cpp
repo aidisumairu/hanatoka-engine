@@ -801,11 +801,13 @@ namespace hanatoka::pizzapanic
 		mCameraFixed = fixed;
 	}
 
-	void ObjectWorld::draw(Framebuffer& image, const SheetLoader& sheets, int cameraX, int cameraY) const
+	void ObjectWorld::draw(Framebuffer& image, const SheetLoader& sheets, int cameraX, int cameraY, int32 fromOrder, int32 toOrder) const
 	{
 		const DrawContext context { image, sheets, cameraX, cameraY, mTickCount };
 		for (const GameObject& object : mObjects)
 		{
+			if (object.mType->mOrder < fromOrder || object.mType->mOrder > toOrder)
+				continue;
 			if (object.mVisible && object.mDelay == 0 && !object.mType->mGfx.empty())
 				if (const GfxImage* sheet = sheets(object.mType->mGfx))
 				{

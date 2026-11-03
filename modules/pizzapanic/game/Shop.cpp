@@ -570,7 +570,8 @@ namespace hanatoka::pizzapanic::behaviour
 		void shopCoinDraw(const ObjectWorld& world, const GameObject& object, const DrawContext& context)
 		{
 			(void)world;
-			drawFrame(context, 207, object.mX, object.mY, 0.5f, 0.5f, INT_MAX, SPRITES_GFX, 0, 640 - int(g_shop.mWipe));
+			const int width = context.mImage.getWidth();
+			drawFrame(context, 207, object.mX, object.mY, 0.5f, 0.5f, INT_MAX, SPRITES_GFX, 0, width - int(g_shop.mWipe * float(width) / 640.0f));
 		}
 
 		constexpr Behaviour SHOP_BEHAVIOURS[] = {
@@ -604,7 +605,7 @@ namespace hanatoka::pizzapanic
 		}
 		else if (g_shop.mPhase == 3)
 		{
-			const int wipe = int(g_shop.mWipe);
+			const int wipe = int(g_shop.mWipe * float(image.getWidth()) / 640.0f);		// (a wider image: across all of it)
 			image.fillRect(image.getWidth() - wipe, 0, wipe, image.getHeight(), 0);
 		}
 	}
