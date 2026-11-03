@@ -68,6 +68,7 @@ namespace hanatoka::pizzapanic
 		// The first profile until the profiles screen picks one; without a file the title's Play names it first
 		mObjects.setProfile(0);
 		mObjects.getMenu().mFirstRun = !data.has_value();
+		mFullscreen = mObjects.getSettings().mFullscreen;		// the options' switch followed from here on
 
 		// Sys_SetDefaults: the first map; -map=<name> starts at another (Level01, Map, …)
 		mPendingMap = application.getCommandLine().getString("map", "Loading");
@@ -155,14 +156,14 @@ namespace hanatoka::pizzapanic
 		// Widescreen (Hanatoka's): the game's 640 × 480 view and camera unchanged, the drawn view as wide as the image round
 		// it and kept in Main (a narrower Main centred); the HUD, menus, pause and cursor where the game's view lies
 		image.fill(0);
-		mViewOffset = 0;
-		if (mMap.mLayers.empty())
-			return;
-		const MapLayer* main = &mMap.mLayers[findMainLayer(mMap)];
-		const auto [cameraX, cameraY] = clampScroll(*main, mObjects.getCameraX(), mObjects.getCameraY(), VIEW_WIDTH, VIEW_HEIGHT);
+		// Without layers (the menus) only the objects and the HUD: the game's view centred in a wider image
+		const MapLayer* main = mMap.mLayers.empty() ? nullptr : &mMap.mLayers[findMainLayer(mMap)];
+		const auto [cameraX, cameraY] = (nullptr != main)
+			? clampScroll(*main, mObjects.getCameraX(), mObjects.getCameraY(), VIEW_WIDTH, VIEW_HEIGHT)
+			: std::pair(mObjects.getCameraX(), mObjects.getCameraY());
 		const int width = image.getWidth();
-		float drawX = cameraX;
-		if (width > VIEW_WIDTH)
+		float drawX = (nullptr != main) ? cameraX : cameraX - float((width - VIEW_WIDTH) / 2);
+		if (width > VIEW_WIDTH && nullptr != main)
 		{
 			const float mainWidth = float(main->mWidth * MAP_TILE_SIZE);
 			drawX = (main->mWrapX == 0 && mainWidth <= float(width)) ? std::floor((mainWidth - float(width)) * 0.5f)
@@ -318,7 +319,7 @@ namespace hanatoka::pizzapanic
 		// Options_SwitchScreen: the options' switch changed, the window switched
 		if (const int32 fullscreen = mObjects.getSettings().mFullscreen; fullscreen != mFullscreen)
 		{
-			if (mObjects.getGameState() == GameState::Options && nullptr != mApplication)
+			if (nullptr != mApplication)
 				mApplication->getWindow().setFullscreen(fullscreen != 0);
 			mFullscreen = fullscreen;
 		}

@@ -505,6 +505,13 @@ pizzapanic-0.1.0-windows-x64.zip`, 5 MB, Release clean); Linux (WSL GCC) Debug c
 `<cmath>` fixed). Not yet: Pizza Panic's AppImage and APK, the touch controls (need the user's art and layout, as
 AirStrike's `source/<game>_touch_ui/`).
 
+**The menus' black screen fixed (2026-11-03, the user: "still blackscreen on menu")**: the menu maps (Loading, Title,
+Profiles, Options, Help, Shop) have no layers, and `drawView` returned before the HUD on a map without layers; now it
+draws the objects and the HUD there, as `Game_ViewDraw` ("without layers the objects"). Also: the options' full screen
+sync started from 0 and switched the window full screen on the first frame (settings.bin's −1); it now starts from
+settings.bin. Checked by the game's own window shots (`-map=<name> -frames=400 -windowshot=…`): Loading, Title,
+Options, Profiles, Help, Shop, the world map and End all drawn, windowed.
+
 1. **Next**: the user's answers (widescreen switch's place, touch art and layout); then the AppImage, the APK, the touch
    controls. **P5's last task: every level compared with the original** (the user, at the end): the user's list of differences, level by
    level.
