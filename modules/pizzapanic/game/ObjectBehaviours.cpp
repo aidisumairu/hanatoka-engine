@@ -428,7 +428,7 @@ namespace hanatoka::pizzapanic
 			LevelState& level = world.getLevel();
 			if (level.mHold > 0)
 				level.mSafe = 250;
-			if (level.mExitReached)
+			if (level.mExitReached || world.getCheats().mSlippery)
 				level.mSafe = 5;
 			if (level.mSafe > 0)
 				--level.mSafe;
@@ -506,8 +506,10 @@ namespace hanatoka::pizzapanic
 				}
 			}
 
-			// Sped up (a SpeedUp taken, 0x90fd58): the lean goes three times as far
+			// Sped up (a SpeedUp taken, 0x90fd58; the cheat keeps it so): the lean goes three times as far
 			float maxLean = 256.0f;
+			if (world.getCheats().mSpeedUp)
+				level.mSpeedUp = 5;
 			if (level.mSpeedUp > 0)
 			{
 				--level.mSpeedUp;

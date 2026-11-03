@@ -1,4 +1,4 @@
-# Checkpoint — 2026-11-03 (Pizza Panic: P0 to P3 done; P4 nearly done; P5: the profile, the world map, the menus, the shop, the start panel, the pause, the end screen, the subway; the user tests at the end; next the shortcuts left, P6, P7)
+# Checkpoint â€” 2026-11-03 (Pizza Panic: P0 to P3 done; P4 nearly done; P5: the profile, the world map, the menus, the shop, the start panel, the pause, the end screen, the subway; the user tests at the end; next the shortcuts left, P6, P7)
 
 Start here each session. Then [docs/design.md](docs/design.md), [TASKS.md](TASKS.md) and
 [docs/reverse-engineering.md](docs/reverse-engineering.md).
@@ -39,7 +39,7 @@ strings, data files' magic; no Ghidra yet):
 |---|---|---|---|---|
 | **Pizza Panic** (Arcade Lab, 2007) | Arcade Lab's own, 2D: DirectDraw, FMOD 3 (Ogg) | 311 KB, **not packed**, 2007-01-30 | loose: `Maps/` (72, `MRDTLVEL` levels; the menus are maps too), `Graphics/` + `TileSets/` (`.gfx`, `1XFGCSED`), `Audio/` (106 `.ogg`, one `.oxm`) | **One game, one module, the smallest: recommended** |
 | Diner Dash 1, 2, Flo on the Go, SpongeBob DD 2, Parking Dash (PlayFirst, 2004-2008) | PlayFirst's **Playground SDK** (DirectDraw 7 / Direct3D 7, Lua 5.0.2, libpng, libjpeg, Ogg) | installed copies **Armadillo-wrapped** (`.text1/.adata/.data1/.pdata`); the rips of 2 and Flo, SpongeBob DD 2, Parking Dash (SDK 4.0) are not | `assets.pfp` (`PFPK`, DD1, Parking Dash) or loose (2, Flo, SBDD2: `.lua` scripts, `config/*.bin`, layouts) | One SDK across 2004-2008 (versions differ), each game's play in its own C++: a big module, several games |
-| SpongeBob Diner Dash (2004) | **Macromedia Director** (`Dirapi.dll`, `.dcr`, Xtras) | — | Director movies | Not this engine family; out |
+| SpongeBob Diner Dash (2004) | **Macromedia Director** (`Dirapi.dll`, `.dcr`, Xtras) | â€” | Director movies | Not this engine family; out |
 | Lemonade Tycoon (Hexacto, 2002-2003) | own | **every copy wrapped**: Armadillo (v1.1.5, v1.1.9, `ArmAccess.dll`), Reflexive Arcade (v1.1.4: a stub, the code encrypted in `RAW_00x.dat`), the pre-install's packer | `Lemonade.RB` (3.5 MB) | Needs unwrapping the copy protection first |
 | Lemonade Tycoon 2: New York City (2004) | own, different from 1 (`.rb` 27 MB, another header) | Armadillo-wrapped | `Lemonade2.rb` | Its own module; same blocker |
 
@@ -49,13 +49,13 @@ strings, data files' magic; no Ghidra yet):
 
 **P0 done (2026-10-28, the user to test)**: the private repo `E:\Code\hanatoka-pizza-panic`
 (`aidisumairu/hanatoka-pizza-panic`, built in its `build\msvc` against this checkout and libhanahanu), the module
-`modules/pizzapanic/` (`PizzaPanicGame`: the data set up, a stand-in tomato-red picture at 800×600, a guess until P1),
+`modules/pizzapanic/` (`PizzaPanicGame`: the data set up, a stand-in tomato-red picture at 800Ã—600, a guess until P1),
 the tool `hanatoka-pizzapanic files`; the setup now also copies a version's listed files (a game without `data/`).
 To test: `pizzapanic.exe` asks for the game folder or a zip, sets up 232 files, shows the red picture; next start goes
 straight to it.
 
 **P1 (2026-10-28)**: the inventory [docs/games/pizza-panic.md](docs/games/pizza-panic.md) (MSVC 6, C, not packed;
-DirectDraw, FMOD 3, GDI text; **640×480 at 16 bits**, so the game repo's picture is now 640×480; the user folder
+DirectDraw, FMOD 3, GDI text; **640Ã—480 at 16 bits**, so the game repo's picture is now 640Ã—480; the user folder
 `%PROGRAMDATA%\Arcade Lab\Pizza Panic\` with `settings.bin` and `log.txt`), the Ghidra project
 `E:\RE\hanatoka\pizza-panic`, the first 22 names in [docs/re/pizza-panic.md](docs/re/pizza-panic.md) (`WinMain`
 and its loop: at least 4 ms per frame, the clock, the start-up, the object type registry).
@@ -71,7 +71,7 @@ documented in `docs/formats/`, checked on all of 1.02's files with the tool, a t
 
 - `.gfx` ([gfx.md](docs/formats/gfx.md), `GfxImage`): chunks `INFO` `IMGE` `CMAP` `CTBL`; 8-bit palette (one per frame in
   `MapSprites`, `Sprites`) or RGB565; frames (rectangle, offset in a full box, flags, a value); magenta keyed. 51 files.
-- Maps ([maps.md](docs/formats/maps.md), `MapFile`): layers on tile sets (32 × 32 tiles, 16-bit), objects by type name
+- Maps ([maps.md](docs/formats/maps.md), `MapFile`): layers on tile sets (32 Ã— 32 tiles, 16-bit), objects by type name
   (143 types) with paths and optional values, the start. 72 maps read to the last byte.
 - `wordlist.txt` ([wordlist.md](docs/formats/wordlist.md)): the second of each quoted pair, by number (165 texts).
 - Sound ([sound.md](docs/formats/sound.md)): 106 mono Ogg effects (hanatoka::audio's new `decodeOggVorbis`), the
@@ -95,16 +95,16 @@ values, the tile sets' frame value (collision?), the settings' profile and level
 stall or a clock going back repeats the last step; a test), the map switch (`applyPendingMap`: starts at `Loading`, or
 `-map=<name>`; a map that doesn't load leaves the last one), the map's layers drawn at their saved scroll (`drawLayer`
 in `game/MapView.h`, shared with the Files panel; a test), the effects' and music's volumes from settings.bin in the user
-folder or the defaults (× 12 / 255, × 7 / 256 as FMOD's). The layers' four floats are their saved scroll (x, y) and
-scroll factors (x, y): each layer's saved scroll is Main's times its factors (Level01 BG1: 29 × 1, 192 × 0.25). `Loading` has no layers, so the default start is black.
+folder or the defaults (Ã— 12 / 255, Ã— 7 / 256 as FMOD's). The layers' four floats are their saved scroll (x, y) and
+scroll factors (x, y): each layer's saved scroll is Main's times its factors (Level01 BG1: 29 Ã— 1, 192 Ã— 0.25). `Loading` has no layers, so the default start is black.
 
 **To test (the user)**: `pizzapanic.exe -map=Level01` (the street, its parallax backgrounds as saved), `-map=Map` (the
-world map), no option (black: `Loading`), `-dev -devopen=Files` still draws maps; log.txt says "Map … layers".
+world map), no option (black: `Loading`), `-dev -devopen=Files` still draws maps; log.txt says "Map â€¦ layers".
 
 **P4, the views (2026-10-29)**: the game has one full-screen view (`g_gameView`) whose function `Game_ViewDraw`
 (0x425c80) is the game: the input, then per tick `Obj_UpdateAll`, `Game_Tick` (by `g_gameState`: 0 a level, 1 the
-world map, 2-9 the menus; the level's camera follows `g_player` at x − 160, y − 240) and `Camera_Set`; then the
-drawing: each layer scrolled to the camera × its factors (kept inside, unless it wraps: the layer's two dwords are
+world map, 2-9 the menus; the level's camera follows `g_player` at x âˆ’ 160, y âˆ’ 240) and `Camera_Set`; then the
+drawing: each layer scrolled to the camera Ã— its factors (kept inside, unless it wraps: the layer's two dwords are
 wrap x / y), tiles by their frame's CTBL flags (2 opaque, 1 keyed, 0 none), the objects after the last layer,
 `Game_DrawHud`. The pending map is set by `Fade_Update` when a fade out ends (`Game_LeaveMap` starts it, keeping a
 level's result); the fade in picks the tune. 34 names in docs/re (150 in all, applied to the Ghidra project).
@@ -117,8 +117,8 @@ their factors (not the saved scroll any more); `-map=Map`; `-dev -devopen=Files`
 left out).
 
 **P4, the objects drawn (2026-10-29)**: the game's 175 types (`Game_RegisterTypes`: sheet, first frame, origin as
-fractions of the frame's box, draw order, kind; repeated names numbered, MapObject1 …) in `game/ObjectTypes.cpp`, every
-type in the data registered; the map's objects made as `Map_Begin` does (second link −1; the draw list by order, the
+fractions of the frame's box, draw order, kind; repeated names numbered, MapObject1 â€¦) in `game/ObjectTypes.cpp`, every
+type in the data registered; the map's objects made as `Map_Begin` does (second link âˆ’1; the draw list by order, the
 last made first among equals), a level's decors from screen-sized cells round the camera at `_DrawDecors`' place;
 each frame drawn as `Obj_DrawFrame` (origin rounded in the full box, the trimmed rectangle at its offset, mirrored from
 the sheet's mirrored copy by the map object's value) in `MapView.h` (two tests, 179 in all). The objects show their
@@ -148,12 +148,12 @@ and `2650 0`, `4200 300`): the fire hydrant's jet rising and falling, the chili'
 looking left. Compare with the original.
 
 **P4, the skater (2026-11-01)**: `Skater_Func` (0x403e80) read whole and its movement written (`Skater` in
-`ObjectBehaviours.cpp`): the lean from the cursor keys (±25 a tick, ±256; past 128, or 64 from a stop, it pushes off
+`ObjectBehaviours.cpp`): the lean from the cursor keys (Â±25 a tick, Â±256; past 128, or 64 from a stop, it pushes off
 towards lean / 256 a tick, else coasts 0.008 a tick), friction 0.988, gravity 0.02 to 2, the jump (up / shift / control /
-space: −1.2, held 80 ticks higher), ducking (down), its frames; the four sweeps against Main's tiles by their sides
-(the tile sets' CTBL value is bits: 1 walls, 2 floor, 4 ceiling; `Obj_HitLeft` … `Obj_HitFloor`) and the platforms
+space: âˆ’1.2, held 80 ticks higher), ducking (down), its frames; the four sweeps against Main's tiles by their sides
+(the tile sets' CTBL value is bits: 1 walls, 2 floor, 4 ceiling; `Obj_HitLeft` â€¦ `Obj_HitFloor`) and the platforms
 (list 16: every object is made with sides 4, landed on from above, so the skater rides the fire posts' jets); walls and
-the view's edges bounce it back. `Game_Tick`'s camera follows the player (x − 320, y − 240; `Camera_Set` keeps it in
+the view's edges bounce it back. `Game_Tick`'s camera follows the player (x âˆ’ 320, y âˆ’ 240; `Camera_Set` keeps it in
 Main), the buttons from the keyboard (`Game_ViewDraw`'s 7: held, pressed). The level's updates read and named
 (messages, the end panel, pause, cheats, the looping sounds). Shortcuts (in the code): coins in the tiles, being hurt,
 the subway's fall, races, the level's end, speed-ups, the mouse, the settings' keys, the sounds; the eased looks of the
@@ -165,10 +165,10 @@ shop roofs, bounces off walls, and rides a fire hydrant's jet up and down. Compa
 
 **P4, the coins (2026-11-01)**: `ObjectWorld` keeps Main's working copy (drawn instead of the map's; `getTileAt` /
 `setTileAt` as `Map_TileAt` / `Map_SetTile`); the skater takes the coins at six points of its box each tick
-(`Skater_TakeCoins`: x ∓ 16, y − 8 / 40 / 72; tiles 300-311 worth 10 10 10 10 50 25 25 25 50 50 50 25): the tile
+(`Skater_TakeCoins`: x âˆ“ 16, y âˆ’ 8 / 40 / 72; tiles 300-311 worth 10 10 10 10 50 25 25 25 50 50 50 25): the tile
 cleared, a coin counted (`getCoins`), `_Particles` (five sparks flying out, 113 ticks) and a `_ScorePopup` (the points
 in `System.gfx`'s font, rising 200 ticks, then sparks; added to the score, `getScore`) at the tile's centre. Text as
-`Text_Width` / `Text_Draw` (glyph = code − 31). Shortcuts: the coin sounds, the popup's hidden flag (0x908194). 6 names
+`Text_Width` / `Text_Draw` (glyph = code âˆ’ 31). Shortcuts: the coin sounds, the popup's hidden flag (0x908194). 6 names
 (218, applied). A test (184 in all).
 
 **To test (the user)**: `pizzapanic.exe -map=Level01`: skate through the coins: each vanishes in a burst of sparks, its
@@ -178,7 +178,7 @@ points rise from it and burst again. Compare with the original (the popup's font
 list 1) is taken (`isChiliTaken`, 0x90817c: the end panel counts it), blinks 700 ticks, its ring spinning faster, closing
 in and opening out, then `_EnemySmoke` (frames 130-145; its points, here none, scored and shown rising in System.gfx's
 font from 225) and `_WaterSplash` (25 droplets in one of the world's 32 slots, 501 ticks). Text takes its font's first
-frame (`Text_Draw`: code − 32 + first). Shortcuts: the first touch's sound and text 50. 7 names (225, applied). A test
+frame (`Text_Draw`: code âˆ’ 32 + first). Shortcuts: the first touch's sound and text 50. 7 names (225, applied). A test
 (185 in all).
 
 **To test (the user)**: `pizzapanic.exe -map=Level01`: skate right to the chili (about x 2650, on the roofs): touched, it
@@ -197,7 +197,7 @@ one as `_LostCoin`). The level's state in `LevelState` (`ObjectWorld::getLevel`)
 name. Shortcuts (in the code): the sounds, the texts (5, 51), the receipt's Enter / mouse skip, the start panel, the
 profile's per-level count, the level's end. 23 names (248, applied). Two tests (187 in all).
 
-**To test (the user)**: `pizzapanic.exe -map=Level01`: the HUD (score, $1 × 0, NEED: 6, two pizzas top right, the arrow
+**To test (the user)**: `pizzapanic.exe -map=Level01`: the HUD (score, $1 Ã— 0, NEED: 6, two pizzas top right, the arrow
 pointing right); skate right to the first customer (the door at x 2464): touch them, the pizza blinks in the HUD and
 flies to them, the camera looks, the skater stops; the receipt unrolls line by line (space skips to the coins), five
 coins bounce out, take them (they fly to the tips counter); the receipt rolls up, the arrow points on to the second
@@ -253,8 +253,8 @@ they need the world map's state: the profile's progress, its popups 0x911e7c / 0
 flash, a test). 3 names (311). **To test (the user)**: `-map=Level02`, run into a cat: the skater flashes white, then
 blinks.
 
-**P4, the swing's clip checked (2026-11-02)**: `Swing_Func`'s clip (`Obj_SetClipRect`: x, y + 16 × trunc((y − pivot) ×
-−1/16), x + 100, y + 100) and its rope count match the code read; only the top ever cuts.
+**P4, the swing's clip checked (2026-11-02)**: `Swing_Func`'s clip (`Obj_SetClipRect`: x, y + 16 Ã— trunc((y âˆ’ pivot) Ã—
+âˆ’1/16), x + 100, y + 100) and its rope count match the code read; only the top ever cuts.
 
 **P4, the sounds (2026-11-02)**: the objects' sound calls (`SoundOut` in Objects.h, `ObjectWorld::playSound` /
 `playSingle` as `Snd_PlayFree` / `Snd_PlayEx` and `Snd_Play` / `Snd_PlayTuned`, FMOD's frequency, volume 0-255, pan
@@ -277,7 +277,7 @@ chili and last customer show their texts.
 
 **P4, leaving a level (2026-11-02)**: the game's state by the map's name (`Game_StateFromMap`: Map, Loading, Trial,
 Title, Options, Profiles, Shop, Help, End; any other map a level: replaces the "Level*/Race*" shortcut); `Game_LeaveMap`
-and `Fade_Update` / `Fade_Draw` (the 20 × 15 grid of System.gfx 459-483, cells lagging by their place; the map switched
+and `Fade_Update` / `Fade_Draw` (the 20 Ã— 15 grid of System.gfx 459-483, cells lagging by their place; the map switched
 when black, then the fade in; at once in the shop); the music (`Music_Play`: the module loaded at the start, a map's tune
 on its begin and the state's when faded in). The exit reached, the skater leans right all the way and, off the view's
 right side, the level fades to `Shop` (as the original: the shop between levels). Shortcuts: the level's result in the
@@ -329,7 +329,7 @@ Shortcuts: the first profile (no profiles screen), no mouse, MapObject's obstacl
 MapStarPuff at a reveal, the stars' twinkle phase. 9 names (446, applied). A test (197 in all).
 
 **To test (the user)**: `pizzapanic.exe -map=Map` (a fresh user folder, or a profile with no score: the hint "Click a red
-dot …" blinks under the first level): walk with the cursor keys (the skater rolls to the next turning or marker), stand
+dot â€¦" blinks under the first level): walk with the cursor keys (the skater rolls to the next turning or marker), stand
 on a marker (its name shows after a moment), press Enter or space: the level fades in; finish it and come back (via the
 shop's map exit, not written yet: use `-map=Map` again after quitting): level 2 done shows its stars, the next markers
 blink in. Compare the walk's turns and speed, the markers' look with the original.
@@ -339,18 +339,18 @@ the left button) as the game's (`ObjectWorld::setMouse`, `isMouseIn` as `View_Mo
 path tile (20, 24, 31, 44, 4-7, 61-64) walks there (a click's walk: the marker it stops on is chosen); the mouse moved 4
 pixels off after a key's walk names things again; the obstacles stop it. The markers: lit and named by the mouse,
 chosen by a click on the skater's tile; a `MapStarPuff` when a new one is seen; the four stars' twinkle phase read
-(ticks − trunc(phase × −8)). `MapObject` (0x40ff50): cones and rocks (removed once ints[1] levels are done; they stop the
+(ticks âˆ’ trunc(phase Ã— âˆ’8)). `MapObject` (0x40ff50): cones and rocks (removed once ints[1] levels are done; they stop the
 skater), gates (43-64, drawn closed: ints[0] stars on the linked level once done, or in all) and cats' cages (72, 88,
 104, 120): open ones show a bobbing sign and go when the skater walks into them (50 ticks; kept in the profile's 128
 table, now `mObstacles`, so they are gone at once next visit); named by the mouse or the skater (texts 43-47), a stars
 one blinks the HUD's star. `MapPresentBox` (the gate's look rising out of a box, the lid flying off), `MapCat` (four
 looks: wandering the paths, named 52 +), `MapStarPuff` (two rings of stars; its angles from the assembly). A repeated
-type name (MapObject1 …) takes its first's behaviour. `drawSprite` gained a right clip. 12 names (458, applied). A test
+type name (MapObject1 â€¦) takes its first's behaviour. `drawSprite` gained a right clip. 12 names (458, applied). A test
 (198 in all).
 
 **To test (the user)**: `pizzapanic.exe -map=Map`: move the mouse over markers (lit, named), cones, the cage and cats;
 click a path tile far off: the skater walks there; click a marker: it walks there and enters it (or click it while
-standing on it). With slot 2 done (play Level02 … from the map) the cone near the start gets its sign: walk into it, it
+standing on it). With slot 2 done (play Level02 â€¦ from the map) the cone near the start gets its sign: walk into it, it
 puffs away (sound), and stays gone next time. Compare the obstacle texts and the present opening with the original.
 
 **P5, the menus (2026-11-02)**: `game/Menus.cpp` (`menuTick` from `ObjectWorld::tick` once the fade is over,
@@ -394,7 +394,7 @@ COINS": Sprites.gfx 209, the tips needed, 210; a race 208), held, out over the l
 `mStart*`, `drawLevelHud`). The pause (`Pause_Update`, `Pause_Draw`; `pauseTick` / `drawPause` in Menus.cpp): Escape,
 space or P in a level or on the world map shows the menu (System.gfx's box 220 wide at 192, "PAUSED", the items: a
 level's continue, restart, the world map, the main menu; the world map's continue, the main menu), the ticks stopped
-(`Game_PausedTick`: only the pause and the fade), the loops muted, the music × 3 of 7; the items by the mouse (lit when
+(`Game_PausedTick`: only the pause and the fade), the loops muted, the music Ã— 3 of 7; the items by the mouse (lit when
 it moves) or up / down (round), chosen by a click, Enter or a button; a click outside hides it (the music left quieter,
 as the game); restart goes to the same map (`ObjectWorld::setMapName`), the world map with tune 11, the main menu with
 the music stopped; the world stays frozen through the fade out. Note: space pauses in the original too (`Key_Pressed`
@@ -431,7 +431,7 @@ tune 5.
 
 **The joystick (2026-11-03)**: the keys were right (the game has no key settings: `Sys_SetDefaults` fixes them); the
 options' joystick switch now takes the seven buttons from the first gamepad instead of the keys (`Joy_Buttons`: the
-left stick past 14000 / 50000 of 0 … 65535, here also the d-pad; A, B, X as buttons 1-3), its down pressed the game's
+left stick past 14000 / 50000 of 0 â€¦ 65535, here also the d-pad; A, B, X as buttons 1-3), its down pressed the game's
 way (every frame while held). Enter and Escape stay on the keyboard. 2 names (531, applied).
 
 **To test (the user)**: Options: the joystick switch on, then a gamepad's stick or d-pad skates, A jumps; off: the keys.
@@ -448,6 +448,16 @@ button ducks; Escape: the cursor back for the pause menu; continue: hidden again
 **The hidden popup (2026-11-03)**: a tip coin taken sets the popup's value 1 and its hidden flag (0x908194), so the
 next `_ScorePopup` made (a vegetable's: coins clear the flag first) is hidden and not scored, as in the game. Checked:
 the bee's buzz was already played; lift mode 3's switch is never set in 1.02 (no lift uses it). A test (203).
+
+**The cheats (2026-11-03)**: `Cheats_Update` in a level and on the world map (not paused): the typed letters kept
+(64); SKATE toggles every world map marker and obstacle shown and open (and reloads the world map), SLIPPERY never
+hurt, SPEEDUP always sped up, SKIP a level's tips met and off to the shop; any of them opens every obstacle. As the
+game's, P pauses (the input cleared) before the cheats read it, so SLIPPERY, SPEEDUP and SKIP never get through by
+the keyboard (a quirk kept; the test records it). Shortcut: only character keys are kept (the game keeps every key).
+5 names (536, applied). A test (204).
+
+**To test (the user)**: on the world map type `skate`: the map fades and comes back with every marker shown and every
+gate open; again: back to normal markers (the gates stay open: cheated). In a level, `slip` pauses at the P.
 
 1. **P5 next: every level compared with the original** (P5's last task): the user's list of differences, level by
    level.

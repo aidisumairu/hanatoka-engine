@@ -1,6 +1,7 @@
 #include "pizzapanic/game/Objects.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <tuple>
 #include <utility>
@@ -251,6 +252,8 @@ namespace hanatoka::pizzapanic
 				startPanel();
 			}
 			pauseTick(*this);
+			if (!mMenu.mPaused)
+				updateCheats();
 		}
 		if (mLevel)
 		{
@@ -630,6 +633,62 @@ namespace hanatoka::pizzapanic
 				setSoundVolume(channel, 0);
 		stopSound(std::exchange(mTrainChannel, -1));
 		stopSound(std::exchange(mRollChannel, -1));
+	}
+
+	void ObjectWorld::updateCheats()
+	{
+		// The keys as their virtual codes (a letter's capital, whichever case was typed). shortcut: only the keys that type
+		// a character are kept (the game keeps every key, so a cursor key or shift between letters breaks a word there)
+		if (mMenu.mTyping)
+			return;
+		for (const char typed : mTyped)
+		{
+			mCheats.mKeys[mCheats.mNext] = char(std::toupper(uint8(typed)));
+			mCheats.mNext = (mCheats.mNext + 1) % uint32(mCheats.mKeys.size());
+		}
+		if (mTyped.empty())
+			return;
+		const auto typedWord = [&](std::string_view word)
+		{
+			uint32 at = mCheats.mNext;
+			for (size_t n = word.size(); n-- > 0;)
+			{
+				at = (at + uint32(mCheats.mKeys.size()) - 1) % uint32(mCheats.mKeys.size());
+				if (mCheats.mKeys[at] != word[n])
+					return false;
+			}
+			return true;
+		};
+		if (typedWord("SKATE"))
+		{
+			mCheats.mCheated = true;
+			mCheats.mShowAll = !mCheats.mShowAll;
+			if (mFadeState == 0 && mGameState == GameState::Map)
+				leaveMap("Map");
+			else
+				playSound("PickUpA");
+		}
+		if (typedWord("SLIPPERY"))
+		{
+			mCheats.mCheated = true;
+			playSound("PickUpA");
+			mCheats.mSlippery = !mCheats.mSlippery;
+		}
+		if (typedWord("SKIP") && mLevel && !mLevelState.mRace)
+		{
+			mCheats.mCheated = true;
+			if (mFadeState == 0)
+			{
+				mLevelState.mTips = mLevelState.mTipsNeeded;
+				leaveMap("Shop");
+			}
+		}
+		if (typedWord("SPEEDUP"))
+		{
+			mCheats.mCheated = true;
+			playSound("PickUpA");
+			mCheats.mSpeedUp = !mCheats.mSpeedUp;
+		}
 	}
 
 	void ObjectWorld::updateSubway()

@@ -950,3 +950,36 @@ HANATOKA_TEST(Objects_HiddenPopup)
 	world.create(*findObjectType("_ScorePopup"), 0.0f, 0.0f, false);
 	HANATOKA_CHECK_EQUAL(world.getScore(), score + 75);
 }
+
+HANATOKA_TEST(Objects_Cheats)
+{
+	// SKATE typed on the world map (any case, a letter a frame): every marker shown, the map again
+	MapFile map;
+	ObjectWorld world;
+	const auto none = [](const std::string&) -> const GfxImage* { return nullptr; };
+	const auto type = [&](const char* text)
+	{
+		for (const char* c = text; *c != 0; ++c)
+		{
+			world.setTyped(std::string(1, *c));
+			world.tick();
+		}
+	};
+	world.setGameState(GameState::Map);
+	world.setMapName("Map");
+	world.begin(map, false, 640, 480, none);
+	type("xsKate");
+	HANATOKA_CHECK(world.getCheats().mShowAll && world.getCheats().mCheated && world.isFading());
+	std::string next;
+	for (int n = 0; n < 3000 && next.empty(); ++n)
+		next = (world.tick(), world.takePendingMap());
+	HANATOKA_CHECK_EQUAL(next, std::string("Map"));
+	world.begin(map, false, 640, 480, none);
+	for (int n = 0; n < 3000 && world.isFading(); ++n)
+		world.tick();
+	// As the game's: P pauses (the input cleared) before the cheats read it, so SLIPPERY doesn't get through
+	type("slip");
+	HANATOKA_CHECK(world.getMenu().mPaused);
+	type("pery");
+	HANATOKA_CHECK(!world.getCheats().mSlippery && !world.getMenu().mPaused);
+}

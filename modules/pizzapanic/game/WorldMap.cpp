@@ -359,8 +359,8 @@ namespace hanatoka::pizzapanic::behaviour
 		// clicked tile): Home the shop, a race or a level by its number. Drawn: hidden, a dot (20; a race 25); not done (a
 		// race: no best) a flag (26); done its stars (28 none, 29 one, all four twinkling with 30); Home its sign (31);
 		// the mouse over it, or the skater on it 50 ticks after a key's walk, its name (text 95 + number) in a yellow box;
-		// a new profile's first level text 20 blinking. Seen: a MapStarPuff when in view. Shortcut: the cheat showing
-		// every marker
+		// a new profile's first level text 20 blinking. Seen: a MapStarPuff when in view. The SKATE cheat shows every
+		// marker
 		enum Marker { MARKER_STARTED, MARKER_FRAME, MARKER_PHASE, MARKER_BOB, MARKER_NAMED, MARKER_REVEAL };
 
 		constexpr float FRAME_LEVEL = 16.0f;
@@ -416,6 +416,8 @@ namespace hanatoka::pizzapanic::behaviour
 					else if (world.seenState(other) == 0)
 						v[MARKER_REVEAL] = 1.0f;
 				}
+				if (world.getCheats().mShowAll)
+					object.mVisible = true;
 				if (object.mVisible)
 					map.mMarkerTiles.emplace_back(tileCentre(object.mX), tileCentre(object.mY));
 				v[MARKER_STARTED] = 1.0f;
@@ -547,7 +549,7 @@ namespace hanatoka::pizzapanic::behaviour
 		// (32) bobbing over it, in list 8 (the skater walking into it removes it, 50 ticks); cones and rocks always in
 		// list 8 (they stop the skater), the rest shown but locked in list 4. Named (the mouse, the skater on it after a
 		// key's walk, or kept after the skater ran into it): what it needs (texts 43-45) or how it goes (46, 47).
-		// Shortcut: the cheat opening all
+		// Any cheat opens every one; SKATE also shows them
 		void obstacleCreate(ObjectWorld& world, GameObject& object)
 		{
 			auto& v = object.mVars;
@@ -583,6 +585,7 @@ namespace hanatoka::pizzapanic::behaviour
 				object.mVisible = false;
 				v[OB_SHOWN] = v[OB_OPEN] = 0.0f;
 				const GameObject* linked = (nullptr != object.mMapObject) ? world.findMadeFrom(object.mMapObject->mLinks[0]) : nullptr;
+				const bool cheated = world.getCheats().mCheated;
 				const auto open = [&](float left, float top, float width, float height)
 				{
 					v[OB_OPEN] = -1.0f;
@@ -599,21 +602,23 @@ namespace hanatoka::pizzapanic::behaviour
 						int32 done = 0;
 						for (size_t slot = 2; slot < SETTINGS_LEVEL_SLOTS; ++slot)
 							done += int32(t[LEVEL_STATE][slot] > 0 && t[LEVEL_RACE][slot] == 0);
-						if (done >= ints[1])
+						if (done >= ints[1] || cheated)
 							open(-22.0f, -22.0f, 44.0f, 44.0f);
 						v[OB_DONE] = float(done);
 					}
-					else if (world.getWorldMap().mStars >= ints[0])
+					else if (world.getWorldMap().mStars >= ints[0] || cheated)
 						open(-22.0f, -22.0f, 44.0f, 44.0f);
 				}
-				else if (const int32 slot = markerNumber(*linked); markerTable(world, LEVEL_STATE, slot) != 0)
+				else if (const int32 slot = markerNumber(*linked); markerTable(world, LEVEL_STATE, slot) != 0 || cheated)
 				{
 					v[OB_SHOWN] = -1.0f;
-					if (levelStars(world.getProfile(), size_t(slot)) >= ints[0])
+					if (levelStars(world.getProfile(), size_t(slot)) >= ints[0] || cheated)
 						open(-24.0f, -32.0f, 48.0f, 46.0f);
 				}
 				if (v[OB_SHOWN] != 0.0f && v[OB_OPEN] == 0.0f && (object.mFrame >= 72.0f || object.mFrame == FRAME_GATE))
 					ObjectWorld::setBox(object, -14.0f, -10.0f, 30.0f, 21.0f, 4);
+				if (world.getCheats().mShowAll)
+					v[OB_SHOWN] = v[OB_OPEN] = -1.0f;
 			}
 			v[OB_PHASE] += 0.02f;
 			v[OB_BOB] = sine(v[OB_PHASE] + 1.5f) * 5.0f;

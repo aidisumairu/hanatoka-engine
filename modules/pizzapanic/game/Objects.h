@@ -262,6 +262,21 @@ namespace hanatoka::pizzapanic
 	// (0x911ea4, at 0x911ea8, 0x911eac), the options' slider held (0x911eb0: 1 music, 2 effects); kept across maps: no
 	// settings.bin read (0x911e18: Play names the first profile), the help screen leads to the shop (0x911e20: a new
 	// profile), the shop's first visit (0x911e24)
+	// Cheats_Update (0x416720), in a level and on the world map: the keys pressed kept (64), a word typed at their end
+	// toggles a cheat (each kept for the rest of the run): SKATE every world map marker and obstacle shown and open (and
+	// the world map again), SLIPPERY never hurt, SPEEDUP always sped up, SKIP a level's tips met and to the shop; any
+	// of them also opens every obstacle (g_cheated). As the game's, P pauses first (Pause_Update, the input cleared), so
+	// the words with a P never get through
+	struct CheatState
+	{
+		std::array<char, 64> mKeys {};				// 0x8fc648, 0x90330c the next
+		uint32 mNext = 0;
+		bool mCheated = false;						// 0x911e04
+		bool mShowAll = false;						// 0x911e08: SKATE
+		bool mSlippery = false;						// 0x911e0c
+		bool mSpeedUp = false;						// 0x911e10
+	};
+
 	struct MenuState
 	{
 		bool mTyping = false;
@@ -485,6 +500,7 @@ namespace hanatoka::pizzapanic
 		WorldMapState& getWorldMap()					{ return mWorldMap; }
 		const WorldMapState& getWorldMap() const		{ return mWorldMap; }
 		MenuState& getMenu()							{ return mMenu; }
+		const CheatState& getCheats() const				{ return mCheats; }
 		const MenuState& getMenu() const				{ return mMenu; }
 		// The sheets by path (begin's loader; null before)
 		const GfxImage* getSheet(const std::string& path) const	{ return mSheets ? mSheets(path) : nullptr; }
@@ -552,7 +568,8 @@ namespace hanatoka::pizzapanic
 	private:
 		int32 tileSides(int column, int row) const;		// Main's tile's; outside the layer 0
 		void updateLoops();								// Snd_UpdateLoops (0x402210): one loop a tick
-		void updateSubway();							// Game_Tick's: Tiles2's animation, the train's scroll and sounds
+		void updateSubway();
+		void updateCheats();							// Cheats_Update (0x416720)							// Game_Tick's: Tiles2's animation, the train's scroll and sounds
 		void levelMessages();							// Level_Messages (0x403600)
 		void startPanel();								// Level_StartPanel (0x411580)
 		void updateFade();								// Fade_Update (0x402550)
@@ -597,6 +614,7 @@ namespace hanatoka::pizzapanic
 		bool mChiliTaken = false;
 		LevelState mLevelState;
 		WorldMapState mWorldMap;
+		CheatState mCheats;
 		std::array<int32, SETTINGS_LEVEL_SLOTS> mSeen {};
 		bool mMapHint = false;
 		SettingsFile mSettings;

@@ -246,7 +246,9 @@ after the object's frame). The object's own values from +0xc8 on are the type's.
 | 0x4269e3 | `sprintf` | The C runtime's |
 | 0x421750 | `Gfx_DrawBox` | (x, y, width, height, sheet, first, stride) A box of 3 × 3 frames: the top and bottom rows (0x421550), the left and right columns (0x421650), the middle tiled (0x421440) |
 | 0x403a60 | `Level_Tips` | (`Game_Tick`) The tips paid (0x911e5c) counted into the tips taken (0x911de0) one every 25 ticks (0x911e60); the HUD's tips blink (0x911dc4) counted down |
-| 0x416720 | `Cheats_Update` | Typed keys kept (64); the words SKATE, SLIPPERY, SPEEDUP and one more toggle cheats (0x911e08, 0x911e0c, 0x911e10); the fourth word skips the level (every pizza delivered, the map left) |
+| 0x416720 | `Cheats_Update` | (a key pressed this frame, not typing) Every key pressed kept (64, virtual codes); a word at their end: SKATE toggles 0x911e08 (every world map marker and obstacle shown and open; on the world map with no fade it is left for `Map` again, else `snd_PickUpA`), SLIPPERY 0x911e0c (the skater kept safe), SPEEDUP 0x911e10 (sped up kept at 5; 0x911e14 cleared), SKIP in a level (not a race, no fade) the tips needed taken and to `Shop`; each sets `g_cheated`. P pauses first (`Pause_Update`, `Input_Clear`), so the words with a P never get through |
+| 0x4166d0 | `Cheats_Typed` | The word at the end of the kept keys |
+| 0x41dc10 | `Key_AnyPressed` | A key pressed this frame (0x912c6c), not while 0x912870 |
 | 0x402210 | `Snd_UpdateLoops` | One of the 9 looping sounds a tick: played at 255 − distance / 2 while its nearest (`Snd_KeepNearest`) is under 512, else stopped |
 | 0x419b40 | `View_MousePressed` | (view): the left mouse button pressed this frame over that view |
 | 0x415640 | `ShopCoin_Func` | `_ShopCoin`: a tip thrown onto the counter: speed 1.2, −1.8, + 0.02 a tick down, hidden; after 150 ticks gone, `_Particles`, `snd_CoinGet` (44100, 192), `snd_CoinCollect` (40000 + random 4100, 192). Drawn: Sprites 207, clipped left of the wipe |
@@ -429,6 +431,9 @@ after the object's frame). The object's own values from +0xc8 on are the type's.
 | 0x912878 | `g_mouseX` | The mouse in the view (0x91287c its y) |
 | 0x8fc6b8 | `g_fadeOver` | `Fade_Draw`: every cell at the fade's end |
 | 0x911e04 | `g_cheated` | A cheat typed (opens every `MapObject`) |
+| 0x911e08 | `g_cheatShowAll` | SKATE: every marker shown, every obstacle shown and open |
+| 0x911e0c | `g_cheatSlippery` | SLIPPERY: the skater kept safe (never hurt) |
+| 0x911e10 | `g_cheatSpeedUp` | SPEEDUP: the skater kept sped up |
 | 0x911e28 | `g_mapHint` | A new profile's (the profiles screen): marker 2 shows text 20; cleared by a level past the first beginning |
 | 0x911dec | `g_lastCustomer` | The one served last |
 | 0x8fea10 | `g_deliveryHold` | Ticks the skater can neither steer nor jump and slows to a stop (1450 a delivery, 0 when the receipt goes) |
