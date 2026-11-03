@@ -1187,7 +1187,7 @@ namespace hanatoka::pizzapanic
 		{
 			auto& v = object.mVars;
 			v[PIZZA_TICKS] += 1.0f;
-			const float slotX = world.getCameraX() + v[PIZZA_SLOT_X];
+			const float slotX = world.getCameraX() + v[PIZZA_SLOT_X] + float(world.getHudRight());
 			const float slotY = world.getCameraY() + v[PIZZA_SLOT_Y];
 			if (v[PIZZA_TICKS] < 0.0f)
 			{
@@ -1441,7 +1441,7 @@ namespace hanatoka::pizzapanic
 			auto& v = object.mVars;
 			ObjectWorld::animate(object, 17.0f, 8.0f, 0.05f);
 			v[FLYING_TICKS] += 1.0f;
-			v[FLYING_TARGET_X] = world.getCameraX() + 25.0f;
+			v[FLYING_TARGET_X] = world.getCameraX() + 25.0f + float(world.getHudLeft());
 			v[FLYING_TARGET_Y] = world.getCameraY() + 60.0f;
 			const float t = easeInOut(v[FLYING_TICKS] * 0.005f);
 			const float startX = world.getCameraX() + v[FLYING_START_X];
@@ -1820,6 +1820,8 @@ namespace hanatoka::pizzapanic
 		const GfxImage* system = sheets(SYSTEM_GFX);
 		const GfxImage* sprites = sheets(SPRITES_GFX);
 		const GameObject* player = world.getPlayer();
+		const float middle = float((image.getWidth() - world.getViewWidth()) / 2);		// widescreen: the centred parts
+		const float right = float(image.getWidth() - world.getViewWidth());				// and those at the right
 
 		// Game_DrawHud: the text over the skater (System.gfx's font from 225, 100 above its feet): a message blinking, or
 		// while sped up text 4 blinking slower; the message at the bottom (its font from 1) sliding up to 455 and back
@@ -1840,7 +1842,7 @@ namespace hanatoka::pizzapanic
 		if (nullptr != system && level.mMessageTicks >= 0)
 		{
 			const float y = (sine(level.mMessageSlide * 3.1415927f + 1.5f) + 1.0f) * 0.5f * 30.0f + 455.0f;
-			drawText(screen, *system, level.mMessage, 320.0f - float(textWidth(*system, level.mMessage, 1) / 2), y, 1);
+			drawText(screen, *system, level.mMessage, 320.0f + middle - float(textWidth(*system, level.mMessage, 1) / 2), y, 1);
 		}
 
 		for (const GameObject* object : { level.mRace ? nullptr : level.mCurrent, level.mPizza, level.mReceipt })
@@ -1867,7 +1869,7 @@ namespace hanatoka::pizzapanic
 		// A pizza for each customer left, right to left (the last one hidden while it flies)
 		for (int32 n = 0; n < level.mDropOffs; ++n)
 			if (n != level.mDropOffs - 1 || !level.mDelivering)
-				drawFrame(screen, 12, float(world.getViewWidth() - 40) - float(n) * 35.0f, 10.0f);
+				drawFrame(screen, 12, float(world.getViewWidth() - 40) + right - float(n) * 35.0f, 10.0f);
 
 		// The arrow (Arrow.gfx, 32 frames round from straight up) from the player to the next customer or the exit
 		if (!level.mRace && !level.mDelivering && level.mArrowX != 0 && !level.mExitReached && nullptr != player)
@@ -1885,7 +1887,7 @@ namespace hanatoka::pizzapanic
 			int32 frame = int32(float(degrees) * 0.08888889f + 0.5f);
 			if (frame >= 32)
 				frame = 0;
-			drawFrame(screen, frame, 310.0f, 10.0f, 0.0f, 0.0f, INT_MAX, "Graphics/Arrow.gfx");
+			drawFrame(screen, frame, 310.0f + middle, 10.0f, 0.0f, 0.0f, INT_MAX, "Graphics/Arrow.gfx");
 		}
 
 		// The start panel: its two halves sliding together at 200 (6 apart, a level's 5 further left), the line rising
@@ -1896,15 +1898,15 @@ namespace hanatoka::pizzapanic
 			const int first = level.mRace ? 99 : 97;
 			const int half = (width(first) + width(first + 1) + 6) / 2 - (level.mRace ? 0 : 5);
 			const int line = int(level.mStartLine) + 240;
-			drawFrame(screen, first, float(int(level.mStartLeft) - half), 200.0f);
-			drawFrame(screen, first + 1, float(int(level.mStartRight) - half + width(first) + 326), 200.0f);
+			drawFrame(screen, first, float(int(level.mStartLeft) - half) + middle, 200.0f);
+			drawFrame(screen, first + 1, float(int(level.mStartRight) - half + width(first) + 326) + middle, 200.0f);
 			if (level.mRace)
-				drawFrame(screen, 208, float(320 - width(208) / 2), float(line));
+				drawFrame(screen, 208, float(320 - width(208) / 2) + middle, float(line));
 			else
 			{
 				const std::string tips = std::to_string(level.mTipsNeeded);
 				const int tipsWidth = textWidth(*sprites, tips, 195, -1);
-				const int x = world.getViewWidth() / 2 - (width(210) + tipsWidth + width(209)) / 2;
+				const int x = world.getViewWidth() / 2 + int(middle) - (width(210) + tipsWidth + width(209)) / 2;
 				drawFrame(screen, 209, float(x), float(line));
 				drawText(screen, *sprites, tips, float(x + width(209)) + 2.0f, level.mStartLine + 240.0f, 195, -1);
 				drawFrame(screen, 210, float(x + tipsWidth + 5 + width(209)), float(line));

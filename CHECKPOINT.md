@@ -528,8 +528,26 @@ flag is read and written but unused. Checked by window shots: Options, Level01, 
 again: back to 4:3. In full screen on your 3440 × 1440 display: the whole width. A gamepad, plugged in any time: the
 stick skates, A jumps, Start pauses.
 
-1. **Next**: the user's answer on the touch art and layout; then the AppImage, the APK, the touch
-   controls. **P5's last task: every level compared with the original** (the user, at the end): the user's list of differences, level by
+**The HUD at the edges, the touch controls (2026-11-03, user: "anchor the hud to the edges, also i've added the touch
+controls button"; "for the pause button put it under the pizza icon")**: in widescreen a level's HUD is drawn over the
+whole image: score and tips at the left edge, the pizzas at the right, the arrow, the bottom message and the start panel
+centred; the text over the skater and the customers' bubbles and receipt with the drawn camera; the delivered pizza and
+the tip coins fly to the moved spots (`ObjectWorld::setHudShift`); the world map's star total at the left edge. The pause,
+the end panel and the cursor stay in the game's view (where the mouse maps). The touch controls (`game/TouchPlay`): the
+user's SVGs embedded (`hanatoka_embed_touch_art` gained NAMES: analog_base, analog_knob, btn_jump, btn_pause), placed
+as preview_ingame.png from the usable area (the safe area within the game's rectangle): the stick bottom left (the
+cursor keys: skate, duck, the world map's walk), jump bottom right (shift: a jump, a marker chosen), pause under the
+pizzas' right end; on a touchscreen, in a level (not at a race's end) or on the world map, not paused; drawn into the
+window's overlay at the game rectangle's pixels (sharp); a finger on no control is the mouse (menus, receipt, pause
+items). On Android widescreen defaults on; the mouse is captured only with a mouse. Checked by window shots (forced on
+for one shot, not committed). A test (208); Linux clean.
+
+**To test (the user)**: widescreen: the score at the left edge, the pizzas at the right, a delivered pizza flying to its
+place there. On a touchscreen (or the APK): the controls in a level, the stick skates and ducks, jump jumps, pause
+pauses; taps work the menus and the pause's items.
+
+1. **Next**: the AppImage and the APK (the touch controls tried on a device).
+   **P5's last task: every level compared with the original** (the user, at the end): the user's list of differences, level by
    level.
 
 Known so far (first look, 2026-10-28): `PizzaPanic.exe` 311 KB, not packed, linked 2007-01-30, imports DirectDraw,

@@ -69,7 +69,13 @@ namespace hanatoka::pizzapanic
 		mObjects.setProfile(0);
 		mObjects.getMenu().mFirstRun = !data.has_value();
 		mFullscreen = mObjects.getSettings().mFullscreen;		// the options' switch followed from here on
-		mObjects.getMenu().mWidescreen = application.getSettings().mEnhancements.getBool("Widescreen", false);
+#if defined(__ANDROID__)
+		constexpr bool WIDESCREEN = true;		// a phone's screen filled (its touch controls there too)
+#else
+		constexpr bool WIDESCREEN = false;
+#endif
+		mObjects.getMenu().mWidescreen = application.getSettings().mEnhancements.getBool("Widescreen", WIDESCREEN);
+		mTouchPlay.setArt(mTitle.mTouchArt);
 
 		// Sys_SetDefaults: the first map; -map=<name> starts at another (Level01, Map, …)
 		mPendingMap = application.getCommandLine().getString("map", "Loading");
@@ -209,16 +215,17 @@ namespace hanatoka::pizzapanic
 			for (int row = 0; row < VIEW_HEIGHT; ++row)
 				std::copy_n(mViewImage.getRow(row), VIEW_WIDTH, image.getRow(row) + mViewOffset);
 		};
-		// Game_DrawHud, the fade over all
+		// Game_DrawHud, the fade over all: a level's and the world map's HUD over the whole image (at its edges), the rest in
+		// the game's view
+		if (mObjects.isLevel())
+			drawLevelHud(mObjects, image, mSheets, int(drawX), int(cameraY));
+		else if (mObjects.getGameState() == GameState::Map)
+			drawMapHud(mObjects, image, mSheets, mViewOffset);
 		inView([&](Framebuffer& view)
 		{
-			if (mObjects.isLevel())
-				drawLevelHud(mObjects, view, mSheets, int(cameraX), int(cameraY));
-			else if (mObjects.getGameState() == GameState::Map)
-				drawMapHud(mObjects, view, mSheets);
-			else if (mObjects.getGameState() == GameState::Shop)
+			if (mObjects.getGameState() == GameState::Shop)
 				drawShopCover(mObjects, view);
-			else
+			else if (!mObjects.isLevel() && mObjects.getGameState() != GameState::Map)
 				drawMenu(mObjects, view, mSheets);
 			if (mObjects.isLevel() || mObjects.getGameState() == GameState::Map)
 				drawPause(mObjects, view, mSheets);
@@ -248,6 +255,9 @@ namespace hanatoka::pizzapanic
 			if (width != context.mImage->getWidth() || context.mImage->getHeight() != VIEW_HEIGHT)
 				context.mImage->resize(width, VIEW_HEIGHT);
 		}
+		// Widescreen: the HUD's edges from the game's view's (last frame's place), for what flies to it
+		if (nullptr != context.mImage)
+			mObjects.setHudShift(-mViewOffset, context.mImage->getWidth() - VIEW_WIDTH - mViewOffset);
 		mTicks = mTimeStep.advance(int64(mClockMs));
 		applyPendingMap();
 
@@ -297,6 +307,7 @@ namespace hanatoka::pizzapanic
 			}
 			if ((held & BUTTON_ESCAPE) != 0 && (mHeld & BUTTON_ESCAPE) == 0)
 				typed += '';
+			updateTouch(context, held, typed);
 			mObjects.setTyped(std::move(typed));
 			const std::pair<uint32, std::initializer_list<int>> keys[] = {
 				{ BUTTON_LEFT, { SDL_SCANCODE_LEFT } }, { BUTTON_RIGHT, { SDL_SCANCODE_RIGHT } },
@@ -344,7 +355,7 @@ namespace hanatoka::pizzapanic
 		}
 		// Mouse_Capture: the cursor hidden and the motion relative while the game holds the mouse (not while the dev UI
 		// has the input)
-		const bool capture = mObjects.isMouseCaptured() && nullptr != context.mInput;
+		const bool capture = mObjects.isMouseCaptured() && nullptr != context.mInput && context.mInput->hasMouse();
 		SDL_Window* const window = (nullptr != mApplication) ? mApplication->getWindow().getSdlWindow() : nullptr;
 		if (capture != mMouseCaptured && nullptr != window && SDL_SetWindowRelativeMouseMode(window, capture))
 		{
@@ -381,6 +392,90 @@ namespace hanatoka::pizzapanic
 				sample *= mEffectsGain;
 			mMusic.mixInto(mAudioBuffer.data(), frames, context.mAudioSampleRate, mMusicGain);
 			audio::appendPcm16(*context.mAudio, mAudioBuffer);
+		}
+	}
+
+	void PizzaPanicGame::updateTouch(app::FrameContext& context, uint32& held, std::string& typed)
+	{
+		// On a touchscreen with the title's art: the controls laid out over the game's rectangle, shown in a level or on
+		// the world map while not paused (nor at a race's end); a finger on no control is the mouse (the menus, the
+		// receipt, the pause's items)
+		platform::TouchControls* const touch = context.mTouch;
+		SDL_Window* const window = (nullptr != mApplication) ? mApplication->getWindow().getSdlWindow() : nullptr;
+		const bool active = nullptr != touch && nullptr != window && nullptr != context.mImage && nullptr != context.mInput
+			&& context.mInput->hasTouchscreen() && mTouchPlay.hasArt();
+		if (!active)
+		{
+			if (mTouchOverlayOn && nullptr != mApplication)
+				mApplication->getWindow().uploadOverlay(nullptr);
+			mTouchOverlayOn = false;
+			return;
+		}
+		TouchPlay::Frame frame;
+		int width = 0, height = 0, pixelsWide = 0, pixelsHigh = 0, safeX = 0, safeY = 0, safeWidth = 0, safeHeight = 0;
+		SDL_GetWindowSize(window, &width, &height);
+		SDL_GetWindowSizeInPixels(window, &pixelsWide, &pixelsHigh);
+		mApplication->getWindow().getSafeArea(safeX, safeY, safeWidth, safeHeight);
+		const Framebuffer& image = *context.mImage;
+		const platform::gpu::Rect rect = platform::gpu::computeGameRect(pixelsWide, pixelsHigh, image.getWidth(), image.getHeight(),
+			mApplication->getWindow().getPresentation());
+		frame.mWidth = float(width);
+		frame.mHeight = float(height);
+		frame.mSafeX = float(safeX);
+		frame.mSafeY = float(safeY);
+		frame.mSafeWidth = float(safeWidth);
+		frame.mSafeHeight = float(safeHeight);
+		frame.mContentScale = mApplication->getWindow().getContentScale();
+		frame.mDensity = std::max(SDL_GetWindowPixelDensity(window), 0.01f);
+		frame.mRectX = rect.mX;
+		frame.mRectY = rect.mY;
+		frame.mRectWidth = rect.mWidth;
+		frame.mRectHeight = rect.mHeight;
+		frame.mImageWidth = image.getWidth();
+		frame.mImageHeight = image.getHeight();
+		// Under the HUD's pizzas (Sprites.gfx 12 at the image's right less 40, 10 down)
+		const GfxImage* sprites = loadGfx(SPRITES_GFX);
+		const GfxFrame* pizza = (nullptr != sprites && sprites->mFrames.size() > 12) ? &sprites->mFrames[12] : nullptr;
+		frame.mPauseX = float(image.getWidth() - 40 + ((nullptr != pizza) ? pizza->mFullWidth : 32));
+		frame.mPauseY = 10.0f + float((nullptr != pizza) ? pizza->mFullHeight : 28);
+		mTouchPlay.layout(*touch, frame);
+		const MenuState& menu = mObjects.getMenu();
+		const bool inPlay = !menu.mPaused && (mObjects.getGameState() == GameState::Map
+			|| (mObjects.isLevel() && !mObjects.getLevel().mDone));
+		mTouchPlay.update(*touch, inPlay);
+		held |= mTouchPlay.buttons(*touch);
+		if (mTouchPlay.pausePressed(*touch))
+			typed += '';
+
+		// The free fingers as the mouse: its place in the game's view, the left button while one is down
+		bool pressed = false;
+		for (const platform::TouchEvent& event : touch->getFreeEvents())
+		{
+			if (rect.mWidth > 0.0f && rect.mHeight > 0.0f)
+			{
+				mTouchMouseX = (event.mX * frame.mDensity - rect.mX) * float(image.getWidth()) / rect.mWidth - float(mViewOffset);
+				mTouchMouseY = (event.mY * frame.mDensity - rect.mY) * float(image.getHeight()) / rect.mHeight;
+			}
+			if (event.mKind == platform::TouchEventKind::Down)
+			{
+				pressed = pressed || !mTouchMouseHeld;
+				mTouchMouseHeld = true;
+			}
+			else if (event.mKind == platform::TouchEventKind::Up || event.mKind == platform::TouchEventKind::Cancel)
+				mTouchMouseHeld = false;
+		}
+		if (pressed || mTouchMouseHeld || !touch->getFreeEvents().empty())
+			mObjects.setMouse(mTouchMouseX, mTouchMouseY, pressed, mTouchMouseHeld);
+
+		// Drawn into the window's overlay at the game rectangle's pixels
+		const int overlayWidth = std::max(int(std::lround(rect.mWidth)), 1), overlayHeight = std::max(int(std::lround(rect.mHeight)), 1);
+		if (overlayWidth != mTouchOverlay.getWidth() || overlayHeight != mTouchOverlay.getHeight())
+			mTouchOverlay.resize(overlayWidth, overlayHeight);
+		if (mTouchPlay.isShown() || mTouchOverlayOn)
+		{
+			mTouchPlay.draw(*touch, mTouchOverlay);
+			mApplication->getWindow().uploadOverlay(mTouchPlay.isShown() ? &mTouchOverlay : nullptr);
+			mTouchOverlayOn = mTouchPlay.isShown();
 		}
 	}
 

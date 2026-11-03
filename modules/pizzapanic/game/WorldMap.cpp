@@ -535,9 +535,9 @@ namespace hanatoka::pizzapanic::behaviour
 
 		// Its name over the rest (MapMarker_Func's drawing after the markers', here in the map's HUD), below the marker
 		void drawMarkerName(const ObjectWorld& world, const GameObject& object, std::string_view text, Framebuffer& image,
-			const GfxImage& font, const DrawContext& screen)
+			const GfxImage& font, const DrawContext& screen, int viewLeft = 0)
 		{
-			const int x = int(object.mX) - int(world.getCameraX()) - textWidth(font, text, 321) / 2;
+			const int x = viewLeft + int(object.mX) - int(world.getCameraX()) - textWidth(font, text, 321) / 2;
 			drawNameBox(image, font, screen, text, x, int(object.mY) - int(world.getCameraY()) + 18);
 		}
 
@@ -976,7 +976,7 @@ namespace hanatoka::pizzapanic::behaviour
 namespace hanatoka::pizzapanic
 {
 
-	void drawMapHud(const ObjectWorld& world, Framebuffer& image, const ObjectWorld::SheetLoader& sheets)
+	void drawMapHud(const ObjectWorld& world, Framebuffer& image, const ObjectWorld::SheetLoader& sheets, int viewLeft)
 	{
 		using namespace behaviour;
 		const DrawContext screen { image, sheets, 0, 0, world.getTickCount() };
@@ -991,10 +991,10 @@ namespace hanatoka::pizzapanic
 				if (world.isMapHint() && markerNumber(marker) == 2)
 				{
 					if ((ticks & 127) > 64)
-						drawMarkerName(world, marker, world.getWord(20), image, *sprites, screen);
+						drawMarkerName(world, marker, world.getWord(20), image, *sprites, screen, viewLeft);
 				}
 				else if (marker.mVars[MARKER_NAMED] != 0.0f)
-					drawMarkerName(world, marker, world.getWord(size_t(95 + markerNumber(marker))), image, *sprites, screen);
+					drawMarkerName(world, marker, world.getWord(size_t(95 + markerNumber(marker))), image, *sprites, screen, viewLeft);
 			}
 		// The star total, once the first level is done (blinking while a stars obstacle is named)
 		if (world.getProfile().mLevels[LEVEL_STATE][2] > 0)

@@ -77,6 +77,7 @@
 | Pizza Panic | Data: `Maps/`, `Graphics/`, `TileSets/`, `Audio/`, `wordlist.txt`; full version only (`Maps/Trial` never shown); repo `aidisumairu/hanatoka-pizza-panic`, private (user, 2026-10-28) |
 | Pizza Panic testing | **The user tests once everything is done** (user, 2026-11-03): the work goes on through the shortcuts left, P6 and P7 without waiting for each test |
 | Pizza Panic enhancements | **Widescreen the only one, in place of the Options screen's "Enable joystick" switch; gamepads always on** (user, 2026-11-03: SDL's, plugged in or out any time, with the keys): the switch drawn with the art's own letters, kept in settings.json's Enhancements.Widescreen; on, the image takes the window's shape (a window switched widens to 16:9 / narrows to 4:3); settings.bin's joystick flag read and written, unused |
+| Pizza Panic HUD and touch | **Widescreen's HUD at the screen's edges** (user, 2026-11-03): the score and tips left, the pizzas right, the arrow, messages and start panel centred; **touch controls from the user's art** (`source/pizzapanic_touch_ui/`, its preview): the stick bottom left, jump bottom right, **pause under the HUD's pizzas** (user, 2026-11-03) |
 
 ## Goals
 

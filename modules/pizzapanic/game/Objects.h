@@ -520,6 +520,11 @@ namespace hanatoka::pizzapanic
 		const WorldMapState& getWorldMap() const		{ return mWorldMap; }
 		MenuState& getMenu()							{ return mMenu; }
 		const CheatState& getCheats() const				{ return mCheats; }
+		// Widescreen: where the HUD's left and right edges are from the game's view's (−its left in the image, the image's
+		// extra width less that), for what flies to the HUD
+		void setHudShift(int left, int right)			{ mHudLeft = left; mHudRight = right; }
+		int getHudLeft() const							{ return mHudLeft; }
+		int getHudRight() const							{ return mHudRight; }
 		CheatState& getCheats()							{ return mCheats; }
 		const MenuState& getMenu() const				{ return mMenu; }
 		// The sheets by path (begin's loader; null before)
@@ -636,6 +641,8 @@ namespace hanatoka::pizzapanic
 		LevelState mLevelState;
 		WorldMapState mWorldMap;
 		CheatState mCheats;
+		int mHudLeft = 0;
+		int mHudRight = 0;
 		std::array<int32, SETTINGS_LEVEL_SLOTS> mSeen {};
 		bool mMapHint = false;
 		SettingsFile mSettings;
@@ -676,7 +683,9 @@ namespace hanatoka::pizzapanic
 	// Level_DrawHud (0x4116f0), over the map in a level: the overlays (the current customer's, the pizza's, the
 	// receipt's), the score, the tips taken and needed, a pizza for each customer left, the arrow to the next one or the
 	// exit, the start panel (Sprites.gfx 97, 98 and the tips needed between 209, 210; a race's 99, 100 and 208); before
-	// them (Game_DrawHud) the text over the skater and the message at the bottom
+	// them (Game_DrawHud) the text over the skater and the message at the bottom. The camera the drawn one; an image wider
+	// than the game's view (widescreen) has the score and tips at its left edge, the pizzas at its right, the arrow, the
+	// message and the start panel in its middle
 	void drawLevelHud(const ObjectWorld& world, Framebuffer& image, const ObjectWorld::SheetLoader& sheets, int cameraX, int cameraY);
 
 	// Race_DrawEndPanel (0x402d90), after the fade (Game_DrawHud): a race's end panel opening from the middle (System.gfx's
@@ -684,8 +693,8 @@ namespace hanatoka::pizzapanic
 	// (14) or a new record blinking (15), the rank (16): a star for each threshold the count reached, the thresholds below;
 	// then the last _StarParticles over it
 	// Game_DrawHud on the world map: once the first level (slot 2) is done, the star (MapSprites 29) and the profile's
-	// stars at the top left
-	void drawMapHud(const ObjectWorld& world, Framebuffer& image, const ObjectWorld::SheetLoader& sheets);
+	// stars at the top left (the image's: widescreen); the markers' names where the game's view lies (viewLeft in the image)
+	void drawMapHud(const ObjectWorld& world, Framebuffer& image, const ObjectWorld::SheetLoader& sheets, int viewLeft = 0);
 
 	void drawEndPanel(const ObjectWorld& world, Framebuffer& image, const ObjectWorld::SheetLoader& sheets);
 

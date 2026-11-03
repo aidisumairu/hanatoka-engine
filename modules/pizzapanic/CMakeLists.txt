@@ -34,14 +34,16 @@ target_link_libraries(hanatoka_pizzapanic_core PUBLIC hanahanu::core hanatoka::a
 
 #	hanatoka::pizzapanic_game: the game on hanatoka::app, what the game repo links; a separate library so the formats
 #	and the tool don't need the platform layer. So far: its data set up from the player's copy, the frame loop and
-#	the map switch, the dev mode's Files panel.
+#	the map switch, the dev mode's panels, the touch controls.
 add_library(hanatoka_pizzapanic_game STATIC
 	game/DevPanels.cpp
 	game/DevPanels.h
 	game/GameSounds.cpp
 	game/GameSounds.h
 	game/PizzaPanicGame.cpp
-	game/PizzaPanicGame.h)
+	game/PizzaPanicGame.h
+	game/TouchPlay.cpp
+	game/TouchPlay.h)
 add_library(hanatoka::pizzapanic_game ALIAS hanatoka_pizzapanic_game)
 hanatoka_target_options(hanatoka_pizzapanic_game)
-target_link_libraries(hanatoka_pizzapanic_game PUBLIC hanatoka::pizzapanic hanatoka::app)
+target_link_libraries(hanatoka_pizzapanic_game PUBLIC hanatoka::pizzapanic hanatoka::app hanatoka::svg)

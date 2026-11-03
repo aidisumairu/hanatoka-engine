@@ -26,17 +26,21 @@ namespace hanatoka::embedded
 	target_sources(${target} PRIVATE "${out}")
 endfunction()
 
-#	hanatoka_embed_touch_art(<target> <svg folder>)
+#	hanatoka_embed_touch_art(<target> <svg folder> [NAMES <name> ...])
 #
 #	A game repo's touch controls' art (source/<game>_touch_ui/svg/: <name>_normal.svg and <name>_pressed.svg) embedded,
-#	with `std::vector<std::span<const uint8_t>> touchArt()` in namespace hanatoka::embedded listing it in the AirStrike
-#	module's TouchArt order (AirStrikeTitle::mTouchArt).
+#	with `std::vector<std::span<const uint8_t>> touchArt()` in namespace hanatoka::embedded listing it in the names'
+#	order, each name's normal then pressed; without NAMES the AirStrike module's TouchArt order (AirStrikeTitle::mTouchArt).
 
 function(hanatoka_embed_touch_art target folder)
+	cmake_parse_arguments(PARSE_ARGV 2 ARG "" "" "NAMES")
+	if (NOT ARG_NAMES)
+		set(ARG_NAMES analog_base analog_knob btn_fire btn_missile btn_item btn_switch_weapon btn_switch_missile btn_switch_item btn_pause)
+	endif()
 	cmake_path(ABSOLUTE_PATH folder BASE_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}" NORMALIZE)
 	set(declarations "")
 	set(entries "")
-	foreach(name analog_base analog_knob btn_fire btn_missile btn_item btn_switch_weapon btn_switch_missile btn_switch_item btn_pause)
+	foreach(name IN LISTS ARG_NAMES)
 		foreach(state normal pressed)
 			hanatoka_embed(${target} touchArt_${name}_${state} "${folder}/${name}_${state}.svg")
 			string(APPEND declarations "\tstd::span<const uint8_t> touchArt_${name}_${state}();\n")

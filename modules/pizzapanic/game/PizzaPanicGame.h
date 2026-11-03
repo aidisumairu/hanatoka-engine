@@ -26,6 +26,7 @@
 #include "pizzapanic/game/MapView.h"
 #include "pizzapanic/game/Objects.h"
 #include "pizzapanic/game/TimeStep.h"
+#include "pizzapanic/game/TouchPlay.h"
 #include "hanatoka/app/Game.h"
 #include "hanatoka/audio/Mixer.h"
 #include "hanatoka/audio/ModulePlayer.h"
@@ -33,6 +34,7 @@
 #include "hanahanu/core/Framebuffer.h"
 
 #include <map>
+#include <span>
 #include <memory>
 #include <string>
 #include <vector>
@@ -45,6 +47,7 @@ namespace hanatoka::pizzapanic
 	{
 		app::GameInfo mInfo;
 		std::vector<app::GameVersion> mVersions;
+		std::vector<std::span<const uint8_t>> mTouchArt;		// the touch controls' art (TouchPlay's order); none: no controls
 	};
 
 	class PizzaPanicGame : public app::Game
@@ -74,6 +77,12 @@ namespace hanatoka::pizzapanic
 		bool mMouseCaptured = false;				// the window's relative mouse mode on
 		int mViewOffset = 0;						// widescreen: the game's view's left in the image
 		Framebuffer mViewImage { 640, 480 };			// widescreen: the game's view's part, its HUD drawn into it
+		void updateTouch(app::FrameContext& context, uint32& held, std::string& typed);	// the touch controls, taps as clicks
+		TouchPlay mTouchPlay;
+		Framebuffer mTouchOverlay { 1, 1 };			// the controls at the game rectangle's pixels
+		bool mTouchOverlayOn = false;
+		bool mTouchMouseHeld = false;				// a finger on no control: the mouse's left button
+		float mTouchMouseX = -1.0f, mTouchMouseY = -1.0f;
 		bool mGameCursor = false;					// full screen: the game draws its cursor
 		int32 mFullscreen = 0;						// the options' switch last frame (settings.bin)
 		float mMouseCarry = 0.0f;					// the held mouse's motion below a pixel, kept
