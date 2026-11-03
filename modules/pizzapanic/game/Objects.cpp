@@ -1,6 +1,7 @@
 #include "pizzapanic/game/Objects.h"
 
 #include <algorithm>
+#include <bit>
 #include <cctype>
 #include <cmath>
 #include <tuple>
@@ -633,6 +634,39 @@ namespace hanatoka::pizzapanic
 				setSoundVolume(channel, 0);
 		stopSound(std::exchange(mTrainChannel, -1));
 		stopSound(std::exchange(mRollChannel, -1));
+	}
+
+	void GameRandom::setSeed(double seed)
+	{
+		// Folded into [0, 1), then each dword the low half of the next x = frac((sqrt(x) + c) × k) (the game stores the
+		// doubles a dword apart, each over the last one's high half)
+		double x = seed;
+		if (x < 0.0)
+			x = 0x1.2dbac9bb132e4p-3 - x;
+		while (x >= 1.0)
+			x *= 0x1.4efc3b1a24bc8p-4;
+		for (uint32& word : mState)
+		{
+			const double y = (std::sqrt(x) + 0x1.2dbac9bb132e4p-3) * 0x1.70d9bb2823797p+5;
+			x = y - std::floor(y);
+			word = uint32(std::bit_cast<uint64>(x));
+		}
+		mFirst = 0;
+		mSecond = 10;
+	}
+
+	double GameRandom::next()
+	{
+		uint32& low = mState[size_t(mFirst) * 2];
+		uint32& high = mState[size_t(mFirst) * 2 + 1];
+		const uint32 newHigh = std::rotr(low, 13) + mState[size_t(mSecond) * 2];
+		const uint32 newLow = std::rotr(high, 5) + mState[size_t(mSecond) * 2 + 1];
+		low = newLow;
+		high = newHigh;
+		mFirst = (mFirst > 0) ? mFirst - 1 : 16;
+		mSecond = (mSecond > 0) ? mSecond - 1 : 16;
+		const uint64 bits = ((uint64(newHigh) << 32 | newLow) & 0xfffffffffffffull) | 0x3ff0000000000000ull;
+		return std::bit_cast<double>(bits) - 1.0;
 	}
 
 	void ObjectWorld::updateCheats()

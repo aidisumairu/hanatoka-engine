@@ -983,3 +983,17 @@ HANATOKA_TEST(Objects_Cheats)
 	type("pery");
 	HANATOKA_CHECK(!world.getCheats().mSlippery && !world.getMenu().mPaused);
 }
+
+HANATOKA_TEST(Objects_GameRandom)
+{
+	// Sys_Random seeded with WinMain's 0.7: the first numbers (worked out apart from the code, from the same reading)
+	GameRandom random(0.7);
+	HANATOKA_CHECK(random.next() == 0x1.942c3958b4748p-2);
+	HANATOKA_CHECK(random.next() == 0x1.116bd6f3bc440p-2);
+	HANATOKA_CHECK(random.next() == 0x1.838f3d387a08cp-1);
+	for (int n = 0; n < 10000; ++n)
+	{
+		const double value = random.next();
+		HANATOKA_CHECK(value >= 0.0 && value < 1.0);
+	}
+}

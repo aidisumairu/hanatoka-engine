@@ -30,7 +30,6 @@
 #include <climits>
 #include <functional>
 #include <list>
-#include <random>
 #include <span>
 #include <string>
 #include <string_view>
@@ -267,6 +266,22 @@ namespace hanatoka::pizzapanic
 	// the world map again), SLIPPERY never hurt, SPEEDUP always sped up, SKIP a level's tips met and to the shop; any
 	// of them also opens every obstacle (g_cheated). As the game's, P pauses first (Pause_Update, the input cleared), so
 	// the words with a P never get through
+	// Sys_Random (0x41e090): the game's random numbers in [0, 1), a lagged Fibonacci generator (17 pairs of dwords, the
+	// pairs' words rotated by 13 and 5 and added to another pair's; the result a double's mantissa); seeded by 0x41dfd0
+	// (WinMain: 0.7, then the clock's milliseconds)
+	class GameRandom
+	{
+	public:
+		explicit GameRandom(double seed = 0.7)			{ setSeed(seed); }
+		void setSeed(double seed);
+		double next();
+
+	private:
+		std::array<uint32, 34> mState {};			// 0x9129b8
+		int32 mFirst = 0;							// 0x912a44
+		int32 mSecond = 10;							// 0x912a48
+	};
+
 	struct CheatState
 	{
 		std::array<char, 64> mKeys {};				// 0x8fc648, 0x90330c the next
@@ -448,8 +463,9 @@ namespace hanatoka::pizzapanic
 		// 0x402360: the object's x inside the level's update range (the camera's x kept in Main, −128 … +768)
 		bool isInUpdateRange(const GameObject& object) const	{ return object.mX > mUpdateMin && object.mX < mUpdateMax; }
 
-		// 0x41e090: a random number in [0, 1); shortcut: our own generator, not the game's lagged Fibonacci one
-		float random()									{ return std::uniform_real_distribution<float>(0.0f, 1.0f)(mRandom); }
+		// 0x41e090: a random number in [0, 1)
+		float random()									{ return float(mRandom.next()); }
+		void seedRandom(double seed)					{ mRandom.setSeed(seed); }
 
 		// Main's working copy (Map_Begin copies the layer; the coins taken are cleared from it): drawn instead of the map's
 		const MapLayer* getMainLayer() const			{ return mMainLayer; }
@@ -606,7 +622,7 @@ namespace hanatoka::pizzapanic
 		bool mCameraFixed = false;
 		float mUpdateMin = 0.0f;					// 0x911e38, 0x8fc6bc
 		float mUpdateMax = 0.0f;
-		std::minstd_rand mRandom;
+		GameRandom mRandom;
 		uint32 mCoins = 0;
 		int32 mPopupValue = 0;
 		bool mPopupHidden = false;

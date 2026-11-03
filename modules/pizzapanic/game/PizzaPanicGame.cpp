@@ -36,6 +36,8 @@ namespace hanatoka::pizzapanic
 		mSheets = [this](const std::string& path) { return loadGfx(path); };
 		mSounds = std::make_unique<GameSounds>(mMixer, gameFolder);
 		mObjects.setSoundOut(mSounds.get());
+		// 0x426500: the random numbers seeded by the clock's milliseconds
+		mObjects.seedRandom(double(uint32(SDL_GetTicks())));
 		// The music: the one module, looping; its tunes are start orders (Music_Play)
 		if (const std::optional<std::vector<uint8>> music = file::readBinary(gameFolder / MUSIC_FILE))
 		{

@@ -459,6 +459,11 @@ the keyboard (a quirk kept; the test records it). Shortcut: only character keys 
 **To test (the user)**: on the world map type `skate`: the map fades and comes back with every marker shown and every
 gate open; again: back to normal markers (the gates stay open: cheated). In a level, `slip` pauses at the P.
 
+**The game's random numbers (2026-11-03)**: `GameRandom` is `Sys_Random` (0x41e090, the lagged Fibonacci generator)
+and its seeding (`Sys_SeedRandom` 0x41dfd0: the doubles stored a dword apart, only their low halves kept), seeded by
+the clock's milliseconds at the start as the game; replaces our stand-in generator. 1 name (537, applied). A test (205:
+the first numbers from 0.7, worked out apart in Python).
+
 1. **P5 next: every level compared with the original** (P5's last task): the user's list of differences, level by
    level.
 
