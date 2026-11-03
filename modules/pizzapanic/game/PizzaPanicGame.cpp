@@ -262,6 +262,13 @@ namespace hanatoka::pizzapanic
 		mHeld = held;
 		for (uint32 n = 0; n < mTicks; ++n)
 			mObjects.tick();
+		// Options_SwitchScreen: the options' switch changed, the window switched
+		if (const int32 fullscreen = mObjects.getSettings().mFullscreen; fullscreen != mFullscreen)
+		{
+			if (mObjects.getGameState() == GameState::Options && nullptr != mApplication)
+				mApplication->getWindow().setFullscreen(fullscreen != 0);
+			mFullscreen = fullscreen;
+		}
 		// Mouse_Capture: the cursor hidden and the motion relative while the game holds the mouse (not while the dev UI
 		// has the input)
 		const bool capture = mObjects.isMouseCaptured() && nullptr != context.mInput;

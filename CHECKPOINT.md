@@ -469,6 +469,12 @@ joined it (`findOverlap` and the platforms of `hitFloor` now scan in that order,
 lists leaves the old ones (0x421bd0), which also clears the box just set (a quirk kept; no type of 1.02 meets it). A
 test (206).
 
+**The options' full screen switch (2026-11-03)**: clicking it switches the window at once (`Options_SwitchScreen`);
+at the start the window keeps the engine's own setting (settings.json, F11), since settings.bin's default is full
+screen (my choice; say if the game's switch should rule at the start too). Stale shortcut notes corrected.
+
+**To test (the user)**: Options: the full screen switch: the window goes full screen and back.
+
 1. **P5 next: every level compared with the original** (P5's last task): the user's list of differences, level by
    level.
 

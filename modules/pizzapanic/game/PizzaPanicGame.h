@@ -72,6 +72,7 @@ namespace hanatoka::pizzapanic
 		app::Application* mApplication = nullptr;
 		bool mMouseHeld = false;					// the left button last frame
 		bool mMouseCaptured = false;				// the window's relative mouse mode on
+		int32 mFullscreen = 0;						// the options' switch last frame (settings.bin)
 		float mMouseCarry = 0.0f;					// the held mouse's motion below a pixel, kept
 		std::filesystem::path mGameFolder;
 		std::filesystem::path mSettingsPath;		// written at exit

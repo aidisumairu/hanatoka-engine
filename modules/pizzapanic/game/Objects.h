@@ -145,7 +145,7 @@ namespace hanatoka::pizzapanic
 	// map object's first int (0, 1, …); each pays tip coins, the exit opens once every one is served
 	struct LevelState
 	{
-		int32 mNumber = 0;							// 0x433b98: the level's slot (Level01: 1); shortcut: from the map's name, until the world map sets it
+		int32 mNumber = 0;							// 0x433b98: the level's slot (Level01: 1): the world map's marker, or from the map's name (-map=)
 		bool mRace = false;							// g_race (0x8fc884): a Race* map, no customers
 		int32 mDropOffs = 0;						// 0x911dd4: customers left
 		int32 mDelivered = 0;						// 0x911dd8
@@ -691,9 +691,9 @@ namespace hanatoka::pizzapanic
 	void drawShopCover(const ObjectWorld& world, Framebuffer& image);
 
 	// The menus (Menus.cpp): a tick of the loading screen (to the title after 1250 ticks), the title, the options, the
-	// profiles, the help and the end screen (Game_Tick, once the fade is over); their drawing (Game_DrawHud). Shortcuts:
-	// the options' full screen switch (kept in the settings, the window not switched), the loading screen's version
-	// frame (0x911e9c, never set in 1.02)
+	// profiles, the help and the end screen (Game_Tick, once the fade is over); their drawing (Game_DrawHud). The options'
+	// full screen switch switches the window at once (Options_SwitchScreen; at the start the window keeps the engine's
+	// own setting). Not drawn: the loading screen's version frame (0x911e9c, never set in 1.02)
 	void menuTick(ObjectWorld& world);
 	void drawMenu(const ObjectWorld& world, Framebuffer& image, const ObjectWorld::SheetLoader& sheets);
 
@@ -702,7 +702,7 @@ namespace hanatoka::pizzapanic
 	// outside it; its items (texts 7-10: continue, restart, the world map, the main menu; the world map's 7, 10) by the
 	// mouse or the up and down keys, chosen by a click, Enter or a button. Pause_Draw (0x416040): its box (System.gfx
 	// 450-458, text 92 wide at 192) with "PAUSED" (6) and the items (the lit one in the font from 225, frame 449 before
-	// it). Shortcut: the game's mouse capture in a level (0x41da90: the cursor hidden and held) not done
+	// it)
 	void pauseTick(ObjectWorld& world);
 	void drawPause(const ObjectWorld& world, Framebuffer& image, const ObjectWorld::SheetLoader& sheets);
 
