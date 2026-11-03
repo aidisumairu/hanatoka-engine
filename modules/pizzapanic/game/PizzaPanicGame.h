@@ -79,6 +79,7 @@ namespace hanatoka::pizzapanic
 		bool mMouseHeld = false;					// the left button last frame
 		bool mMouseCaptured = false;				// the window's relative mouse mode on
 		int mViewOffset = 0;						// widescreen: the game's view's left in the image
+		int mUiOffset = 0;							// ... the pause's, end panel's, cursor's and mouse's (centred while they show)
 		Framebuffer mViewImage { 640, 480 };			// widescreen: the game's view's part, its HUD drawn into it
 		void updateTouch(app::FrameContext& context, uint32& held, std::string& typed);	// the touch controls, taps as clicks
 		TouchPlay mTouchPlay;

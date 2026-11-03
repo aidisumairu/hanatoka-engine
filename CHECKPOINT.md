@@ -564,6 +564,11 @@ the backends keep presenting the renderer's last frame once it drew one (setGame
 image was never shown; `Renderer::presentImage()` (all four renderers) hands the window back to the uploaded image when
 the splash is over. Checked by window shots on D3D12, Vulkan, D3D11 and OpenGL (the title after the splash).
 
+**The pause centred in widescreen (2026-11-03, user: "fix the pause menu anchoring on widescreen")**: the pause, a
+race's end panel, the game's cursor and the mouse's mapping are centred in the image while the pause menu or the end
+panel shows (they were where the game's view lies, off to a side at a map's ends). Checked by a window shot (Level02 at
+its left end, paused).
+
 **P7, the AppImage and the APK (2026-11-03)**: `~/hanatoka-build/pizza-panic/package/pizzapanic-0.1.0-linux-x64.AppImage`
 (WSL, 9 MB, Release clean, `-version` runs) and `hanatoka-pizza-panic/build/android/package/pizzapanic-0.1.0-android-
 arm64-v8a.apk` (12 MB, **debug-key signed**; only SDL's own deprecation warning). The game repo's `hanatoka` submodule

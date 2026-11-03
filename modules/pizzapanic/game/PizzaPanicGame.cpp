@@ -212,17 +212,21 @@ namespace hanatoka::pizzapanic
 		if (nullptr != main)
 			mObjects.draw(image, mSheets, int(drawX), int(cameraY));
 		// What is drawn in the game's view: straight into the image, or (wider) into a copy of its part, put back after
-		const auto inView = [&](const auto& draw)
+		const auto inView = [&](const auto& draw, int offset)
 		{
 			if (width == VIEW_WIDTH)
 				return draw(image);
 			mViewImage.resize(VIEW_WIDTH, VIEW_HEIGHT);
 			for (int row = 0; row < VIEW_HEIGHT; ++row)
-				std::copy_n(image.getRow(row) + mViewOffset, VIEW_WIDTH, mViewImage.getRow(row));
+				std::copy_n(image.getRow(row) + offset, VIEW_WIDTH, mViewImage.getRow(row));
 			draw(mViewImage);
 			for (int row = 0; row < VIEW_HEIGHT; ++row)
-				std::copy_n(mViewImage.getRow(row), VIEW_WIDTH, image.getRow(row) + mViewOffset);
+				std::copy_n(mViewImage.getRow(row), VIEW_WIDTH, image.getRow(row) + offset);
 		};
+		// The pause and a race's end panel centred in the image (not where the game's view lies at a map's ends), the
+		// cursor and the mouse with them
+		mUiOffset = (mObjects.getMenu().mPauseMenu || (mObjects.isLevel() && mObjects.getLevel().mDone)) ? (width - VIEW_WIDTH) / 2
+			: mViewOffset;
 		// Game_DrawHud, the fade over all: a level's and the world map's HUD over the whole image (at its edges), the rest in
 		// the game's view
 		if (mObjects.isLevel())
@@ -238,7 +242,7 @@ namespace hanatoka::pizzapanic
 					drawShopCover(mObjects, view);
 				else if (!mObjects.isLevel() && mObjects.getGameState() != GameState::Map)
 					drawMenu(mObjects, view, mSheets);
-			});
+			}, mViewOffset);
 			// Widescreen: the screen's edge columns drawn on across the sides (the menus' backgrounds are plain or shaded
 			// top to bottom there)
 			for (int row = 0; row < VIEW_HEIGHT && width > VIEW_WIDTH; ++row)
@@ -256,10 +260,10 @@ namespace hanatoka::pizzapanic
 			if (mGameCursor && !mObjects.isMouseCaptured() && mObjects.getGameState() != GameState::Loading)
 				if (const GfxImage* system = loadGfx(SYSTEM_GFX))
 					blitFrame(view, *system, 0, int(mObjects.getMouseX()), int(mObjects.getMouseY()));
-		});
+		}, mUiOffset);
 		mObjects.drawFade(image, mSheets, mViewOffset);
 		if (mObjects.isLevel())
-			inView([&](Framebuffer& view) { drawEndPanel(mObjects, view, mSheets); });
+			inView([&](Framebuffer& view) { drawEndPanel(mObjects, view, mSheets); }, mUiOffset);
 	}
 
 	void PizzaPanicGame::drawSplash(app::FrameContext& context)
@@ -383,7 +387,7 @@ namespace hanatoka::pizzapanic
 			float x = -1.0f, y = -1.0f, scale = 0.0f;
 			const bool down = input->isMouseDown(SDL_BUTTON_LEFT - 1);
 			if (nullptr != context.mImage && mouseInImage(*input, context.mImage->getWidth(), context.mImage->getHeight(), x, y, &scale))
-				x -= float(mViewOffset);
+				x -= float(mUiOffset);
 			mObjects.setMouse(x, y, down && !mMouseHeld, down);
 			mMouseHeld = down;
 			// The held mouse's motion in the image's pixels (Input_MouseDelta: whole pixels, the rest kept)
@@ -571,7 +575,7 @@ namespace hanatoka::pizzapanic
 		{
 			if (rect.mWidth > 0.0f && rect.mHeight > 0.0f)
 			{
-				mTouchMouseX = (event.mX * frame.mDensity - rect.mX) * float(image.getWidth()) / rect.mWidth - float(mViewOffset);
+				mTouchMouseX = (event.mX * frame.mDensity - rect.mX) * float(image.getWidth()) / rect.mWidth - float(mUiOffset);
 				mTouchMouseY = (event.mY * frame.mDensity - rect.mY) * float(image.getHeight()) / rect.mHeight;
 			}
 			if (event.mKind == platform::TouchEventKind::Down)
