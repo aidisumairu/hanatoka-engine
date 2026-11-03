@@ -46,4 +46,4 @@ add_library(hanatoka_pizzapanic_game STATIC
 	game/TouchPlay.h)
 add_library(hanatoka::pizzapanic_game ALIAS hanatoka_pizzapanic_game)
 hanatoka_target_options(hanatoka_pizzapanic_game)
-target_link_libraries(hanatoka_pizzapanic_game PUBLIC hanatoka::pizzapanic hanatoka::app hanatoka::svg)
+target_link_libraries(hanatoka_pizzapanic_game PUBLIC hanatoka::pizzapanic hanatoka::app hanatoka::splash hanatoka::svg)

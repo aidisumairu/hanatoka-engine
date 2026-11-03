@@ -4,6 +4,7 @@
 #include "pizzapanic/formats/Sound.h"
 #include "pizzapanic/formats/WordList.h"
 #include "hanatoka/app/Application.h"
+#include "hanatoka/gpu/Renderer.h"
 
 #include "hanahanu/core/File.h"
 #include "hanahanu/core/Log.h"
@@ -70,15 +71,17 @@ namespace hanatoka::pizzapanic
 		mObjects.getMenu().mFirstRun = !data.has_value();
 		mFullscreen = mObjects.getSettings().mFullscreen;		// the options' switch followed from here on
 #if defined(__ANDROID__)
-		constexpr bool WIDESCREEN = true;		// a phone's screen filled (its touch controls there too)
+		constexpr int64 ASPECT = 2;		// a phone's screen filled (its touch controls there too)
 #else
-		constexpr bool WIDESCREEN = false;
+		constexpr int64 ASPECT = 0;
 #endif
-		mObjects.getMenu().mWidescreen = application.getSettings().mEnhancements.getBool("Widescreen", WIDESCREEN);
+		mObjects.getMenu().mAspect = int32(std::clamp<int64>(application.getSettings().mEnhancements.getInt("AspectRatio", ASPECT), 0, 2));
 		mTouchPlay.setArt(mTitle.mTouchArt);
 
 		// Sys_SetDefaults: the first map; -map=<name> starts at another (Level01, Map, …)
 		mPendingMap = application.getCommandLine().getString("map", "Loading");
+		if (mPendingMap == "Loading")
+			mSplash = std::make_unique<splash::Splash>();
 		if (dev::DevMode* const devMode = application.getDevMode())
 		{
 			addDevPanels(*devMode, application.getWindow(), gameFolder, mMixer, mMusic);
@@ -103,14 +106,18 @@ namespace hanatoka::pizzapanic
 			return;
 		const std::string name = std::exchange(mPendingMap, std::string());
 		const std::string path = "Maps/" + name;
-		const std::optional<std::vector<uint8>> data = file::readBinary(mGameFolder / path);
 		MapFile map;
-		std::string error;
-		if (!data || !parseMap(path, *data, map, error))
+		// Hanatoka's splash: no map of the game's
+		if (name != "Hanatoka")
 		{
-			// The game would end with "File missing or corrupt"; the last map stays
-			HANAHANU_LOG_ERROR("Map {}: {}", path, data ? error : "missing");
-			return;
+			const std::optional<std::vector<uint8>> data = file::readBinary(mGameFolder / path);
+			std::string error;
+			if (!data || !parseMap(path, *data, map, error))
+			{
+				// The game would end with "File missing or corrupt"; the last map stays
+				HANAHANU_LOG_ERROR("Map {}: {}", path, data ? error : "missing");
+				return;
+			}
 		}
 		mMap = std::move(map);
 		mMapName = name;
@@ -201,8 +208,9 @@ namespace hanatoka::pizzapanic
 			else
 				drawLayer(image, layer, *tiles, int(x), int(y), mObjects.getTileRemap(layer.mTileSet));
 		}
-		// The objects after the last layer (g_objectLayer)
-		mObjects.draw(image, mSheets, int(drawX), int(cameraY));
+		// The objects after the last layer (g_objectLayer); a menu's (the shop's) in the game's view below
+		if (nullptr != main)
+			mObjects.draw(image, mSheets, int(drawX), int(cameraY));
 		// What is drawn in the game's view: straight into the image, or (wider) into a copy of its part, put back after
 		const auto inView = [&](const auto& draw)
 		{
@@ -221,12 +229,27 @@ namespace hanatoka::pizzapanic
 			drawLevelHud(mObjects, image, mSheets, int(drawX), int(cameraY));
 		else if (mObjects.getGameState() == GameState::Map)
 			drawMapHud(mObjects, image, mSheets, mViewOffset);
+		if (nullptr == main)
+		{
+			inView([&](Framebuffer& view)
+			{
+				mObjects.draw(view, mSheets, int(cameraX), int(cameraY));
+				if (mObjects.getGameState() == GameState::Shop)
+					drawShopCover(mObjects, view);
+				else if (!mObjects.isLevel() && mObjects.getGameState() != GameState::Map)
+					drawMenu(mObjects, view, mSheets);
+			});
+			// Widescreen: the screen's edge columns drawn on across the sides (the menus' backgrounds are plain or shaded
+			// top to bottom there)
+			for (int row = 0; row < VIEW_HEIGHT && width > VIEW_WIDTH; ++row)
+			{
+				uint32* const pixels = image.getRow(row);
+				std::fill(pixels, pixels + mViewOffset, pixels[mViewOffset]);
+				std::fill(pixels + mViewOffset + VIEW_WIDTH, pixels + width, pixels[mViewOffset + VIEW_WIDTH - 1]);
+			}
+		}
 		inView([&](Framebuffer& view)
 		{
-			if (mObjects.getGameState() == GameState::Shop)
-				drawShopCover(mObjects, view);
-			else if (!mObjects.isLevel() && mObjects.getGameState() != GameState::Map)
-				drawMenu(mObjects, view, mSheets);
 			if (mObjects.isLevel() || mObjects.getGameState() == GameState::Map)
 				drawPause(mObjects, view, mSheets);
 			// In full screen the game's own cursor (System.gfx's first frame) while the mouse isn't held, not on Loading
@@ -239,16 +262,86 @@ namespace hanatoka::pizzapanic
 			inView([&](Framebuffer& view) { drawEndPanel(mObjects, view, mSheets); });
 	}
 
+	void PizzaPanicGame::drawSplash(app::FrameContext& context)
+	{
+		// Hanatoka's splash at the window's resolution in the image's shape, its clock the map's ticks; the fade's cells
+		// (drawFade's) over it as quads of their frames, so it comes and goes as every screen of the game
+		gpu::Renderer* const renderer = context.mRenderer;
+		SDL_Window* const window = (nullptr != mApplication) ? mApplication->getWindow().getSdlWindow() : nullptr;
+		const GfxImage* system = loadGfx(SYSTEM_GFX);
+		int pixelsWide = 0, pixelsHigh = 0;
+		if (nullptr == renderer || nullptr == mSplash || nullptr == window || nullptr == system
+			|| !SDL_GetWindowSizeInPixels(window, &pixelsWide, &pixelsHigh) || pixelsHigh <= 0)
+			return;
+		const int imageWidth = context.mImage->getWidth();
+		const int height = pixelsHigh, width = int(int64(height) * imageWidth / VIEW_HEIGHT);
+		if (mFadeRenderer != renderer || mFadeGeneration != platform::gpu::getGeneration())
+		{
+			// The frames in their full boxes, keyed pixels clear (the textures of a switched backend are gone)
+			mFadeRenderer = renderer;
+			mFadeGeneration = platform::gpu::getGeneration();
+			for (size_t n = 0; n < mFadeTextures.size(); ++n)
+			{
+				mFadeTextures[n] = gpu::NO_TEXTURE;
+				if (459 + n >= system->mFrames.size())
+					continue;
+				const GfxFrame& frame = system->mFrames[459 + n];
+				std::vector<uint32> texels(size_t(frame.mFullWidth) * size_t(std::max(frame.mFullHeight, 0)), 0);
+				for (int y = 0; y < frame.mHeight; ++y)
+					for (int x = 0; x < frame.mWidth; ++x)
+						if (const int tx = frame.mOffsetX + x, ty = frame.mOffsetY + y; tx >= 0 && tx < frame.mFullWidth && ty >= 0 && ty < frame.mFullHeight)
+						{
+							const uint8* p = &system->mPixels[(size_t(frame.mY + y) * system->mWidth + size_t(frame.mX + x)) * 4];
+							texels[size_t(ty) * size_t(frame.mFullWidth) + size_t(tx)] = (p[3] != 0 ? 0xff000000u : 0u)
+								| (uint32(p[0]) << 16) | (uint32(p[1]) << 8) | p[2];
+						}
+				if (!texels.empty())
+					mFadeTextures[n] = renderer->createTexture(frame.mFullWidth, frame.mFullHeight, texels.data(), false);
+			}
+		}
+		const float scale = float(height) / float(VIEW_HEIGHT);
+		mSplash->draw(*renderer, width, height, float(mObjects.getTickCount()) * 0.004f, splash::Splash::LENGTH, [&]
+		{
+			gpu::DrawState state;
+			state.mDepthTest = state.mDepthWrite = false;
+			state.mCull = gpu::Cull::None;
+			state.mBlend = true;
+			state.mSrcBlend = gpu::Blend::SrcAlpha;
+			state.mDestBlend = gpu::Blend::InvSrcAlpha;
+			gpu::TextureStage& stage = state.mStages[0];
+			stage.mColorOp = stage.mAlphaOp = gpu::TextureOp::Modulate;
+			stage.mColorArg2 = stage.mAlphaArg2 = gpu::TextureArg::Diffuse;
+			stage.mAddressU = stage.mAddressV = gpu::Address::Clamp;
+			const int first = -((mViewOffset + 31) / 32), last = (imageWidth - mViewOffset + 31) / 32;
+			for (int row = 0; row < 15; ++row)
+				for (int column = first; column < last; ++column)
+				{
+					const int cell = mObjects.fadeCell(column, row) - 459;
+					if (cell < 0 || cell >= int(mFadeTextures.size()) || gpu::NO_TEXTURE == mFadeTextures[size_t(cell)])
+						continue;
+					stage.mTexture = mFadeTextures[size_t(cell)];
+					const float x = float(mViewOffset + column * 32) * scale, y = float(row * 32) * scale, size = 32.0f * scale;
+					std::array<gpu::Vertex, 4> v;
+					for (int corner = 0; corner < 4; ++corner)
+					{
+						v[size_t(corner)].mPosition = { x + float(corner & 1) * size, y + float(corner >> 1) * size, 0.0f };
+						v[size_t(corner)].mTexCoords0 = { float(corner & 1), float(corner >> 1) };
+					}
+					renderer->draw(state, gpu::Primitive::TriangleStrip, v.data(), uint32(v.size()));
+				}
+		});
+	}
+
 	void PizzaPanicGame::runFrame(app::FrameContext& context)
 	{
 		// Game_Frame: the time step in 4 ms ticks, the map switch, the views drawn
 		mClockMs += context.mSeconds * 1000.0;
-		// Widescreen (Hanatoka's, the options' second switch: settings.json's Enhancements.Widescreen): the image the
-		// window's shape, 480 high
+		// Widescreen (Hanatoka's, the options' second switch: settings.json's Enhancements.AspectRatio): the image 480 high,
+		// 4:3, 16:9 or the window's shape
 		if (nullptr != context.mImage && nullptr != mApplication)
 		{
-			int pixelsWide = VIEW_WIDTH, pixelsHigh = VIEW_HEIGHT;
-			if (SDL_Window* window = mApplication->getWindow().getSdlWindow(); mObjects.getMenu().mWidescreen && nullptr != window)
+			int pixelsWide = (mObjects.getMenu().mAspect == 1) ? 16 : 4, pixelsHigh = (mObjects.getMenu().mAspect == 1) ? 9 : 3;
+			if (SDL_Window* window = mApplication->getWindow().getSdlWindow(); mObjects.getMenu().mAspect == 2 && nullptr != window)
 				SDL_GetWindowSizeInPixels(window, &pixelsWide, &pixelsHigh);
 			const int width = (pixelsHigh > 0) ? std::clamp(int(int64(VIEW_HEIGHT) * pixelsWide / pixelsHigh) & ~1, VIEW_WIDTH, VIEW_WIDTH * 4)
 				: VIEW_WIDTH;
@@ -260,6 +353,26 @@ namespace hanatoka::pizzapanic
 			mObjects.setHudShift(-mViewOffset, context.mImage->getWidth() - VIEW_WIDTH - mViewOffset);
 		mTicks = mTimeStep.advance(int64(mClockMs));
 		applyPendingMap();
+		// Hanatoka's splash after the loading screen where it can draw (a renderer); its jingle while it shows
+		mObjects.getMenu().mSplash = nullptr != mSplash && mSplash->hasLogo() && nullptr != context.mRenderer;
+		const bool inSplash = mObjects.getGameState() == GameState::Hanatoka;
+		if (inSplash && 0 == mJingle && nullptr != mSplash && nullptr != mSplash->jingle())
+			mJingle = mMixer.play(mSplash->jingle(), 1.0f, false);
+		else if (!inSplash && nullptr != mSplash && mObjects.getGameState() != GameState::Loading)
+		{
+			// Over: the jingle, the logo's and the fade's textures gone
+			if (0 != mJingle)
+				mMixer.stop(std::exchange(mJingle, 0));
+			if (gpu::Renderer* const renderer = context.mRenderer)
+			{
+				mSplash->release(*renderer);
+				if (mFadeRenderer == renderer && mFadeGeneration == platform::gpu::getGeneration())
+					for (const uint32 texture : mFadeTextures)
+						if (gpu::NO_TEXTURE != texture)
+							renderer->destroyTexture(texture);
+			}
+			mSplash.reset();
+		}
 
 		// Game_ViewDraw: the buttons (the keys Sys_SetDefaults sets, and every gamepad: user, 2026-11-03, always on through
 		// SDL, plugged in or out any time) and the mouse, then the objects' ticks
@@ -325,16 +438,18 @@ namespace hanatoka::pizzapanic
 		for (uint32 n = 0; n < mTicks; ++n)
 			mObjects.tick();
 		// The widescreen switch kept in settings.json; switched in a window (not maximized), the window made 16:9 or 4:3 at
-		// its height, so the change shows (the image takes the window's shape)
-		if (const bool widescreen = mObjects.getMenu().mWidescreen;
-			nullptr != mApplication && widescreen != mApplication->getSettings().mEnhancements.getBool("Widescreen", false))
+		// its height, so the change shows (Auto keeps the window as it is)
+		if (const int32 aspect = mObjects.getMenu().mAspect;
+			nullptr != mApplication && aspect != mApplication->getSettings().mEnhancements.getInt("AspectRatio", -1))
 		{
-			mApplication->getSettings().mEnhancements["Widescreen"] = widescreen;
+			mApplication->getSettings().mEnhancements["AspectRatio"] = int64(aspect);
+			mApplication->getSettings().mEnhancements.remove("Widescreen");		// the earlier switch's key
 			SDL_Window* const window = mApplication->getWindow().getSdlWindow();
 			int width = 0, height = 0;
 			if (nullptr != window && !mApplication->getWindow().isFullscreen() && (SDL_GetWindowFlags(window) & SDL_WINDOW_MAXIMIZED) == 0
 				&& SDL_GetWindowSize(window, &width, &height) && height > 0)
-				SDL_SetWindowSize(window, widescreen ? std::max(width, height * 16 / 9) : std::min(width, height * 4 / 3), height);
+				if (aspect != 2)
+					SDL_SetWindowSize(window, (aspect == 1) ? height * 16 / 9 : std::min(width, height * 4 / 3), height);
 		}
 		// Options_SwitchScreen: the options' switch changed, the window switched
 		if (const int32 fullscreen = mObjects.getSettings().mFullscreen; fullscreen != mFullscreen)
@@ -380,6 +495,8 @@ namespace hanatoka::pizzapanic
 		}
 
 		drawView(*context.mImage);
+		if (mObjects.getGameState() == GameState::Hanatoka)
+			drawSplash(context);
 
 		if (nullptr != context.mAudio)
 		{

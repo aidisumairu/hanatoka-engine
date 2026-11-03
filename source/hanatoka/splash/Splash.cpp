@@ -188,7 +188,7 @@ namespace hanatoka::splash
 		mRenderer = nullptr;
 	}
 
-	void Splash::draw(Renderer& renderer, int width, int height, float clock, float end)
+	void Splash::draw(Renderer& renderer, int width, int height, float clock, float end, const std::function<void()>& over)
 	{
 		// Splash.tsx's fit: the logo LOGO_SCALE of the short side, never taller than 70 % of the image, centred
 		const float logoWidth = std::min(float(std::min(width, height)) * LOGO_SCALE, float(height) * 0.7f * VIEW_WIDTH / VIEW_HEIGHT);
@@ -197,7 +197,7 @@ namespace hanatoka::splash
 		makeTextures(renderer, scale);
 
 		// The fade as the colours' brightness: the purple cleared to, the white layers' rgb (blended over it by alpha)
-		const float fade = std::min(fadeIn(clock), fadeOut(clock, end));
+		const float fade = over ? 1.0f : std::min(fadeIn(clock), fadeOut(clock, end));
 		const auto shade = [fade](uint32 rgb, int shift) { return uint32(float((rgb >> shift) & 0xff) * fade + 0.5f) << shift; };
 		renderer.beginFrame(width, height);
 		renderer.clear(true, 0xff000000u | shade(BACKGROUND, 16) | shade(BACKGROUND, 8) | shade(BACKGROUND, 0), true);
@@ -247,6 +247,8 @@ namespace hanatoka::splash
 			}
 			renderer.draw(state, Primitive::TriangleStrip, v.data(), uint32(v.size()));
 		}
+		if (over)
+			over();
 		renderer.endFrame();
 	}
 

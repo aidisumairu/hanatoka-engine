@@ -304,7 +304,7 @@ namespace hanatoka::pizzapanic
 		static constexpr std::pair<std::string_view, GameState> STATES[] = { { "Map", GameState::Map },
 			{ "Loading", GameState::Loading }, { "Trial", GameState::Trial }, { "Title", GameState::Title },
 			{ "Options", GameState::Options }, { "Profiles", GameState::Profiles }, { "Help", GameState::Help },
-			{ "Shop", GameState::Shop }, { "End", GameState::End } };
+			{ "Shop", GameState::Shop }, { "End", GameState::End }, { "Hanatoka", GameState::Hanatoka } };
 		for (const auto& [name, state] : STATES)
 			if (mapName == name)
 				return state;
@@ -385,8 +385,12 @@ namespace hanatoka::pizzapanic
 		const int last = (image.getWidth() - originX + 31) / 32;
 		for (int row = 0; row < 15; ++row)
 			for (int column = first; column < last; ++column)
-				drawSprite(image, *system, int(fadeFrame(mFade, mFadeAcross, mFadeDown, std::clamp(column, 0, 19), row)),
-					float(originX + column * 32), float(row * 32), 0.0f, 0.0f, false, 0, 0);
+				drawSprite(image, *system, fadeCell(column, row), float(originX + column * 32), float(row * 32), 0.0f, 0.0f, false, 0, 0);
+	}
+
+	int ObjectWorld::fadeCell(int column, int row) const
+	{
+		return (mFadeState == 0) ? -1 : int(fadeFrame(mFade, mFadeAcross, mFadeDown, std::clamp(column, 0, 19), row));
 	}
 
 	void ObjectWorld::updateFade()
@@ -417,6 +421,8 @@ namespace hanatoka::pizzapanic
 				mTuneOnBegin = 7;
 			else if (mNextMap.starts_with("End"))
 				mTuneOnBegin = 10;
+			else if (next == GameState::Hanatoka)
+				mTuneOnBegin = 0;			// the splash's jingle instead
 			else if (!mNextMap.starts_with("Shop"))
 				mTuneOnBegin = 12;
 		}

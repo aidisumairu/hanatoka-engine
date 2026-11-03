@@ -1033,10 +1033,42 @@ HANATOKA_TEST(Objects_WidescreenSwitch)
 	const int32 joystick = world.getSettings().mValue;
 	world.setMouse(100.0f, 420.0f, true, true);
 	world.tick();
-	HANATOKA_CHECK(world.getMenu().mWidescreen && world.getSettings().mValue == joystick);
-	world.setMouse(100.0f, 420.0f, false, false);
-	world.tick();
-	world.setMouse(100.0f, 420.0f, true, true);
-	world.tick();
-	HANATOKA_CHECK(!world.getMenu().mWidescreen);
+	HANATOKA_CHECK(world.getMenu().mAspect == 1 && world.getSettings().mValue == joystick);
+	for (const int32 aspect : { 2, 0 })
+	{
+		world.setMouse(100.0f, 420.0f, false, false);
+		world.tick();
+		world.setMouse(100.0f, 420.0f, true, true);
+		world.tick();
+		HANATOKA_CHECK(world.getMenu().mAspect == aspect);
+	}
+}
+
+HANATOKA_TEST(Objects_HanatokaSplash)
+{
+	// The loading screen leads to Hanatoka's splash where the game can draw it, which fades to the title after its 4
+	// seconds (or a press); else straight to the title
+	const auto none = [](const std::string&) -> const GfxImage* { return nullptr; };
+	const auto nextFrom = [&](const char* name, bool splash, uint32 pressed)
+	{
+		MapFile map;
+		ObjectWorld world;
+		world.getMenu().mSplash = splash;
+		world.setGameState(gameStateFor(name));
+		world.setMapName(name);
+		world.begin(map, false, 640, 480, none);
+		std::string next;
+		for (int n = 0; n < 3000 && next.empty(); ++n)
+		{
+			world.setButtons(pressed, pressed);
+			next = (world.tick(), world.takePendingMap());
+		}
+		return std::pair(next, world.getTickCount());
+	};
+	HANATOKA_CHECK_EQUAL(nextFrom("Loading", true, 0).first, std::string("Hanatoka"));
+	HANATOKA_CHECK_EQUAL(nextFrom("Loading", false, 0).first, std::string("Title"));
+	const auto [title, ticks] = nextFrom("Hanatoka", true, 0);
+	HANATOKA_CHECK(title == "Title" && ticks > 1000);
+	const auto [skipped, skippedTicks] = nextFrom("Hanatoka", true, BUTTON_ENTER);
+	HANATOKA_CHECK(skipped == "Title" && skippedTicks < 1000);
 }

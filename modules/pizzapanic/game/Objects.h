@@ -295,7 +295,8 @@ namespace hanatoka::pizzapanic
 
 	struct MenuState
 	{
-		bool mWidescreen = false;					// Hanatoka's (settings.json's Enhancements.Widescreen): the options' second switch
+		bool mSplash = false;						// Hanatoka's splash shown after the loading screen (the game draws it)
+		int32 mAspect = 0;							// Hanatoka's widescreen (settings.json's Enhancements.AspectRatio): 0 4:3, 1 16:9, 2 Auto (the window's)
 		bool mTyping = false;
 		std::string mTyped;
 		size_t mTypedChecked = 0;
@@ -342,7 +343,7 @@ namespace hanatoka::pizzapanic
 	enum class SoundLoop { Saw, Drill, Car, Mower, Bee, Plane, Cart, Suitcase, Fountain, Count };
 
 	// g_gameState (0x9032e0), by the map's name (0x4168b0, from Level_Begin): any map not named here is a level
-	enum class GameState { Level, Map, Loading, Trial, Title, Options, Profiles, Shop, Help, End };
+	enum class GameState { Level, Map, Loading, Trial, Title, Options, Profiles, Shop, Help, End, Hanatoka };	// Hanatoka: the splash (ours)
 	GameState gameStateFor(std::string_view mapName);
 
 	// A done level's stars (the world map's): a race its own, else 1 and one each for all its tips, its chili and all
@@ -449,6 +450,7 @@ namespace hanatoka::pizzapanic
 		bool isFadeOver() const							{ return mFadeState == 0; }
 		// 0x4027d0, over everything: its 20 × 15 cells from originX (a wider image's sides the edge columns' cells)
 		void drawFade(Framebuffer& image, const SheetLoader& sheets, int originX = 0) const;
+		int fadeCell(int column, int row) const;		// a cell's System.gfx frame (459 … 483; columns past the 20 as the edges'), −1 no fade
 		// Music_Play's tune (0-14) asked for since the last call (−1: none): a map's on its begin (by its name, set when
 		// the fade out ends: 0x433bd0), then the state's when the fade in ends
 		int32 takeTune()								{ return std::exchange(mTune, -1); }

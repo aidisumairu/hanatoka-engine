@@ -21,6 +21,7 @@
 #include "hanatoka/Hanahanu.h"
 
 #include <array>
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -56,8 +57,10 @@ namespace hanatoka::splash
 		const std::shared_ptr<const audio::PcmSound>& jingle() const	{ return mJingle; }	// null if it couldn't decode
 		bool hasLogo() const							{ return !mShapes.empty(); }
 
-		// The whole frame into the game's image (beginFrame … endFrame); the layers' textures made at the logo's size
-		void draw(gpu::Renderer& renderer, int width, int height, float clock, float end);
+		// The whole frame into the game's image (beginFrame … endFrame); the layers' textures made at the logo's size.
+		// `over`: the module's own drawing over it before endFrame (in pixels from the top-left), its own transition
+		// in place of the fades from and to black
+		void draw(gpu::Renderer& renderer, int width, int height, float clock, float end, const std::function<void()>& over = {});
 		void release(gpu::Renderer& renderer);			// the textures freed (if still this renderer's)
 
 		static float fadeIn(float clock);				// 0 … 1

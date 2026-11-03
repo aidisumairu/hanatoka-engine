@@ -546,6 +546,19 @@ for one shot, not committed). A test (208); Linux clean.
 place there. On a touchscreen (or the APK): the controls in a level, the stick skates and ducks, jump jumps, pause
 pauses; taps work the menus and the pause's items.
 
+**Widescreen three ways, the splash, the menus filled (2026-11-03, user: "support auto like airstrike not only 16:9";
+"apply the hanatoka splash too … use that pizza panic transition"; "adjust the menu and arcade lab screen")**: the
+Options' WIDESCREEN switch cycles 4:3 → 16:9 → Auto (settings.json's `Enhancements.AspectRatio` 0 / 1 / 2, replacing
+`Widescreen`; the shape written right of the label; Android Auto); the HUD at the image's edges at any width. After the
+Arcade Lab screen the game's tile fade sweeps to Hanatoka's splash (`GameState::Hanatoka`, no map file; its jingle),
+4 s or a key / click, then sweeps to the title (only with a renderer: the software backend goes straight to the title).
+The menu screens (Loading, Title, Profiles, Options, Help, End, the shop) draw in the game's view and their edge
+columns are drawn on across the sides; fixed on the way: the shop was drawn at the image's left in widescreen. Checked
+by window shots (16:9: the splash, both sweeps, Loading, Title, Options, Profiles, Shop). A test (209).
+
+**To test (the user)**: start the game: the Arcade Lab screen fills the window, sweeps to the splash with its jingle,
+sweeps to the title (a key skips the splash). Options: WIDESCREEN cycles 16:9, AUTO, off; the menus without black bars.
+
 1. **Next**: the AppImage and the APK (the touch controls tried on a device).
    **P5's last task: every level compared with the original** (the user, at the end): the user's list of differences, level by
    level.

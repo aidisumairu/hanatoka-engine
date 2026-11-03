@@ -30,9 +30,11 @@
 #include "hanatoka/app/Game.h"
 #include "hanatoka/audio/Mixer.h"
 #include "hanatoka/audio/ModulePlayer.h"
+#include "hanatoka/splash/Splash.h"
 #include "hanahanu/platform/Input.h"
 #include "hanahanu/core/Framebuffer.h"
 
+#include <array>
 #include <map>
 #include <span>
 #include <memory>
@@ -65,6 +67,7 @@ namespace hanatoka::pizzapanic
 	private:
 		void applyPendingMap();
 		void drawView(Framebuffer& image);
+		void drawSplash(app::FrameContext& context);			// Hanatoka's, the game's fade's cells over it
 		const GfxImage* loadGfx(const std::string& path);		// loaded once; null: doesn't load (or empty)
 		// The mouse in the image's pixels (over the rectangle the presentation draws it in); false: no window
 		// The mouse in the image's pixels; scale: an image pixel per window point
@@ -83,6 +86,11 @@ namespace hanatoka::pizzapanic
 		bool mTouchOverlayOn = false;
 		bool mTouchMouseHeld = false;				// a finger on no control: the mouse's left button
 		float mTouchMouseX = -1.0f, mTouchMouseY = -1.0f;
+		std::unique_ptr<splash::Splash> mSplash;	// until the splash is over
+		audio::Mixer::VoiceId mJingle = 0;
+		std::array<uint32, 25> mFadeTextures {};		// gpu::TextureId: System.gfx's fade frames 459 … 483, for the splash
+		const void* mFadeRenderer = nullptr;		// ... their renderer and its generation
+		uint32 mFadeGeneration = 0;
 		bool mGameCursor = false;					// full screen: the game draws its cursor
 		int32 mFullscreen = 0;						// the options' switch last frame (settings.bin)
 		float mMouseCarry = 0.0f;					// the held mouse's motion below a pixel, kept

@@ -264,7 +264,7 @@ namespace hanatoka::pizzapanic
 			}
 			if (clicked(world, 62.0f, 400.0f, 271.0f, 62.0f))
 			{
-				menu.mWidescreen = !menu.mWidescreen;
+				menu.mAspect = (menu.mAspect + 1) % 3;
 				world.playSound("ItemFloor2");
 			}
 			if ((world.isMousePressed() && mouseDistance(world, 568.0f, 397.0f) < 45.0f) || (world.getPressed() & BUTTON_ESCAPE) != 0)
@@ -513,7 +513,13 @@ namespace hanatoka::pizzapanic
 				drawAt(screen, TITLE_SPRITES, (n < settings.mEffectsVolume) ? 13 : 12, float(n) * 23.0f + 80.0f, 241.0f);
 			}
 			drawAt(screen, TITLE_SPRITES, (settings.mFullscreen == -1) ? 15 : 14, 73.0f, 329.0f);
-			drawAt(screen, TITLE_SPRITES, menu.mWidescreen ? 96 : 95, 73.0f, 409.0f);
+			drawAt(screen, TITLE_SPRITES, (menu.mAspect != 0) ? 96 : 95, 73.0f, 409.0f);
+			// The widescreen's shape, right of its label
+			if (const GfxImage* sprites = screen.mSheets(TITLE_SPRITES); nullptr != sprites && menu.mAspect != 0)
+			{
+				const std::string_view shape = (menu.mAspect == 1) ? "16:9" : "AUTO";
+				drawText(screen, *sprites, shape, 326.0f - float(textWidth(*sprites, shape, NAME_FONT, -1)), 421.0f, NAME_FONT, -1);
+			}
 		}
 	}
 
@@ -530,6 +536,12 @@ namespace hanatoka::pizzapanic
 		// 0x411c90: the sound set up after the screen's fourth drawing; at tick 1250 the title
 		case GameState::Loading:
 			if (world.getTickCount() == 1250)
+				world.leaveMap(world.getMenu().mSplash ? "Hanatoka" : "Title");
+			break;
+		// Hanatoka's splash (ours, after the developer's screen as in every Hanatoka game): 4 seconds, or a key or click,
+		// then the fade to the title
+		case GameState::Hanatoka:
+			if (!world.isFading() && (world.getTickCount() >= 1000 || anyKeyOrClick(world)))
 				world.leaveMap("Title");
 			break;
 		case GameState::Title:		titleTick(world); break;
