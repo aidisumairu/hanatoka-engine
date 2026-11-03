@@ -500,7 +500,13 @@ lists). For the level-by-level comparison.
 
 **To test (the user)**: `-dev -devopen=Play`: start Level05 from the panel, switch SLIPPERY on and run into enemies.
 
-1. **P5 next: every level compared with the original** (P5's last task): the user's list of differences, level by
+**P7, first packages (2026-11-03)**: the Windows zip made (`hanatoka-pizza-panic/build/msvc/package/
+pizzapanic-0.1.0-windows-x64.zip`, 5 MB, Release clean); Linux (WSL GCC) Debug clean, 206 tests pass (a missing
+`<cmath>` fixed). Not yet: Pizza Panic's AppImage and APK, the touch controls (need the user's art and layout, as
+AirStrike's `source/<game>_touch_ui/`).
+
+1. **Next**: the user's answers (widescreen switch's place, touch art and layout); then the AppImage, the APK, the touch
+   controls. **P5's last task: every level compared with the original** (the user, at the end): the user's list of differences, level by
    level.
 
 Known so far (first look, 2026-10-28): `PizzaPanic.exe` 311 KB, not packed, linked 2007-01-30, imports DirectDraw,
