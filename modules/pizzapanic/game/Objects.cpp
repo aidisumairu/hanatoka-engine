@@ -376,15 +376,17 @@ namespace hanatoka::pizzapanic
 		return true;
 	}
 
-	void ObjectWorld::drawFade(Framebuffer& image, const SheetLoader& sheets) const
+	void ObjectWorld::drawFade(Framebuffer& image, const SheetLoader& sheets, int originX) const
 	{
 		const GfxImage* system = sheets(SYSTEM_GFX);
 		if (mFadeState == 0 || nullptr == system)
 			return;
+		const int first = -((originX + 31) / 32);
+		const int last = (image.getWidth() - originX + 31) / 32;
 		for (int row = 0; row < 15; ++row)
-			for (int column = 0; column < 20; ++column)
-				drawSprite(image, *system, int(fadeFrame(mFade, mFadeAcross, mFadeDown, column, row)), float(column * 32),
-					float(row * 32), 0.0f, 0.0f, false, 0, 0);
+			for (int column = first; column < last; ++column)
+				drawSprite(image, *system, int(fadeFrame(mFade, mFadeAcross, mFadeDown, std::clamp(column, 0, 19), row)),
+					float(originX + column * 32), float(row * 32), 0.0f, 0.0f, false, 0, 0);
 	}
 
 	void ObjectWorld::updateFade()
@@ -814,7 +816,9 @@ namespace hanatoka::pizzapanic
 	void ObjectWorld::drawDecors(const DrawContext& context) const
 	{
 		for (const MapSprite& sprite : mDecors)
-			if (isSpriteShown(sprite, context.mCameraX, context.mCameraY, mViewWidth, mViewHeight))
+			// (a wider image: the cells round its right end too)
+			if (isSpriteShown(sprite, context.mCameraX, context.mCameraY, mViewWidth, mViewHeight)
+				|| isSpriteShown(sprite, context.mCameraX + std::max(context.mImage.getWidth() - mViewWidth, 0), context.mCameraY, mViewWidth, mViewHeight))
 				if (const GfxImage* sheet = context.mSheets(sprite.mType->mGfx))
 					drawSprite(context.mImage, *sheet, sprite.mType->mFrame, sprite.mX, sprite.mY, sprite.mType->mOriginX,
 						sprite.mType->mOriginY, sprite.mMirrored, context.mCameraX, context.mCameraY);

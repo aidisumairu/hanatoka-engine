@@ -86,7 +86,9 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
 - [ ] Compared against the original running (the user's copy) level by level
 
 ## P6 — Enhancements (each an option, off by default unless the user says otherwise)
-- [ ] Widescreen / any window size, controllers, the dev mode's panels for the game
+- [ ] Widescreen / any window size, controllers, the dev mode's panels for the game (2026-11-03: widescreen as settings.json's
+      Enhancements.AspectRatio, the game's view unchanged and the drawing wider; its switch's place open; the joystick
+      switch takes a gamepad)
 
 ## P7 — Platforms and releases
 - [ ] Windows zip, Linux AppImage, Android APK (as AirStrike's: `hanatoka_package_game`), touch controls

@@ -446,7 +446,8 @@ namespace hanatoka::pizzapanic
 		bool isFading() const							{ return mFadeState != 0; }
 		// 0x8fc6b8: the last fade over (every cell at its end); shortcut: taken as no fade going on
 		bool isFadeOver() const							{ return mFadeState == 0; }
-		void drawFade(Framebuffer& image, const SheetLoader& sheets) const;		// 0x4027d0, over everything
+		// 0x4027d0, over everything: its 20 × 15 cells from originX (a wider image's sides the edge columns' cells)
+		void drawFade(Framebuffer& image, const SheetLoader& sheets, int originX = 0) const;
 		// Music_Play's tune (0-14) asked for since the last call (−1: none): a map's on its begin (by its name, set when
 		// the fade out ends: 0x433bd0), then the state's when the fade in ends
 		int32 takeTune()								{ return std::exchange(mTune, -1); }

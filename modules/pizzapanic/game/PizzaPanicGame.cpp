@@ -24,6 +24,8 @@ namespace hanatoka::pizzapanic
 
 	namespace
 	{
+		constexpr int VIEW_WIDTH = 640;				// the game's view (g_screenWidth, g_screenHeight)
+		constexpr int VIEW_HEIGHT = 480;
 		constexpr size_t WORD_PLAYER = 21;			// "PLAYER": the profiles' default name
 	}
 
@@ -122,7 +124,7 @@ namespace hanatoka::pizzapanic
 					if (marker.mType == "Race" && marker.mInts[0] == state.mNumber)
 						state.mStarCoins = { marker.mInts[1], marker.mInts[2], marker.mInts[3] };
 		}
-		mObjects.begin(mMap, level, 640, 480, mSheets);
+		mObjects.begin(mMap, level, VIEW_WIDTH, VIEW_HEIGHT, mSheets);
 		mHeld = 0;
 		HANAHANU_LOG_INFO("Map {}: {} layers, {} objects", name, mMap.mLayers.size(), mMap.mObjects.size());
 	}
@@ -145,13 +147,24 @@ namespace hanatoka::pizzapanic
 
 	void PizzaPanicGame::drawView(Framebuffer& image)
 	{
-		// Game_ViewDraw: the camera kept in the Main layer (Camera_Set), each layer scrolled to it times its factors
+		// Game_ViewDraw: the camera kept in the Main layer (Camera_Set), each layer scrolled to it times its factors.
+		// Widescreen (Hanatoka's): the game's 640 × 480 view and camera unchanged, the drawn view as wide as the image round
+		// it and kept in Main (a narrower Main centred); the HUD, menus, pause and cursor where the game's view lies
 		image.fill(0);
+		mViewOffset = 0;
 		if (mMap.mLayers.empty())
 			return;
-		const auto [cameraX, cameraY] = clampScroll(mMap.mLayers[findMainLayer(mMap)], mObjects.getCameraX(),
-			mObjects.getCameraY(), image.getWidth(), image.getHeight());
 		const MapLayer* main = &mMap.mLayers[findMainLayer(mMap)];
+		const auto [cameraX, cameraY] = clampScroll(*main, mObjects.getCameraX(), mObjects.getCameraY(), VIEW_WIDTH, VIEW_HEIGHT);
+		const int width = image.getWidth();
+		float drawX = cameraX;
+		if (width > VIEW_WIDTH)
+		{
+			const float mainWidth = float(main->mWidth * MAP_TILE_SIZE);
+			drawX = (main->mWrapX == 0 && mainWidth <= float(width)) ? std::floor((mainWidth - float(width)) * 0.5f)
+				: clampScroll(*main, float(int(cameraX) - (width - VIEW_WIDTH) / 2), cameraY, width, VIEW_HEIGHT).first;
+		}
+		mViewOffset = int(cameraX) - int(drawX);
 		for (const MapLayer& mapLayer : mMap.mLayers)
 		{
 			// Main from the objects' working copy (the coins taken cleared)
@@ -159,39 +172,71 @@ namespace hanatoka::pizzapanic
 			const GfxImage* tiles = loadGfx(layer.mTileSet);
 			if (nullptr == tiles)
 				continue;
-			auto [x, y] = clampScroll(layer, float(int(cameraX)) * layer.mValues[2], float(int(cameraY)) * layer.mValues[3],
-				image.getWidth(), image.getHeight());
+			auto [x, y] = clampScroll(layer, float(int(drawX)) * layer.mValues[2], float(int(cameraY)) * layer.mValues[3],
+				width, VIEW_HEIGHT);
+			if (drawX < 0.0f)
+				x = drawX * layer.mValues[2];
 			// The subway's scroll is the train's (Layer_SetScroll skipped)
 			if (&mapLayer == mObjects.getSubway())
-				std::tie(x, y) = std::pair(mObjects.getSubwayX(), layer.mValues[1]);
+				std::tie(x, y) = std::pair(mObjects.getSubwayX() - float(mViewOffset), layer.mValues[1]);
 			drawLayer(image, layer, *tiles, int(x), int(y), mObjects.getTileRemap(layer.mTileSet));
 		}
 		// The objects after the last layer (g_objectLayer)
-		mObjects.draw(image, mSheets, int(cameraX), int(cameraY));
+		mObjects.draw(image, mSheets, int(drawX), int(cameraY));
+		// What is drawn in the game's view: straight into the image, or (wider) into a copy of its part, put back after
+		const auto inView = [&](const auto& draw)
+		{
+			if (width == VIEW_WIDTH)
+				return draw(image);
+			mViewImage.resize(VIEW_WIDTH, VIEW_HEIGHT);
+			for (int row = 0; row < VIEW_HEIGHT; ++row)
+				std::copy_n(image.getRow(row) + mViewOffset, VIEW_WIDTH, mViewImage.getRow(row));
+			draw(mViewImage);
+			for (int row = 0; row < VIEW_HEIGHT; ++row)
+				std::copy_n(mViewImage.getRow(row), VIEW_WIDTH, image.getRow(row) + mViewOffset);
+		};
 		// Game_DrawHud, the fade over all
+		inView([&](Framebuffer& view)
+		{
+			if (mObjects.isLevel())
+				drawLevelHud(mObjects, view, mSheets, int(cameraX), int(cameraY));
+			else if (mObjects.getGameState() == GameState::Map)
+				drawMapHud(mObjects, view, mSheets);
+			else if (mObjects.getGameState() == GameState::Shop)
+				drawShopCover(mObjects, view);
+			else
+				drawMenu(mObjects, view, mSheets);
+			if (mObjects.isLevel() || mObjects.getGameState() == GameState::Map)
+				drawPause(mObjects, view, mSheets);
+			// In full screen the game's own cursor (System.gfx's first frame) while the mouse isn't held, not on Loading
+			if (mGameCursor && !mObjects.isMouseCaptured() && mObjects.getGameState() != GameState::Loading)
+				if (const GfxImage* system = loadGfx(SYSTEM_GFX))
+					blitFrame(view, *system, 0, int(mObjects.getMouseX()), int(mObjects.getMouseY()));
+		});
+		mObjects.drawFade(image, mSheets, mViewOffset);
 		if (mObjects.isLevel())
-			drawLevelHud(mObjects, image, mSheets, int(cameraX), int(cameraY));
-		else if (mObjects.getGameState() == GameState::Map)
-			drawMapHud(mObjects, image, mSheets);
-		else if (mObjects.getGameState() == GameState::Shop)
-			drawShopCover(mObjects, image);
-		else
-			drawMenu(mObjects, image, mSheets);
-		if (mObjects.isLevel() || mObjects.getGameState() == GameState::Map)
-			drawPause(mObjects, image, mSheets);
-		// In full screen the game's own cursor (System.gfx's first frame) while the mouse isn't held, not on Loading
-		if (mGameCursor && !mObjects.isMouseCaptured() && mObjects.getGameState() != GameState::Loading)
-			if (const GfxImage* system = loadGfx(SYSTEM_GFX))
-				blitFrame(image, *system, 0, int(mObjects.getMouseX()), int(mObjects.getMouseY()));
-		mObjects.drawFade(image, mSheets);
-		if (mObjects.isLevel())
-			drawEndPanel(mObjects, image, mSheets);
+			inView([&](Framebuffer& view) { drawEndPanel(mObjects, view, mSheets); });
 	}
 
 	void PizzaPanicGame::runFrame(app::FrameContext& context)
 	{
 		// Game_Frame: the time step in 4 ms ticks, the map switch, the views drawn
 		mClockMs += context.mSeconds * 1000.0;
+		// Widescreen (Hanatoka's Enhancements.AspectRatio: 0 the game's 4:3, 1 16:9, 2 the window's): the image wider,
+		// 480 high
+		if (nullptr != context.mImage && nullptr != mApplication)
+		{
+			const int64 aspect = mApplication->getSettings().mEnhancements.getInt("AspectRatio", 0);
+			int pixelsWide = 4, pixelsHigh = 3;
+			if (aspect == 1)
+				std::tie(pixelsWide, pixelsHigh) = std::pair(16, 9);
+			else if (SDL_Window* window = mApplication->getWindow().getSdlWindow(); aspect == 2 && nullptr != window)
+				SDL_GetWindowSizeInPixels(window, &pixelsWide, &pixelsHigh);
+			const int width = (aspect == 1 || aspect == 2) && pixelsHigh > 0
+				? std::clamp(int(int64(VIEW_HEIGHT) * pixelsWide / pixelsHigh) & ~1, VIEW_WIDTH, VIEW_WIDTH * 4) : VIEW_WIDTH;
+			if (width != context.mImage->getWidth() || context.mImage->getHeight() != VIEW_HEIGHT)
+				context.mImage->resize(width, VIEW_HEIGHT);
+		}
 		mTicks = mTimeStep.advance(int64(mClockMs));
 		applyPendingMap();
 
@@ -204,8 +249,8 @@ namespace hanatoka::pizzapanic
 		{
 			float x = -1.0f, y = -1.0f, scale = 0.0f;
 			const bool down = input->isMouseDown(SDL_BUTTON_LEFT - 1);
-			if (nullptr != context.mImage)
-				mouseInImage(*input, context.mImage->getWidth(), context.mImage->getHeight(), x, y, &scale);
+			if (nullptr != context.mImage && mouseInImage(*input, context.mImage->getWidth(), context.mImage->getHeight(), x, y, &scale))
+				x -= float(mViewOffset);
 			mObjects.setMouse(x, y, down && !mMouseHeld, down);
 			mMouseHeld = down;
 			// The held mouse's motion in the image's pixels (Input_MouseDelta: whole pixels, the rest kept)

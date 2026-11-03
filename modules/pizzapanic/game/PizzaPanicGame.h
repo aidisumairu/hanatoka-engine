@@ -72,6 +72,8 @@ namespace hanatoka::pizzapanic
 		app::Application* mApplication = nullptr;
 		bool mMouseHeld = false;					// the left button last frame
 		bool mMouseCaptured = false;				// the window's relative mouse mode on
+		int mViewOffset = 0;						// widescreen: the game's view's left in the image
+		Framebuffer mViewImage { 640, 480 };			// widescreen: the game's view's part, its HUD drawn into it
 		bool mGameCursor = false;					// full screen: the game draws its cursor
 		int32 mFullscreen = 0;						// the options' switch last frame (settings.bin)
 		float mMouseCarry = 0.0f;					// the held mouse's motion below a pixel, kept

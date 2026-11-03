@@ -479,6 +479,20 @@ pause, under the fade; not while the mouse is held nor on the loading screen), a
 **To test (the user)**: Options: the full screen switch: the window goes full screen and back; in full screen the
 game's own pointer.
 
+**P6, widescreen (2026-11-03; off by default)**: settings.json's `"Enhancements": { "AspectRatio": 0 | 1 | 2 }` (the
+game's 4:3, 16:9, the window's; AirStrike's numbering). The game's rules keep their 640 × 480 view and camera (the
+original reads its screen width everywhere, so only the drawing widens): the image 480 high and wider, the drawn view
+round the game's view and kept in Main (the menus' 640-wide maps centred), the HUD, menus, pause, end panel and cursor
+drawn where the game's view lies (a copy of that part: no HUD code changed), the mouse mapped back to it, the fade's
+edge columns over the sides, the decors' cells round both ends. At 16:9 the sides (107 pixels) stay inside the game's
+update range (−128 … +768), so nothing there stands still; wider windows (Auto) can show still objects at the far
+sides. **Open (the user)**: where its switch goes (the original's Options screen has no room; for now settings.json
+only).
+
+**To test (the user)**: settings.json (the user folder) `"Enhancements": { "AspectRatio": 1 }`: levels and the world
+map wider, the HUD in the middle part (at a level's ends it sits where the game's view is); menus pillarboxed; the fade
+over all; clicks on world map markers and the pause items still hit.
+
 1. **P5 next: every level compared with the original** (P5's last task): the user's list of differences, level by
    level.
 
