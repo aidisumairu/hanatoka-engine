@@ -189,9 +189,11 @@ namespace hanatoka::pizzapanic
 		mTicks = mTimeStep.advance(int64(mClockMs));
 		applyPendingMap();
 
-		// Game_ViewDraw: the buttons (shortcut: the default keys, not the settings' own; no joystick yet) and the mouse,
-		// then the objects' ticks
+		// Game_ViewDraw: the buttons (the keys Sys_SetDefaults sets, or the joystick when the options' switch is on) and
+		// the mouse, then the objects' ticks
 		uint32 held = 0;
+		uint32 downMask = 0;			// the joystick's down, pressed its own way
+		bool joystickDown = false;
 		if (const platform::Input* input = context.mInput)
 		{
 			float x = -1.0f, y = -1.0f;
@@ -223,12 +225,34 @@ namespace hanatoka::pizzapanic
 				{ BUTTON_SHIFT, { SDL_SCANCODE_LSHIFT, SDL_SCANCODE_RSHIFT } },
 				{ BUTTON_CONTROL, { SDL_SCANCODE_LCTRL, SDL_SCANCODE_RCTRL } }, { BUTTON_SPACE, { SDL_SCANCODE_SPACE } },
 				{ BUTTON_ENTER, { SDL_SCANCODE_RETURN, SDL_SCANCODE_KP_ENTER } }, { BUTTON_ESCAPE, { SDL_SCANCODE_ESCAPE } } };
+			const bool joystick = mObjects.getSettings().mValue != 0;
 			for (const auto& [button, scancodes] : keys)
 				for (const int scancode : scancodes)
-					if (input->isKeyDown(scancode))
+					if (input->isKeyDown(scancode) && !(joystick && button < BUTTON_ENTER))
 						held |= button;
+			// 0x41df40: the first joystick's position past 14000 / 50000 of 0 … 65535 (here its left stick, or the d-pad)
+			// and its first three buttons as the seven
+			if (joystick && !input->getGamepads().empty())
+			{
+				const platform::GamepadState& pad = input->getGamepads().front();
+				const float stickX = pad.mAxes[SDL_GAMEPAD_AXIS_LEFTX], stickY = pad.mAxes[SDL_GAMEPAD_AXIS_LEFTY];
+				const auto button = [&](SDL_GamepadButton b) { return pad.mButtons[size_t(b)]; };
+				held |= ((stickX < -0.5727f || button(SDL_GAMEPAD_BUTTON_DPAD_LEFT)) ? BUTTON_LEFT : 0)
+					| ((stickX > 0.5259f || button(SDL_GAMEPAD_BUTTON_DPAD_RIGHT)) ? BUTTON_RIGHT : 0)
+					| ((stickY < -0.5727f || button(SDL_GAMEPAD_BUTTON_DPAD_UP)) ? BUTTON_UP : 0)
+					| ((stickY > 0.5259f || button(SDL_GAMEPAD_BUTTON_DPAD_DOWN)) ? BUTTON_DOWN : 0)
+					| (button(SDL_GAMEPAD_BUTTON_SOUTH) ? BUTTON_SHIFT : 0) | (button(SDL_GAMEPAD_BUTTON_EAST) ? BUTTON_CONTROL : 0)
+					| (button(SDL_GAMEPAD_BUTTON_WEST) ? BUTTON_SPACE : 0);
+			}
+			// The joystick's down is pressed when up wasn't held the frame before (the game tests up's bit), so while it
+			// is held, every frame
+			if (joystick)
+			{
+				downMask = BUTTON_DOWN;
+				joystickDown = (held & BUTTON_DOWN) != 0 && (mHeld & BUTTON_UP) == 0;
+			}
 		}
-		mObjects.setButtons(held, held & ~mHeld);
+		mObjects.setButtons(held, (held & ~mHeld & ~downMask) | (joystickDown ? BUTTON_DOWN : 0));
 		mHeld = held;
 		for (uint32 n = 0; n < mTicks; ++n)
 			mObjects.tick();

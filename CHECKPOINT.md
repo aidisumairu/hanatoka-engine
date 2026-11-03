@@ -429,6 +429,13 @@ to the shop (`g_helpToShop`), else 6. 8 names (529, applied). A test (202 in all
 its sound (wagons clattering), slows and stops; `-map=Level02`: the water's surface ripples. A first run's help screen:
 tune 5.
 
+**The joystick (2026-11-03)**: the keys were right (the game has no key settings: `Sys_SetDefaults` fixes them); the
+options' joystick switch now takes the seven buttons from the first gamepad instead of the keys (`Joy_Buttons`: the
+left stick past 14000 / 50000 of 0 … 65535, here also the d-pad; A, B, X as buttons 1-3), its down pressed the game's
+way (every frame while held). Enter and Escape stay on the keyboard. 2 names (531, applied).
+
+**To test (the user)**: Options: the joystick switch on, then a gamepad's stick or d-pad skates, A jumps; off: the keys.
+
 1. **P5 next: every level compared with the original** (P5's last task): the user's list of differences, level by
    level.
 
