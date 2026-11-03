@@ -91,5 +91,5 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
       4:3 / 16:9 / Auto, the menus filling the width, Hanatoka's splash with the game's fade)
 
 ## P7 — Platforms and releases
-- [ ] Windows zip, Linux AppImage, Android APK (as AirStrike's: `hanatoka_package_game`), touch controls
+- [x] Windows zip, Linux AppImage, Android APK (as AirStrike's: `hanatoka_package_game`), touch controls (2026-11-03: all three built)
 - [ ] Tested by the user

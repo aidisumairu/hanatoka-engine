@@ -559,7 +559,16 @@ by window shots (16:9: the splash, both sweeps, Loading, Title, Options, Profile
 **To test (the user)**: start the game: the Arcade Lab screen fills the window, sweeps to the splash with its jingle,
 sweeps to the title (a key skips the splash). Options: WIDESCREEN cycles 16:9, AUTO, off; the menus without black bars.
 
-1. **Next**: the AppImage and the APK (the touch controls tried on a device).
+**P7, the AppImage and the APK (2026-11-03)**: `~/hanatoka-build/pizza-panic/package/pizzapanic-0.1.0-linux-x64.AppImage`
+(WSL, 9 MB, Release clean, `-version` runs) and `hanatoka-pizza-panic/build/android/package/pizzapanic-0.1.0-android-
+arm64-v8a.apk` (12 MB, **debug-key signed**; only SDL's own deprecation warning). The game repo's `hanatoka` submodule
+is stale: configure the android preset with `-DHANATOKA_DIR=E:/Code/hanatoka-engine -DHANAHANU_DIR=E:/Code/libhanahanu`
+(`ANDROID_NDK_HOME` = the SDK's `ndk/30.0.16248370`, VS's Ninja on the PATH).
+
+**To test (the user)**: the APK on the phone: the zip setup, the splash, the touch controls in a level and on the world
+map, taps on the menus; the AppImage on Linux.
+
+1. **Next**: the user's tests of the packages (the touch controls on a device).
    **P5's last task: every level compared with the original** (the user, at the end): the user's list of differences, level by
    level.
 
