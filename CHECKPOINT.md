@@ -574,6 +574,12 @@ our camera followed the player in every state, so in the shop it centred on `_Sk
 `Game_Tick` follows it only in a level and on the world map. Checked by a window shot (the skater rolls in on the
 floor to the counter); the shop test extended.
 
+**The shop's clipping in widescreen (2026-11-03, user: "fix the clipping issue on the pizza shop for widescreen")**:
+the shop was drawn whole in the game's 640 view and its edge columns drawn on, so the skater and the tip coins were cut
+at the view's edges (and smeared across the sides at an edge); now only its picture (`_Shop`) is drawn there, the coins
+and the skater over the whole image after the sides (`ObjectWorld::draw`'s order range), the shutter and the wipe
+across the whole width. Checked by window shots (black, the shutter opening, open).
+
 **P7, the AppImage and the APK (2026-11-03)**: `~/hanatoka-build/pizza-panic/package/pizzapanic-0.1.0-linux-x64.AppImage`
 (WSL, 9 MB, Release clean, `-version` runs) and `hanatoka-pizza-panic/build/android/package/pizzapanic-0.1.0-android-
 arm64-v8a.apk` (12 MB, **debug-key signed**; only SDL's own deprecation warning). The game repo's `hanatoka` submodule
