@@ -820,6 +820,8 @@ HANATOKA_TEST(Objects_Shop)
 	for (int n = 0; n < 20000 && shop->mVars[2] < 12.0f; ++n)
 		world.tick();
 	HANATOKA_CHECK(shop->mVars[2] == 12.0f && shop->mVars[13] == 4.0f);
+	// The camera stays still (only a level and the world map follow the player): the skater at the counter on screen
+	HANATOKA_CHECK(world.getCameraX() == 0.0f && world.getCameraY() == 0.0f && world.getPlayer() != nullptr && int(world.getPlayer()->mX) == 370);
 	for (int n = 0; n < 2000; ++n)
 		world.tick();
 	world.setMouse(10.0f, 10.0f, true, true);

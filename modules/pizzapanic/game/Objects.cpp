@@ -220,8 +220,8 @@ namespace hanatoka::pizzapanic
 
 		// Game_Tick: the camera on the player (a race's a quarter of the view from its left), a level's y eased over 200
 		// ticks to a look elsewhere (a customer served) and back, still while the player falls or jumps; then a level's
-		// update range
-		if (nullptr != mPlayer && !mCameraFixed)
+		// update range. Only a level and the world map follow it (the shop's skater rolls past a still camera)
+		if (nullptr != mPlayer && !mCameraFixed && (mGameState == GameState::Level || mGameState == GameState::Map))
 		{
 			LevelState& level = mLevelState;
 			mCameraX = mPlayer->mX - float(level.mRace ? mViewWidth / 4 : mViewWidth / 2);

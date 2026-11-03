@@ -569,6 +569,11 @@ race's end panel, the game's cursor and the mouse's mapping are centred in the i
 panel shows (they were where the game's view lies, off to a side at a map's ends). Checked by a window shot (Level02 at
 its left end, paused).
 
+**The shop's skater placed (2026-11-03, user: "on the end screen/pizza store, the player position is incorrect")**:
+our camera followed the player in every state, so in the shop it centred on `_SkaterShop` (floating mid-screen);
+`Game_Tick` follows it only in a level and on the world map. Checked by a window shot (the skater rolls in on the
+floor to the counter); the shop test extended.
+
 **P7, the AppImage and the APK (2026-11-03)**: `~/hanatoka-build/pizza-panic/package/pizzapanic-0.1.0-linux-x64.AppImage`
 (WSL, 9 MB, Release clean, `-version` runs) and `hanatoka-pizza-panic/build/android/package/pizzapanic-0.1.0-android-
 arm64-v8a.apk` (12 MB, **debug-key signed**; only SDL's own deprecation warning). The game repo's `hanatoka` submodule
