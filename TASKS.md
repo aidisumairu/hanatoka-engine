@@ -80,8 +80,8 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
 - [ ] The menus: title, map, shop, options, profiles, help, loading, end (from their maps, as the original) (2026-11-02:
       the world map: SkaterMini's walk by the keys, the markers shown, chosen, their stars and names, the star total, a
       test; its obstacles, gates, presents, cats' cages and cats, star puffs, the mouse (clicks, names), a test; the loading,
-      title, profiles (name typing, clearing), options, help and end screens, a test; the shop, a test; left: the pause,
-      the level's start panel)
+      title, profiles (name typing, clearing), options, help and end screens, a test; the shop, a test; 2026-11-03: the
+      level's start panel and the pause (a level's and the world map's), a test)
 - [ ] Saves, profiles, high scores (2026-11-02: the profile in use kept and written at exit, a level's and race's results in it as the game, a test; the profiles screen; the shop's results)
 - [ ] Compared against the original running (the user's copy) level by level
 

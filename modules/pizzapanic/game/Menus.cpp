@@ -516,4 +516,143 @@ namespace hanatoka::pizzapanic
 		}
 	}
 
+	namespace
+	{
+		// 0x415a40: the pause menu's items (their texts)
+		std::span<const size_t> pauseItems(const ObjectWorld& world)
+		{
+			static constexpr size_t LEVEL[] = { 7, 8, 9, 10 };
+			static constexpr size_t MAP[] = { 7, 10 };
+			return world.isLevel() ? std::span<const size_t>(LEVEL) : std::span<const size_t>(MAP);
+		}
+
+		// The box's top: 240 less half its first height (96; 0x415da0 at the start); its width text 92, the items from 320
+		// less text 93 across (sscanf'd)
+		constexpr float PAUSE_TOP = 192.0f;
+		int pauseNumber(const ObjectWorld& world, size_t word)	{ return std::atoi(std::string(world.getWord(word)).c_str()); }
+		int pauseHeight(const ObjectWorld& world)				{ return int(pauseItems(world).size()) * 15 + 51; }
+
+		// 0x4263c0: g_paused switched, the input cleared (Input_Clear)
+		void switchPause(ObjectWorld& world)
+		{
+			world.getMenu().mPaused = !world.getMenu().mPaused;
+			world.setButtons(0, 0);
+			world.setMouse(world.getMouseX(), world.getMouseY(), false);
+			world.setTyped({});
+		}
+	}
+
+	void pauseTick(ObjectWorld& world)
+	{
+		MenuState& menu = world.getMenu();
+		const bool moved = world.getMouseX() != menu.mPauseMouseX || world.getMouseY() != menu.mPauseMouseY;
+		menu.mPauseMouseX = world.getMouseX();
+		menu.mPauseMouseY = world.getMouseY();
+		if (world.getLevel().mDone)
+			return;
+		if (world.getTyped().find_first_of("\x1b pP") != std::string::npos)
+		{
+			menu.mPauseMenu = !menu.mPauseMenu;
+			switchPause(world);
+			if (menu.mPauseMenu)
+			{
+				menu.mPauseItem = 0;
+				world.muteLoops();
+			}
+			menu.mMusicScale = menu.mPauseMenu ? 3 : 7;
+			world.playSound("Menu");
+		}
+		if (!menu.mPauseMenu)
+			return;
+		// A click outside the box hides it (the music left quieter, as the game)
+		const int width = pauseNumber(world, 92);
+		if (world.isMousePressed() && !world.isMouseIn(float(320 - width / 2), PAUSE_TOP, float(width), float(pauseHeight(world))))
+		{
+			menu.mPauseMenu = false;
+			switchPause(world);
+			return;
+		}
+
+		// 0x415ad0: an item under the mouse lit when it moved, the up and down keys round; chosen by a click on one, Enter or
+		// a button past the cursor keys
+		const GfxImage* system = world.getSheet(SYSTEM_GFX);
+		const auto items = pauseItems(world);
+		const float x = 320.0f - float(pauseNumber(world, 93));
+		int32 hovered = -1;
+		for (size_t n = 0; n < items.size(); ++n)
+		{
+			const int textW = (nullptr != system) ? textWidth(*system, world.getWord(items[n]), 225) : 0;
+			if (!world.isMouseIn(float(int(x)), PAUSE_TOP + 36.0f + float(n) * 15.0f, float(textW), 11.0f))
+				continue;
+			hovered = int32(n);
+			if (moved && menu.mPauseItem != hovered)
+			{
+				menu.mPauseItem = hovered;
+				world.playSingle("Type");
+			}
+		}
+		const int32 count = int32(items.size());
+		if (world.getPressed() & BUTTON_UP)
+		{
+			menu.mPauseItem = (menu.mPauseItem > 0) ? menu.mPauseItem - 1 : count - 1;
+			world.playSingle("Type");
+		}
+		if (world.getPressed() & BUTTON_DOWN)
+		{
+			menu.mPauseItem = (menu.mPauseItem + 1 < count) ? menu.mPauseItem + 1 : 0;
+			world.playSingle("Type");
+		}
+		const bool clickedItem = world.isMousePressed() && hovered >= 0;
+		if (clickedItem)
+			menu.mPauseItem = hovered;
+		if (!clickedItem && (world.getPressed() & (BUTTON_SHIFT | BUTTON_CONTROL | BUTTON_SPACE | BUTTON_ENTER)) == 0)
+			return;
+		world.playSingle("Confirm");
+		menu.mMusicScale = 7;
+		// Continue; restart (the map again, the music stopped); the world map (Game_LeaveMap's tune 11: 0x911e2c); the
+		// main menu (the music stopped)
+		switch (items[size_t(std::clamp(menu.mPauseItem, 0, count - 1))])
+		{
+		case 7:
+			menu.mPauseMenu = false;
+			switchPause(world);
+			break;
+		case 8:
+			world.playTune(0);
+			world.leaveMap(world.getMapName());
+			break;
+		case 9:
+			world.leaveMap("Map");
+			world.playTune(11);
+			break;
+		default:
+			world.playTune(0);
+			world.leaveMap("Title");
+			break;
+		}
+	}
+
+	void drawPause(const ObjectWorld& world, Framebuffer& image, const ObjectWorld::SheetLoader& sheets)
+	{
+		const MenuState& menu = world.getMenu();
+		const GfxImage* system = sheets(SYSTEM_GFX);
+		if (!menu.mPauseMenu || nullptr == system)
+			return;
+		const DrawContext screen { image, sheets, 0, 0, world.getTickCount() };
+		const int width = pauseNumber(world, 92);
+		drawBox(image, *system, 320 - width / 2, int(PAUSE_TOP), width, pauseHeight(world), 450, 3);
+		// 0x415c50: "PAUSED" (text 6) above, the items 15 apart, the lit one's frame 449 to its left
+		const float x = 320.0f - float(pauseNumber(world, 93));
+		float y = PAUSE_TOP + 36.0f;
+		drawText(screen, *system, world.getWord(6), float(width / 5) + x, y - 22.0f, 1);
+		const auto items = pauseItems(world);
+		for (size_t n = 0; n < items.size(); ++n, y += 15.0f)
+		{
+			const bool lit = int32(n) == menu.mPauseItem;
+			if (lit)
+				drawFrame(screen, 449, x - 14.0f, y, 0.0f, 0.0f, INT_MAX, SYSTEM_GFX);
+			drawText(screen, *system, world.getWord(items[n]), x, y, lit ? 225 : 1);
+		}
+	}
+
 }

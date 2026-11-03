@@ -1879,6 +1879,29 @@ namespace hanatoka::pizzapanic
 				frame = 0;
 			drawFrame(screen, frame, 310.0f, 10.0f, 0.0f, 0.0f, INT_MAX, "Graphics/Arrow.gfx");
 		}
+
+		// The start panel: its two halves sliding together at 200 (6 apart, a level's 5 further left), the line rising
+		// below the middle: a race's 208, a level's tips needed between 209 and 210 (the font from 195)
+		if (!level.mStartOver && !level.mDone && world.isFadeOver() && level.mStartTicks < 750 && nullptr != sprites)
+		{
+			const auto width = [&](int frame) { return (size_t(frame) < sprites->mFrames.size()) ? sprites->mFrames[size_t(frame)].mWidth : 0; };
+			const int first = level.mRace ? 99 : 97;
+			const int half = (width(first) + width(first + 1) + 6) / 2 - (level.mRace ? 0 : 5);
+			const int line = int(level.mStartLine) + 240;
+			drawFrame(screen, first, float(int(level.mStartLeft) - half), 200.0f);
+			drawFrame(screen, first + 1, float(int(level.mStartRight) - half + width(first) + 326), 200.0f);
+			if (level.mRace)
+				drawFrame(screen, 208, float(320 - width(208) / 2), float(line));
+			else
+			{
+				const std::string tips = std::to_string(level.mTipsNeeded);
+				const int tipsWidth = textWidth(*sprites, tips, 195, -1);
+				const int x = world.getViewWidth() / 2 - (width(210) + tipsWidth + width(209)) / 2;
+				drawFrame(screen, 209, float(x), float(line));
+				drawText(screen, *sprites, tips, float(x + width(209)) + 2.0f, level.mStartLine + 240.0f, 195, -1);
+				drawFrame(screen, 210, float(x + tipsWidth + 5 + width(209)), float(line));
+			}
+		}
 	}
 
 	void drawEndPanel(const ObjectWorld& world, Framebuffer& image, const ObjectWorld::SheetLoader& sheets)

@@ -102,6 +102,7 @@ namespace hanatoka::pizzapanic
 		const GameState gameState = gameStateFor(name);
 		const bool level = gameState == GameState::Level;
 		mObjects.setGameState(gameState);
+		mObjects.setMapName(name);
 		// The level chosen before it begins (Level_Begin keeps its result in the profile's slot): the world map's marker
 		// sets it; the same from the name (a race's thresholds from its marker in Maps/Map) for a `-map=` start
 		LevelState& state = mObjects.getLevel();
@@ -171,6 +172,8 @@ namespace hanatoka::pizzapanic
 			drawShopCover(mObjects, image);
 		else
 			drawMenu(mObjects, image, mSheets);
+		if (mObjects.isLevel() || mObjects.getGameState() == GameState::Map)
+			drawPause(mObjects, image, mSheets);
 		mObjects.drawFade(image, mSheets);
 		if (mObjects.isLevel())
 			drawEndPanel(mObjects, image, mSheets);
@@ -228,9 +231,10 @@ namespace hanatoka::pizzapanic
 			mObjects.tick();
 		if (mObjects.getMenu().mQuit && nullptr != mApplication)
 			mApplication->requestQuit();
-		// FMOD's volumes (the options change them): the song's this × 7 of 256, the effects' this × 12 of 255
+		// FMOD's volumes (the options change them): the song's this × 7 of 256 (× 3 while the pause menu shows), the
+		// effects' this × 12 of 255
 		const SettingsFile& settings = mObjects.getSettings();
-		mMusicGain = std::min(float(settings.mMusicVolume * 7) / 256.0f, 1.0f);
+		mMusicGain = std::min(float(settings.mMusicVolume * mObjects.getMenu().mMusicScale) / 256.0f, 1.0f);
 		mEffectsGain = std::min(float(settings.mEffectsVolume * 12) / 255.0f, 1.0f);
 		// The fade's map switch (applied next frame, as Map_ApplyPending), the tune asked for (Music_Play: the same again
 		// does nothing)

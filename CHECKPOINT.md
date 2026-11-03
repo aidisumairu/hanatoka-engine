@@ -1,4 +1,4 @@
-# Checkpoint — 2026-11-02 (Pizza Panic: P0 to P3 done; P4 nearly done; P5: the profile, the world map, the menus, the shop; next the start panel and the pause)
+# Checkpoint — 2026-11-03 (Pizza Panic: P0 to P3 done; P4 nearly done; P5: the profile, the world map, the menus, the shop, the start panel and the pause; next every level compared)
 
 Start here each session. Then [docs/design.md](docs/design.md), [TASKS.md](TASKS.md) and
 [docs/reverse-engineering.md](docs/reverse-engineering.md).
@@ -388,9 +388,27 @@ the tips, the chef cheers, the summary counts up with its stars; click: the scre
 (too few tips): "Level failed!". A new profile: the help, then the shop's first hint, then Level01. Compare the timing
 and sounds with the original.
 
-1. **P5 next: the level's start panel and the pause** (2026-11-02): `Level_StartPanel` 0x411580 and its drawing in
-   `Level_DrawHud`; the pause (`Pause_Update`, `Pause_Draw`: continue, restart, back to the map, the main menu: texts
-   6-10); the end screen's way in checked; then every level compared with the original (P5's last task).
+**P5, the start panel and the pause (2026-11-03)**: `Level_StartPanel` (once the fade is over, until a race's end):
+"GET READY!" in two halves sliding together at 200 over 75 ticks, the line rising from below ("COLLECT AT LEAST n
+COINS": Sprites.gfx 209, the tips needed, 210; a race 208), held, out over the last 75, gone at 750 (`LevelState`'s
+`mStart*`, `drawLevelHud`). The pause (`Pause_Update`, `Pause_Draw`; `pauseTick` / `drawPause` in Menus.cpp): Escape,
+space or P in a level or on the world map shows the menu (System.gfx's box 220 wide at 192, "PAUSED", the items: a
+level's continue, restart, the world map, the main menu; the world map's continue, the main menu), the ticks stopped
+(`Game_PausedTick`: only the pause and the fade), the loops muted, the music × 3 of 7; the items by the mouse (lit when
+it moves) or up / down (round), chosen by a click, Enter or a button; a click outside hides it (the music left quieter,
+as the game); restart goes to the same map (`ObjectWorld::setMapName`), the world map with tune 11, the main menu with
+the music stopped; the world stays frozen through the fade out. Note: space pauses in the original too (`Key_Pressed`
+0x20), although it is also the default seventh button (a jump). Shortcut: the game's mouse capture in a level (the
+cursor hidden and held) not done. 24 names (520, applied). A test (201 in all).
+
+**To test (the user)**: `pizzapanic.exe -map=Level01`: "GET READY!" slides in from both sides with "COLLECT AT LEAST 6
+COINS" rising below, then out after 3 seconds; Escape: the pause box, the music quieter, everything still; hover and
+up / down light the items; Escape again continues; "RESTART LEVEL" starts it over, "RETURN TO MAP" fades to the world
+map, "EXIT TO MAIN MENU" to the title; click outside the box: it closes. `-map=Map`: Escape: continue, exit to main
+menu. `-map=Race51`: the race's start panel (no tips line). Compare with the original (places, timing, sounds).
+
+1. **P5 next: every level compared with the original** (P5's last task): the user's list of differences, level by
+   level; the end screen's way in checked.
 
 Known so far (first look, 2026-10-28): `PizzaPanic.exe` 311 KB, not packed, linked 2007-01-30, imports DirectDraw,
 FMOD 3 (`fmod.dll` beside it), winmm; data loose: `Maps/` (72: Level01-47 without 38-40, Race51-69, the menus),

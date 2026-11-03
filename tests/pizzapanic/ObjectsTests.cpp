@@ -820,3 +820,73 @@ HANATOKA_TEST(Objects_Shop)
 		next = (world.tick(), world.takePendingMap());
 	HANATOKA_CHECK_EQUAL(next, std::string("Map"));
 }
+
+HANATOKA_TEST(Objects_StartPanelAndPause)
+{
+	// The start panel: its pieces in place after 75 ticks, over at 750
+	MapFile map;
+	ObjectWorld world;
+	std::vector<std::string> words(94);
+	words[92] = "220";
+	words[93] = "75";
+	world.setWords(&words);
+	const auto none = [](const std::string&) -> const GfxImage* { return nullptr; };
+	world.setMapName("Level01");
+	world.begin(map, true, 640, 480, none);
+	LevelState& level = world.getLevel();
+	for (int n = 0; n < 75; ++n)
+		world.tick();
+	HANATOKA_CHECK(std::fabs(level.mStartLeft - 320.0f) < 0.01f && level.mStartRight < 0.01f && level.mStartLine < 0.01f);
+	for (int n = 75; n < 750; ++n)
+		world.tick();
+	HANATOKA_CHECK(level.mStartOver && level.mStartLeft < 0.01f && std::fabs(level.mStartLine - 250.0f) < 0.01f);
+
+	// Escape pauses (the ticks stopped, the music quieter); the down key lights the next item; a click outside the box
+	// hides it
+	MenuState& menu = world.getMenu();
+	const uint32 ticks = world.getTickCount();
+	world.setTyped("\x1b");
+	world.tick();
+	world.tick();
+	HANATOKA_CHECK(menu.mPaused && menu.mPauseMenu && menu.mMusicScale == 3 && world.getTickCount() == ticks + 1);
+	world.setButtons(BUTTON_DOWN, BUTTON_DOWN);
+	world.tick();
+	HANATOKA_CHECK_EQUAL(menu.mPauseItem, 1);
+	world.setMouse(10.0f, 10.0f, true);
+	world.tick();
+	HANATOKA_CHECK(!menu.mPaused && !menu.mPauseMenu);
+
+	// P, the up key round to the last item and back twice, Enter: restart (the music stopped, the same map again)
+	world.setMouse(10.0f, 10.0f, false);
+	world.setTyped("p");
+	world.tick();
+	for (int n = 0; n < 3; ++n)
+	{
+		world.setButtons(BUTTON_UP, BUTTON_UP);
+		world.tick();
+	}
+	HANATOKA_CHECK_EQUAL(menu.mPauseItem, 1);
+	world.setButtons(BUTTON_ENTER, BUTTON_ENTER);
+	world.tick();
+	HANATOKA_CHECK(menu.mPaused && !menu.mPauseMenu && menu.mMusicScale == 7 && world.isFading());
+	HANATOKA_CHECK_EQUAL(world.takeTune(), 0);
+	std::string next;
+	for (int n = 0; n < 3000 && next.empty(); ++n)
+		next = (world.tick(), world.takePendingMap());
+	HANATOKA_CHECK_EQUAL(next, std::string("Level01"));
+
+	// The world map's: continue, the main menu
+	world.setGameState(GameState::Map);
+	world.begin(map, false, 640, 480, none);
+	HANATOKA_CHECK(!menu.mPaused);
+	world.setTyped(" ");
+	world.tick();
+	world.setButtons(BUTTON_DOWN, BUTTON_DOWN);
+	world.tick();
+	world.setButtons(BUTTON_SPACE, BUTTON_SPACE);
+	world.tick();
+	next.clear();
+	for (int n = 0; n < 3000 && next.empty(); ++n)
+		next = (world.tick(), world.takePendingMap());
+	HANATOKA_CHECK_EQUAL(next, std::string("Title"));
+}

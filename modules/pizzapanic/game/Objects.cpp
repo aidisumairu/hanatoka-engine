@@ -59,6 +59,9 @@ namespace hanatoka::pizzapanic
 		mMenu.mConfirmClear = false;
 		mMenu.mStill = 0;
 		mMenu.mSlider = 0;
+		// Map_Started: not paused; Level_Begin: the pause menu hidden
+		mMenu.mPaused = false;
+		mMenu.mPauseMenu = false;
 		mViewWidth = viewWidth;
 		mViewHeight = viewHeight;
 		mMain = map.mLayers.empty() ? MapLayer() : map.mLayers[findMainLayer(map)];
@@ -152,6 +155,18 @@ namespace hanatoka::pizzapanic
 
 	void ObjectWorld::tick()
 	{
+		// Game_PausedTick: a level's or the world map's pause, the fade; nothing else moves (the tick count neither)
+		if (mMenu.mPaused)
+		{
+			if (mLevel || mGameState == GameState::Map)
+				pauseTick(*this);
+			updateFade();
+			mPressed = 0;
+			mMousePressed = false;
+			mTyped.clear();
+			return;
+		}
+
 		// Obj_UpdateAll: the next one taken first, so what a tick makes before it waits for the next tick
 		for (auto it = mObjects.begin(); it != mObjects.end();)
 		{
@@ -214,9 +229,17 @@ namespace hanatoka::pizzapanic
 			mUpdateMin = x - 128.0f;
 			mUpdateMax = x + 768.0f;
 		}
+		if (mLevel || mGameState == GameState::Map)
+		{
+			if (mLevel)
+			{
+				levelMessages();
+				startPanel();
+			}
+			pauseTick(*this);
+		}
 		if (mLevel)
 		{
-			levelMessages();
 			// Level_Tips (0x403a60): the coins paid counted in one every 25 ticks
 			LevelState& level = mLevelState;
 			if (level.mTipsPending > 0 && level.mTipsTimer == 0)
@@ -231,7 +254,7 @@ namespace hanatoka::pizzapanic
 				--level.mTipsBlink;
 		}
 		// shortcut: the subway train's sounds (TrainLoop, TrainWagon1) with the subway
-		if (mLevel)
+		if (mLevel && !mMenu.mPaused)
 			updateLoops();
 		updateFade();
 		if (mLevel)
@@ -281,6 +304,7 @@ namespace hanatoka::pizzapanic
 		mFade = 24.0f;
 		mFadeAcross = 0.6f;
 		mFadeDown = 0.5f;
+		mMenu.mPauseMenu = false;
 		muteLoops();
 		mNextMap = next;
 		// A level's result: a race's stars (the best kept; its tune stopped), a level with every customer served done
@@ -487,6 +511,22 @@ namespace hanatoka::pizzapanic
 				}
 		}
 		level.mPanelFresh = false;
+	}
+
+	void ObjectWorld::startPanel()
+	{
+		LevelState& level = mLevelState;
+		if (level.mDone || !isFadeOver() || level.mStartOver)
+			return;
+		if (++level.mStartTicks >= 750)
+			level.mStartOver = true;
+		// In over its first 75 ticks, out over its last 75 (the ticks counted back past the middle)
+		const int32 ticks = (level.mStartTicks > 375) ? 750 - level.mStartTicks : level.mStartTicks;
+		const float away = (float(std::sin(double(std::clamp(float(ticks) * 0.013333334f, 0.0f, 1.0f)) * 3.1415927 + 1.5707964))
+			+ 1.0f) * 0.5f;
+		level.mStartLeft = (1.0f - away) * 320.0f;
+		level.mStartRight = away * 330.0f;
+		level.mStartLine = away * 250.0f;
 	}
 
 	void ObjectWorld::levelMessages()

@@ -211,6 +211,15 @@ namespace hanatoka::pizzapanic
 		float mPanelCount = 0.0f;
 		int32 mPanelShown = 0;
 		const GameObject* mStar = nullptr;			// 0x90fd3c: the last _StarParticles (drawn again over the panel)
+		// The start panel (Level_StartPanel 0x411580, reset by Level_Begin's 0x411560) once the fade is over, until the
+		// level is done: its ticks (0x90e50c) to 750, then over (0x9115b0); its pieces eased in over 75 ticks and out
+		// over the last 75: the left one 0 … 320 (0x90fd54), the right one 330 … 0 (0x90fd50), the line 250 … 0 below
+		// the middle (0x8fc6b4)
+		int32 mStartTicks = 0;
+		bool mStartOver = false;
+		float mStartLeft = 0.0f;
+		float mStartRight = 0.0f;
+		float mStartLine = 0.0f;
 
 		void showMessage(std::string_view text, int32 ticks, int32 delay)
 		{
@@ -267,6 +276,15 @@ namespace hanatoka::pizzapanic
 		bool mHelpToShop = false;
 		bool mShopFirst = false;
 		bool mQuit = false;							// 0x41e130: the game asked to end
+		// The pause (Pause_Update 0x415dd0) in a level or on the world map: g_paused (0x434a70: the ticks run only the
+		// pause and the fade; Map_Started clears it), its menu shown (0x903488), the item lit (0x903474), the mouse's
+		// last place (0x91244c, 0x912450: a hover lights an item only when it moved); the music × 3 of 7 while shown
+		bool mPaused = false;
+		bool mPauseMenu = false;
+		int32 mPauseItem = 0;
+		float mPauseMouseX = -1.0f;
+		float mPauseMouseY = -1.0f;
+		int32 mMusicScale = 7;
 	};
 
 	// 0x433bcc: the delivery's rating, only ever 3 in 1.02 (the pizza's frame 15 − it, the receipt's lines, 5 coins at 3)
@@ -376,6 +394,9 @@ namespace hanatoka::pizzapanic
 		// The map's state (gameStateFor; Level when not set)
 		void setGameState(GameState state)				{ mGameState = state; }
 		GameState getGameState() const					{ return mGameState; }
+		// The map's name (the maps list's current entry, 0x9141a0: the pause's restart goes to it again)
+		void setMapName(std::string name)				{ mMapName = std::move(name); }
+		const std::string& getMapName() const			{ return mMapName; }
 
 		// Game_LeaveMap (0x402390): the loops muted, the screen faded out (a 20 × 15 grid of System.gfx's frames 483 …
 		// 459, each cell later by its place); then Fade_Update (0x402550) has the map switched to (takePendingMap: the
@@ -513,6 +534,7 @@ namespace hanatoka::pizzapanic
 		int32 tileSides(int column, int row) const;		// Main's tile's; outside the layer 0
 		void updateLoops();								// Snd_UpdateLoops (0x402210): one loop a tick
 		void levelMessages();							// Level_Messages (0x403600)
+		void startPanel();								// Level_StartPanel (0x411580)
 		void updateFade();								// Fade_Update (0x402550)
 		void updateEndPanel();							// Race_EndPanel (0x402980)
 		bool isFadeDone() const;						// 0x4027d0's 0x8fc6b8: every cell at the fade's end
@@ -561,6 +583,7 @@ namespace hanatoka::pizzapanic
 		SoundOut* mSoundOut = nullptr;
 		const std::vector<std::string>* mWords = nullptr;
 		GameState mGameState = GameState::Level;
+		std::string mMapName;
 		int32 mFadeState = 0;						// g_fadeState (0x911e50): 2 out, 1 in, 0 none
 		float mFade = 0.0f;							// 0x911e54
 		float mFadeAcross = 0.0f;					// 0x9035a0, 0x9035a8: each cell's lag by its column and row
@@ -580,8 +603,8 @@ namespace hanatoka::pizzapanic
 
 	// Level_DrawHud (0x4116f0), over the map in a level: the overlays (the current customer's, the pizza's, the
 	// receipt's), the score, the tips taken and needed, a pizza for each customer left, the arrow to the next one or the
-	// exit; before them (Game_DrawHud) the text over the skater and the message at the bottom. Shortcut: the level's
-	// start panel (0x9115b0)
+	// exit, the start panel (Sprites.gfx 97, 98 and the tips needed between 209, 210; a race's 99, 100 and 208); before
+	// them (Game_DrawHud) the text over the skater and the message at the bottom
 	void drawLevelHud(const ObjectWorld& world, Framebuffer& image, const ObjectWorld::SheetLoader& sheets, int cameraX, int cameraY);
 
 	// Race_DrawEndPanel (0x402d90), after the fade (Game_DrawHud): a race's end panel opening from the middle (System.gfx's
@@ -604,6 +627,15 @@ namespace hanatoka::pizzapanic
 	// frame (0x911e9c, never set in 1.02)
 	void menuTick(ObjectWorld& world);
 	void drawMenu(const ObjectWorld& world, Framebuffer& image, const ObjectWorld::SheetLoader& sheets);
+
+	// Pause_Update (0x415dd0, a level's or the world map's tick, paused or not; none once a race's end is reached): Escape,
+	// space or P shows the pause menu (the ticks stopped, the loops muted, the music quieter) or hides it, as does a click
+	// outside it; its items (texts 7-10: continue, restart, the world map, the main menu; the world map's 7, 10) by the
+	// mouse or the up and down keys, chosen by a click, Enter or a button. Pause_Draw (0x416040): its box (System.gfx
+	// 450-458, text 92 wide at 192) with "PAUSED" (6) and the items (the lit one in the font from 225, frame 449 before
+	// it). Shortcut: the game's mouse capture in a level (0x41da90: the cursor hidden and held) not done
+	void pauseTick(ObjectWorld& world);
+	void drawPause(const ObjectWorld& world, Framebuffer& image, const ObjectWorld::SheetLoader& sheets);
 
 	// Profile_Clear (0x4160f0): the profile's defaults, named after text 21 and its number
 	void clearProfile(ObjectWorld& world, size_t profile);
