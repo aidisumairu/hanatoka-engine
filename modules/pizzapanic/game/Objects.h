@@ -343,6 +343,13 @@ namespace hanatoka::pizzapanic
 		float getMouseY() const							{ return mMouseY; }
 		bool isMousePressed() const						{ return mMousePressed; }
 		bool isMouseHeld() const						{ return mMouseHeld; }		// View_MouseHeld
+		// Input_MouseDelta (0x41db60): the held mouse's motion this frame (cleared after the first tick); the right button
+		void setMouseMotion(int32 deltaX, bool rightHeld)	{ mMouseDeltaX = deltaX; mMouseRightHeld = rightHeld; }
+		int32 getMouseDeltaX() const					{ return mMouseDeltaX; }
+		bool isMouseRightHeld() const					{ return mMouseRightHeld; }		// View_MouseRightHeld
+		// Mouse_Capture (0x41da90): the mouse held (the cursor hidden, its motion read) in a level and the shop
+		void setMouseCaptured(bool captured)			{ mMouseCaptured = captured; }
+		bool isMouseCaptured() const					{ return mMouseCaptured; }
 		// The keys typed this frame as characters, Enter '\r', Escape '\x1b', backspace '\b' (the name typing's;
 		// seen by the frame's first tick only)
 		void setTyped(std::string typed)				{ mTyped = std::move(typed); }
@@ -568,6 +575,9 @@ namespace hanatoka::pizzapanic
 		float mMouseY = -1.0f;
 		bool mMousePressed = false;
 		bool mMouseHeld = false;
+		bool mMouseRightHeld = false;
+		bool mMouseCaptured = false;
+		int32 mMouseDeltaX = 0;
 		std::string mTyped;
 		MenuState mMenu;
 		SheetLoader mSheets;

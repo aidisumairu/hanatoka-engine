@@ -842,6 +842,7 @@ HANATOKA_TEST(Objects_StartPanelAndPause)
 	const auto none = [](const std::string&) -> const GfxImage* { return nullptr; };
 	world.setMapName("Level01");
 	world.begin(map, true, 640, 480, none);
+	HANATOKA_CHECK(world.isMouseCaptured());
 	LevelState& level = world.getLevel();
 	for (int n = 0; n < 75; ++n)
 		world.tick();
@@ -858,12 +859,14 @@ HANATOKA_TEST(Objects_StartPanelAndPause)
 	world.tick();
 	world.tick();
 	HANATOKA_CHECK(menu.mPaused && menu.mPauseMenu && menu.mMusicScale == 3 && world.getTickCount() == ticks + 1);
+	HANATOKA_CHECK(!world.isMouseCaptured());
 	world.setButtons(BUTTON_DOWN, BUTTON_DOWN);
 	world.tick();
 	HANATOKA_CHECK_EQUAL(menu.mPauseItem, 1);
 	world.setMouse(10.0f, 10.0f, true);
 	world.tick();
 	HANATOKA_CHECK(!menu.mPaused && !menu.mPauseMenu);
+	HANATOKA_CHECK(world.isMouseCaptured());
 
 	// P, the up key round to the last item and back twice, Enter: restart (the music stopped, the same map again)
 	world.setMouse(10.0f, 10.0f, false);
@@ -887,7 +890,7 @@ HANATOKA_TEST(Objects_StartPanelAndPause)
 	// The world map's: continue, the main menu
 	world.setGameState(GameState::Map);
 	world.begin(map, false, 640, 480, none);
-	HANATOKA_CHECK(!menu.mPaused);
+	HANATOKA_CHECK(!menu.mPaused && !world.isMouseCaptured());
 	world.setTyped(" ");
 	world.tick();
 	world.setButtons(BUTTON_DOWN, BUTTON_DOWN);

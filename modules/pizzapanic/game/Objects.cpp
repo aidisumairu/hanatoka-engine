@@ -62,6 +62,8 @@ namespace hanatoka::pizzapanic
 		// Map_Started: not paused; Level_Begin: the pause menu hidden
 		mMenu.mPaused = false;
 		mMenu.mPauseMenu = false;
+		// Level_Begin: the mouse held in a level and the shop, let go elsewhere
+		mMouseCaptured = level || mGameState == GameState::Shop;
 		mViewWidth = viewWidth;
 		mViewHeight = viewHeight;
 		mMain = map.mLayers.empty() ? MapLayer() : map.mLayers[findMainLayer(map)];
@@ -174,6 +176,7 @@ namespace hanatoka::pizzapanic
 			updateFade();
 			mPressed = 0;
 			mMousePressed = false;
+			mMouseDeltaX = 0;
 			mTyped.clear();
 			return;
 		}
@@ -278,6 +281,7 @@ namespace hanatoka::pizzapanic
 			std::tie(mCameraX, mCameraY) = clampScroll(*mMainLayer, mCameraX, mCameraY, mViewWidth, mViewHeight);
 		mPressed = 0;
 		mMousePressed = false;
+		mMouseDeltaX = 0;
 		mTyped.clear();
 		++mTickCount;
 	}

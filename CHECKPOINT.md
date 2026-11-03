@@ -436,6 +436,15 @@ way (every frame while held). Enter and Escape stay on the keyboard. 2 names (53
 
 **To test (the user)**: Options: the joystick switch on, then a gamepad's stick or d-pad skates, A jumps; off: the keys.
 
+**The mouse in a level (2026-11-03)**: `Mouse_Capture` as the game: held in a level and the shop (`Level_Begin`), let
+go while paused (`switchPause`) and elsewhere: the cursor hidden and the motion relative (SDL's relative mouse mode,
+not while the dev UI has the input); its motion (in the image's pixels, `Input_MouseDelta`) is added to the skater's
+lean, the left button jumps (held: higher), the right button ducks; a click or Enter also skips the receipt to its
+coins. A test extended (202).
+
+**To test (the user)**: `-map=Level01`: the cursor gone; moving the mouse right / left skates, a click jumps, the right
+button ducks; Escape: the cursor back for the pause menu; continue: hidden again.
+
 1. **P5 next: every level compared with the original** (P5's last task): the user's list of differences, level by
    level.
 

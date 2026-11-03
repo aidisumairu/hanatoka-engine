@@ -379,7 +379,7 @@ namespace hanatoka::pizzapanic
 		// on a map with Tiles2.gfx) it splashes and comes back 250 ticks later at the last floor landed on. In a race it
 		// waits 751 ticks, then skates right at full speed by itself (sped up): an enemy hitting it throws it up, it
 		// falls through everything smoking and after 450 ticks it's back on the world map, as from the subway; the
-		// view's right side ends the race (the end panel). Shortcuts: the cheats, the mouse (its steering and buttons)
+		// view's right side ends the race (the end panel). Shortcut: the cheats
 		enum Skater { SKATER_DUCKING, SKATER_JUMP_HOLD, SKATER_PUSHING, SKATER_PUSHES, SKATER_ON_GROUND, SKATER_LAST_FRAME,
 			SKATER_BUMPED, SKATER_LEAN, SKATER_Y_BEFORE, SKATER_HURT, SKATER_FALL, SKATER_STEERED = 13, SKATER_STOPPED };
 
@@ -519,8 +519,8 @@ namespace hanatoka::pizzapanic
 			}
 			object.mRiding = nullptr;
 
-			// The lean: the keys push it 25 a tick, let go it falls back 25 a tick (to within ±25)
-			float lean = v[SKATER_LEAN];
+			// The lean: the mouse's motion added, the keys push it 25 a tick, let go it falls back 25 a tick (to within ±25)
+			float lean = v[SKATER_LEAN] + float(world.getMouseDeltaX());
 			if (held & BUTTON_LEFT)
 			{
 				v[SKATER_STEERED] = 1.0f;
@@ -604,7 +604,7 @@ namespace hanatoka::pizzapanic
 			}
 
 			// Ducking (down held, not bouncing off an enemy): the box 17 pixels lower
-			if (!(held & BUTTON_DOWN) || landed)
+			if ((!(held & BUTTON_DOWN) && !world.isMouseRightHeld()) || landed)
 			{
 				v[SKATER_DUCKING] = 0.0f;
 				object.mBox = { SKATER_BOX[0], SKATER_BOX[1], SKATER_BOX[2], SKATER_BOX[3] };
@@ -683,7 +683,7 @@ namespace hanatoka::pizzapanic
 				object.mSpeedY = 0.0f;
 				if (v[SKATER_DUCKING] == 0.0f)
 				{
-					if ((!(pressed & BUTTON_UP) && (pressed & 127) < BUTTON_SHIFT && !landed) || level.mHold != 0)
+					if ((!world.isMousePressed() && !(pressed & BUTTON_UP) && (pressed & 127) < BUTTON_SHIFT && !landed) || level.mHold != 0)
 						onGround = true;
 					else
 					{
@@ -700,7 +700,7 @@ namespace hanatoka::pizzapanic
 			// A jump held: 1.4 a tick up for 40 ticks, then 1.6 for 40 more
 			if (v[SKATER_JUMP_HOLD] > 0.0f)
 			{
-				if (!(held & JUMP_BUTTONS))
+				if (!(held & JUMP_BUTTONS) && !world.isMouseHeld())
 					v[SKATER_JUMP_HOLD] = 0.0f;
 				else
 				{
@@ -1221,9 +1221,9 @@ namespace hanatoka::pizzapanic
 		// _Reciept (0x406ac0): the receipt over the customer (never below the player's head, nor off the screen's top),
 		// unrolling (85 pixels in 75 ticks) and bobbing; its lines shown one by one (300, 450, 600, 800 ticks: the
 		// rating, the tip, a stamp, a line), at 900 the coins (_BonusCoins) thrown from below it, at 1000 rolled up
-		// again; then three sparks, the next customer current, the skater free, the camera back. Shift, control or
-		// space jumps to the coins. Its sounds: rolled out, each line written, stamped, the till; the last customer's
-		// (PlayerLastPizza, text 51 and 400 ticks later a chime). Shortcut: the Enter key and the mouse skipping it
+		// again; then three sparks, the next customer current, the skater free, the camera back. A click, shift, control,
+		// space or Enter jumps to the coins. Its sounds: rolled out, each line written, stamped, the till; the last customer's
+		// (PlayerLastPizza, text 51 and 400 ticks later a chime)
 		enum Receipt { RECEIPT_OPEN, RECEIPT_TICKS, RECEIPT_STAGE, RECEIPT_BOB_PHASE, RECEIPT_BOB, RECEIPT_HOME_X,
 			RECEIPT_HOME_Y, RECEIPT_CUSTOMER_Y };
 
@@ -1248,7 +1248,7 @@ namespace hanatoka::pizzapanic
 		{
 			LevelState& level = world.getLevel();
 			auto& v = object.mVars;
-			if (!(world.getPressed() & (BUTTON_SHIFT | BUTTON_CONTROL | BUTTON_SPACE)))
+			if (!world.isMousePressed() && !(world.getPressed() & (BUTTON_SHIFT | BUTTON_CONTROL | BUTTON_SPACE | BUTTON_ENTER)))
 				v[RECEIPT_TICKS] += 1.0f;
 			else if (v[RECEIPT_TICKS] > 50.0f && v[RECEIPT_TICKS] < 898.0f)
 			{

@@ -536,6 +536,7 @@ namespace hanatoka::pizzapanic
 		void switchPause(ObjectWorld& world)
 		{
 			world.getMenu().mPaused = !world.getMenu().mPaused;
+			world.setMouseCaptured(!world.getMenu().mPaused && world.isLevel());
 			world.setButtons(0, 0);
 			world.setMouse(world.getMouseX(), world.getMouseY(), false);
 			world.setTyped({});

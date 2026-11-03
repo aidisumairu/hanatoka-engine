@@ -64,12 +64,15 @@ namespace hanatoka::pizzapanic
 		void drawView(Framebuffer& image);
 		const GfxImage* loadGfx(const std::string& path);		// loaded once; null: doesn't load (or empty)
 		// The mouse in the image's pixels (over the rectangle the presentation draws it in); false: no window
-		bool mouseInImage(const platform::Input& input, int imageWidth, int imageHeight, float& x, float& y) const;
+		// The mouse in the image's pixels; scale: an image pixel per window point
+		bool mouseInImage(const platform::Input& input, int imageWidth, int imageHeight, float& x, float& y, float* scale = nullptr) const;
 
 	private:
 		PizzaPanicTitle mTitle;
 		app::Application* mApplication = nullptr;
 		bool mMouseHeld = false;					// the left button last frame
+		bool mMouseCaptured = false;				// the window's relative mouse mode on
+		float mMouseCarry = 0.0f;					// the held mouse's motion below a pixel, kept
 		std::filesystem::path mGameFolder;
 		std::filesystem::path mSettingsPath;		// written at exit
 		TimeStep mTimeStep;

@@ -196,12 +196,16 @@ namespace hanatoka::pizzapanic
 		bool joystickDown = false;
 		if (const platform::Input* input = context.mInput)
 		{
-			float x = -1.0f, y = -1.0f;
+			float x = -1.0f, y = -1.0f, scale = 0.0f;
 			const bool down = input->isMouseDown(SDL_BUTTON_LEFT - 1);
 			if (nullptr != context.mImage)
-				mouseInImage(*input, context.mImage->getWidth(), context.mImage->getHeight(), x, y);
+				mouseInImage(*input, context.mImage->getWidth(), context.mImage->getHeight(), x, y, &scale);
 			mObjects.setMouse(x, y, down && !mMouseHeld, down);
 			mMouseHeld = down;
+			// The held mouse's motion in the image's pixels (Input_MouseDelta: whole pixels, the rest kept)
+			const float motion = mMouseCaptured ? input->getMouseDeltaX() * scale + mMouseCarry : 0.0f;
+			mMouseCarry = motion - std::trunc(motion);
+			mObjects.setMouseMotion(int32(motion), input->isMouseDown(SDL_BUTTON_RIGHT - 1));
 			// The keys typed (a name's): the characters as the keyboard's layout gives them, Enter, Escape, backspace
 			std::string typed;
 			const SDL_Keymod shift = (input->isKeyDown(SDL_SCANCODE_LSHIFT) || input->isKeyDown(SDL_SCANCODE_RSHIFT)) ? SDL_KMOD_SHIFT : SDL_KMOD_NONE;
@@ -256,6 +260,15 @@ namespace hanatoka::pizzapanic
 		mHeld = held;
 		for (uint32 n = 0; n < mTicks; ++n)
 			mObjects.tick();
+		// Mouse_Capture: the cursor hidden and the motion relative while the game holds the mouse (not while the dev UI
+		// has the input)
+		const bool capture = mObjects.isMouseCaptured() && nullptr != context.mInput;
+		SDL_Window* const window = (nullptr != mApplication) ? mApplication->getWindow().getSdlWindow() : nullptr;
+		if (capture != mMouseCaptured && nullptr != window && SDL_SetWindowRelativeMouseMode(window, capture))
+		{
+			mMouseCaptured = capture;
+			mMouseCarry = 0.0f;
+		}
 		if (mObjects.getMenu().mQuit && nullptr != mApplication)
 			mApplication->requestQuit();
 		// FMOD's volumes (the options change them): the song's this × 7 of 256 (× 3 while the pause menu shows), the
@@ -289,7 +302,7 @@ namespace hanatoka::pizzapanic
 		}
 	}
 
-	bool PizzaPanicGame::mouseInImage(const platform::Input& input, int imageWidth, int imageHeight, float& x, float& y) const
+	bool PizzaPanicGame::mouseInImage(const platform::Input& input, int imageWidth, int imageHeight, float& x, float& y, float* scale) const
 	{
 		int pixelsWide = 0, pixelsHigh = 0;
 		SDL_Window* const window = (nullptr != mApplication) ? mApplication->getWindow().getSdlWindow() : nullptr;
@@ -303,6 +316,8 @@ namespace hanatoka::pizzapanic
 		const float density = std::max(SDL_GetWindowPixelDensity(window), 0.01f);
 		x = (input.getMouseX() * density - rect.mX) * float(imageWidth) / rect.mWidth;
 		y = (input.getMouseY() * density - rect.mY) * float(imageHeight) / rect.mHeight;
+		if (nullptr != scale)
+			*scale = density * float(imageWidth) / rect.mWidth;
 		return true;
 	}
 
