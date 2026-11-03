@@ -997,3 +997,26 @@ HANATOKA_TEST(Objects_GameRandom)
 		HANATOKA_CHECK(value >= 0.0 && value < 1.0);
 	}
 }
+
+HANATOKA_TEST(Objects_ListOrder)
+{
+	// The lists keep the order objects joined them (the last made is drawn first among equals); joining other lists
+	// clears the box just set, as the game's Obj_SetBox
+	MapFile map;
+	ObjectWorld world;
+	const auto none = [](const std::string&) -> const GfxImage* { return nullptr; };
+	world.setMapName("Level02");
+	world.begin(map, true, 640, 480, none);
+	GameObject* first = world.create(*findObjectType("Cat"), 100.0f, 100.0f, false);
+	GameObject* second = world.create(*findObjectType("Cat"), 100.0f, 100.0f, false);
+	GameObject probe;
+	probe.mX = 100.0f;
+	probe.mY = 100.0f;
+	probe.mBox = { -50.0f, -50.0f, 100.0f, 100.0f };
+	HANATOKA_CHECK(world.findOverlap(probe, 4) == first);
+	HANATOKA_CHECK(world.findOverlap(probe, 4, first) == second);
+	ObjectWorld::setBox(*first, -5.0f, -5.0f, 10.0f, 10.0f, 2);
+	HANATOKA_CHECK(first->mBox == (std::array<float, 4> {}) && first->mBoxLists == 2u);
+	ObjectWorld::setBox(*first, -5.0f, -5.0f, 10.0f, 10.0f, 2);
+	HANATOKA_CHECK(near(first->mBox[2], 10.0f));
+}

@@ -464,6 +464,11 @@ and its seeding (`Sys_SeedRandom` 0x41dfd0: the doubles stored a dword apart, on
 the clock's milliseconds at the start as the game; replaces our stand-in generator. 1 name (537, applied). A test (205:
 the first numbers from 0.7, worked out apart in Python).
 
+**The collision lists' order (2026-11-03)**: `Obj_SetBox` read whole: each of the five lists keeps the order objects
+joined it (`findOverlap` and the platforms of `hitFloor` now scan in that order, not the drawing order); joining other
+lists leaves the old ones (0x421bd0), which also clears the box just set (a quirk kept; no type of 1.02 meets it). A
+test (206).
+
 1. **P5 next: every level compared with the original** (P5's last task): the user's list of differences, level by
    level.
 

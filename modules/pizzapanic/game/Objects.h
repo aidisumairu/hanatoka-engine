@@ -99,6 +99,7 @@ namespace hanatoka::pizzapanic
 		std::array<float, 16> mVars {};				// +0xc8 + 4n: the type's own (each behaviour names its own)
 		std::array<float, 4> mBox {};				// +0xb4: left, top (from the position), width, height
 		uint32 mBoxLists = 0;						// +0xb0: the collision lists the box is in (bits)
+		uint32 mJoined = 0;							// when it joined them: the lists keep that order (Obj_SetBox's arrays)
 		int32 mSides = SIDE_CEILING;				// +0x5c: in list 16, a platform landed on from above
 		int32 mDelay = 0;							// +0x20: ticks before its first (counted down instead; its frame not drawn)
 		mutable int32 mFlash = 0;					// +0x2c: drawn flashing while above 0 (Obj_UpdateAll counts it down to 1, Obj_DrawAll clears 1)
@@ -533,8 +534,8 @@ namespace hanatoka::pizzapanic
 		const Splash& getSplash(uint32 slot) const		{ return mSplashes[slot]; }
 
 		// 0x421e50 Obj_FindOverlap (from the first): an object in the lists (bits) whose box overlaps the object's,
-		// strictly; null if none; the next one after `after` (0x421e50 with its kept place). Shortcut: in drawing order, not
-		// the order they joined the list
+		// strictly, in the order they joined the list; null if none; the next one after `after` (0x421e50 with its kept
+		// place)
 		GameObject* findOverlap(const GameObject& object, uint32 lists, const GameObject* after = nullptr);
 
 		// The map draws a layer from this tile set (Img_Find of a map's image)
@@ -584,8 +585,9 @@ namespace hanatoka::pizzapanic
 	private:
 		int32 tileSides(int column, int row) const;		// Main's tile's; outside the layer 0
 		void updateLoops();								// Snd_UpdateLoops (0x402210): one loop a tick
-		void updateSubway();
-		void updateCheats();							// Cheats_Update (0x416720)							// Game_Tick's: Tiles2's animation, the train's scroll and sounds
+		void updateSubway();							// Game_Tick's: Tiles2's animation, the train's scroll and sounds
+		void updateCheats();							// Cheats_Update (0x416720)
+		std::vector<GameObject*> listed(uint32 lists);	// the objects in the lists, in the order they joined
 		void levelMessages();							// Level_Messages (0x403600)
 		void startPanel();								// Level_StartPanel (0x411580)
 		void updateFade();								// Fade_Update (0x402550)

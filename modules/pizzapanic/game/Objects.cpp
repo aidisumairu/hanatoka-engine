@@ -934,12 +934,14 @@ namespace hanatoka::pizzapanic
 		const float rowTop = float(row * MAP_TILE_SIZE + 1);
 
 		// A platform whose top the box's bottom came down through: those at or above the tile row's top first, after
-		// the tiles those below it (shortcut: in drawing order, not the order they joined list 16)
+		// the tiles those below it, in the order they joined list 16
+		const std::vector<GameObject*> platforms = listed(16);
 		const auto platform = [&](bool above) -> bool
 		{
-			for (GameObject& other : mObjects)
+			for (GameObject* listedOther : platforms)
 			{
-				if (&other == &object || !(other.mBoxLists & 16) || !(other.mSides & SIDE_CEILING))
+				GameObject& other = *listedOther;
+				if (&other == &object || !(other.mSides & SIDE_CEILING))
 					continue;
 				const float top = other.mBox[1] + other.mY;
 				if ((top <= rowTop) != above)
@@ -1054,14 +1056,15 @@ namespace hanatoka::pizzapanic
 	{
 		const auto& box = object.mBox;
 		bool past = nullptr == after;
-		for (GameObject& other : mObjects)
+		for (GameObject* listedOther : listed(lists))
 		{
+			GameObject& other = *listedOther;
 			if (!past)
 			{
 				past = &other == after;
 				continue;
 			}
-			if (&other == &object || !(other.mBoxLists & lists))
+			if (&other == &object)
 				continue;
 			const auto& o = other.mBox;
 			if (other.mX + o[0] < object.mX + box[0] + box[2] && object.mX + box[0] < other.mX + o[0] + o[2]
@@ -1073,9 +1076,28 @@ namespace hanatoka::pizzapanic
 
 	void ObjectWorld::setBox(GameObject& object, float left, float top, float width, float height, uint32 lists)
 	{
-		// shortcut: the box kept, the five collision lists not yet (no collisions until the player runs, P4)
+		// Other lists: it leaves the old ones (0x421bd0, which also clears the box just set, as the game) and joins these
+		// last
+		static uint32 joined = 0;
 		object.mBox = { left, top, width, height };
+		if (object.mBoxLists != 0)
+		{
+			if (object.mBoxLists == lists)
+				return;
+			object.mBox = {};
+		}
 		object.mBoxLists = lists;
+		object.mJoined = ++joined;
+	}
+
+	std::vector<GameObject*> ObjectWorld::listed(uint32 lists)
+	{
+		std::vector<GameObject*> objects;
+		for (GameObject& object : mObjects)
+			if (object.mBoxLists & lists)
+				objects.push_back(&object);
+		std::sort(objects.begin(), objects.end(), [](const GameObject* a, const GameObject* b) { return a->mJoined < b->mJoined; });
+		return objects;
 	}
 
 	bool ObjectWorld::animate(GameObject& object, float first, float count, float speed)
