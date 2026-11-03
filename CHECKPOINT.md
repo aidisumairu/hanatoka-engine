@@ -493,6 +493,13 @@ only).
 map wider, the HUD in the middle part (at a level's ends it sits where the game's view is); menus pillarboxed; the fade
 over all; clicks on world map markers and the pause items still hit.
 
+**P6, the dev mode's Play panel (2026-11-03)**: `pizzapanic.exe -dev -devopen=Play`: a button per map (started as
+`-map=`), the three cheats as switches (so SLIPPERY and SPEEDUP work despite the P key), the map's state (ticks, camera,
+the player's place, speed and frame, score, coins, tips, customers left) and the objects (type, place, frame, shown,
+lists). For the level-by-level comparison.
+
+**To test (the user)**: `-dev -devopen=Play`: start Level05 from the panel, switch SLIPPERY on and run into enemies.
+
 1. **P5 next: every level compared with the original** (P5's last task): the user's list of differences, level by
    level.
 

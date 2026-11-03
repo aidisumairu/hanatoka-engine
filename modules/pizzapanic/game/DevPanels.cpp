@@ -4,6 +4,7 @@
 
 #include "pizzapanic/game/DevPanels.h"
 #include "pizzapanic/game/MapView.h"
+#include "pizzapanic/game/Objects.h"
 #include "pizzapanic/formats/GfxImage.h"
 #include "pizzapanic/formats/MapFile.h"
 #include "pizzapanic/formats/Sound.h"
@@ -357,6 +358,72 @@ namespace hanatoka::pizzapanic
 		const auto state = std::make_shared<FilesState>();
 		devMode.addPanel("Files", [state, &window, gameFolder, &mixer, &music]()
 			{ drawFilesPanel(*state, window, gameFolder, mixer, music); });
+	}
+
+	void addPlayPanel(dev::DevMode& devMode, ObjectWorld& world, const std::filesystem::path& gameFolder,
+		std::function<void(const std::string&)> startMap)
+	{
+		// The maps by name (Maps/ has no extensions), Trial left out (the full version only)
+		std::vector<std::string> maps;
+		std::error_code error;
+		for (const auto& entry : std::filesystem::directory_iterator(gameFolder / "Maps", error))
+			if (entry.is_regular_file() && entry.path().filename() != "Trial")
+				maps.push_back(entry.path().filename().string());
+		std::sort(maps.begin(), maps.end());
+		devMode.addPanel("Play", [&world, maps = std::move(maps), startMap = std::move(startMap)]()
+		{
+			ImGui::TextUnformatted("Start a map:");
+			for (size_t n = 0; n < maps.size(); ++n)
+			{
+				if (n % 8 != 0)
+					ImGui::SameLine();
+				if (ImGui::SmallButton(maps[n].c_str()))
+					startMap(maps[n]);
+			}
+			ImGui::Separator();
+			CheatState& cheats = world.getCheats();
+			bool changed = ImGui::Checkbox("SKATE: every marker and obstacle", &cheats.mShowAll);
+			changed |= ImGui::Checkbox("SLIPPERY: never hurt", &cheats.mSlippery);
+			changed |= ImGui::Checkbox("SPEEDUP: always sped up", &cheats.mSpeedUp);
+			if (changed)
+				cheats.mCheated = true;
+			ImGui::Separator();
+			const LevelState& level = world.getLevel();
+			ImGui::Text("%s, tick %u, camera %.1f, %.1f", world.getMapName().c_str(), world.getTickCount(), world.getCameraX(),
+				world.getCameraY());
+			if (const GameObject* player = world.getPlayer())
+				ImGui::Text("Player %.2f, %.2f, speed %.3f, %.3f, frame %.2f", player->mX, player->mY, player->mSpeedX,
+					player->mSpeedY, player->mFrame);
+			ImGui::Text("Score %d, coins %u of %d, tips %d of %d, customers left %d", world.getScore(), world.getCoins(),
+				level.mCoinsInLevel, level.mTips, level.mTipsNeeded, level.mDropOffs);
+			ImGui::Separator();
+			ImGui::Text("%zu objects (drawing order)", world.getObjects().size());
+			if (ImGui::BeginTable("objects", 6, ImGuiTableFlags_ScrollY | ImGuiTableFlags_RowBg | ImGuiTableFlags_Borders,
+				ImVec2(0.0f, ImGui::GetContentRegionAvail().y)))
+			{
+				ImGui::TableSetupScrollFreeze(0, 1);
+				for (const char* column : { "Type", "x", "y", "Frame", "Shown", "Lists" })
+					ImGui::TableSetupColumn(column);
+				ImGui::TableHeadersRow();
+				for (const GameObject& object : world.getObjects())
+				{
+					ImGui::TableNextRow();
+					ImGui::TableNextColumn();
+					ImGui::TextUnformatted(object.mType->mName.c_str());
+					ImGui::TableNextColumn();
+					ImGui::Text("%.1f", object.mX);
+					ImGui::TableNextColumn();
+					ImGui::Text("%.1f", object.mY);
+					ImGui::TableNextColumn();
+					ImGui::Text("%.2f", object.mFrame);
+					ImGui::TableNextColumn();
+					ImGui::TextUnformatted(object.mVisible ? "yes" : "no");
+					ImGui::TableNextColumn();
+					ImGui::Text("%u", object.mBoxLists);
+				}
+				ImGui::EndTable();
+			}
+		});
 	}
 
 }

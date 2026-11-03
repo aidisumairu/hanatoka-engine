@@ -71,7 +71,10 @@ namespace hanatoka::pizzapanic
 		// Sys_SetDefaults: the first map; -map=<name> starts at another (Level01, Map, …)
 		mPendingMap = application.getCommandLine().getString("map", "Loading");
 		if (dev::DevMode* const devMode = application.getDevMode())
+		{
 			addDevPanels(*devMode, application.getWindow(), gameFolder, mMixer, mMusic);
+			addPlayPanel(*devMode, mObjects, gameFolder, [this](const std::string& name) { mPendingMap = name; });
+		}
 		return true;
 	}
 

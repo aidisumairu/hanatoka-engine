@@ -519,6 +519,7 @@ namespace hanatoka::pizzapanic
 		const WorldMapState& getWorldMap() const		{ return mWorldMap; }
 		MenuState& getMenu()							{ return mMenu; }
 		const CheatState& getCheats() const				{ return mCheats; }
+		CheatState& getCheats()							{ return mCheats; }
 		const MenuState& getMenu() const				{ return mMenu; }
 		// The sheets by path (begin's loader; null before)
 		const GfxImage* getSheet(const std::string& path) const	{ return mSheets ? mSheets(path) : nullptr; }
