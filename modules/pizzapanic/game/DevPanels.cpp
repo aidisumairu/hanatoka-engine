@@ -108,30 +108,41 @@ namespace hanatoka::pizzapanic
 			return it->second.get();
 		}
 
-		// shortcut: every layer at its tile position, no parallax or origin (the floats' use is P4), clipped to 8192
+		// Every layer at scroll 0: the game's view with the camera at the map's top left (the factors scale the camera's
+		// motion, so the whole map has no parallax to show). Past MAX_PICTURE a side, shrunk by a whole factor (every n-th
+		// pixel) and the zoom set to it, so it shows at its size
 		void drawMap(FilesState& state, const std::filesystem::path& folder, const MapFile& map)
 		{
-			int width = 0;
-			int height = 0;
+			int width = 1;
+			int height = 1;
 			for (const MapLayer& layer : map.mLayers)
 			{
 				width = std::max(width, int(layer.mWidth) * MAP_TILE_SIZE);
 				height = std::max(height, int(layer.mHeight) * MAP_TILE_SIZE);
 			}
-			width = std::clamp(width, 1, MAX_PICTURE);
-			height = std::clamp(height, 1, MAX_PICTURE);
-			state.mImage.resize(width, height);
+			Framebuffer full;
+			full.resize(width, height);
 			for (int y = 0; y < height; ++y)
 			{
-				uint32* row = state.mImage.getRow(y);
+				uint32* row = full.getRow(y);
 				for (int x = 0; x < width; ++x)
 					row[x] = ((((x >> 3) ^ (y >> 3)) & 1) != 0) ? 0x999999 : 0x666666;
 			}
 			for (const MapLayer& layer : map.mLayers)
 			{
 				if (const GfxImage* tiles = tileSet(state, folder, layer.mTileSet))
-					drawLayer(state.mImage, layer, *tiles, 0, 0);
+					drawLayer(full, layer, *tiles, 0, 0);
 			}
+			const int shrink = (std::max(width, height) + MAX_PICTURE - 1) / MAX_PICTURE;
+			state.mImage.resize(width / shrink, height / shrink);
+			for (int y = 0; y < state.mImage.getHeight(); ++y)
+			{
+				const uint32* from = full.getRow(y * shrink);
+				uint32* row = state.mImage.getRow(y);
+				for (int x = 0; x < state.mImage.getWidth(); ++x)
+					row[x] = from[x * shrink];
+			}
+			state.mImageZoom = float(shrink);
 		}
 
 		void openFile(FilesState& state, const std::filesystem::path& folder, audio::Mixer& mixer)

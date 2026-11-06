@@ -321,6 +321,7 @@ namespace hanatoka::pizzapanic
 	void ObjectWorld::leaveMap(std::string_view next)
 	{
 		mFadeState = 2;
+		mFadeOver = false;
 		mFade = 24.0f;
 		mFadeAcross = 0.6f;
 		mFadeDown = 0.5f;
@@ -399,9 +400,12 @@ namespace hanatoka::pizzapanic
 			mFade -= 0.2f;
 		else if (mFadeState == 1)
 			mFade += 0.2f;
-		// In the shop a fade is over at once until the fade itself switched to it
-		const bool done = (mGameState == GameState::Shop && !mFadeSwitched) || (mFadeState != 0 && isFadeDone());
-		if (!done)
+		// Every cell at its end (Fade_Draw's, here each tick); in the shop over at once until the fade itself switched to it
+		if (mFadeState != 0)
+			mFadeOver = isFadeDone();
+		if (mGameState == GameState::Shop && !mFadeSwitched)
+			mFadeOver = true;
+		if (!mFadeOver)
 			return;
 		if (mFadeState == 2)
 		{
@@ -410,6 +414,7 @@ namespace hanatoka::pizzapanic
 			mFadeAcross = -mFadeAcross;
 			mFadeDown = -mFadeDown;
 			mFade = 0.0f;
+			mFadeOver = false;
 			mPendingMap = mNextMap;
 			mFadeSwitched = true;
 			const GameState next = gameStateFor(mNextMap);
@@ -679,8 +684,8 @@ namespace hanatoka::pizzapanic
 
 	void ObjectWorld::updateCheats()
 	{
-		// The keys as their virtual codes (a letter's capital, whichever case was typed). shortcut: only the keys that type
-		// a character are kept (the game keeps every key, so a cursor key or shift between letters breaks a word there)
+		// The keys as their virtual codes (a letter's capital, whichever case was typed; every other key too, so a cursor
+		// key or shift between letters breaks a word, as the game's)
 		if (mMenu.mTyping)
 			return;
 		for (const char typed : mTyped)

@@ -36,24 +36,9 @@ namespace hanatoka::pizzapanic::behaviour
 			SH_PICKUP_ROW_START, SH_PICKUP_ROW, SH_UNUSED_A, SH_UNUSED_B, SH_BLINK, SH_STARS, SH_LINE, SH_BLINK_SOUND };
 		constexpr float STAR_X[] = { 509.0f, 539.0f, 569.0f, 599.0f };
 
-		struct ShopState
-		{
-			int32 mPhase = 0;					// 0x8fc6f4: 0 the shutter opening, 1 open, 3 the wipe out
-			int32 mServed = 0;					// 0x8fc880: ticks since the skater threw its last tip (past 250 the summary)
-			bool mLeft = false;					// 0x903448
-			int32 mSkater = 0;					// 0x903440: the skater 0 rolling in, 1 to leave, 2 rolling out
-			float mWipe = 0.0f;					// 0x9032e4
-			int32 mCover = 640;					// +0x38
-			int32 mTicks = 0;					// +0x3c
-			std::array<int32, 2> mClicked {};	// +0x108, +0x10c: the tips and pickups counted last clicked
-			std::array<int32, 20> mPickupLooks {};	// 0x911560: the pickups' frames, 195-206
-			int32 mChefChannel = -1;			// 0x433c00
-		};
-		ShopState g_shop;		// shortcut: the shop's globals kept here (one shop at a time), until ObjectWorld holds them
-
 		void rollPickupLooks(ObjectWorld& world)
 		{
-			for (int32& look : g_shop.mPickupLooks)
+			for (int32& look : world.getShop().mPickupLooks)
 				look = 195 + int32(world.random() * 11.99f);
 		}
 
@@ -76,7 +61,7 @@ namespace hanatoka::pizzapanic::behaviour
 		{
 			world.create(*findObjectType("_SkaterShop"), -50.0f, 330.0f, false);
 			object.mVisible = false;
-			g_shop = ShopState();
+			world.getShop() = ShopState();
 			LevelState& level = world.getLevel();
 			SettingsProfile& profile = world.getProfile();
 			auto& t = profile.mLevels;
@@ -116,14 +101,14 @@ namespace hanatoka::pizzapanic::behaviour
 			const uint32 ticks = world.getTickCount();
 
 			// The shutter, then the wipe out (the draw's in the original; here by the tick)
-			if (ticks >= 381 && g_shop.mPhase == 0 && float(g_shop.mTicks - 380) * 1.5f > 240.0f)
-				g_shop.mPhase = 1;
-			if (g_shop.mPhase == 3)
+			if (ticks >= 381 && world.getShop().mPhase == 0 && float(world.getShop().mTicks - 380) * 1.5f > 240.0f)
+				world.getShop().mPhase = 1;
+			if (world.getShop().mPhase == 3)
 			{
-				g_shop.mWipe = float(g_shop.mTicks) * 1.85f;
-				if (g_shop.mWipe >= 640.0f)
+				world.getShop().mWipe = float(world.getShop().mTicks) * 1.85f;
+				if (world.getShop().mWipe >= 640.0f)
 				{
-					if (!g_shop.mLeft)
+					if (!world.getShop().mLeft)
 					{
 						MenuState& menu = world.getMenu();
 						if (menu.mShopFirst)
@@ -135,22 +120,22 @@ namespace hanatoka::pizzapanic::behaviour
 						}
 						else
 							world.leaveMap("Map");
-						g_shop.mLeft = true;
+						world.getShop().mLeft = true;
 					}
-					g_shop.mWipe = 640.0f;
+					world.getShop().mWipe = 640.0f;
 				}
 			}
 
 			// A key or click: at the end on (the wipe, the skater rolling out), before it the summary skipped to its end
-			if (ticks > 500 && g_shop.mPhase == 1 && keyed)
+			if (ticks > 500 && world.getShop().mPhase == 1 && keyed)
 			{
 				if (v[SH_SCROLL] >= 480.0f || failed)
 				{
-					if (g_shop.mServed > 249 || tips >= needed)
+					if (world.getShop().mServed > 249 || tips >= needed)
 					{
-						g_shop.mPhase = 3;
-						g_shop.mSkater = 1;
-						g_shop.mTicks = 0;
+						world.getShop().mPhase = 3;
+						world.getShop().mSkater = 1;
+						world.getShop().mTicks = 0;
 					}
 				}
 				else
@@ -159,18 +144,18 @@ namespace hanatoka::pizzapanic::behaviour
 					v[SH_STARS] = float(starsNow(world));
 					v[SH_BLINK] = 0.0f;
 					v[SH_STAGE] = 12.0f;
-					g_shop.mServed = 251;
+					world.getShop().mServed = 251;
 					world.playSound("ShopStar");
 					for (int32 star = 1; star <= int32(v[SH_STARS]); ++star)
 						starBurst(world, star);
 				}
 			}
-			++g_shop.mTicks;
+			++world.getShop().mTicks;
 
 			// The chef: idle (babbling once) until the tips are thrown, then excellent or try again (the second line at 430)
-			if (g_shop.mServed >= 251 && g_shop.mCover > 0)
-				g_shop.mCover -= 5;
-			if (g_shop.mServed < 251 || needed == -1)
+			if (world.getShop().mServed >= 251 && world.getShop().mCover > 0)
+				world.getShop().mCover -= 5;
+			if (world.getShop().mServed < 251 || needed == -1)
 			{
 				ObjectWorld::animate(object, 0.0f, 20.0f, 0.15f);
 				if (v[SH_LINE] == 0.0f && v[SH_SCROLL] > 10.0f)
@@ -188,20 +173,20 @@ namespace hanatoka::pizzapanic::behaviour
 					ObjectWorld::animate(object, 20.0f, 20.0f, 0.15f);
 				if (v[SH_LINE] == 0.0f)
 				{
-					g_shop.mChefChannel = world.playSound(short_ ? "ChefTryAgain1" : "ChefExcellent1");
+					world.getShop().mChefChannel = world.playSound(short_ ? "ChefTryAgain1" : "ChefExcellent1");
 					world.playTune(8);
 					v[SH_LINE] = 1.0f;
 				}
 				if (v[SH_SCROLL] > 430.0f && v[SH_LINE] < 2.0f)
 				{
-					world.stopSound(std::exchange(g_shop.mChefChannel, -1));
+					world.stopSound(std::exchange(world.getShop().mChefChannel, -1));
 					world.playSound((v[SH_STARS] == 4.0f || v[SH_STARS] == 3.0f) ? "ChefExcellent2" : "ChefTryAgain2");
 					v[SH_LINE] = 2.0f;
 				}
 			}
-			if (g_shop.mServed > 400 && v[SH_SCROLL] < v[SH_TARGET])
+			if (world.getShop().mServed > 400 && v[SH_SCROLL] < v[SH_TARGET])
 				v[SH_SCROLL] += 0.5f;
-			if (g_shop.mPhase != 1)
+			if (world.getShop().mPhase != 1)
 				return;
 
 			// A star won: it blinks 500 ticks (ShopBlink each blink; in the last 64 its burst and ShopStar)
@@ -274,7 +259,7 @@ namespace hanatoka::pizzapanic::behaviour
 			{
 			case 0:
 				v[SH_TARGET] = 80.0f;
-				if (g_shop.mServed > 400)
+				if (world.getShop().mServed > 400)
 					v[SH_STAGE] = 1.0f;
 				v[SH_TICKS] = 0.0f;
 				break;
@@ -328,16 +313,16 @@ namespace hanatoka::pizzapanic::behaviour
 			// The counts click as they go up (the pickups' every second), the rows start over when full (ShopLine;
 			// the pickups' looks rolled again)
 			const int32 tipsShown = std::min(int32(v[SH_TIPS]) / 25, tips);
-			if (g_shop.mClicked[0] < tipsShown)
+			if (world.getShop().mClicked[0] < tipsShown)
 			{
 				world.playSound("ShopCount");
-				g_shop.mClicked[0] = tipsShown;
+				world.getShop().mClicked[0] = tipsShown;
 			}
 			const int32 pickupsShown = std::min(int32(v[SH_PICKUPS]) / step, coins);
-			if (g_shop.mClicked[1] < pickupsShown && (pickupsShown & 1) == 0)
+			if (world.getShop().mClicked[1] < pickupsShown && (pickupsShown & 1) == 0)
 			{
 				world.playSound("ShopCount");
-				g_shop.mClicked[1] = pickupsShown;
+				world.getShop().mClicked[1] = pickupsShown;
 			}
 			if (250 < int32(v[SH_TIP_ROW]) && int32(v[SH_TIP_ROW_START]) + 10 < tips)
 			{
@@ -428,7 +413,7 @@ namespace hanatoka::pizzapanic::behaviour
 			drawText(screen, system, formatWord(world.getWord(13), level.mCoinsInLevel), 117.0f, 710.0f - s, LINE_FONT, -1);
 			for (int k = 0; k <= 20; ++k)
 				if (step * k < int(v[SH_PICKUP_ROW]) && int(v[SH_PICKUP_ROW_START]) + k < coins)
-					drawFrame(screen, g_shop.mPickupLooks[size_t(k) % 20], float(k) * 12.0f + 190.0f, 700.0f - s, 0.0f, 0.0f);
+					drawFrame(screen, world.getShop().mPickupLooks[size_t(k) % 20], float(k) * 12.0f + 190.0f, 700.0f - s, 0.0f, 0.0f);
 			icon(109, 780.0f);
 			text(35, 95.0f, 790.0f, TITLE_FONT);
 			text(world.isChiliTaken() ? 36 : 37, 95.0f, 810.0f, world.isChiliTaken() ? NUMBER_FONT : LINE_FONT);
@@ -451,7 +436,7 @@ namespace hanatoka::pizzapanic::behaviour
 			if (const GfxImage* background = context.mSheets("Graphics/Shop.gfx"))
 				blitImage(image, *background);
 			const LevelState& level = world.getLevel();
-			const bool idle = g_shop.mServed < 251 || level.mTipsNeeded == -1;
+			const bool idle = world.getShop().mServed < 251 || level.mTipsNeeded == -1;
 			drawFrame(screen, int(object.mFrame), 460.0f, idle ? 184.0f : 170.0f, 0.0f, 0.0f, INT_MAX, idle ? CHEF_IDLE : CHEF);
 			drawFrame(screen, 2, 490.0f, 247.0f, 0.0f, 0.0f, INT_MAX, SHOP_SPRITES);
 			if (level.mTips < level.mTipsNeeded)
@@ -460,9 +445,9 @@ namespace hanatoka::pizzapanic::behaviour
 				drawFrame(screen, 1, 515.0f, 3.0f, 0.0f, 0.0f, INT_MAX, SHOP_SPRITES);
 			}
 			// The top bar's black, uncovered from the left once the tips are thrown
-			if (level.mTipsNeeded == -1 || g_shop.mServed < 250)
+			if (level.mTipsNeeded == -1 || world.getShop().mServed < 250)
 				image.fillRect(0, 0, image.getWidth(), 60, 0);
-			image.fillRect(640 - g_shop.mCover, 0, 640, 60, 0);
+			image.fillRect(640 - world.getShop().mCover, 0, 640, 60, 0);
 			const GfxImage* system = context.mSheets(SYSTEM_GFX);
 			if (nullptr == system)
 				return;
@@ -505,7 +490,7 @@ namespace hanatoka::pizzapanic::behaviour
 		{
 			auto& v = object.mVars;
 			const int32 tips = world.getLevel().mTips;
-			if (g_shop.mServed > 250)
+			if (world.getShop().mServed > 250)
 				v[SS_THROWN] = float(tips);
 			if (int32(object.mX) == 370 && int32(v[SS_THROWN]) < tips && (world.getTickCount() & 31) == 0)
 			{
@@ -514,9 +499,9 @@ namespace hanatoka::pizzapanic::behaviour
 				world.playSingle("Swosch", 44100, 224);
 			}
 			if (int32(v[SS_THROWN]) == tips)
-				++g_shop.mServed;
+				++world.getShop().mServed;
 			int32& roll = world.rollChannel();
-			if (g_shop.mSkater == 0)
+			if (world.getShop().mSkater == 0)
 			{
 				const float t = std::clamp(v[SS_SHIFT] * 0.0025f, 0.0f, 1.0f);
 				if (v[SS_SHIFT] * 0.0025f > 1.0f && roll >= 0)
@@ -526,11 +511,11 @@ namespace hanatoka::pizzapanic::behaviour
 				ObjectWorld::animate(object, 0.0f, 16.0f, 0.08f);
 				return;
 			}
-			if (g_shop.mSkater == 1)
+			if (world.getShop().mSkater == 1)
 			{
 				v[SS_SHIFT] = 0.0f;
 				object.mMirrored = false;
-				g_shop.mSkater = 2;
+				world.getShop().mSkater = 2;
 				if (roll == -1)
 					roll = world.playSound("SkaterRoll", 44100, 160);
 				return;
@@ -571,7 +556,7 @@ namespace hanatoka::pizzapanic::behaviour
 		{
 			(void)world;
 			const int width = context.mImage.getWidth();
-			drawFrame(context, 207, object.mX, object.mY, 0.5f, 0.5f, INT_MAX, SPRITES_GFX, 0, width - int(g_shop.mWipe * float(width) / 640.0f));
+			drawFrame(context, 207, object.mX, object.mY, 0.5f, 0.5f, INT_MAX, SPRITES_GFX, 0, width - int(world.getShop().mWipe * float(width) / 640.0f));
 		}
 
 		constexpr Behaviour SHOP_BEHAVIOURS[] = {
@@ -593,19 +578,18 @@ namespace hanatoka::pizzapanic
 
 	void drawShopCover(const ObjectWorld& world, Framebuffer& image)
 	{
-		using behaviour::g_shop;
 		if (world.getTickCount() < 381)
 			return;
 		// The shutter opening from the middle (1.5 a tick from tick 380), the wipe out from the right
-		if (g_shop.mPhase == 0)
+		if (world.getShop().mPhase == 0)
 		{
-			const int open = std::clamp(int((float(g_shop.mTicks) - 380.0f) * 1.5f), 0, 240);
+			const int open = std::clamp(int((float(world.getShop().mTicks) - 380.0f) * 1.5f), 0, 240);
 			image.fillRect(0, 0, image.getWidth(), 240 - open, 0);
 			image.fillRect(0, 240 + open, image.getWidth(), 240 - open, 0);
 		}
-		else if (g_shop.mPhase == 3)
+		else if (world.getShop().mPhase == 3)
 		{
-			const int wipe = int(g_shop.mWipe * float(image.getWidth()) / 640.0f);		// (a wider image: across all of it)
+			const int wipe = int(world.getShop().mWipe * float(image.getWidth()) / 640.0f);		// (a wider image: across all of it)
 			image.fillRect(image.getWidth() - wipe, 0, wipe, image.getHeight(), 0);
 		}
 	}

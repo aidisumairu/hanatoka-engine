@@ -414,7 +414,8 @@ namespace hanatoka::pizzapanic
 					| (button(SDL_GAMEPAD_BUTTON_SOUTH) ? BUTTON_SHIFT : 0) | (button(SDL_GAMEPAD_BUTTON_EAST) ? BUTTON_CONTROL : 0)
 					| (button(SDL_GAMEPAD_BUTTON_WEST) ? BUTTON_SPACE : 0) | (button(SDL_GAMEPAD_BUTTON_START) ? BUTTON_ESCAPE : 0);
 			}
-			// The keys typed (a name's): the characters as the keyboard's layout gives them, Enter, Escape, backspace
+			// The keys typed (a name's): the characters as the keyboard's layout gives them, Enter, Escape, backspace; any other
+			// key KEY_OTHER (the cheats keep every key)
 			std::string typed;
 			const SDL_Keymod shift = (input->isKeyDown(SDL_SCANCODE_LSHIFT) || input->isKeyDown(SDL_SCANCODE_RSHIFT)) ? SDL_KMOD_SHIFT : SDL_KMOD_NONE;
 			for (int scancode = 0; scancode < platform::KEY_COUNT; ++scancode)
@@ -429,6 +430,8 @@ namespace hanatoka::pizzapanic
 					typed += '\b';
 				else if (const SDL_Keycode key = SDL_GetKeyFromScancode(SDL_Scancode(scancode), shift, false); key >= 32 && key < 256)
 					typed += char(key);
+				else
+					typed += KEY_OTHER;
 			}
 			if ((held & BUTTON_ESCAPE) != 0 && (mHeld & BUTTON_ESCAPE) == 0)
 				typed += '';

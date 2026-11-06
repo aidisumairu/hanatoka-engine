@@ -82,7 +82,7 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
       test; its obstacles, gates, presents, cats' cages and cats, star puffs, the mouse (clicks, names), a test; the loading,
       title, profiles (name typing, clearing), options, help and end screens, a test; the shop, a test; 2026-11-03: the
       level's start panel and the pause (a level's and the world map's), a test; the end screen shown once, a test; the subway's train and the water's animation, a test)
-- [ ] Saves, profiles, high scores (2026-11-02: the profile in use kept and written at exit, a level's and race's results in it as the game, a test; the profiles screen; the shop's results; 2026-11-03 the input: the joystick switch, the mouse in a level, the cheats, the game's random numbers, the lists' order, full screen and its cursor)
+- [ ] Saves, profiles, high scores (2026-11-02: the profile in use kept and written at exit, a level's and race's results in it as the game, a test; the profiles screen; the shop's results; 2026-11-03 the input: the joystick switch, the mouse in a level, the cheats, the game's random numbers, the lists' order, full screen and its cursor; 2026-11-06 the last shortcuts: the fade-over flag, the cats' dead ends, every key for the cheats, the shop's state in the world)
 - [ ] Compared against the original running (the user's copy) level by level
 
 ## P6 — Enhancements (each an option, off by default unless the user says otherwise)

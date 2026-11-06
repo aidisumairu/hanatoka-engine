@@ -589,6 +589,17 @@ is stale: configure the android preset with `-DHANATOKA_DIR=E:/Code/hanatoka-eng
 **To test (the user)**: the APK on the phone: the zip setup, the splash, the touch controls in a level and on the world
 map, taps on the menus; the AppImage on Linux.
 
+**Pizza Panic's last shortcuts (2026-11-06, user: "finish them all")**: read again in Ghidra (headless, the rea MCP
+was down). The race's cheats were done already (a race's hit throws the skater out even with SLIPPERY, as the game's:
+outside the safe check; the stale note fixed). `g_fadeOver` (0x8fc6b8) kept as the game's (`ObjectWorld::mFadeOver`:
+cleared by a fade's start and its switch, set when every cell is at its end, at once in the shop before the fade's
+switch; starts set, since our `-map=` reaches a map without a fade). The world map's cats at a dead end: the game reads
+stack garbage, ours turn back (my choice; the random number still drawn). The cheats keep every key (`KEY_OTHER` for a
+key with no character: a cursor key or shift between letters breaks a word, as the game's). The shop's state in
+`ObjectWorld` (`ShopState`, `getShop`), no global. The Files panel draws a map whole (300-tile levels were cut at 8192
+px: shrunk by a whole factor, the zoom set to it). Tests extended (209 in all). Checked by window shots (Level01's
+start panel, the world map).
+
 1. **Next**: the user's tests of the packages (the touch controls on a device).
    **P5's last task: every level compared with the original** (the user, at the end): the user's list of differences, level by
    level.

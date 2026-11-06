@@ -383,7 +383,8 @@ namespace hanatoka::pizzapanic
 		// on a map with Tiles2.gfx) it splashes and comes back 250 ticks later at the last floor landed on. In a race it
 		// waits 751 ticks, then skates right at full speed by itself (sped up): an enemy hitting it throws it up, it
 		// falls through everything smoking and after 450 ticks it's back on the world map, as from the subway; the
-		// view's right side ends the race (the end panel). Shortcut: the cheats
+		// view's right side ends the race (the end panel). SLIPPERY keeps it safe, SPEEDUP sped up; a race's hit throws it
+		// out all the same (as the game's: outside the safe check)
 		enum Skater { SKATER_DUCKING, SKATER_JUMP_HOLD, SKATER_PUSHING, SKATER_PUSHES, SKATER_ON_GROUND, SKATER_LAST_FRAME,
 			SKATER_BUMPED, SKATER_LEAN, SKATER_Y_BEFORE, SKATER_HURT, SKATER_FALL, SKATER_STEERED = 13, SKATER_STOPPED };
 

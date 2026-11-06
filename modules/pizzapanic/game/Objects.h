@@ -55,6 +55,7 @@ namespace hanatoka::pizzapanic
 	// Not buttons but keys the menus and panels read (0x41dc30): Enter, Escape
 	inline constexpr uint32 BUTTON_ENTER = 128;
 	inline constexpr uint32 BUTTON_ESCAPE = 256;
+	inline constexpr char KEY_OTHER = '\x01';			// a key typed that is no character (a cursor key, shift …)
 
 	// A tile's sides (its tile set frame's CTBL value, GfxFrame::mProperty) and an object's (+0x5c, 4 from Obj_Create)
 	inline constexpr int32 SIDE_WALLS = 1;
@@ -283,6 +284,21 @@ namespace hanatoka::pizzapanic
 		int32 mSecond = 10;							// 0x912a48
 	};
 
+	// The shop's (Shop.cpp; _Shop's create resets it)
+	struct ShopState
+	{
+		int32 mPhase = 0;					// 0x8fc6f4: 0 the shutter opening, 1 open, 3 the wipe out
+		int32 mServed = 0;					// 0x8fc880: ticks since the skater threw its last tip (past 250 the summary)
+		bool mLeft = false;					// 0x903448
+		int32 mSkater = 0;					// 0x903440: the skater 0 rolling in, 1 to leave, 2 rolling out
+		float mWipe = 0.0f;					// 0x9032e4
+		int32 mCover = 640;					// +0x38
+		int32 mTicks = 0;					// +0x3c
+		std::array<int32, 2> mClicked {};	// +0x108, +0x10c: the tips and pickups counted last clicked
+		std::array<int32, 20> mPickupLooks {};	// 0x911560: the pickups' frames, 195-206
+		int32 mChefChannel = -1;			// 0x433c00
+	};
+
 	struct CheatState
 	{
 		std::array<char, 64> mKeys {};				// 0x8fc648, 0x90330c the next
@@ -383,8 +399,8 @@ namespace hanatoka::pizzapanic
 		// Mouse_Capture (0x41da90): the mouse held (the cursor hidden, its motion read) in a level and the shop
 		void setMouseCaptured(bool captured)			{ mMouseCaptured = captured; }
 		bool isMouseCaptured() const					{ return mMouseCaptured; }
-		// The keys typed this frame as characters, Enter '\r', Escape '\x1b', backspace '\b' (the name typing's;
-		// seen by the frame's first tick only)
+		// The keys typed this frame as characters, Enter '\r', Escape '\x1b', backspace '\b', any other key KEY_OTHER (the
+		// name typing's and the cheats'; seen by the frame's first tick only)
 		void setTyped(std::string typed)				{ mTyped = std::move(typed); }
 		const std::string& getTyped() const				{ return mTyped; }
 		// View_MouseInRect (0x419ba0): the mouse inside the view's rectangle
@@ -446,8 +462,8 @@ namespace hanatoka::pizzapanic
 		void leaveMap(std::string_view next);
 		std::string takePendingMap()					{ return std::exchange(mPendingMap, std::string()); }
 		bool isFading() const							{ return mFadeState != 0; }
-		// 0x8fc6b8: the last fade over (every cell at its end); shortcut: taken as no fade going on
-		bool isFadeOver() const							{ return mFadeState == 0; }
+		// 0x8fc6b8: the last fade over (every cell at its end); cleared by a fade's start and its switch
+		bool isFadeOver() const							{ return mFadeOver; }
 		// 0x4027d0, over everything: its 20 × 15 cells from originX (a wider image's sides the edge columns' cells)
 		void drawFade(Framebuffer& image, const SheetLoader& sheets, int originX = 0) const;
 		int fadeCell(int column, int row) const;		// a cell's System.gfx frame (459 … 483; columns past the 20 as the edges'), −1 no fade
@@ -520,6 +536,8 @@ namespace hanatoka::pizzapanic
 		int32& seenState(int32 slot)					{ return mSeen[size_t(slot) % SETTINGS_LEVEL_SLOTS]; }
 		// 0x911e28: the first level's marker blinks text 20 (a new profile's, until a level past the first begins)
 		bool isMapHint() const							{ return mMapHint; }
+		ShopState& getShop()							{ return mShop; }
+		const ShopState& getShop() const				{ return mShop; }
 		WorldMapState& getWorldMap()					{ return mWorldMap; }
 		const WorldMapState& getWorldMap() const		{ return mWorldMap; }
 		MenuState& getMenu()							{ return mMenu; }
@@ -644,6 +662,7 @@ namespace hanatoka::pizzapanic
 		bool mChiliTaken = false;
 		LevelState mLevelState;
 		WorldMapState mWorldMap;
+		ShopState mShop;
 		CheatState mCheats;
 		int mHudLeft = 0;
 		int mHudRight = 0;
@@ -662,6 +681,8 @@ namespace hanatoka::pizzapanic
 		float mFade = 0.0f;							// 0x911e54
 		float mFadeAcross = 0.0f;					// 0x9035a0, 0x9035a8: each cell's lag by its column and row
 		float mFadeDown = 0.0f;
+		// g_fadeOver (0x8fc6b8); the game's starts cleared, but reaches every map through a fade, ours -map= without one
+		bool mFadeOver = true;
 		bool mFadeSwitched = false;					// 0x911e58: the map switched by the fade (cleared by begin)
 		std::string mNextMap;						// g_nextMap
 		std::string mPendingMap;

@@ -728,6 +728,17 @@ HANATOKA_TEST(Objects_WorldMapObstacles)
 	for (int n = 0; n < 60; ++n)
 		world.tick();
 	HANATOKA_CHECK(count("MapObject") == 0 && count("MapObject24") == 0 && count("MapCat") == 1);
+	// The cat wanders the path, turning back at its dead ends (none open but the way back), never into the walls
+	const auto cat = std::find_if(world.getObjects().begin(), world.getObjects().end(), [](const GameObject& o) { return o.mType->mName == "MapCat"; });
+	float leftmost = 1000.0f, rightmost = 0.0f;
+	for (int n = 0; n < 8000; ++n)
+	{
+		world.tick();
+		leftmost = std::min(leftmost, cat->mX);
+		rightmost = std::max(rightmost, cat->mX);
+		HANATOKA_CHECK(cat->mY > 64.0f && cat->mY < 96.0f);
+	}
+	HANATOKA_CHECK(leftmost >= 32.0f && rightmost <= 288.0f && rightmost - leftmost > 160.0f);
 }
 
 HANATOKA_TEST(Objects_Menus)
@@ -971,14 +982,22 @@ HANATOKA_TEST(Objects_Cheats)
 	world.setMapName("Map");
 	world.begin(map, false, 640, 480, none);
 	type("xsKate");
-	HANATOKA_CHECK(world.getCheats().mShowAll && world.getCheats().mCheated && world.isFading());
+	HANATOKA_CHECK(world.getCheats().mShowAll && world.getCheats().mCheated && world.isFading() && !world.isFadeOver());
 	std::string next;
 	for (int n = 0; n < 3000 && next.empty(); ++n)
 		next = (world.tick(), world.takePendingMap());
 	HANATOKA_CHECK_EQUAL(next, std::string("Map"));
 	world.begin(map, false, 640, 480, none);
+	HANATOKA_CHECK(!world.isFadeOver());
 	for (int n = 0; n < 3000 && world.isFading(); ++n)
 		world.tick();
+	HANATOKA_CHECK(world.isFadeOver());
+	// Every key kept: one that is no character between the letters breaks the word
+	type("ska");
+	world.setTyped(std::string(1, KEY_OTHER));
+	world.tick();
+	type("te");
+	HANATOKA_CHECK(world.getCheats().mShowAll && !world.isFading());
 	// As the game's: P pauses (the input cleared) before the cheats read it, so SLIPPERY doesn't get through
 	type("slip");
 	HANATOKA_CHECK(world.getMenu().mPaused);

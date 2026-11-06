@@ -890,9 +890,13 @@ namespace hanatoka::pizzapanic::behaviour
 					ways[count++] = WAY_LEFT;
 				if (isOpen(world, object.mX + TILE, object.mY) && last != WAY_LEFT)
 					ways[count++] = WAY_RIGHT;
-				// shortcut: none open keeps its way (the game reads an unset slot)
+				// A dead end: the game reads an unset slot of its list (stack garbage: stopped for good or walking through the
+				// walls); ours turns back, the only open way (our choice)
+				const float pick = world.random() * float(count);		// drawn either way, as the game's
 				if (count > 0)
-					v[CAT_WAY] = float(ways[std::min(int(world.random() * float(count)), count - 1)]);
+					v[CAT_WAY] = float(ways[std::min(int(pick), count - 1)]);
+				else if (last != WAY_NONE)
+					v[CAT_WAY] = float((last == WAY_LEFT || last == WAY_UP) ? last + 1 : last - 1);
 			}
 			const auto walk = [&](float dx, float dy, float first, float frames, Way back)
 			{
