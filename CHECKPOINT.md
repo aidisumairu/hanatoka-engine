@@ -600,6 +600,13 @@ key with no character: a cursor key or shift between letters breaks a word, as t
 px: shrunk by a whole factor, the zoom set to it). Tests extended (209 in all). Checked by window shots (Level01's
 start panel, the world map).
 
+**P6, the frame rate cap (2026-11-06, user: "modify the option to have that then proceed to implement")**: the
+Options screen's full screen bar's right end (past its label, x 262-333) cycles the cap 60, 120, 144, 180, 240, MAX
+(`MenuState::mFrameRate`, applied as `Application::setFrameRate` and kept in settings.json's Window.FrameRate, as
+AirStrike's); the rate drawn over "FPS" (one line overlapped the label); the rest of the bar still switches full screen.
+VSync stays as settings.json has it (on: MAX is the display's rate). The widescreen test extended. Checked by window shots
+(60, 144). The game still steps in whole 4 ms ticks: smooth motion between them is next.
+
 1. **Next**: the user's tests of the packages (the touch controls on a device).
    **P5's last task: every level compared with the original** (the user, at the end): the user's list of differences, level by
    level.

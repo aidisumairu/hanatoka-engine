@@ -1063,6 +1063,21 @@ HANATOKA_TEST(Objects_WidescreenSwitch)
 		world.tick();
 		HANATOKA_CHECK(world.getMenu().mAspect == aspect);
 	}
+	// The full screen bar's right end: the frame rate cap in turn (60 … 240, none, 60 again), the full screen left alone
+	const int32 fullscreen = world.getSettings().mFullscreen;
+	for (const int32 rate : { 120, 144, 180, 240, 0, 60 })
+	{
+		world.setMouse(300.0f, 340.0f, false, false);
+		world.tick();
+		world.setMouse(300.0f, 340.0f, true, true);
+		world.tick();
+		HANATOKA_CHECK(world.getMenu().mFrameRate == rate && world.getSettings().mFullscreen == fullscreen);
+	}
+	world.setMouse(100.0f, 340.0f, false, false);
+	world.tick();
+	world.setMouse(100.0f, 340.0f, true, true);
+	world.tick();
+	HANATOKA_CHECK(world.getSettings().mFullscreen != fullscreen && world.getMenu().mFrameRate == 60);
 }
 
 HANATOKA_TEST(Objects_HanatokaSplash)

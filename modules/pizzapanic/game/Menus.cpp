@@ -11,6 +11,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
+#include <string>
 #include <vector>
 
 
@@ -234,7 +236,11 @@ namespace hanatoka::pizzapanic
 
 		// 0x413680: the volume sliders dragged (0-21 by 23 pixels from 61; the effects' let go: EnemyFish), the full
 		// screen switch, back by the pizza (45 round 568, 397) or Escape. The joystick switch is Hanatoka's widescreen
-		// (user, 2026-11-03: gamepads always on, through SDL)
+		// (user, 2026-11-03: gamepads always on, through SDL); the full screen bar's right end Hanatoka's frame rate cap
+		// (user, 2026-11-06), its own click
+		constexpr int32 FRAME_RATES[] = { 60, 120, 144, 180, 240, 0 };		// validFrameRate's, in turn
+		constexpr float FRAME_RATE_X = 262.0f;		// the full screen bar's free right end (past its label)
+
 		void optionsTick(ObjectWorld& world)
 		{
 			MenuState& menu = world.getMenu();
@@ -257,7 +263,13 @@ namespace hanatoka::pizzapanic
 				else if (menu.mSlider == 2)
 					settings.mEffectsVolume = slider();
 			}
-			if (clicked(world, 62.0f, 320.0f, 271.0f, 62.0f))
+			if (clicked(world, FRAME_RATE_X, 320.0f, 333.0f - FRAME_RATE_X, 62.0f))
+			{
+				const auto at = std::find(std::begin(FRAME_RATES), std::end(FRAME_RATES), menu.mFrameRate);
+				menu.mFrameRate = (at == std::end(FRAME_RATES) || at + 1 == std::end(FRAME_RATES)) ? FRAME_RATES[0] : at[1];
+				world.playSound("ItemFloor2");
+			}
+			else if (clicked(world, 62.0f, 320.0f, 271.0f, 62.0f))
 			{
 				settings.mFullscreen = (settings.mFullscreen != 0) ? 0 : -1;
 				world.playSound("BubblePop");
@@ -519,6 +531,13 @@ namespace hanatoka::pizzapanic
 			{
 				const std::string_view shape = (menu.mAspect == 1) ? "16:9" : "AUTO";
 				drawText(screen, *sprites, shape, 326.0f - float(textWidth(*sprites, shape, NAME_FONT, -1)), 421.0f, NAME_FONT, -1);
+			}
+			// The frame rate cap right of the full screen's label, over "FPS" (one line overlaps the label)
+			if (const GfxImage* sprites = screen.mSheets(TITLE_SPRITES); nullptr != sprites)
+			{
+				const std::string rate = (menu.mFrameRate > 0) ? std::to_string(menu.mFrameRate) : std::string("MAX");
+				for (const auto& [text, y] : { std::pair<std::string_view, float>(rate, 332.0f), { "FPS", 350.0f } })
+					drawText(screen, *sprites, text, 326.0f - float(textWidth(*sprites, text, NAME_FONT, -1)), y, NAME_FONT, -1);
 			}
 		}
 	}

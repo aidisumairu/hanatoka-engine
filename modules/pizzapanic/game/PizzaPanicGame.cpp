@@ -77,6 +77,7 @@ namespace hanatoka::pizzapanic
 		constexpr int64 ASPECT = 0;
 #endif
 		mObjects.getMenu().mAspect = int32(std::clamp<int64>(application.getSettings().mEnhancements.getInt("AspectRatio", ASPECT), 0, 2));
+		mObjects.getMenu().mFrameRate = application.getSettings().mFrameRate;
 		mTouchPlay.setArt(mTitle.mTouchArt);
 
 		// Sys_SetDefaults: the first map; -map=<name> starts at another (Level01, Map, …)
@@ -465,6 +466,12 @@ namespace hanatoka::pizzapanic
 				&& SDL_GetWindowSize(window, &width, &height) && height > 0)
 				if (aspect != 2)
 					SDL_SetWindowSize(window, (aspect == 1) ? height * 16 / 9 : std::min(width, height * 4 / 3), height);
+		}
+		// The options' frame rate cap (kept in settings.json)
+		if (const int32 rate = mObjects.getMenu().mFrameRate; nullptr != mApplication && rate != mApplication->getSettings().mFrameRate)
+		{
+			mApplication->setFrameRate(rate);
+			mApplication->getSettings().mFrameRate = rate;
 		}
 		// Options_SwitchScreen: the options' switch changed, the window switched
 		if (const int32 fullscreen = mObjects.getSettings().mFullscreen; fullscreen != mFullscreen)

@@ -313,6 +313,7 @@ namespace hanatoka::pizzapanic
 	{
 		bool mSplash = false;						// Hanatoka's splash shown after the loading screen (the game draws it)
 		int32 mAspect = 0;							// Hanatoka's widescreen (settings.json's Enhancements.AspectRatio): 0 4:3, 1 16:9, 2 Auto (the window's)
+		int32 mFrameRate = 60;						// Hanatoka's frame rate cap (settings.json's Window.FrameRate): 60 … 240, 0 none
 		bool mTyping = false;
 		std::string mTyped;
 		size_t mTypedChecked = 0;
