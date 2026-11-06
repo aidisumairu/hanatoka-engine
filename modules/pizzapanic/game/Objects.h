@@ -104,6 +104,9 @@ namespace hanatoka::pizzapanic
 		int32 mSides = SIDE_CEILING;				// +0x5c: in list 16, a platform landed on from above
 		int32 mDelay = 0;							// +0x20: ticks before its first (counted down instead; its frame not drawn)
 		mutable int32 mFlash = 0;					// +0x2c: drawn flashing while above 0 (Obj_UpdateAll counts it down to 1, Obj_DrawAll clears 1)
+		float mPrevX = 0.0f;						// Hanatoka's smooth motion: the place at the last tick's start (made since: none)
+		float mPrevY = 0.0f;
+		bool mHasPrev = false;
 	};
 
 	// A map object's path (`Map_BuildPath`): Catmull-Rom control points through the object's place and its points, and
@@ -417,6 +420,11 @@ namespace hanatoka::pizzapanic
 		// The camera (g_cameraX, 0x913990: the view's top left in the map); fixed: it doesn't follow the player (the
 		// tool's render)
 		void setCamera(float x, float y, bool fixed = false);
+		// Hanatoka's smooth motion: the camera and every object moved to their places between the last tick's start and
+		// now by alpha (0 … 1: the time step's leftover, so drawn up to a tick late); a jump past 64 pixels (a teleport, a
+		// new map) not blended. unblend puts the tick's places back; a tick unblends first
+		void blend(float alpha);
+		void unblend();
 		float getCameraX() const						{ return mCameraX; }
 		float getCameraY() const						{ return mCameraY; }
 		int getViewWidth() const						{ return mViewWidth; }
@@ -653,6 +661,11 @@ namespace hanatoka::pizzapanic
 		float mCameraX = 0.0f;
 		float mCameraY = 0.0f;
 		bool mCameraFixed = false;
+		float mPrevCameraX = 0.0f;					// blend's: the camera at the last tick's start (begin: none)
+		float mPrevCameraY = 0.0f;
+		float mPrevSubwayX = 0.0f;
+		bool mHasPrevCamera = false;
+		std::vector<std::pair<float, float>> mUnblended;		// blend's: the tick's places (the camera's, the subway's first); empty: not blended
 		float mUpdateMin = 0.0f;					// 0x911e38, 0x8fc6bc
 		float mUpdateMax = 0.0f;
 		GameRandom mRandom;

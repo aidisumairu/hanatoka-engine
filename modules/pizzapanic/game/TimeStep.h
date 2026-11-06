@@ -22,6 +22,8 @@ namespace hanatoka::pizzapanic
 	{
 	public:
 		uint32 advance(int64 nowMs);
+		// The time since the last whole tick, in ticks (0 … 1)
+		float fraction(double nowMs) const;
 
 	private:
 		int64 mBaseMs = 0;

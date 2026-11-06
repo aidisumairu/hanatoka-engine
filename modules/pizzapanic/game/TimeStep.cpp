@@ -1,5 +1,7 @@
 #include "pizzapanic/game/TimeStep.h"
 
+#include <algorithm>
+
 
 namespace hanatoka::pizzapanic
 {
@@ -22,6 +24,11 @@ namespace hanatoka::pizzapanic
 		mBaseMs += int64(ticks) * TICK_MS;
 		mLastTicks = (ticks == 0) ? 1 : ticks;
 		return ticks;
+	}
+
+	float TimeStep::fraction(double nowMs) const
+	{
+		return mStarted ? float(std::clamp((nowMs - double(mBaseMs)) / double(TICK_MS), 0.0, 1.0)) : 0.0f;
 	}
 
 }

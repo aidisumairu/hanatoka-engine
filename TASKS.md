@@ -88,7 +88,7 @@ Milestones in order. Decisions and architecture: [docs/design.md](docs/design.md
 ## P6 — Enhancements (each an option, off by default unless the user says otherwise)
 - [ ] Widescreen / any window size, controllers, the dev mode's panels for the game (2026-11-03: the Play panel; widescreen, the game's view
       unchanged and the drawing wider, on the Options screen in place of the joystick switch (user); gamepads always on;
-      4:3 / 16:9 / Auto, the menus filling the width, Hanatoka's splash with the game's fade; 2026-11-06 the frame rate cap on the Options screen)
+      4:3 / 16:9 / Auto, the menus filling the width, Hanatoka's splash with the game's fade; 2026-11-06 the frame rate cap on the Options screen, smooth motion between the ticks)
 
 ## P7 — Platforms and releases
 - [x] Windows zip, Linux AppImage, Android APK (as AirStrike's: `hanatoka_package_game`), touch controls (2026-11-03: all three built)

@@ -100,6 +100,7 @@ namespace hanatoka::pizzapanic
 		TimeStep mTimeStep;
 		double mClockMs = 0.0;						// the game's clock: the frames' time summed
 		uint32 mTicks = 0;							// this frame's step
+		bool mSmoothMotion = false;					// Hanatoka's: drawn between the ticks (settings.json's Enhancements.SmoothMotion)
 		std::string mPendingMap;					// empty: none
 		std::string mMapName;
 		MapFile mMap;

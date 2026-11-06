@@ -607,6 +607,14 @@ AirStrike's); the rate drawn over "FPS" (one line overlapped the label); the res
 VSync stays as settings.json has it (on: MAX is the display's rate). The widescreen test extended. Checked by window shots
 (60, 144). The game still steps in whole 4 ms ticks: smooth motion between them is next.
 
+**P6, smooth motion (2026-11-06, user: "continue")**: at 144 Hz the frames step 1 or 2 ticks in turn (jitter); now
+`ObjectWorld::blend(alpha)` draws the camera, the subway's scroll and every object between their places at the last
+tick's start (kept by `tick`; new objects and a jump past 64 px drawn where they are) and now, alpha the time step's
+leftover (`TimeStep::fraction`); `unblend` puts them back after the frame's drawing (and before a tick or a map's
+begin). settings.json's `Enhancements.SmoothMotion` (off by default; no Options entry: say if it should have one). A
+test (210 in all). Checked by a window shot (Race51 at 144 with it on: drawn right); the smoothness itself is the
+user's to see.
+
 1. **Next**: the user's tests of the packages (the touch controls on a device).
    **P5's last task: every level compared with the original** (the user, at the end): the user's list of differences, level by
    level.

@@ -1108,3 +1108,30 @@ HANATOKA_TEST(Objects_HanatokaSplash)
 	const auto [skipped, skippedTicks] = nextFrom("Hanatoka", true, BUTTON_ENTER);
 	HANATOKA_CHECK(skipped == "Title" && skippedTicks < 1000);
 }
+
+HANATOKA_TEST(Objects_SmoothMotion)
+{
+	// Drawn between the last tick's start and now (a new object, or a jump past 64 pixels, where it is); put back after
+	MapFile map;
+	ObjectWorld world;
+	const auto none = [](const std::string&) -> const GfxImage* { return nullptr; };
+	world.setGameState(GameState::Map);
+	world.begin(map, false, 640, 480, none);
+	GameObject& walker = *world.create(*findObjectType("_ScorePopup"), 0.0f, 0.0f, false);
+	GameObject& jumper = *world.create(*findObjectType("_ScorePopup"), 0.0f, 0.0f, false);
+	world.blend(0.5f);
+	HANATOKA_CHECK(near(walker.mX, 0.0f));
+	world.unblend();
+	world.tick();
+	HANATOKA_CHECK(walker.mHasPrev);
+	walker.mPrevX = 0.0f;
+	walker.mX = 40.0f;
+	jumper.mPrevX = 0.0f;
+	jumper.mX = 100.0f;
+	world.blend(0.25f);
+	HANATOKA_CHECK(near(walker.mX, 10.0f) && near(jumper.mX, 100.0f));
+	world.blend(0.5f);
+	HANATOKA_CHECK(near(walker.mX, 20.0f));
+	world.unblend();
+	HANATOKA_CHECK(near(walker.mX, 40.0f) && near(jumper.mX, 100.0f));
+}

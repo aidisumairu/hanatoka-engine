@@ -45,7 +45,9 @@ namespace hanatoka::pizzapanic
 
 	void ObjectWorld::begin(const MapFile& map, bool level, int viewWidth, int viewHeight, const SheetLoader& sheets)
 	{
+		unblend();
 		mObjects.clear();
+		mHasPrevCamera = false;
 		// Level_Begin: the map's tune; the fade's switch done
 		mFadeSwitched = false;
 		if (mTuneOnBegin >= 0)
@@ -168,8 +170,53 @@ namespace hanatoka::pizzapanic
 		return &made;
 	}
 
+	void ObjectWorld::blend(float alpha)
+	{
+		unblend();
+		const auto between = [&](float& now, float prev, bool has)
+		{
+			if (has && std::abs(now - prev) <= 64.0f)
+				now = prev + (now - prev) * alpha;
+		};
+		mUnblended.emplace_back(mCameraX, mCameraY);
+		between(mCameraX, mPrevCameraX, mHasPrevCamera);
+		between(mCameraY, mPrevCameraY, mHasPrevCamera);
+		mUnblended.emplace_back(mSubwayX, 0.0f);
+		between(mSubwayX, mPrevSubwayX, mHasPrevCamera);
+		for (GameObject& object : mObjects)
+		{
+			mUnblended.emplace_back(object.mX, object.mY);
+			between(object.mX, object.mPrevX, object.mHasPrev);
+			between(object.mY, object.mPrevY, object.mHasPrev);
+		}
+	}
+
+	void ObjectWorld::unblend()
+	{
+		if (mUnblended.empty())
+			return;
+		auto place = mUnblended.begin();
+		std::tie(mCameraX, mCameraY) = *place++;
+		mSubwayX = (place++)->first;
+		for (GameObject& object : mObjects)
+			std::tie(object.mX, object.mY) = *place++;
+		mUnblended.clear();
+	}
+
 	void ObjectWorld::tick()
 	{
+		// Smooth motion's places at the tick's start
+		unblend();
+		for (GameObject& object : mObjects)
+		{
+			object.mPrevX = object.mX;
+			object.mPrevY = object.mY;
+			object.mHasPrev = true;
+		}
+		mPrevCameraX = mCameraX;
+		mPrevCameraY = mCameraY;
+		mPrevSubwayX = mSubwayX;
+		mHasPrevCamera = true;
 		// Game_PausedTick: a level's or the world map's pause, the fade; nothing else moves (the tick count neither)
 		if (mMenu.mPaused)
 		{

@@ -78,6 +78,7 @@ namespace hanatoka::pizzapanic
 #endif
 		mObjects.getMenu().mAspect = int32(std::clamp<int64>(application.getSettings().mEnhancements.getInt("AspectRatio", ASPECT), 0, 2));
 		mObjects.getMenu().mFrameRate = application.getSettings().mFrameRate;
+		mSmoothMotion = application.getSettings().mEnhancements.getBool("SmoothMotion", false);
 		mTouchPlay.setArt(mTitle.mTouchArt);
 
 		// Sys_SetDefaults: the first map; -map=<name> starts at another (Level01, Map, …)
@@ -516,7 +517,11 @@ namespace hanatoka::pizzapanic
 			mMusic.setOrder(MUSIC_TUNE_ORDERS[size_t(tune)]);
 		}
 
+		// Hanatoka's smooth motion (settings.json's Enhancements.SmoothMotion): drawn between the ticks
+		if (mSmoothMotion)
+			mObjects.blend(mTimeStep.fraction(mClockMs));
 		drawView(*context.mImage);
+		mObjects.unblend();
 		if (mObjects.getGameState() == GameState::Hanatoka)
 			drawSplash(context);
 
